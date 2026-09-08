@@ -1,0 +1,336 @@
+# 진행 상황
+
+> 매 작업 세션 종료 시 업데이트.
+> 매 세션 시작 시 이 문서 읽기.
+
+## 현재 집중 작업
+**전투 시각화 (애니메이션 + 원거리 프로젝타일) — 슬라이스 1+2 C++·빌드·PIE 검증 완료 (미커밋)** (2026-09-03). `docs/specs/combat-visuals.md`. AnimBP Template로 Idle/Move/Die + 공격 몽타주, `ACombatProjectile`로 Archer/Mage 코스메틱 투사체(배속 스케일). 에디터 자산(재임포트 25 AnimSequence·ABP 템플릿+child 5·몽타주 5·BP_CombatProjectile) 완료. 다음 = ① 커밋(C++ + BP/자산 type별 분할) → ② archive(combat-visuals) → ③ 첫 플레이어블 통합(다음 할 일 #7). (UI 재스킨 Phase 0~6은 이전 세션 커밋 완료 = 4721211/cf8b38f/c202b28/caa6080)
+
+## 상태: 사전 제작 (Pre-production)
+- [x] 프로젝트 스캐폴딩 (CLAUDE.md, docs/, agents/, skills/, .gitignore)
+- [x] 게임 개요 `docs/design/00-overview.md` — 2026-05-14
+- [x] 유전 시스템 디자인 `docs/design/02-systems/genetics.md` — 2026-05-15
+- [x] 영웅 데이터 모델 도출 + 데이터 표현 규약 ADR — 2026-05-19
+- [x] 장비 시스템 자리잡기 `docs/design/02-systems/equipment.md` — 2026-05-15
+- [x] ADR 정리 `docs/decisions.md` — 28건
+- [x] 기술 아키텍처 업데이트 `docs/architecture.md`
+- [x] Epic Launcher에서 UE 프로젝트 첫 생성 + Git 첫 커밋
+- [x] 영웅 데이터 모델 명세 §1 + C++ 구현 — 2026-05-19
+- [x] 명세 §2~§4 + C++ 구현 — 2026-05-20~21
+- [x] 명세 §5 + C++ 구현 — 2026-05-22
+- [x] **자동전투/매치 시스템 디자인 `docs/design/02-systems/combat.md`** — 2026-05-26
+- [x] **자동전투/매치 시스템 구현 명세 `docs/specs/combat.md`** — §1~§9 작성 + C++ 구현 + PIE 검증 완료 (2026-06-18)
+- [ ] 매치 시스템 본격 C++ 구현 (PlayerController 정식 구현 포함)
+- [ ] 가챠 / 영입 시장 시스템 명세 + 구현
+- [ ] 덱 빌딩 + 밴픽 시스템
+- [ ] 첫 플레이어블 프로토타입
+
+## 최근 완료
+- 2026-05-14: 프로젝트 스캐폴딩
+- 2026-05-14: UE 프로젝트 초기 파일 추가 + Git 첫 커밋 완료
+- 2026-05-14: 게임 개요 `00-overview.md` 작성 (가제 **Pedigree Tactics**)
+- 2026-05-14: 유전 시스템 핵심 결정 합의
+- 2026-05-15: 유전 시스템 §3 발현 규칙 (A) 이분법 + 가중 추첨 확정
+- 2026-05-15: ADR 13건 정리
+- 2026-05-15: `architecture.md` 업데이트
+- 2026-05-15: 영웅 데이터 모델 도출
+- 2026-05-15: 장비 시스템 자리잡기 `equipment.md` 신규
+- 2026-05-15: 유전 명세 직전 결정 — N=4, 자원, 쿨다운 8시간, 인자 강도 원칙
+- 2026-05-18: 영웅 데이터 모델 명세 §1 초안 작성
+- 2026-05-19: 데이터 표현 규약 ADR + FParentSnapshot 단순화 ADR
+- 2026-05-19: 영웅 데이터 모델 §1 C++ 구현 완료
+- 2026-05-20: 명세 §2 교배 로직 작성 + ADR 2건
+- 2026-05-21: 명세 §3 발현 + §4 CSV/GameData 작성, §2~§4 C++ 구현 완료
+- 2026-05-21: §1~§4 완료 시점 archive
+- 2026-05-22: 명세 §5 작성 + ADR 3건 + CLAUDE.md 룰 3건 + §5 C++ 구현
+- 2026-05-22: §1~§5 완료 시점 archive
+- 2026-05-26: **`docs/design/02-systems/combat.md` 신규 작성** — 자동전투/매치 시스템 디자인 (매치 흐름, 5명/매치, HP 누적, 자유 배치, 영웅 작전, 팀 전술, AI 패러다임, 클래스+역할, 보상)
+- 2026-05-26: ADR 4건 추가 (자동전투 매치 본체 룰 / 비대칭 PvP 정보 흐름 / AI 패러다임 진화 / 영웅 작전 시스템)
+- 2026-05-26: **combat.md 1차 개정** — 사용자 피드백 12건 반영 (포메이션 자유 배치, 팀 전술 시스템, 거리 기반, 도트 0.5s, 클래스 변경 등)
+- 2026-05-26: ADR 4건 추가 (팀 전술 시스템 / 포메이션 자유 배치 / 클래스 명명+승급 / 승점 차등+시즌 보상)
+- 2026-05-26: **combat.md 2차 개정** — 명명 정리 (Hero Role 판타지 톤, 팀 지침 판타지 표현, 클래스 5종 무기/스타일 기반 Warrior/Rogue/Archer/Mage/Healer, 가중 추첨 명시)
+- 2026-05-27: **`docs/specs/combat.md` §1 신규 작성** (§1.1~§1.14) — 영웅 매치 인스턴스 + GAS 자리잡기, Stamina 폐기, 비동기 메시 로딩, Cheat_EndMatchNow placeholder
+- 2026-05-27: ADR 1건 추가 (GAS 도입), CLAUDE.md 룰 2건 추가 (신규 UE 기술 추천 시 장단점 먼저 / 비동기 자산 로딩 원칙)
+- 2026-05-27: 메모리 추가 — `feedback_ue_tech_recommendations.md` (UE 신규 기술 평가 패턴)
+- 2026-05-27: **§1 C++ 구현 완료** — `Combat/` 폴더 신규 (HeroAttributeSet, MatchContext, CombatRng, CombatGameplayTags), AHeroPawn 본격 확장 (ASC + AttributeSet + SkeletalMeshComponent + IAbilitySystemInterface), LogCombat/LogMatch 추가, FantasyManager 모듈 StartupModule에 InitGlobalData, Build.cs에 GameplayAbilities/Tags/Tasks, .uproject에 GameplayAbilities 플러그인 활성화, 빌드 + 에디터 실행 성공
+- 2026-05-28: ADR 2건 (매치 프레임워크 구조 + PvP 모드 통합 NetMode 자동 분기)
+- 2026-05-28: **`docs/specs/combat.md` §2 작성** (§2.1~§2.14) — UMatchSubsystem / AMatchGameMode / AMatchGameState / AMatchSpectatorPawn / UAssetPreloadSubsystem
+- 2026-05-28: §2 명세 다회 갱신 — TacticEdit Tick 누적 (Timer → Replicated 변수), preload API 미니멀화 + 영구 보유 정책, v2 백로그 spec 마지막 단독 섹션 분리
+- 2026-05-28: CLAUDE.md "Documentation Conventions" 룰 추가 (v2 백로그 패턴)
+- 2026-06-01: **§2 C++ 구현 완료** — Match/ 폴더 13파일 (Enums/Types/GameMode/GameState/SpectatorPawn/Subsystem/AssetPreloadSubsystem) + Cheat_EndMatchNow 실연결
+- 2026-06-01: §2 디버깅 4건 — BindDynamic on Dynamic delegate / EndMatch broadcast 누락 / BeginPlay 흐름 누락 (BootstrapTestMatch 임시 stub) / 단계별 전이
+- 2026-06-01: **정적 검사 도구셋 도입** (ADR 2026-06-01) — `.claude/agents/ue-cpp-reviewer.md` + `.clang-format` + `.clang-tidy`
+- 2026-06-01: CLAUDE.md 룰 추가 — Static Analysis Tools 섹션 / reviewer 워크플로 / **Spec Writing Checklist** / **PIE Smoke Test**
+- 2026-06-01: PIE smoke test 성공 — 매칭 stub → OpenLevel(Match) → BootstrapTestMatch → 라운드 → ForceEnd → 로비 복귀 + 보상 정산
+- 2026-06-04: **§2 정식 흐름 보강 명세** — UMatchSubsystem ↔ AMatchGameMode 통신 = GameInstance 보관 (옵션 A) / Self-play 매칭 stub / 영웅 Pawn spawn 흐름. §2.13 해결 두 항목 제거. §1.6 위치 책임을 호출자(SpawnTeamPawns)에 위임 (Self-play 위치 충돌 fix)
+- 2026-06-04: **§2.15 Spec Writing Checklist 5항목 정착** — 라이프사이클 / 이벤트 인벤토리 / 통신 패턴 / Mental Simulation / Open Questions. §3~§9 spec도 같은 패턴 마무리
+- 2026-06-04: **§2 보강 C++ 구현** — AMatchGameMode (BootstrapTestMatch 제거 + InitializeMatch + SpawnHeroPawns + SpawnTeamPawns + TransitionToState FormationTacticSetup case + EndMatch Pawn TearDown) / UMatchSubsystem (Self-play stub + GenerateDummyHeroes_FromCharacterTable) / AHeroPawn (위치 책임 제거)
+- 2026-06-04: 디버깅 — UHeroInfo full include 추가 (forward decl 컴파일 에러) + 위치 충돌 fix (§1.6 책임 이전)
+- 2026-06-04: PIE 검증 성공 — 정식 흐름 + 양 팀 좌표 분리 (-1000/+1000)
+- 2026-06-05: **§3 시뮬레이션 명세 작성** (§3.1~§3.16) — 시뮬 틱 30Hz / 도트 누적기 0.5s / 영웅 행동 사이클 / 기본 AI (kiting) / GAS 어빌리티 + GameplayEffect 패턴 / 데미지·미스·크리·버프·디버프 / 사망·부활. Spec Writing Checklist 두 번째 적용
+- 2026-06-05: 디자인 §5.2 시뮬 틱 20Hz → 30Hz 갱신 (모바일 30fps 1:1 동기). §4.3 한쪽 전멸 시 매치 즉시 종료 명시
+- 2026-06-05: **§3 C++ 구현 완료** — UCombatSubsystem / BehaviorEvaluator stub / UGameplayAbility_BasicAttack / ComputeAttackResult + ComputeAttackResultRaw (테스트 친화 순수 함수) / UGE_Damage / UGE_Cooldown_BasicAttack / UGameplayAbility_Resurrect 자리잡기. AHeroPawn 확장 (CurrentTarget / BasicAttackHandle / GiveAbility). FCombatRng::RollFloat 추가
+- 2026-06-05: §3 reviewer fix 5건 — MatchContext.CurrentRound 갱신 / AttackRange fallback 400 / Resurrect 자리잡기 / NextDotApplyTime 안전장치 / 결정성 단위 테스트 3건 (Deterministic / DefenseReducesDamage / Critical)
+- 2026-06-05: 빌드 에러 fix 2건 — `UPROPERTY(Category=...)` 노출 키워드 추가 (CurrentTarget) / `EAutomationTestFlags::ApplicationContextMask` deprecated → `EditorContext|ClientContext` 교체
+- 2026-06-05: 디자인 모호함 해소 — 한쪽 전멸 시 매치 즉시 종료 (사망 영웅 부활 X, 남은 라운드 의미 없음). EndRound에서 IsAnyTeamWiped 체크 + MatchEnd 직행
+- 2026-06-05: Automation 테스트 3건 통과 + PIE smoke test 성공 — 자동전투 → 사망 처리 → 전멸 시 즉시 종료 → 보상 정산 (Gold +100, 누적 10200)
+- 2026-06-05: **§7 클래스 시스템 명세 작성** (§7.1~§7.11) — FClassData USTRUCT (Description 제거 — 디자이너 메모는 디자인 문서로 일원화) / ClassTable.csv 5 클래스 잠정값 (Warrior 200/0/5/1.5 / Rogue 150/5/15/1.5 / Archer 700/5/10/1.5 / Mage 800/0/10/1.5 / Healer 500/0/5/2.0) / CharacterTable ClassId 마이그레이션 / 미스율→회피율 전환 (HitChance 공격자 → EvadeChance Target). Spec Writing Checklist 세 번째 적용
+- 2026-06-05: **§7 C++ 구현 완료** — FClassData / FCharacterData.ClassId / UGameDataSubsystem ClassTable 등록 / GetClassTagForId(FName) 본격 (TMap 매핑) / InitializeForMatch ClassData 사용 (AttackRange) / UGameplayAbility_BasicAttack.GetClassDataForPawn + ComputeAttackResult Target.EvadeChance + Instigator.Crit* / FCombatRng::RollEvade 추가 (RollHit 유지) / 단위 테스트 4건 (EvadeBlocksHit 신규)
+- 2026-06-05: 빌드 fix — GetRow → GetRowByName 2곳 (FName ClassId가 GetRow<T>(int32) 시그니처와 불일치)
+- 2026-06-05: Content/Data/ClassTable.csv 신규 + CharacterTable.csv ClassId 마이그레이션 (Warrior/Archer/Mage)
+- 2026-06-05: PIE 검증 성공 — Archer 회피 5% / Mage CritChance 10% / Healer CritMul 2.0 차별화 작동
+- 2026-06-10: **§5 PIE 검증 중 2건 버그 fix**
+  - **(A) 자기 공격 버그**: `GetEnemyPawnsOf` / `GetAllyPawnsOf` 시그니처 `const FGuid&` → `const AHeroPawn*` 변경. Pawn 포인터 단위 팀 식별 — Self-play 스텁에서 HeroId 공유 문제 해소. `BelongsToTeam` 헬퍼도 동일 변경. 호출처 4곳 갱신 (ConditionEvaluator, ActionExecutor, BehaviorEvaluator::FindNearestEnemy, ConditionEvaluator::FindNearestAliveAlly/Enemy)
+  - **(D) 영웅 이동 안 함**: `EvaluateHeroAction`에 사거리 체크 추가 — Target까지 거리 > AttackRange면 `CurrentTarget` 설정 후 `ApplyDefaultBehavior` fallthrough. 기존에는 사거리 무관 즉시 `ExecuteAction` 호출 → BasicAttack `Out of range, ending` 무한 반복
+- 2026-06-10: **§4 BehaviorEvaluator C++ 구현** — utility 합산 + 가중 추첨 framework
+- 2026-06-10: **§4 명세** — 3계층 utility 합산 (작전 슬롯 + Role + TeamInstruction) + WeightedPick. State Tree v2 백로그 결정
+- 2026-06-12: **§5 영웅 작전 평가 명세 + C++ 구현** — FConditionEvaluator / FActionExecutor / ConditionTable / ActionTable / DefaultTacticTable. csv 3종 + Content uasset
+- 2026-06-12: **§6 영웅 역할 (3축 Position/Target/Reaction) 명세 1차 작성** — Football Manager 3축 패턴 도입. 클래스 vs 역할 별개, Reaction 우선 override
+- 2026-06-12: **§6 디자인 다회 라운드 + 1차 구현 + PIE 디버깅** — HoldLine 의미 (팀 보호 + 서브 딜), Retreat 의미 (사거리 stable zone), Healer Assistant deadlock 1차 발견
+- 2026-06-15: **§6 5 vs 5 PIE 검증 + 디자인 fix 2건**
+  - Retreat stable zone 축소 (0.85~1.05 → 0.95~1.00) — mirror 대치 deadlock 회피 (ADR)
+  - Reaction 로그 이벤트 기반화 — type/target 변경 시점만 1회 (ADR)
+  - LogCombatReaction/Role/Move/Damage 카테고리 분리
+  - CharacterTable 5 vs 5 확장 (Rogue + Healer), DefaultHeroRoleTable.csv 신규
+  - 5 vs 5 PIE 통과 — 27초 매치 종료, Team A 285.8 vs Team B 0 (이전 무한 대치 해소)
+  - 단위 테스트 11건 (HeroRoleEvaluatorTest)
+- 2026-06-15: §1~§6 archive snapshot — `docs/specs/_archive/combat-§1-§6-implemented.md`
+- 2026-06-17: §1~§8 archive snapshot — `docs/specs/_archive/combat-§1-§8-implemented.md` (§8 보상 완료 milestone)
+- 2026-06-18: §1~§9 archive snapshot — `docs/specs/_archive/combat-§1-§9-implemented.md` (combat.md 전체 완결 milestone, 커밋 d786474)
+- 2026-06-17: **§9 csv 라인업 명세 작성** — §9.1~§9.13 (13 섹션). 11개 csv 카탈로그 + RowName int32 정책 (ConstantTable FName 예외) + Hero/Tactic 접두 USTRUCT 가이드 + csv 컨벤션 + 다국어 v3+ Hybrid 결정 + Migration Plan
+- 2026-06-17: **§9.11 Migration 실행** (ue-cpp-implementer + reviewer)
+  - A: PascalCase 통일 — personality_dominance/skill_basic_dominance → PascalCaseTable
+  - B: USTRUCT 3건 rename — FClassData/FActionData/FConditionData → FHeroClassData/FTacticActionData/FTacticConditionData
+  - C: csv 5개 RowName int32 — HeroClassTable/DefaultHeroRoleTable/MatchRewardTable/SeasonRewardTable/DefaultTacticTable
+  - D: Lookup 헬퍼 변경 — FindHeroClassByClassId/FindHeroRoleByClassId/FindMatchReward (MakeRowName 제거 → 컬럼 기반 linear scan)
+  - E: SeasonRewardLookupTest in-memory RowName 갱신
+- 2026-06-17: 빌드 fix — SeasonSubsystem.cpp SaveSlotName Unity build 충돌 (anonymous namespace로 해결)
+- 2026-06-18: **§9 PIE 검증 통과** — 11개 테이블 로드 OK / lookup 정상 / 매치 보상 정산 정상 / RankPoint floor 작동 / dead 자산 5개 사용자 삭제
+- 2026-06-18: decisions.md ADR 추가 — "csv 라인업 컨벤션 + RowName int32 정책" (ADR 2026-05-19 데이터 표현 규약 보강, ClassId FName 예외 명시)
+- 2026-06-18: **C1 PlayerController/GameModeBase 자리잡기** — AFantasyManagerPlayerController (CheatClass = UGeneticsCheatManager) + AFantasyManagerGameModeBase (PlayerControllerClass 등록) 신설. DefaultEngine.ini GlobalDefaultGameMode 설정. AMatchGameMode 생성자에 PlayerControllerClass 통일
+- 2026-06-18: **Unity build 심볼 충돌 근본 fix** — Save/SaveConstants.h 공유 namespace (FantasyManagerSave::SlotName / UserIndex) 도입. PlayerInfo/Season/BreedingSlot/HeroCollection 4개 subsystem의 도메인별 static const 일원화. 이전 anonymous namespace 임시 해결책 제거
+- 2026-06-18: **C1 PIE 검증 통과** — Cheat_AddGold 콘솔 동작 확인 (CheatClass 활성)
+- 2026-06-18: **player-controller-bootstrap.md spec 신규 (retroactive)** + ADR 2026-06-18 "PlayerController/GameModeBase 자리잡기" 추가 — 절차 보강 (작업 후 spec/ADR 둘 다 작성)
+- 2026-06-18~24: **B (캐릭터 + 환경 자산 정비)** — Unity Asset Store Mega Monsters Pack 16종 + POLY STYLE Platformer import. 5종 매핑 (Dragon/Vegibi/Magictree/Snake/momo). 머터리얼 매핑. Match_Default 환경 배치 + 쿼터뷰 카메라
+- 2026-06-18~24: ADR 3건 (2026-06-18 Unity 자산 v1 placeholder + publisher 확정 / 2026-06-19 자산-level 정상화 → 2026-06-23 csv MeshScale 컬럼 supersede)
+- 2026-06-24: **시각화 보강** — AHeroPawn::OnDeath (사망 hide, v2 anim 자리) / FaceDirection (Yaw 회전 헬퍼) / UCombatSubsystem::MovePawnTowards (이동+회전 통합 헬퍼, 7곳 통합) / ExecuteAction Target Facing. combat.md §3.5 + §3.11 명세 보강, architecture.md AHeroPawn + UCombatSubsystem 항목 갱신
+- 2026-06-24: **회전 lerp** — FaceDirection 시그니처에 DeltaTime 추가, ConstantTable `Hero_TurnSpeed_DegPerSec=720` 키 추가. MovePawnTowards + ExecuteAction Target Facing이 SimTickInterval 전달로 부드러운 회전
+- 2026-06-24: **Reaction Target Lock** — 사거리 밖 Reaction trigger 매 시뮬 틱 재평가로 target 진동 (mirror 대치 시 33ms 간격 좌→우 회전 펄럭) 해소. AHeroPawn에 ReactionLockedTarget / UntilTime / Duration 멤버 + FHeroRoleEvaluator::GetReactionAction에 Lock 로직. ConstantTable `Reaction_Lock_Duration_Seconds=1.0` 키. combat.md §6.5.2 명세 보강
+- 2026-06-24: **회전 lerp fine-tune** — FaceDirection DeltaTime 인자 + RInterpConstantTo. ConstantTable `Hero_TurnSpeed_DegPerSec=360` (720→1440→360 정착)
+- 2026-06-24: **v1 시각 진동 한계 인정** — Retreat alternation의 본질 = 매 시뮬 틱 Direction 재계산 패턴 (게임 표준 명령 기반 이동 vs v1 구조 차이). v2 NavMesh + AAIController + State Tree 본격 도입 시 자연 해소. combat.md §3.5 v1 한계 + v2 fix 액션 박음
+- 2026-06-25: **Meta_Default → Lobby_Default rename + "메타" 용어 통일** (ADR) — C2 작업 중 이름 모호함 지적 → 업계 패턴 (롤/디아블로/모바일 가챠) 따라 Lobby로 통일. Match_Default와 일관 `_Default` 접미. Source/Config 일괄 갱신 + 현재 docs 메타 용어 정리 (archive 4 파일은 불변 정책 보존). "메타 게임" / "메타 사이클"은 게임 디자인 용어로 유지
+- 2026-06-25: **C2 Enhanced Input + Common UI 자리잡기 완료** — 신규 UI C++ 4종 (AFantasyManagerHUD/UHUDLayoutWidget/UPlayerInfoWidget/ULobbyMenuWidget). HUDLayout UUserWidget 패턴 (Lyra 일관). PlayerInfoSubsystem delegate (모든 변경 경로 Broadcast). IMC_Lobby/IMC_Match + IA_ToggleSpeed. BP child + WBP 자산. PIE 통과 (Cheat_AddGold delegate 갱신 + 매치 시작 button RequestMatchmaking 실 동작)
+- 2026-06-26: **UE 5.7 → 5.8 마이그레이션 + Epic 공식 Unreal MCP 도입** (ADR) — Target.cs V6→V7 + Unreal5_7→Unreal5_8 (warning-as-error 우리 코드 다 통과). Common UI 호환 보강 (DefaultEngine.ini GameViewportClientClassName=CommonGameViewportClient). Unreal MCP 활성화 + `.mcp.json` 자동 생성 (localhost:8000/mcp). 빌드/PIE 통과. **현재 MCP toolset 매우 제한** (`AgentSkillToolset` 1개) — Blueprint/UMG/Material 생성 도구 없음. 본격 자동화는 Epic 추가 toolset 출시 또는 비공식 MCP 도입 시점 (별도 사이클)
+- 2026-06-16: **§8 보상 시스템 명세 작성** — §8.1~§8.15 (15 섹션, Spec Writing Checklist 적용). 디자인 결정 7건: 점수 매치 종료 시 1회 / 선형 공식 + Wipe Bonus ±2 / MatchRewardTable PvPMode × Outcome / SeasonRewardTable csv first-match / 시즌 종료 보상 v2 서버 권한 / HandleMatchEnded hook / ConstantTable 키
+- 2026-06-16: **§8 C++ 구현** (ue-cpp-implementer 위임) — USeasonSubsystem 신규 (GameInstanceSubsystem) / FMatchRewardData + FSeasonRewardData USTRUCT / UMatchSubsystem::ProcessMatchRewards 5단계 흐름 / AMatchGameMode::ComputeResult Wipe 플래그 + MaxPossibleScore / ConstantTable 4 키 / 단위 테스트 8건
+- 2026-06-16: **§8 reviewer fix 4건** — MaxPossibleScore 정확한 정규화 분모 (이전 TeamAHP+TeamBHP 근사 10배 inflated 버그) / FMatchResult.RankPointDelta populate (Broadcast 누락) / OnRankPointChanged delegate stub 추가 / SeasonRewardLookupTest 시나리오 7 수정 (T10 매칭 누락)
+- 2026-06-17: **RankPoint 영속화 + baseline + floor (C 옵션)** — SaveGame에 SeasonId/SeasonRankPoint 추가 (PlayerInfo 패턴 미러) / baseline 1000 (Match_RankPoint_StartingValue ConstantTable) / floor 0 (FMath::Max) / SeasonId mismatch 시 baseline 리셋 / AddRankPoint 끝에 자동 SaveToFile
+- 2026-06-17: **§8 PIE 검증 통과** — Wipe Bonus +2/-2 정확 / 영속화 (994→Restore→+3=997→Restore=997) / baseline 1000 / floor 0 (cheat -995 → 5 → -3 → 2 → -3 → 0 clamped) / Cheat_AddRankPoint dead (CheatClass 미설정, 다른 cheat와 동일 패턴 유지)
+- 2026-07-01: **매치 UI (A) 자리잡기 완결** — docs/specs/match-ui.md 신규 + design 개정 + 신규 C++ 위젯 (MatchHUDWidget/MatchHUDLayoutWidget/HeroHealthBarWidget/MatchEndWidget) + BP_HeroPawn_* 5종 + BP_MatchHUD/BP_LobbyHUD + AMatchHUD/ALobbyHUD 분리. GetWinningTeam 정규화 % + MaxRounds ConstantTable 연동 + reviewer BLOCKER fix 3건
+- 2026-07-03: **Lobby/Match HUD 이름 컨벤션 정리** — UHUDLayoutWidget→ULobbyHUDLayoutWidget / UPlayerInfoWidget→ULobbyPlayerInfoWidget / AFantasyManagerHUD orphan 삭제 / MatchHUDLayoutWidget에 MatchHUDWidget BindWidget 붙박이 (Lobby PlayerInfoWidget 패턴 대응)
+- 2026-07-03: **HealthBar 자리잡기 fine-tune** — Screen Space 전환 + SetUsingAbsoluteScale + InitializeForMatch에서 mesh scale로 나눈 auto position 계산 (world 300cm 통일)
+- 2026-07-03: **결과 창 보상 표시 fix** — ProcessMatchRewards가 Result.GoldReward/EssenceReward 채움 + AMatchHUD가 UMatchSubsystem::OnMatchEnded 리슨 (완성된 Result 담김)
+- 2026-07-03: **5개 WBP 로직 C++ 마이그레이션** — BindWidget + SetText/SetPercent + OnClicked 자동 바인딩. HeroHealthBar/MatchEnd/MatchHUD/LobbyPlayerInfo/LobbyMenu. ADR 2026-07-03 "UI 로직 C++, WBP는 layout만" 실제 적용
+- 2026-07-03: **배속 시뮬 결정성 위반 발견** — 1x/4x 매치 결과 갈림 (1x Round 1에서 wipe → 매치 종료 / 4x wipe 못 만듦 → Round 2 진행). 원인: raw delta 방식 SimulateTick, tick당 이동 거리가 4배 커져서 range 경계 discretization. v2 최우선 백로그로 등록 (Fixed-timestep loop). ADR 2026-07-03
+- 2026-07-03: **v1 매치 = AsyncPvP** — 로비 매치 시작 button을 SyncPvP → AsyncPvP로 전환. 배속 UX 개선. v2 실제 동기 PvP 도입 시 UI 분기 추가
+- 2026-07-03: **match-ui §1~§8 archive snapshot** — `docs/specs/_archive/match-ui-§1-§8-implemented.md` ((A) 자리잡기 §1~§8 완결. §7 Screen Space 방향 전환 반영, §6 Death Anim 자산 재임포트 미완 마커 명시)
+- 2026-07-06: **배속 결정성 gross fix** — 진짜 원인 재진단(GAS 쿨다운 GE 월드시계 감소, 이전 "이동 discretization"은 오진 — SimulateTick엔 이미 fixed sub-tick loop 존재). BasicAttack 쿨다운을 AHeroPawn sim-tick 구동으로 전환(`StartBasicAttackCooldown`/`TickCooldowns` + `State.OnCooldown` Loose 태그) + `Combat_BasicAttack_Cooldown_Seconds` ConstantTable 키. ue-cpp-reviewer 통과 + `ActivationBlockedTags=State.OnCooldown` 방어 보강 + 빌드 성공. PIE: 라운드 넘어감 해소 확인(bit-identical은 아님 — 프레임 단위 라운드종료 체크 + float 누적 잔여). ADR 신규(기존 2026-07-03 오진 ADR supersede) + 축약 주석 일괄 정리
+
+- 2026-07-06: **5개 WBP Editor 정합성 마무리 확인** — WBP_HeroHealthBar / WBP_MatchEnd / WBP_MatchHUD / WBP_LobbyPlayerInfo / WBP_LobbyMenu 전부 컴파일 경고 없음 (BindWidget 이름 일치 + 구 Event Graph 노드 삭제 완료). 2026-07-03 UI 로직 C++ 마이그레이션 완결
+- 2026-07-06: **매치 UI (B) 명세 §12 신규** — 옵션1 transient(pawn=저장소) / spawn-on-select / TeamB=클래스 Default / 라인업 ≥1명 Ready / 드래그 선택. ADR 신규(저장 모델). design/spec drift 정정((B)/(C) 라벨)
+- 2026-07-06: **매치 UI (B) 슬라이스 1 완료** — FormationTacticSetup 상태 정지 + 라인업 드래그 선택 + Ready → RoundInProgress. 신규: AMatchGameMode 라인업 API(AddHeroToPlayerLineup/ConfirmFormationAndStart/bAutoReadyFallback) / AMatchHUD OnMatchStateChanged 리슨(+ race catch-up) / UFormationTacticSetupWidget + UHeroListEntryWidget. ue-cpp-implementer+reviewer, 수정 3건(race / 드래그 감지 NativeOnMouseButtonDown DetectDrag / Build.cs Slate·SlateCore). **UListView 전환**(엔트리 가상화, 대량 컬렉션 대응, IUserObjectListEntry). WBP 2종 + 드롭 hit-test 배경. PIE: 드롭→Ready 통과
+- 2026-07-06: **Cheat_AddHero / Cheat_AddStarterTeam 신규** — 가챠/영입 stub이라 컬렉션에 첫 영웅 넣는 정식 경로 없었음(예전 PIE는 더미 fallback). InitializeFirstGen+AddHero+Save 위임. SaveGame 영속(Gold와 동일 슬롯)
+- 2026-07-06: **환경 발견** — 이 UE 5.8은 UBT.exe 직접 실행이 .NET 10 요구(시스템 8/9만)라 실패 → genfiles는 번들 dotnet(`Engine\Binaries\ThirdParty\DotNet\10.0`)으로 UBT.dll 실행해야 함. 빌드는 Build.bat이 알아서 처리. 에디터 열려 있으면 DLL 잠금으로 링크 실패(닫고 빌드)
+- 2026-07-06: **매치 UI (B) 슬라이스 2 완료** — Hero Detail Panel(역할 3축 dropdown + 작전 슬롯 Condition/Action dropdown + ▲▼ 순서) + TacticSlotRow. 편집값은 pawn TacticSlots/HeroRole 직접(옵션1). **필드 pawn 클릭 선택**(GetHitResultUnderCursorByChannel + AHeroPawn mesh 콜리전 QueryOnly/Visibility). **컨텍스트 팝업**: 선택 전 숨김 → 영웅 옆 팝업 + **flip/clamp**(오른쪽 짤림→왼쪽 반전, 상하 짤림→뷰포트 clamp). 드롭 자동선택 제거(클릭 시에만). ue-cpp-implementer+reviewer, 수정: bShowMouseCursor `#if PLATFORM_DESKTOP`(PC+모바일 분기) / C4458(Slot 명명) / 앵커(0,0) 강제. PIE: 팝업 위치 + 편집 확인
+- 2026-07-06: **리스트 배치됨 표시 + 중복 방지** — `AMatchGameMode::IsHeroInLineup` + `DeployedIndicator`(BindWidgetOptional) + RegenerateAllEntries. 같은 영웅 중복 배치 거부
+- 2026-07-06: **작전 슬롯 8개 패딩** — DefaultTacticTable csv가 클래스당 2행뿐 → `LoadDefaultTactics`가 빈 슬롯(FTacticSlot 기본)으로 8개까지 패딩. 빈 슬롯은 evaluator가 `!IsValidAction`으로 skip → 시뮬 무영향, UI만 8행
+- 2026-07-09: **매치 UI (C) 완결** — spec §13 정식 승격 + ADR 2건(전장 드래그 배치 / head HP 시각). 전장 드래그 자유 배치(deproject → 지면 교차 → 배치구역 **검증-취소**, clamp-on-drop 폐기) + 재배치 드래그 + 고스트 프리뷰(raw-follow) + head HP 본격(팀색 A/B + 클래스색 + `ClassColor`/`ClassIcon` 컬럼 + 아이콘 async). MatchGameMode(`IsInPlayerZone`/`ResolveSpawnClass` 추출/배치구역 인디케이터) / FormationTacticSetupWidget / HeroHealthBarWidget(`SetupVisual`) / HeroPawn(`bIsTeamA`+이름 fallback). ue-cpp-implementer+reviewer 3사이클, 빌드 5회 green
+- 2026-07-09: **§13.12 Open Q 5건 결정** — clamp=전체전장 2/5(X∈[−1000,−200]) / 아이콘 임시 스프라이트 매핑(sword/key/star/papyrus/heart) / 고스트 불투명 / TeamB 고정+데이터드리븐 preset 후속 / drag threshold PIE
+- 2026-07-09: **PIE 피드백 반영 (spec §13.13)** — 이름 fallback(빈 DisplayName→CharData→HeroId) / 2D 드래그 비주얼 제거 / 고스트 raw-follow / 드롭 검증-취소 / 배치구역 반투명 plane 인디케이터. 2차: 커서-고스트 어긋남 `AbsoluteToViewport` 역투영 정정(`DeprojectMousePositionToWorld`는 드래그 중 슬레이트 캡처로 실패 회귀). 머티리얼 Substrate→Additive. 에디터 작업(WBP/머티리얼/csv/BP)+PIE 사용자 완료
+- 2026-07-09: **CLAUDE.md "단계마다 확인" 룰 추가** — 플랜/질문 승인=접근 승인일 뿐, spec 작성 후 리뷰 대기 후 구현. 자동 빌드는 유일 예외 명시. 메모리 `feedback_check_in_each_phase` 저장 (실제 날짜 2026-07-10, 세션 표기 07-09 유지)
+- 2026-07-10: **match-ui §1~§13 archive snapshot** — `docs/specs/_archive/match-ui-§1-§13-implemented.md` ((A)§1~§11 + (B)§12 + (C)§13/§13.13 완결 milestone. 직전 스냅샷은 §1~§8(A)뿐)
+- 2026-07-13: **매치 UI §13.14 완결** — 고스트 폐기 → 신규·재배치 원본 pawn 드래그 통일(GameMode 드래그 상태 DraggingPawn/bDraggingIsNew + API 5종 BeginNewPlacementDrag/BeginRelocateDrag/UpdateDragPosition/CommitDrag/CancelDrag). ue-cpp-implementer+reviewer(use-after-destroy BLOCKER fix)+빌드+PIE. 후속: 재배치 배치불가 드롭/ESC = 라인업에서 빼고 삭제(신규 파괴와 일관, RelocateStartPos 폐기). ADR 2026-07-10(고스트 폐기)+재배치=삭제 트레이드오프
+- 2026-07-13: **데이터 드리븐 TeamB preset (EnemyPresetTable) 완료** — mini-spec `enemy-preset.md` 신규 + ADR. 스키마 확정 다회 반복(N행→1행, 좌표 자동→preset 지정, 역할 3축 포함) 후 ue-cpp-implementer+reviewer(BLOCKER 0)+빌드 green+PIE 통과. 신규: `FEnemyPresetData`(flat 30필드, enum 역할) / `FHeroRoleAssignment` 헤더 추출(Combat/) / `LoadEnemyPreset(MatchSeed)` / `EnemyPresetTable.csv`(preset 2종). 수정: `FDefenderSetup` 3축 개정 / `ConfirmFormationAndStart` preset 로드+fallback / `SpawnTeamPawns` 좌표 분기 / GameDataSubsystem 등록. 사전 검증으로 `FHeroRole`→`FHeroRoleAssignment` 오타·`HeroRoleIds` 이중존재·역할 enum 자동변환 정정
+- 2026-07-14: **match-ui §1~§13.14 archive snapshot** — `docs/specs/_archive/match-ui-§1-§13.14-implemented.md` (§13.14 배치/재배치 원본 pawn 통일 + 재배치=삭제 완결 milestone. 직전 스냅샷 §1~§13(2026-07-10)은 §13.14 미포함)
+- 2026-07-15: **매치 UI §14 TacticEdit (Screen 3) 완결** — (B) 슬라이스 3. FormationTacticSetup에 모드 플래그(`EMatchSetupWidgetMode` Setup/TacticEdit) + `AddWidget` InitFunc 주입. TacticEdit 모드 = 배치/라인업/재배치 드래그 비활성 + 필드 클릭 즉시 선택 + Ready 조기종료(`EndTacticEdit`). 카운트다운 소스 = Option B 델리게이트(GameState `OnTacticEditElapsedChanged` 신설 + GameMode Tick broadcast, 라운드 타이머와 동형), 위치 = **MatchHUD `Txt_Time` 재활용**(FormationTacticSetup 얹으면 헤더 겹침 → PIE 후 정정). 더블 Ready/timeout 가드(`EndTacticEdit` 상태 가드 + Btn disable). ue-cpp-implementer×3 + reviewer×2, ADR 2026-07-15. **WBP 작업 0**(Txt_Time 기존). 구현+리뷰+빌드+PIE 통과, 커밋 완료(`b6a080e`/`a0655b9`)
+- 2026-07-16: **영웅 획득(가챠/영입) design→spec→구현 완결** — 새 메타 시스템(design `hero-acquisition.md` + ADR 2건 + spec). 가챠=캐릭터 직접 확률(2단계 폐기)·별도 풀·배너(공유 천장 60 SSR/120 rate-up)·1·10뽑+SR보장·`UGachaSubsystem`. 영입=태그(클래스+성격) 편향 단일 추첨 + 등급 편향 랜덤 대기시간(`RecruitTimeTable`, "플레이어 시간선택=고등급"은 가짜선택이라 폐기 후 시간을 결과로 반전)·브리딩 슬롯 미러 `URecruitSlotSubsystem`·SpeedUp 즉시완료+자동획득. 화폐=`UPlayerInfoSubsystem`에 Gem/GachaTicket 확장(Gold 미러). 공용 `CreateFirstGenHero` 추출. 슬라이스 1~5 + rework + csv 5종. implementer/reviewer 반복, 리뷰 실버그 6건 + 빌드 에러 2건 수정, 빌드 green + PIE 통과. WBP 다수(사용자). **커밋 완료**(aae5606/188111f/27df022)
+- 2026-07-21: **메타 사이클(로비) design 완결** — `meta-cycle.md` 신규(코드 없음, 문서만). 로비 = **flat 버튼 유지**(하단 탭바 검토 후 기각, 5+덱=6버튼) / 덱 = **스테이지 분리**(20 로스터·밴픽 = v2 동기 PvP 메뉴 소관, v1 = 프리셋) / **덱빌딩 = 라인업+배치+전술 통째 프리셋 3개**(⚠️ **배치 포함** — match-ui 2026-06-30 "배치 제외" supersede, "배치까지 해둬야 전략 완성") + **FormationTacticSetup DeckEdit 모드 재활용**(TacticEdit 모드 패턴 확장) + **배틀필드 편집 맵 open**(⚠️ match-ui "Lobby UI만" supersede, Match_Default 재사용 잠정) / 매치 진입 = **최근 프리셋 기본 + 교체 UI 상시**(강제 자동 아님) / **화면별 재화 HUD**(상시 전체 바 폐기). v1 스코프 = 컬렉션 뷰 + 덱빌딩 + 재화 HUD, 브리딩=버튼 stub, 상점=v2. 사용자 결정 2회 반영 개정. **match-ui.md §7 정합성 정정**(supersede 마커) + **decisions.md ADR 1건**(포괄) + progress 갱신
+- 2026-07-21: **덱빌딩+컬렉션 spec 작성** — `docs/specs/meta-cycle.md` 신규(§1~§14 + Spec Writing Checklist 5항목 + 슬라이스 5개). 아키텍처 결정: **전용 경량 맵 + `ADeckEditGameMode : AMatchGameMode` 상속**(사용자 지적 — Match_Default 재사용은 분기 끼고 로딩 무거움) / 프리셋 3개 통째 / **등급 소스 = `CharacterTable.Grade` 단일**(가챠·영입 풀 테이블에 두는 건 부자연, 브리딩 영웅은 발현 외형 등급) / 획득순 = `Hero.AcquiredAt` 신규 / 미저장 전환 확인 팝업. 스펙레벨 ADR 1건
+- 2026-07-22: **슬라이스 1~3 구현** — 데이터/영속(`FDeckPreset`/`FDeckHeroEntry`/`UDeckPresetSubsystem` + SaveGame 필드 + `FCharacterData.Grade` + `Hero.AcquiredAt` + round-trip 단위테스트 통과) / `ADeckEditGameMode`(상속, 매치 코드 분기 0) + `EMatchSetupWidgetMode::DeckEdit` + `LoadPresetIntoLineup`(부모 공유) + `SaveFormationAsPreset` + 로비 `Btn_Deck` / 매치 진입 최근 프리셋 자동로드 + 3슬롯 교체 + `UConfirmPopupWidget`(bDirty). 리뷰 fix 2건: zone 상수 공용 헬퍼(MED), **deck-edit 프리셋 로드 순서**(HIGH — 비어있지 않은 프리셋 재편집 시 UI stale). 빌드 fix: Unity 심볼충돌·C4458·`TArray<T*>::Sort` predicate·bare UPROPERTY Category
+- 2026-07-23~24: **슬라이스 4~5 + PIE 피드백** — 컬렉션 뷰(필터 클래스+등급 / 정렬 획득·등급·세대 / 상세·가계도 / 클래스색 틴트 + 아이콘 async) / `UCurrencyBarWidget`(`DisplayedCurrencies` 지정 표시, **Essence 추가**, **컨테이너 단위 숨김**) / csv 2건(CharacterTable `Grade` 전부 N placeholder + ConstantTable `Deck_MaxPresets=3`). PIE fix: 덱빌딩 매치 HUD 헤더 숨김 + `Btn_Close`(저장 없이 종료) / 팝업 재활성화 시 상태 리셋 방지(`bEntryInitialized`) / CommonUI focus target + 입력 config(Menu+NoCapture)
+- 2026-07-24: **위젯 delegate 라이프사이클 버그 규명 + 일괄 정리 (ADR)** — "두 번째 팝업부터 클릭 무반응(호버는 정상)"의 진짜 원인 = **`NativeOnInitialized`(1회) 바인딩 + `NativeDestruct`(매 제거) 언바인딩 + CommonUI 인스턴스 재활용**. ⚠️ **CLAUDE.md의 기존 UI 룰이 이 조합을 지시**하고 있어 6개 위젯에 전파돼 있었음 → **룰 자체 정정**(ADR 2026-07-03 문구 수정 + 신규 룰) + `ConfirmPopup`/`MatchEnd`/`CurrencyBar`/`LobbyMenu`/`LobbyPlayerInfo`/`MatchHUD` 일괄 전환(`NativeConstruct`↔`NativeDestruct`, Remove-then-Add 멱등). `MatchEndWidget`은 **두 번째 매치에서 로비복귀 버튼이 죽는 실버그**였을 가능성. 진단 중 CommonUI focus 로그 앵커링 오진 다수 — 경위를 ADR + 코드 주석에 기록
+- 2026-07-24: **닫기 시 저장 확인 + 오진 수정분 유지 결정** — `Btn_Close`도 미저장이면 확인 팝업 경유(보류 액션 `SwitchSlot`/`Close` 일반화 + `TryShowConfirmPopup` 헬퍼 추출, 슬롯 전환 흐름·graceful fallback 보존). `bDirty` 거친 플래그는 **v1 의도적 유지** — 배치→취소로 원복돼도 팝업이 뜨지만, 내용 비교 방식은 로드 시 clamp/Z 보정으로 **round-trip이 어긋나 상시 dirty가 될 위험**이 커서 미채택(spec §4.3 알려진 한계 + §14 백로그에 개선 조건 기록). 오진 과정에서 유입된 수정 4건(포커스 대상 2건 / 입력 config / 팝업 중복 가드)은 **"의도적 유지 + 1순위 되돌리기 후보"**로 코드 주석 + ADR에 명시. **커밋 전**
+- 2026-07-24: **meta-cycle §1~§14 archive snapshot** — `docs/specs/_archive/meta-cycle-§1-§14-implemented.md` (덱빌딩+컬렉션+재화HUD 완결 milestone 불변 스냅샷. 커밋 680f488/4df37db/6391766/d1b15e4 반영, §15 브리딩 UI 추가 직전 상태)
+- 2026-07-24: **브리딩 UI (메타 사이클 slice 6) 완결** — design §5 v2→v1 승격 + spec §15 + ADR. 영입 화면(URecruitScreen/SlotWidget) 미러. 신규 `UBreedingScreenWidget`/`UBreedingSlotWidget`/`UBreedingResultWidget`(HeroDetail 상속). 부모 선택=컬렉션 셀렉터 모드(`ECollectionScreenMode`+`OnHeroPicked`+`ExcludeHeroId`, 회색+사유 "최종 세대"/"쿨다운 중") / SpeedUp 즉시완료+`Breeding_SpeedUp_Gem_Per_Hour` / 수령=자식 상세 화면(가챠 카드 폐기). 백엔드 최소변경(`GetPendingChild` getter + `RefreshDisplay` virtual화). reviewer BLOCKER 1(CommonUI 재활성화 시 부모선택 초기화 트랩)+LOW 2 fix. 빌드 Succeeded + PIE 통과. 커밋 완료 2026-07-27(eae5e5d/7967a7b/4d99a40)
+- 2026-07-27: **브리딩 UI(§15) 커밋 완료** — docs/feat/content 3분할 (eae5e5d docs: spec/design 승격+ADR / 7967a7b feat: 위젯+컬렉션 셀렉터 모드 / 4d99a40 content: WBP 3종+배선+ConstantTable). 메타 사이클 slice 1~6 전부 커밋 완료
+- 2026-07-27: **가챠 결과·매치 종료 팝업 전체화면 노출 fix** (f4692ab)
+- 2026-07-27: **UI 아트 방향 확정 + 스타일가이드/시안 문서화** — 다크 헤럴딕(초기 컨셉) 기각 → **Warm Beige · FM×수집형**(비율 FM50/BA30/L20, Green 기각). 신규 `docs/design/02-systems/ui-style-guide.md`(팔레트 HEX·타이포 3역할·컴포넌트 원칙·라이트메타/다크매치·전술편집 3모드 매트릭스·공용팝업 헬퍼·화면↔구현위젯 매핑·Placeholder·Open Q) + 시안 목업 스냅샷 `docs/design/mockups/ui-mockup-v1.html`(화면 13종 + 가챠결과/교배결과 + 공용팝업) + ADR 2026-07-27. 구현 UI 대조로 누락 2종(GachaResultWidget·BreedingResultWidget) 시안 보강. **커밋 전**(design/docs만)
+- 2026-07-27: **컬러 팔레트 구현·빌드 green** — `UUIColorSettings`(UDeveloperSettings, Project Settings>Game>UI Colors, 26색: Neutral9/Accent4/Rarity4/Currency4/Semantic2/Stat3) + `UUIColorLibrary`(BlueprintPure getter 26 + `StatMaskColor` 값마스킹). spec `ui-color-palette.md` + ADR 2026-07-27. ue-cpp-implementer+reviewer(BLOCKER 0), Build.cs `DeveloperSettings` 추가, 빌드 성공. 결정: 스탯 강중약=값마스킹(b)/다크HUD 팔레트 보류(매치 화면 다크 여부 미정)/CommonUI 연동=수동미러(a)/토큰 export=v2. 클래스색은 csv 유지
+- 2026-07-27: **클래스 아이콘 5종(판타지 무기)** — 전사 대검/도적 곡검/궁수 전투활/법사 전투지팡이/힐러 성배. SVG 소스 `docs/design/assets/class-icons/*.svg` + `HeroClassTable.csv` ClassIcon 5경로 배선(placeholder sword/key/star/papyrus/heart 대체) + README(래스터/임포트 가이드). ⚠️ PNG 래스터+UE Texture 임포트=사용자 몫(그전 아이콘 빈칸, graceful)
+- 2026-07-27: **unity 심볼 충돌 fix** — 색 파일 2개 추가로 unity 재그룹핑되며 드러난 기존 잠재 버그(내 색 파일 아님). `FallbackGoldCost`(BreedingSlotWidget/RecruitScreenWidget)·`DefaultSlotCount`(Breeding/RecruitSlotSubsystem) 도메인 접두사로 정리(기존 `SlotFallbackGoldCost` 관례), 값 불변
+- 2026-07-27: **`docs/design/_refs/` gitignore 등록** — 타 게임 스크린샷/GPT 초안(저작권). `assets/`(SVG 소스)·`mockups/`는 커밋 대상 유지
+- 2026-07-30: **이전 세션분 커밋** — docs/feat/content/fix 4분할 (3953a2e 아트방향+스타일가이드+시안 / 0158c22 컬러 팔레트 / 880b754 클래스 아이콘 배선 / bd7db3a unity ODR fix)
+- 2026-07-30: **UI 재스킨 방식 = ②A CommonUI Style 에셋 결정** — ①C++ 팔레트 적용 vs ②Style 에셋 트레이드오프 검토 후 ②A(위젯 CommonUI 마이그레이션). 기존 임시 아트킷 미사용(RoundedBox 단색). **`docs/specs/ui-reskin.md` 신규**(§0~§12, 에디터 필드값 엔진소스 대조 포함)
+- 2026-07-30: **Phase 0 로비 CommonUI 마이그레이션** — LobbyMenu(6 UButton→UCommonButtonBase)/CurrencyBar(4 UTextBlock→UCommonTextBlock+동적 재화색)/LobbyPlayerInfo. `UCommonButtonBase::OnClicked()`=네이티브 무파라미터 델리게이트 발견→콜백 시그니처 변경 0(`AddUObject`+`RemoveAll` 멱등). implementer+reviewer(BLOCKER 0)+빌드 green
+- 2026-07-30: **방식 A — 재화 = CurrencyBar 단일 컴포넌트** (ADR 2026-07-30) — LobbyPlayerInfo 재화 멤버(Txt_Gold/Essence/Gem/Ticket) 제거 → 정체성+랭크만. 컴포넌트 통일성 원칙(컴포넌트=내부+투명 / 화면=배경+배치, 재료는 공유 Style). implementer+reviewer+빌드 green
+- 2026-07-30: **로비 = CommonUI Activatable 스택 아키텍처 검증** — ALobbyHUD→WBP_LobbyHUDLayout(PlayerInfoWidget+MainStack BindWidget), LobbyMenu는 MainStack에 런타임 push. §12 레이아웃 가이드 이에 맞게 정정(C++ 수정 불필요)
+- 2026-07-30: **에디터 WBP 작업(사용자) + PIE 로비 동작** — Style 에셋(CBS 3/CTS 6/CBrS 4)·WBP_FMButton(Overlay 루트+CTS_Body 라벨)·로비 WBP 4종. Rajdhani 폰트 다운로드. WBP_FMButton 함정 규명(Txt_Label 루트=정렬 리셋→패널 필요 / Self.SetStyle 오용 / CommonTextBlock vs TextBlock Style슬롯 / Fill→Auto+스타일 사이징)
+- 2026-07-30: **Phase 1 공용 팝업(ConfirmPopup) 재스킨** — ConfirmPopupWidget CommonUI 마이그레이션(Txt/Btn→Common, NativeOnInitialized 중복바인딩 제거→단일 OnActivated↔Destruct). implementer+reviewer(BLOCKER 0, MED=ADR문구 정합 nit)+빌드 green(1회 OOM=외부앱 QtWebEngine 16GB 점유, 메모리 정리 후 통과). WBP_ConfirmPopup(Overlay+Dim+CBrS_Card 모달) + WBP_FMButton LabelStyle 추가(Primary 밝은 라벨=확인/매치시작). PIE 통과. spec §13. 미커밋
+- 2026-09-01: **UI 재스킨 Phase 2~6 WBP 배치 지원 + spec §16~19 정밀화** — 에디터 WBP 배치(사용자)에 맞춰 전 노드 UMG 위젯타입+정확수치 박음. §16~17(Gacha/Recruit/Breeding) 타입 명시. **§18.1 FormationTacticSetup 4대 정정**(HeroListView 하단 가로 / HeroDetailPanel Canvas직속 컨텍스트팝업+Size To Content / DropArea 없음=루트가 드롭타겟 / Btn_Close·Ready 분리). §18.2 동적성장 체크리스트. §18.4 HeroListEntry 세로형 카드 + DeployedIndicator 스타일B(배치 시 카드 금색강조). §19.2 Img_ClassIcon 16×16 + ProgressBar_HP 전체(Style·Border Padding). §19.1 MatchHUD 팀색(7CB3F4/F4897C pawn 일치). **ProgressBar Border Padding=0 함정 규명**(얇은 바 채움 0높이→색 안 참, 사용자 확인). spec만 수정, C++ 무변경
+- 2026-09-01: **UI 재스킨 Phase 2~6 커밋 완료** — docs/refactor/content 3분할 (caa6080 docs: spec §14~19 정밀화+progress / c202b28 refactor: CommonUI 마이그레이션 Source 38파일 / cf8b38f content: WBP 배치+Hud→Lobby·Match/Hud 폴더 재구성). decisions.md 951줄 손실(이전 세션 사고, 순수 부분집합) 발견 → discard로 복구 후 커밋 제외
+- 2026-09-01: **ui-reskin §0~§19 archive snapshot** — `docs/specs/_archive/ui-reskin-§0-§19-implemented.md` (UI 재스킨 Phase 0~6 CommonUI ②A 마이그레이션 완결 milestone. 커밋 caa6080/c202b28/cf8b38f 반영)
+- 2026-09-02: **전투 시각화 design→spec→구현** — `combat-visuals.md` 신규(코스메틱 불변식 P1/P2 + AnimBP Template, ADR 2026-09-02). 슬라이스 1(애니 코스메틱: `bIsMovingCosmetic`/`bIsDeadCosmetic` + `PlayAttackCosmetic` + `OnDeath` 마이그레이션) + 슬라이스 2(신규 `ACombatProjectile` + `ProjectileClass` + EndMatch 일괄정리). implementer+reviewer 각 통과(BLOCKER 0) + LOW 2 반영. VS 재생성 + 풀빌드 green
+- 2026-09-03: **전투 시각화 에디터 배선 + PIE 검증** — FBX→AnimSequence 재임포트 25개(§A 가이드), `ABP_Hero_Template`(로코모션 SM + Die + DefaultSlot) + child ABP 5 + Attack 몽타주 5 + `BP_CombatProjectile` + Archer/Mage `ProjectileClass`. 디버깅: 재임포트 파일 오선택(메시→애니 FBX)/State Sequence Player→Output 미연결/MoMo·Magictree 스케일 인플레(컴포넌트 재조정)/Magictree 눕기(anim 축→Import Rotation 재임포트). SceneImport 컨테이너 정리. 미커밋
+
+## 다음 할 일 (순서대로)
+1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
+2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
+   - 부수: ~~**TacticEdit (Screen 3)**~~ **완료 2026-07-15** — 라운드 사이 30초 편집 화면. FormationTacticSetup 위젯 모드 재사용(배치/라인업 비활성 + Hero Detail 편집 + 클릭 선택) + Ready 조기종료 + 카운트다운(MatchHUD Txt_Time 재활용). spec §14 + ADR 2026-07-15
+3. ~~**매치 UI (C) 완결**~~ **완료 (커밋+archive)** — 전장 드래그 자유 배치 + head HP 본격. spec §13/§13.13
+   - 후속 §13.14 **완료 2026-07-13** — 고스트 폐기 + 신규·재배치 원본 pawn 통일 + 재배치 취소=삭제. 커밋 전
+4. ~~**[신규] 데이터 드리븐 TeamB preset**~~ **완료 2026-07-13** — `EnemyPresetTable` csv + `LoadEnemyPreset(MatchSeed)` 랜덤 선택. self-play mirror 대체. spec `enemy-preset.md` + ADR. 코드+빌드+PIE 통과, 커밋 완료
+5. ~~가챠 / 영입 시장 시스템 명세 + 구현~~ **완료 2026-07-16, 커밋 완료**(aae5606/188111f/27df022) — design `hero-acquisition.md` + spec + 슬라이스 1~5 + 화폐 확장. 빌드+PIE 통과. (영웅 기획/경제 밸런스/상점/돌파는 별도 후속)
+6. ~~**덱빌딩 + 컬렉션 + 브리딩 (메타 사이클)**~~ **완료·커밋 2026-07-27** — 슬라이스 1~5(680f488/4df37db/6391766/d1b15e4, 07-24) + 슬라이스 6 브리딩 UI(§15, eae5e5d/7967a7b/4d99a40, 07-27) + 팝업 fix(f4692ab). **밴픽은 v2.**
+7. **첫 플레이어블 프로토타입 (← 현재 다음 작업)** — 로비→덱 편성→매치 진입→전투→결과→로비 복귀 전체 루프 통합 검증 + UX 폴리시. 개별 시스템(자동전투 / 매치UI A·B·C / 가챠·영입 / 메타 사이클)은 다 자리잡음. 통합 시 드러나는 흐름 구멍·폴리시가 초점
+
+## 막힘 / 미해결 질문
+- **클래스 아이콘 PNG 임포트 대기** — SVG 소스는 `docs/design/assets/class-icons/` + csv 배선 완료. **SVG→PNG 래스터(512px 등) 후 `/Game/UI/Sprites/ClassIcons/`에 `class-warrior`/`class-rogue`/`class-archer`/`class-mage`/`class-healer` 정확한 이름으로 임포트**해야 csv와 연결됨(README 참조). 안 하면 아이콘 빈칸(graceful). 이 환경엔 SVG 래스터 도구 없어 사용자 몫
+- **UI 재스킨 Phase 2~6 커밋 대기** — C++ CommonUI 마이그레이션 + 에디터 WBP 배치 + **PIE 검증 완료**(2026-09-01, 미커밋). 남은 것: C++ + WBP 함께 커밋(type별 분할) → 아카이빙(§0~§19). spec §16~19에 배치 가이드·정확수치·함정 전부 박힘. 나머지 Style 에셋(Ghost/Display/BodySoft/HeaderStrip/Sunken)은 그 스타일 처음 쓰는 화면에서 생성. (리뷰 MED: ADR 2026-07-24 문구 vs §8-2 activate-bind/destruct-unbind 멱등 패턴 정합 — 기능 무관, 문서 조율 후속)
+- **아트 레이어 대기** — 대표영웅 렌더/캐릭터 초상화 = 빈 흰박스 잠정(사용자 방치 결정, Alpha 0 미처리). 폰트 임포트(Cinzel/NotoSansKR/Rajdhani, CTS_* 임시 Roboto에서 교체) + 클래스 아이콘 PNG(위 참조)도 대기
+- 인자 강도 공식 (α값 / 곡선 형태) — 전술 시스템 v2 utility 통합 시점
+- 돌연변이 v1 강화 효과 구체 매핑 — EnhancedSkillTable 도입 시점
+- MutationRate (잠정 0.4) 최종값 — 플레이테스트 튜닝
+- ~~AI 패러다임 v1 가중치 비율 (작전 슬롯 vs 영웅 역할 vs 팀 지침)~~ **해결 (§4 framework, 2026-06-10)** — utility 합산 + WeightedPick. 가중치 잠정값은 ConstantTable
+- 시뮬 틱 레이트 (잠정 20Hz) — 모바일 부하 검증 후
+- 도트 데미지 간격 (잠정 0.5s) — 스킬별 다른 간격 필요 시 확장
+- 배치 구역 형태 / 크기 — 잠정 직사각형 1/3, 검증 후
+- ~~영웅 역할 5종 / 팀 지침 카테고리 — 잠정값. csv로 자유 확장~~ **해결 (3축 직접 지정, 2026-06-12)** — Position/Target/Reaction 3축으로 변경. csv 자유 확장은 그대로
+- **TearDownAfterMatch GAS warning spam** (사소 — Combat.State.* 태그 제거 시도지만 이미 없음). 동작 OK. v2 정리 백로그
+- **Healer Assistant chase 본질적 mirror 문제** — Retreat zone 축소로 1차 해소. v2엔 ally Healer target 제외 룰 추가 검토
+- **시각 진동 (Retreat alternation + 매 시뮬 틱 Direction 재계산)** — v1 한계, 시각 정밀도 일부 받아들임. 회전 lerp (TurnSpeed 360) + Reaction Lock 1초 stick으로 부분 완화. **v2 NavMesh + AAIController 본격 도입 시 자연 해소** (MoveToLocation 명령 기반 + Movement Component 자동 회전). combat.md §3.5 v1 한계 박힘
+- 클래스 승급 시스템 디테일 — v2 후보 (TierLevel 자리잡기만)
+- ~~승점 차등 공식 / 시즌 길이~~ **해결 (§8, 2026-06-16~17)** — 선형 공식 + Wipe Bonus ±2 (ConstantTable 잠정값). 시즌 4주 v1 stub. 곡선 sigmoid 도입은 §8.14 백로그
+- ~~**BP_PlayerController 미설정**~~ **해결 (2026-06-18 C1)** — AFantasyManagerPlayerController C++ 클래스로 CheatClass = UGeneticsCheatManager 등록. 11개 Cheat_* 모두 콘솔에서 호출 가능. PIE에서 Cheat_AddGold 확인 완료
+- 사망 영웅 부활 / 공격 미스·크리티컬 / 버프·디버프 — 명세 단계
+- 밴픽 디테일 (동기 PvP) — 별도 명세
+- 방어자 setup 노출 범위 (비동기) — 잠정 전체 노출
+- 방어 측 지형 요소 (v2 후보)
+- SaveGame 단일 슬롯 공유 패턴 — 향후 저장 매니저 단일화 권장
+- ~~**Self-play UHeroInfo 인스턴스 공유 위험 (§2.15.5)**~~ **해결 (Pawn 단위 팀 식별, 2026-06-10)** — `GetEnemyPawnsOf` / `GetAllyPawnsOf` Pawn 포인터 기반으로 변경. HeroId 공유 자기 공격 버그 해소. mutable 필드 deep-copy는 v2 백로그 (UMatchSubsystem 본격화 시점)
+- ~~**CharacterTable Mesh path / 메시 자산 미존재**~~ **진행중 (2026-06-18~23 B)** — Unity Asset Store 자산 (Mega Monsters Pack 16종 + POLY STYLE 환경) v1 placeholder로 사용. 5종 매핑: Dragon(Warrior) / Vegibi(Archer) / Magictree(Mage) / Snake(Rogue) / momo_n1(Healer). 머터리얼 텍스처 매핑 완료. **스케일 보정 방식 변경 (ADR 2026-06-23 supersedes 2026-06-19)** — 자산-level 정상화 시도 무산 (UE Reimport / Persona / Blender 모두 실패) → CharacterTable.csv `MeshScale` 컬럼으로 캐릭터별 스케일 조절. v2 정식 자산 정상화 후 컬럼 deprecate 예정. PIE 검증 + fine-tune 진행 중
+- **v2 자산 정상화 후 MeshScale 컬럼 deprecate** — v2 출시용 정식 자산 들어오면 csv MeshScale 값 0으로 (또는 컬럼 자체 제거). FCharacterData 필드 + AHeroPawn 적용 코드도 같이 정리. ADR 2026-06-23 명시
+- **v2 출시 전 publisher 메일 확정 필요** — SURIYUN (Mega Monsters) + Batata Studio (POLY STYLE) UE 재사용 권리 서면 확인. 답변 못 받으면 자산 교체. ADR 2026-06-18 액션 아이템
+- ~~**UE 5.8 업그레이드 + Epic 공식 MCP 도입**~~ **완료 (2026-06-26)** — Target.cs V7 + Unreal5_8 + Common UI GameViewportClient + Unreal MCP 활성화 + `.mcp.json` 생성. 빌드/PIE 통과. **현재 toolset 제한 발견** — `AgentSkillToolset` 1개만 활성. Blueprint/UMG/Material 생성 도구 없음 → 본격 자동화는 Epic 추가 toolset 출시 또는 비공식 MCP 도입 시점
+- **본격 메타 사이클 design 문서 작성 필요 (2026-06-26 발견)** — 로비 메뉴 button 디자인 시 다음 결정 사항 미박힘: (a) 가챠 vs 영입 시장 차이 (랜덤 확률 vs 지정 구매 추정), (b) 덱 빌딩 button 위치, (c) 전술 프리셋 button 위치 (combat.md "FormationTacticSetup"은 매치 진입 시점만, 사전 편집 로비 필요), (d) 영웅 컬렉션 visualize. v1 C2 자리잡기는 5 button stub으로 진행하고, **본격 design 문서 (`docs/design/02-systems/meta-cycle.md` 등) 별도 사이클**. UE 5.8 + MCP 도입 시점과 같이 진행 가치 (자동화로 UI 작업 비용 ↓ 시점이 design 작업 적기)
+- ~~**Death Anim 재임포트 필요**~~ **해결 (2026-09-03)** — 전투 시각화 트랙에서 5종×5애니(idle/move/atk/damage/die) 전부 순수 AnimSequence로 재임포트 완료(§A 가이드). SceneImport 컨테이너 정리. Death는 AnimBP Template Die 상태로 재생
+- **Placeholder 애니 자산 축·스케일 불일치 (2026-09-03)** — Mega Monsters 애니가 캐릭터마다 스케일/축 제각각. MoMo/Magictree는 컴포넌트 스케일 + Import Rotation으로 v1 보정. v2 정식 자산에서 자연 해소
+- **회전 보정은 anim 재임포트로만** — `MeshComponent`가 루트라 `FaceDirection`의 `SetActorRotation`(yaw-only)이 매 시뮬 틱 Pitch/Roll을 덮어씀 → BP 컴포넌트 회전으로 세워도 PIE에서 다시 누움. 축 보정은 Import Rotation 재임포트 필수
+- ~~**WBP UMG 변수명 정렬 + Event Graph 노드 삭제 (Editor 작업 미완)**~~ **완료 (2026-07-06)** — 5개 WBP (WBP_HeroHealthBar / WBP_MatchEnd / WBP_MatchHUD / WBP_LobbyPlayerInfo / WBP_LobbyMenu) 전부 컴파일 경고 없음 확인 (BindWidget 이름 = C++ UPROPERTY 정확 일치, 구 Event Graph 노드 삭제 완료). 2026-07-03 UI 로직 C++ 마이그레이션 Editor 쪽 정합성 마무리됨
+
+## 활성 명세
+- `docs/specs/genetics.md` §1~§5 — 작성 + 구현 완료
+- `docs/specs/_archive/genetics-§1-§5-implemented.md` — 불변 스냅샷
+- `docs/design/02-systems/combat.md` — 디자인 1차 + 2차 개정 완료
+- `docs/specs/combat.md` — §1~§9 작성 + C++ 구현 + PIE 검증 완료. 모든 섹션 완결
+- `docs/specs/_archive/combat-§1-§6-implemented.md` — §6까지 milestone 불변 스냅샷 (2026-06-15)
+- `docs/specs/_archive/combat-§1-§8-implemented.md` — §8까지 milestone 불변 스냅샷 (2026-06-17)
+- `docs/specs/_archive/combat-§1-§9-implemented.md` — §1~§9 전체 완결 milestone 불변 스냅샷 (2026-06-18)
+- `docs/specs/player-controller-bootstrap.md` — C1 자리잡기 retroactive spec (2026-06-18)
+- `docs/design/02-systems/match-ui.md` — 매치 UI 디자인 (Screen 1~4 + Banpick v2)
+- `docs/specs/match-ui.md` — 매치 UI (A)§1~§11 + (B)§12 + (C)§13 + §13.14 + **§14 TacticEdit(Screen 3)**(모드 재사용 + 카운트다운 MatchHUD 재활용, 완료 2026-07-15)
+- `docs/specs/enemy-preset.md` — 데이터 드리븐 TeamB preset mini-spec (2026-07-13 완료)
+- `docs/specs/_archive/match-ui-§1-§8-implemented.md` — (A) 자리잡기 §1~§8 완결 milestone 불변 스냅샷 (2026-07-03)
+- `docs/specs/_archive/match-ui-§1-§13-implemented.md` — (B)§12 + (C)§13 완결 milestone 불변 스냅샷 (2026-07-10)
+- `docs/specs/_archive/match-ui-§1-§13.14-implemented.md` — (B)§12 + (C)§13 + §13.14 완결 milestone 불변 스냅샷 (2026-07-14)
+- `docs/design/02-systems/hero-acquisition.md` — 영웅 획득 design (가챠/영입, 2026-07-16 완결). 영웅 기획/경제 밸런스/상점은 별도 후속 문서
+- `docs/specs/hero-acquisition.md` — 영웅 획득 spec (슬라이스 1~5 + rework 구현 완료, 빌드+PIE 통과, 2026-07-16)
+- `docs/design/02-systems/meta-cycle.md` — 메타 사이클(로비) design (flat 버튼 / 덱빌딩 프리셋 / 컬렉션 / 재화 HUD, 2026-07-21 완결)
+- `docs/specs/meta-cycle.md` — 덱빌딩+컬렉션+재화HUD+**브리딩 UI** spec (§1~§15, 슬라이스 1~6 구현 완료·빌드 통과·PIE 통과, 2026-07-24). 슬라이스 6(§15 브리딩)만 커밋 전
+- `docs/specs/_archive/meta-cycle-§1-§14-implemented.md` — 덱빌딩+컬렉션+재화HUD (§1~§14) 완결 milestone 불변 스냅샷 (2026-07-24)
+- `docs/specs/ui-reskin.md` — UI 재스킨 spec (§0~§19, Phase 0~6 CommonUI ②A 마이그레이션 완료·PIE 통과·커밋 완료, 2026-09-01)
+- `docs/specs/_archive/ui-reskin-§0-§19-implemented.md` — UI 재스킨 Phase 0~6 완결 milestone 불변 스냅샷 (2026-09-01)
+- `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
+
+## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-09-03)**: 전투 시각화 슬라이스 1+2 완료·PIE 검증(미커밋). ➡️ **다음 = ① 커밋(C++ 5파일 + BP/자산 + 재임포트 anims + SceneImport 삭제, docs/feat/content 분할) → ② combat-visuals archive → ③ 첫 플레이어블 전체 루프 통합(다음 할 일 #7).** 프로젝타일 정식 자산·impact VFX·hit-react는 combat-visuals §10 백로그(v2).
+- **⚠️ AnimBP Template 함정 (2026-09-03)**: State 안 Sequence Player를 **Output Animation Pose에 연결**해야 애니 나옴(안 하면 빈 포즈). 몽타주 슬롯 = 메인 AnimGraph에 **Slot 'DefaultSlot'** 필수(C++ Montage_Play 대상). placeholder 애니 스케일/축은 컴포넌트 스케일 + Import Rotation으로 보정.
+- **다음 세션 시작점 (2026-09-01)**: UI 재스킨 Phase 2~6 = C++·WBP 배치·**PIE 검증까지 완료**(spec §16~19 정밀화 완료, 미커밋). ➡️ **다음 = ① C++ + WBP 함께 커밋(type별 분할) → ② 아카이빙(ui-reskin §0~§19, 커밋 해시 참조) → ③ 폰트(Cinzel/NotoSansKR/Rajdhani, 한글 fallback)·클래스아이콘 PNG 임포트.** 그 뒤 첫 플레이어블 전체 루프 통합 검증(다음 할 일 #7).
+- **⚠️ 얇은 ProgressBar 채움 안 보임 = Border Padding (2026-09-01)**: UProgressBar `Border Padding`은 채움을 각 변에서 안쪽으로 미는 여백 → H14 바에 세로 7이면 채움높이 0이 돼 색이 아예 안 참. 얇은 바는 **Border Padding=(0,0)** + Bar Fill Style=Scale(Mask 지양). 색은 위젯 `Fill Color and Opacity`(Fill Image tint=흰색 유지, 곱셈). MatchHUD 팀색=pawn과 통일(7CB3F4/F4897C).
+- **⚠️ Canvas 자식이 내용따라 안 커짐 = Size To Content OFF (2026-09-01)**: Canvas Panel 슬롯은 기본 고정크기. HeroDetailPanel처럼 내용(작전 8행)따라 자라야 하면 **Canvas 슬롯 Size To Content(Auto Size) ON** + 루트 Size Box는 Width Override만(Height Override 끔) + 컨테이너 슬롯 Auto. PositionNearPawn은 위치만 세팅(크기 미변경)이라 Size To Content 필수.
+- **다음 세션 시작점 (2026-07-27)**: **메타 사이클 전체(slice 1~6) 구현+커밋 완료.** 브리딩 UI(§15) 3분할 커밋(eae5e5d/7967a7b/4d99a40) + 팝업 fix(f4692ab). ➡️ **다음 = 첫 플레이어블 프로토타입** — 로비→덱→매치→전투→결과→로비 전체 루프를 통째로 돌려보며 흐름 구멍/UX 폴리시 잡기. 개별 시스템(자동전투·매치UI A·B·C·가챠·영입·메타 사이클)은 다 완비. 통합 관점 첫 세션이라 "실제로 한 바퀴 돌려보기"(PIE 로비 시작→덱 프리셋→매치→결과→복귀)부터 권장.
+- **⚠️ 위젯 delegate 라이프사이클 (2026-07-24 ADR, 재발 방지)**: 바인딩/언바인딩은 **짝이 맞는 쌍**(`NativeConstruct`↔`NativeDestruct` 또는 `NativeOnActivated`↔`NativeOnDeactivated`). `NativeOnInitialized`(1회)+`NativeDestruct`(매번) 조합 금지 — CommonUI가 위젯 인스턴스를 **재활용**해서 두 번째 사용부터 조용히 죽는다(렌더·호버는 정상, 클릭/갱신만 죽음 → 진단 매우 어려움). **진단 휴리스틱**: "호버 O / 클릭 X" + "N번째부터" = 바인딩 라이프사이클 1순위 의심.
+- **UE 5.8 Substrate 켜짐 (`r.Substrate=True`, Config/DefaultEngine.ini)** — 머티리얼은 예전 Translucent 대신 transmittance/Additive 모드. **의도적 설정인지 + 모바일 타깃(PC+모바일) 영향 확인 필요** (다음 세션 git 로그로 언제 켜졌는지 확인).
+- **세션 시작 시 읽을 순서**: 이 파일 → `docs/design/00-overview.md` → `docs/design/02-systems/genetics.md` → `docs/design/02-systems/combat.md` → `docs/specs/genetics.md` → `docs/decisions.md` (ADR 28건)
+- **다음 작업 사이클 (C2 마무리 후) 시작 시점**: UE 5.7 → 5.8 업그레이드 + Unreal MCP 도입 ADR. 본격 UI (가챠/영입/덱빌딩) + 자산 자동화. 마이그레이션 비용 vs 가치 평가 후 진행 (2026-06-26 결정)
+- **유전 시스템 = 게임 정체성**. 풀 누적 + 인자 강도 + Data/Info 명명 + IsValid 우선
+- **자동전투/매치 시스템 = 게임의 진짜 본체**. 3계층 의사결정 (팀 지침 / 영웅 역할 / 영웅 작전) + 가중 추첨 + 거리 기반 전술
+- **데이터 표현 규약 (ADR 2026-05-19)**: 정적 = Data, 동적 = Info, 기획 ID = int32, 인스턴스 ID = FGuid
+- **Server-Authoritative**: 영웅 생성/유전/교배/매치 시뮬 모두 서버 권한. MVP는 클라 단일 머신 (마이그레이션 친화 설계)
+- **로비 모드 데이터 (ADR 2026-05-22)**: UPlayerInfoSubsystem + UHeroCollectionSubsystem + UBreedingSlotSubsystem
+- **Breeding Slot (ADR 2026-05-22)**: 3슬롯, 양친 세대 합산 시간, 시간 단축 BM
+- **자동전투 핵심 결정 (ADR 2026-05-26)**: 5명/매치, HP 누적, 누적 HP 합 승부, 자유 배치, Football Manager 패턴 3계층, 동시 평가 utility 합산 + 가중 추첨, 클래스/역할 별개
+- **클래스 5종**: Warrior / Rogue / Archer / Mage / Healer (Tanker/Support 제거)
+- **영웅 역할 5종**: Guardian / Berserker / Stalker / Slayer / Sage (스포츠 용어 폐기)
+- **팀 지침 4 카테고리**: 전투 자세 / 진형 밀도 / 교전 거리 / 타겟 집중도 (축구 용어 폐기)
+- **가중 추첨 핵심**: 최고 utility 단일 선택 X — 자동전투 단조로움 방지
+- **CLAUDE.md 룰**: IsValid() 우선 / 도메인별 enum 헤더 / Rule migration policy (opportunistic)
+- **`combat.md` 명세 작성 시**: BehaviorEvaluator의 utility 합산 알고리즘, 가중치 잠정값, 거리 기반 시야/타게팅, 도트 0.5s 별도 처리, 시드 RNG 결정성
+- **CharacterTable 마이그레이션 필요**: ClassId 컬럼 추가 (구현 시점)
+- **신규 csv (구현 단계)**: ClassTable, HeroRoleTable, TeamInstructionTable, ConditionTable, ActionTable, SeasonRewardTable
+- **PlayerController C++ 만들 때**: CheatClass = UGeneticsCheatManager + GameMode 설정
+- **GAS 도입 (ADR 2026-05-27)**: 매치 중 전투 상태는 GAS (AbilitySystemComponent + UHeroAttributeSet + GameplayTags). 매치 외 상태(컬렉션/교배)는 GAS 미사용. 결정성 RNG는 `FCombatRng` 헬퍼로 명시 통제 — GAS 어디서도 `FMath::Rand*()` 직접 호출 금지
+- **GAS 패턴 컨벤션**: ASC + AttributeSet은 AHeroPawn이 소유 (`CreateDefaultSubobject`). 매치 중에만 `InitializeForMatch` / `TearDownAfterMatch`로 부착·정리. 클래스/역할 태그는 Loose 태그 (영구), 상태 태그(Alive/Dead/Stunned 등)는 매치 단위. `UAbilitySystemGlobals::Get().InitGlobalData()`는 모듈 `StartupModule`에서 호출 (필수)
+- **CombatGameplayTags**: Native C++ 태그 (UE_DECLARE/DEFINE_GAMEPLAY_TAG). v1은 native만, v2 이후 `.ini` 확장 가능
+- **클래스 시스템 (§7, 2026-06-05)**: FClassData USTRUCT + ClassTable.csv 5 row (Warrior/Rogue/Archer/Mage/Healer). CharacterTable ClassId FName 컬럼. `GetClassTagForId(FName)` TMap 매핑 본격. `BaseClassId`/`TierLevel` 승급 시스템 자리잡기 (v1 모두 자기 자신/1, v2 디자인 §9.2)
+- **미스율 → 회피율 전환 (2026-06-05)**: HitChance(공격자) 제거 → EvadeChance(방어자 Target 기준). Rogue/Archer만 회피 5%. v1엔 RollHit 유지 (v2 미스+회피 합산 가능성)
+- **Healer 차별화**: CritMul 2.0 (다른 클래스 1.5). 드물지만 강력한 대박 힐. CritChance 5%
+- **자산 preload 시스템**: `UAssetPreloadSubsystem` 신규 (§2.8). API 미니멀 — `RequestPreload(Paths, OnComplete)` + 도메인 헬퍼 `PreloadHeroes`. **영구 보유 정책** (v1 Release 거의 호출 안 함, FStreamableManager ref-counting + 중복 자동 처리). v2 확장 여지 (GroupTag / LRU / 메모리 임계) — spec 마지막 백로그 참조
+- **매치 프레임워크 (ADR 2026-05-28)**: `AMatchGameMode` (서버 권한, Tick = 매치 시간 누적 + 배속 곱) + `AMatchGameState` (Replicated) + `UMatchSubsystem` (매치 외부 — 매칭/OpenLevel/보상 정산) + `ASpectatorPawn` (관전 카메라). State Tree 미사용 (§4 영웅 AI에서 본격 검토)
+- **PvP 모드 통합 (ADR 2026-05-28)**: 동기/비동기 같은 로직 + NetMode 자동 분기 + stub 패턴. v1 매칭 서버 / 데디서버 / HTTP 백엔드 = stub. PIE 2-client + ListenServer로 동기 PvP 검증
+- **정적 검사 도구셋 (ADR 2026-06-01)**: reviewer 에이전트 (Spec/ADR/UE 관용구) + clang-format (포맷팅) + clang-tidy (UE friendly 화이트리스트 룰). 영역 분담: lint=일반 C++ 함정 / reviewer=의미·의도 / UHT=매크로 검증
+- **Spec Writing Checklist + PIE Smoke Test 의무 (CLAUDE.md)** — 명세 단계에 라이프사이클/이벤트/통신 패턴/mental simulation 명시. 구현 후 5분 PIE 검증. 2026-06-01 §2 BeginPlay 흐름 누락 사례에서 교훈
+- **§2 정식 흐름 (2026-06-04 보강)** — BootstrapTestMatch 제거 + `InitializeMatch(Context)` + `SpawnHeroPawns` + `SpawnTeamPawns`. BeginPlay에서 UMatchSubsystem pull. TransitionToState FormationTacticSetup case → SpawnHeroPawns. EndMatch에 Pawn TearDown 루프
+- **위치 책임 호출자 위임 (§1.6 갱신)** — AHeroPawn::InitializeForMatch가 SetActorLocation 호출 안 함. SpawnTeamPawns의 SpawnActor Pos가 곧 위치. Self-play 위치 충돌 fix
+- **Self-play 패턴** — 사용자 덱 양쪽 복사 + CharacterTable 1~3번 fallback. mutable 필드 충돌 §3 deep-copy 재검토
+- **§3 시뮬레이션 (2026-06-05)** — 시뮬 틱 30Hz (모바일 30fps 1:1 동기). 도트 0.5s 누적기 별도 (MatchElapsedTime 기반, 33ms jitter 허용). 영웅 행동 사이클 (사거리 밖 직선 이동 / 사거리 안 + 쿨다운 중 kiting 90%). UGameplayAbility_BasicAttack + UGE_Damage (SetByCaller IncomingDamage) + UGE_Cooldown_BasicAttack
+- **데미지 공식 (§3.8)** — `max(Attack - Defense×0.5, 1) × Crit × Variance(±10%)`. v1 잠정: HitChance 95% / CritChance 5% / CritMul 1.5. 클래스별 차이는 §7 ClassTable
+- **결정성 RNG 단위 테스트 (§3.13)** — ComputeAttackResultRaw 순수 함수 + Automation Test 3건. v2 서버 검증 회귀 방지
+- **전멸 시 매치 즉시 종료 (디자인 §4.3 보강 2026-06-05)** — EndRound에서 IsAnyTeamWiped 체크 → MatchEnd. 사망 영웅 부활 X, 남은 라운드 의미 없음
+- **`UPROPERTY(Category=...)` 노출 키워드 필수** — UHT `WarningsAsErrors` 모드. EditAnywhere/VisibleAnywhere/BlueprintReadOnly 등 명시 필요. reviewer 잠재 trap 패턴 후보
+- **`EAutomationTestFlags`** — UE 5.7에서 `ApplicationContextMask` deprecated. `EditorContext|ClientContext` 명시 사용
+- **UGameplayEffect API 마이그레이션 완료 (2026-06-09)** — `InheritableOwnedTagsContainer` → `UTargetTagsGameplayEffectComponent::SetAndApplyTargetTagChanges` / `InstancingPolicy::NonInstanced` → `InstancedPerActor`. UE 5.7 warning C4996 강제 트리거로 v3+ 백로그에서 즉시 처리. CLAUDE.md v3+ 항목 제거 완료
+- **매치 맵 자산** — `Content/Maps/Match_Default.umap` (GameMode Override = `AMatchGameMode`) + `Content/Maps/Lobby_Default.umap` 생성됨. Project Settings → Game Default Map = Lobby_Default 설정 가능
+- **Cheat Manager 활성 패턴** — v1엔 `UFUNCTION(Exec)` 함수 직접 콘솔 호출 (`ke * ForceEndMatchAtCurrentState`). CheatClass 정식 설정은 BP_PlayerController 만들고 World Settings에 지정
+- **§4 BehaviorEvaluator (2026-06-10)** — utility 합산 framework (작전 슬롯 + Role + TeamInstruction). WeightedPick 가중 추첨. State Tree 미사용 (v2 후보)
+- **§5 영웅 작전 평가 (2026-06-12)** — FConditionEvaluator / FActionExecutor / csv 3종 (ConditionTable / ActionTable / DefaultTacticTable). ConditionId=0 = always-true (designer intent warning)
+- **§6 영웅 역할 3축 (2026-06-15)** — Position(HoldLine/Advance/Flank/Retreat/Roam) / Target(Nearest/LowestHP/HighestHP/HighestThreat) / Reaction(Independent/Protector/Assistant/Avenger/Opportunist). Football Manager 패턴 + Reaction 우선 override + 5초 timeout
+- **HoldLine 의미 = 팀 보호 + 서브 딜** (탱커 정체성). 자기보다 앞에 공격받는 동료 + 200cm 앞 보호. 없으면 Roam
+- **Retreat stable zone (2026-06-15 축소)** — `AttackRange × 0.95 ~ × 1.00`. 사거리 안쪽이라 stable에서도 BasicAttack 자연 발동. 이전 0.85~1.05는 mirror 대치 deadlock 유발
+- **Reaction 로그 이벤트 기반 (2026-06-15)** — `LastLoggedReactionType` / `LastLoggedReactionTarget` cache. 매 sim tick polling 폭주 회피. 동일 패턴 `LastLoggedPosition` 등 Position 분기에도 적용
+- **로그 카테고리 분리** — LogCombatReaction / LogCombatRole / LogCombatMove / LogCombatDamage. 검증 시 콘솔에서 카테고리별 verbosity 조정
+- **Self-play mirror 한계** — v1 stub 양 팀 동일 영웅. mirror 대치 상황 자연 발생. Retreat zone 축소로 deadlock 회피. v2 백엔드 본격 시 다른 영웅 set 가능
+- **§8 보상 시스템 (2026-06-16~17)** — UMatchSubsystem::HandleMatchEnded 본격 + USeasonSubsystem 신규 + MatchRewardTable + SeasonRewardTable
+- **승점 공식**: `BaseDelta(linear) + WipeBonus(±2)`, final clamp 없음. Max 12 / Min -12 가능. Wipe 보너스는 IsAlive() 기준 (IsAnyTeamWiped와 일관)
+- **MaxPossibleScore = Σ(MyTeam Hero MaxHP)** — 승점 정규화 분모. FMatchResult에 필드 추가. ComputeResult에서 TearDown 전 채움 (Pawn iteration 가능 시점)
+- **RankPoint 영속화 (2026-06-17)** — baseline 1000 + floor 0. SaveGame에 SeasonId/SeasonRankPoint (PlayerInfo 패턴 미러). SeasonId mismatch 시 baseline 리셋 (v2 시즌 변경 자연 처리)
+- **SeasonRewardTable csv first-match** — 디자이너가 csv 순서로 우선순위 표현. `RankAbsoluteMax` 활성 row가 위쪽 (T1~T50), `RankPercentTopMax` row 아래쪽 (Top10p~Participate). UE `GetRowNames()`가 csv 순서 보존 가정 (v2 검증 필요)
+- **MatchRewardTable RowName 규약** — `{PvPMode}{Outcome}` (예: `SyncWin`, `AsyncLose`). `EMatchMode::SyncPvP` → "Sync", `AsyncPvP` → "Async" 매핑
+- **HeroExp 분배 v2** — v1엔 NotImpl 마커 로그만. AddHeroExpForAll 함수 없음 (UPlayerInfoSubsystem에 없음). 매치당 분배 로직 v2 결정
+- **ForcedEnd Outcome** — 보상 미지급 + RankPoint 변화 없음 (HandleMatchEnded early skip). 치트/연결 끊김 등
+- **UGeneticsCheatManager Cheat_* 11개 모두 dead (v1)** — `UCLASS(Within=PlayerController)` + CheatClass 미설정 → 인스턴스 X. BP_PlayerController + CheatClass=UGeneticsCheatManager 설정이 일괄 활성화 트리거. v1엔 `ke *` 직접 도달 가능한 함수만 cheat 가능 (Actor::UFUNCTION(Exec) 또는 Subsystem::BlueprintCallable)
+- **`ke * FuncName` 작동 조건** — UFUNCTION(Exec) on Actor (PlayerController/Pawn/HUD/GameMode/GameState/CheatManager 인스턴스) 또는 UFUNCTION(BlueprintCallable) on 도달 가능한 UObject (포함 GameInstanceSubsystem). UCLASS(Within=X) 클래스는 X 인스턴스 필요
+- **§9 csv 라인업 (2026-06-17~18)** — 11개 csv 카탈로그 + 컨벤션 메타 가이드. ADR 2026-06-18 "csv 라인업 컨벤션" 참조
+- **RowName 정책**: int32 디폴트 (자동 증가 / 카테고리 점프 OK 예: 1,2,3,10,11,100). ConstantTable만 FName 예외 (키 자체가 의미)
+- **USTRUCT 이름 컨벤션**: Generic 이름(FClassData) 회피, 도메인 접두 (Hero/Tactic/Match/Season). UClass 같은 UE 핵심 타입 충돌 회피
+- **Lookup 패턴 2가지**: (1) Row ID 직접 (CharacterTable: int → FName 변환) / (2) 컬럼 기반 linear scan (FindHeroClassByClassId 등, v1 row≤100 부담 X, v2 100+ 캐시 헬퍼)
+- **csv 파일명**: 모두 PascalCase + Table 접미 (CharacterTable.csv / HeroClassTable.csv). 신규 csv도 동일 패턴
+- **csv → DataTable .uasset 임포트** — 매뉴얼 (Content Browser → Reimport). v2+ Source Path 자동 / v3+ Python script 백로그
+- **공유 SaveGame 슬롯 `FantasyManagerSlot0`** — PlayerInfo + Season + Heroes + BreedingSlots 모두 단일 슬롯 공유. 새 도메인은 자체 LoadFromFile/SaveToFile 헬퍼로 (PlayerInfoSubsystem 패턴)
+- **다국어 v3+ Hybrid** — csv source of truth + Python script로 StringTable .uasset auto-gen + FText runtime culture swap. v1 한국어 hardcoded
+- **Unity build 심볼 충돌 방지**: 여러 .cpp가 동일 `static const Foo` 정의하면 Unity build에서 redefinition 에러. **anonymous namespace로 감싸기** (`namespace { const FString X = ...; }`) — 컴파일 단위별 격리 + internal linkage
+- **csv reimport 후 PIE 검증 체크**: `LogGameData: Loaded 'XXXTable' (N rows)` 로그로 모든 테이블 로드 확인. uasset 누락 시 LoadObject 실패 + lookup 전부 silent fail
+- **매치 UI (A) 자리잡기 완결 상태 (2026-07-03)**: AMatchHUD/ALobbyHUD 분리. UMatchHUDLayoutWidget이 MatchHUDWidget BindWidget으로 붙박이 (Lobby PlayerInfoWidget 패턴 대응). UMatchSubsystem::OnMatchEnded가 완성된 Result 담아서 broadcast (GameMode::OnMatchEndedEvent는 미완성 Result — 리스너 방향 UMatchSubsystem 사용)
+- **UI 컨벤션 (ADR 2026-07-03)**: state-driven WBP는 C++ base class에서 BindWidget + delegate. WBP Event Graph는 시각 표현(anim/hover)만. 5개 WBP 마이그레이션 완료 (2026-07-03). 신규 WBP는 처음부터 이 방식으로
+- **v1 매치 모드 = AsyncPvP (2026-07-03)**: 배속 UX 위해 self-play도 Async로 통일. v2 실제 동기 PvP 도입 시 UI 분기 추가
+- **HealthBar 자리잡기 (2026-07-03)**: Screen Space + AbsoluteScale. Location은 InitializeForMatch에서 mesh scale로 나눠 world 300cm 통일. BP override 무의미 (매번 덮어씀)
+- **배속 결정성 (2026-07-06 gross fix)**: 진짜 원인은 GAS 쿨다운 GE 월드시계 감소였음(이동 discretization 오진, sub-tick loop은 이미 존재). BasicAttack 쿨다운을 AHeroPawn sim-tick 구동으로 전환해 라운드 넘어감 해소. **잔여 bit-identical 비결정**(프레임 단위 라운드종료 체크 + `DeltaSeconds×SpeedMultiplier` float 누적)은 v2 서버 재시뮬 시 라운드종료 체크를 fixed-timestep 루프에 넣어 해결. ADR 2026-07-06 참조

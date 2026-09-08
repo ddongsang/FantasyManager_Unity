@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512">
+  <defs>
+    <linearGradient id="gSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".42" stop-color="#c0c9d4"/><stop offset=".5" stop-color="#eef2f6"/><stop offset="1" stop-color="#88919e"/></linearGradient>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6de95"/><stop offset=".5" stop-color="#cd9f43"/><stop offset="1" stop-color="#886724"/></linearGradient>
+    <radialGradient id="gemWar" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#ffdcd7"/><stop offset=".5" stop-color="#c4463b"/><stop offset="1" stop-color="#7c241c"/></radialGradient>
+  </defs>
+  <path d="M24 1.4 L27.3 8 L28.6 25.4 L27.1 27.8 L20.9 27.8 L19.4 25.4 L20.7 8 Z" fill="url(#gSteel)" stroke="#69727f" stroke-width=".7"/>
+  <path d="M24 6 L24 27" stroke="#7d8794" stroke-width="1.4"/>
+  <path d="M21.9 8 L21.9 26" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>
+  <path d="M10.5 28 Q16 23.8 24 28 Q32 23.8 37.5 28 Q32 32 24 30.4 Q16 32 10.5 28 Z" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".6"/>
+  <circle cx="11" cy="28" r="1.5" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".4"/>
+  <circle cx="37" cy="28" r="1.5" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".4"/>
+  <rect x="21.5" y="30" width="5" height="9.6" rx="1.2" fill="#5c3a20"/>
+  <path d="M22 32h4M22 34.2h4M22 36.4h4M22 38.6h4" stroke="#3d2713" stroke-width=".9"/>
+  <circle cx="24" cy="42.4" r="3.2" fill="url(#gemWar)" stroke="#7c5f22" stroke-width=".7"/>
+</svg>

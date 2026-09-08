@@ -1,0 +1,840 @@
+<title>Fantasy Tactics — 화면 시안 (Warm Beige)</title>
+<style>
+  :root{
+    --bg:#f1e8d3; --panel:#fffdf8; --panel-2:#f4eddd; --panel-3:#ece2cc;
+    --border:#dccdac; --border-2:#c9b88f; --ink:#403626; --ink-soft:#7a6c53; --ink-faint:#a89a7c;
+    --primary:#b0813f; --primary-ink:#fff8ea; --accent:#4e81c8; --gold:#c39a44;
+    --c-war:#c4463b; --c-rog:#8c5bc7; --c-arc:#4e9e5b; --c-mag:#3e82c9; --c-heal:#d98f27;
+    --r-n:#9aa0b0; --r-r:#4f86c6; --r-sr:#a968d8; --r-ssr:#e3a63c;
+    --cur-gold:#e0a92f; --cur-gem:#3fabd0; --cur-ticket:#d066a0; --cur-essence:#8a6fce;
+    --win:#3e9e6e; --lose:#c24b3e; --gA:#3e9e6e; --gB:#dca43a; --gD:#7f8ca0;
+    --radius:6px; --radius-sm:4px;
+    --fd:"Cinzel","Georgia",serif; --fb:"Noto Sans KR","Segoe UI",system-ui,sans-serif; --fn:"Rajdhani","Oswald","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  .doc{font-family:var(--fb);background:#e7ddc6;color:var(--ink);line-height:1.5;padding:26px 16px 60px}
+  .head{max-width:1000px;margin:0 auto 26px}
+  .head h1{font-family:var(--fd);font-size:clamp(22px,3.4vw,32px);margin:0 0 4px}
+  .head p{color:var(--ink-soft);margin:0;font-size:14px}
+  .head .chip{display:inline-block;font-family:var(--fn);font-size:12px;letter-spacing:.06em;color:var(--primary);border:1px solid var(--border-2);background:var(--panel);border-radius:99px;padding:3px 11px;margin-top:10px}
+
+  .shot{max-width:1000px;margin:0 auto 40px}
+  .shot .cap{font-family:var(--fn);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);font-size:12px;margin:0 0 8px;display:flex;gap:9px;align-items:center}
+  .shot .cap b{color:var(--primary);font-size:14px}
+  .game{aspect-ratio:16/9;border:1px solid var(--border-2);border-radius:11px;overflow:hidden;box-shadow:0 12px 34px rgba(90,70,35,.18);position:relative;background:var(--bg);display:flex;flex-direction:column}
+  .gtop{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border);font-size:12px;z-index:5}
+  .bk{width:24px;height:24px;border:1px solid var(--border-2);border-radius:6px;display:grid;place-items:center;color:var(--ink-soft);flex:0 0 auto}
+  .ttl{font-family:var(--fd);font-size:15px}
+  .gbody{flex:1;position:relative;overflow:hidden;min-height:0}
+
+  .cchip{display:inline-flex;align-items:center;gap:5px;font-family:var(--fn);font-variant-numeric:tabular-nums;font-size:13px;padding:2px 4px}
+  .cdot{width:13px;height:13px;border-radius:50%;display:inline-block}
+  .sys{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;display:grid;place-items:center;background:var(--panel-2);position:relative;font-size:12px}
+  .sdot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--lose);border:1.5px solid var(--panel)}
+
+  .btn{font-family:var(--fb);font-size:12.5px;font-weight:600;border-radius:var(--radius);padding:8px 14px;border:1px solid transparent;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .b-pri{background:var(--primary);color:var(--primary-ink);border-color:color-mix(in srgb,var(--primary) 68%,black)}
+  .b-sec{background:var(--panel);color:var(--ink);border-color:var(--border-2)}
+  .b-ghost{background:transparent;color:var(--primary);border-color:var(--primary)}
+  .b-danger{background:var(--lose);color:#fff;border-color:color-mix(in srgb,var(--lose) 68%,black)}
+  .small{font-size:11px}
+  .strip{display:flex;align-items:center;gap:8px;padding:7px 11px;border-bottom:1px solid var(--border);background:var(--panel-2);border-radius:var(--radius) var(--radius) 0 0}
+  .strip .t{font-family:var(--fn);letter-spacing:.09em;text-transform:uppercase;font-size:12px;font-weight:600;color:var(--ink)}
+  .bkdrop{aspect-ratio:5/4;border-radius:10px;background:rgba(28,24,16,.5);display:grid;place-items:center;padding:16px;border:1px solid var(--border-2)}
+  .dlg{width:100%;max-width:262px;box-shadow:0 14px 34px rgba(0,0,0,.42)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--primary);animation:spin .9s linear infinite}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+  .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:var(--radius-sm);border:1px solid var(--border-2);color:var(--ink-soft);background:var(--panel-2)}
+  .tag.on{color:var(--primary);border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,transparent)}
+  .badge{display:inline-flex;align-items:center;font-family:var(--fn);font-weight:600;letter-spacing:.05em;font-size:10.5px;padding:1px 7px;border-radius:var(--radius-sm);text-transform:uppercase}
+  .b-new{background:var(--lose);color:#fff} .b-key{background:var(--gold);color:#3a2c08}
+  .rar{font-family:var(--fn);font-weight:700;letter-spacing:.06em;font-size:11px;padding:1px 7px;border-radius:var(--radius-sm);color:#fff}
+  .rar.n{background:var(--r-n);color:#26292f}.rar.r{background:var(--r-r)}.rar.sr{background:var(--r-sr)}.rar.ssr{background:linear-gradient(90deg,#e3a63c,#d9704f,#a968d8)}
+  .cls{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:var(--radius-sm);font-weight:600;color:#fff}
+  .cls.war{background:var(--c-war)}.cls.rog{background:var(--c-rog)}.cls.arc{background:var(--c-arc)}.cls.mag{background:var(--c-mag)}.cls.heal{background:var(--c-heal)}
+  .stars{color:var(--r-ssr);font-size:11px;letter-spacing:.5px}
+  .divider{height:1px;background:var(--border);margin:9px 0}
+  .muted{color:var(--ink-soft)} .fn{font-family:var(--fn);font-variant-numeric:tabular-nums}
+
+  .attr{display:grid;grid-template-columns:50px 1fr 48px 20px;align-items:center;gap:8px;font-size:12.5px;padding:2px 0}
+  .attr .k{color:var(--ink-soft)}
+  .attr .track{height:7px;border-radius:2px;background:var(--panel-3);overflow:hidden;border:1px solid var(--border)}
+  .attr .track i{display:block;height:100%}
+  .attr .v{font-family:var(--fn);font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+  .attr .g{font-family:var(--fn);font-weight:700;font-size:10px;width:16px;height:16px;border-radius:2px;display:grid;place-items:center;color:#fff}
+  .fA{background:var(--gA)}.fB{background:var(--gB)}.fD{background:var(--gD)} .gA{background:var(--gA)}.gB{background:var(--gB)}.gD{background:var(--gD)}
+  .up{color:var(--win);font-family:var(--fn);font-size:11px}
+
+  .por{border-radius:50%;display:grid;place-items:center;font-family:var(--fd);color:#fff;border:2px solid var(--tc,var(--border-2));background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--tc,#888) 58%,#6a6156),color-mix(in srgb,var(--tc,#888) 16%,#332f29))}
+
+  .hcard{border-radius:9px;overflow:hidden;background:var(--panel);border:2px solid var(--border);box-shadow:0 2px 6px rgba(90,70,35,.12);position:relative}
+  .hcard.ssr{border-color:transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,#eac862,#e0704f,#a968d8,#4f86c6) border-box}
+  .hcard.sr{border-color:var(--r-sr)}.hcard.r{border-color:var(--r-r)}.hcard.n{border-color:var(--r-n)}
+  .hcard .p{aspect-ratio:1/1;position:relative;display:grid;place-items:center;font-family:var(--fd);font-size:24px;color:#fff;background:radial-gradient(120% 100% at 50% 0,color-mix(in srgb,var(--tc) 55%,#6a6156),color-mix(in srgb,var(--tc) 15%,#332f29))}
+  .hcard.ssr .p::after{content:"";position:absolute;inset:0;background:linear-gradient(130deg,rgba(255,244,214,.4),transparent 42%)}
+  .hcard .rr{position:absolute;top:4px;left:4px}
+  .hcard .cc{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:10px;color:#fff;border:1px solid rgba(255,255,255,.45)}
+  .hcard .lv{position:absolute;bottom:4px;right:5px;font-family:var(--fn);font-size:9px;color:#fff;background:rgba(0,0,0,.5);padding:0 4px;border-radius:3px}
+  .hcard .ft{padding:4px 6px}
+  .hcard .nm{font-size:11px;font-weight:600;display:flex;justify-content:space-between;gap:3px}
+  .hcard .nm .gn{font-family:var(--fn);font-size:8px;color:var(--gold)}
+  .hcard .st{font-size:9px;letter-spacing:.5px}
+
+  .tslot{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:var(--radius);padding:5px 7px;margin-bottom:5px;background:var(--panel)}
+  .tslot .pr{width:18px;height:18px;border-radius:2px;background:var(--primary);color:var(--primary-ink);font-family:var(--fn);font-weight:700;display:grid;place-items:center;font-size:11px;flex:0 0 auto}
+  .tslot .ac{font-size:12px;font-weight:600;min-width:70px}
+  .tslot .cd{font-size:11px;color:var(--ink-soft);background:var(--panel-2);border:1px solid var(--border);border-radius:2px;padding:2px 6px;flex:1}
+  .drop{display:flex;align-items:center;gap:6px;border:1px solid var(--border-2);border-radius:var(--radius);padding:6px 9px;font-size:12px;background:var(--panel)}
+  .drop .c{margin-left:auto;color:var(--primary)}
+
+  /* battlefield schematic */
+  .field{position:absolute;inset:0;background:var(--panel-2);background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:8.5% 11%}
+  .field .mid{position:absolute;left:6%;right:6%;top:50%;height:1px;background:var(--border-2)}
+  .field .zoneL{position:absolute;left:10%;right:10%;bottom:8%;height:32%;border:1px dashed var(--primary);border-radius:4px;background:color-mix(in srgb,var(--primary) 7%,transparent)}
+  .tok{position:absolute;transform:translate(-50%,-50%);text-align:center;width:42px}
+  .tok .rg{width:32px;height:32px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-family:var(--fd);font-size:13px;color:#fff;border:2px solid var(--tc);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--tc) 62%,#555),#2b2b2b);box-shadow:0 2px 5px rgba(0,0,0,.35)}
+  .tok.en .rg{filter:saturate(.7) brightness(.9)}
+  .tok .nm{font-size:8px;color:var(--ink-soft);margin-top:1px}
+  .tok .role{position:absolute;top:-3px;right:1px;width:12px;height:12px;border-radius:3px;background:var(--gold);color:#3a2c08;font-size:7px;display:grid;place-items:center;font-weight:700}
+  .tok .hp{height:3px;width:28px;margin:2px auto 0;border-radius:2px;background:rgba(0,0,0,.25);overflow:hidden}
+  .tok .hp i{display:block;height:100%;background:var(--win)}
+  .modechip{font-family:var(--fn);font-size:10.5px;letter-spacing:.05em;padding:2px 9px;border-radius:99px;background:var(--primary);color:var(--primary-ink);text-transform:uppercase;flex:0 0 auto}
+  .mtx{width:100%;border-collapse:collapse;font-size:12.5px}
+  .mtx th,.mtx td{border:1px solid var(--border);padding:6px 10px;text-align:center}
+  .mtx thead th{background:var(--panel-2);font-family:var(--fn);text-transform:uppercase;letter-spacing:.05em;font-size:11px;color:var(--ink-soft)}
+  .mtx td:first-child,.mtx th:first-child{text-align:left;color:var(--ink);font-weight:600}
+  .mtx .y{color:var(--win);font-weight:700}
+  .mtx .n{color:var(--ink-faint)}
+  .mtx .a{font-family:var(--fn);color:var(--primary);font-weight:700}
+</style>
+
+<div class="doc">
+<div class="head">
+  <h1>Fantasy Tactics — 화면 시안</h1>
+  <p>실제 게임 화면 목업 · Warm Beige · Football Manager 50 / Blue Archive 30 / Langrisser 20</p>
+  <span class="chip">v1 시안 · 캐릭터/아이콘은 placeholder</span>
+</div>
+
+<!-- shared symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="hero" viewBox="0 0 240 470">
+    <line x1="184" y1="150" x2="184" y2="458" stroke="currentColor" stroke-opacity="0.30" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="184" cy="142" r="13" fill="currentColor" fill-opacity="0.38"/>
+    <path d="M120 104 C150 108 168 130 176 170 L150 212 L120 152 L90 212 L64 170 C72 130 90 108 120 104 Z" fill="currentColor" fill-opacity="0.15"/>
+    <path d="M120 100 C144 104 152 132 156 172 L190 458 L50 458 L84 172 C88 132 96 104 120 100 Z" fill="currentColor" fill-opacity="0.42"/>
+    <path d="M92 250 L148 250" stroke="currentColor" stroke-opacity="0.26" stroke-width="5"/>
+    <circle cx="120" cy="66" r="27" fill="currentColor" fill-opacity="0.46"/>
+    <path d="M92 64 C92 38 148 38 148 64 C148 48 138 40 120 40 C102 40 92 48 92 64 Z" fill="currentColor" fill-opacity="0.56"/>
+  </symbol>
+  <linearGradient id="mv" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8b96af"/><stop offset="30%" stop-color="#4a5468"/><stop offset="52%" stop-color="#2b3340"/><stop offset="74%" stop-color="#586279"/><stop offset="100%" stop-color="#8b96af"/></linearGradient>
+  <radialGradient id="sh" cx="34%" cy="24%" r="58%"><stop offset="0%" stop-color="#fff" stop-opacity="0.62"/><stop offset="42%" stop-color="#dff4ff" stop-opacity="0.12"/><stop offset="78%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="gl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="sf" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  <symbol id="pod" viewBox="0 0 120 200">
+    <ellipse cx="60" cy="96" rx="50" ry="56" fill="currentColor" opacity="0.30" filter="url(#gl)"/>
+    <ellipse cx="60" cy="185" rx="40" ry="11" fill="#1c2029"/>
+    <path d="M34 152 Q30 177 45 183 L75 183 Q90 177 86 152 Z" fill="url(#mv)" stroke="#1c2029"/>
+    <ellipse cx="60" cy="151" rx="30" ry="9" fill="url(#mv)"/><ellipse cx="60" cy="150" rx="25" ry="6" fill="#252b37"/>
+    <ellipse cx="60" cy="94" rx="46" ry="52" fill="currentColor" opacity="0.30"/>
+    <ellipse cx="60" cy="122" rx="40" ry="24" fill="#0a1018" opacity="0.38"/>
+    <g transform="translate(34,66) scale(1.2)">
+      <g fill="#08111c"><circle cx="29" cy="11" r="10"/><path d="M29 20 C36 21 38 28 36 34 C34 40 26 40 23 35 C21 30 23 21 29 20 Z"/></g>
+      <g stroke="#08111c" fill="none" stroke-linecap="round"><path d="M25 23 C18 26 12 30 9 37" stroke-width="6"/><path d="M34 24 C40 27 41 33 38 38" stroke-width="6"/><path d="M26 34 C18 34 13 31 12 26" stroke-width="8"/><path d="M12 26 C10 33 12 41 17 46" stroke-width="7"/><path d="M31 35 C34 40 36 44 40 47" stroke-width="8"/></g>
+    </g>
+    <ellipse cx="60" cy="94" rx="46" ry="52" fill="none" stroke="#bfe9ff" stroke-opacity="0.45" stroke-width="2"/>
+    <ellipse cx="44" cy="60" rx="13" ry="24" fill="url(#sh)" transform="rotate(-18 44 60)" filter="url(#sf)"/>
+    <ellipse cx="60" cy="47" rx="19" ry="8" fill="url(#mv)" stroke="#1c2029"/><path d="M45 46 Q60 18 75 46 Z" fill="url(#mv)" stroke="#1c2029"/>
+    <rect x="57.5" y="15" width="5" height="17" rx="2.5" fill="url(#mv)"/><circle cx="60" cy="13" r="4.5" fill="url(#mv)"/>
+  </symbol>
+</defs></svg>
+
+<!-- ============ 01 LOBBY ============ -->
+<div class="shot">
+  <div class="cap"><b>01</b> 로비 · Home</div>
+  <div class="game">
+    <div class="gtop">
+      <div style="display:flex;align-items:center;gap:7px"><div class="por" style="--tc:var(--c-mag);width:26px;height:26px;font-size:12px">테</div><div style="line-height:1.1"><div style="font-size:12px;font-weight:600">테이하</div><div class="muted fn" style="font-size:9px">Lv.72 · 가문 랭크 II</div></div></div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:9px">
+        <span class="cchip"><span class="cdot" style="background:var(--cur-gold)"></span>125,000</span>
+        <span class="cchip"><span class="cdot" style="background:var(--cur-gem)"></span>8,450</span>
+        <span class="cchip"><span class="cdot" style="background:var(--cur-ticket)"></span>12</span>
+        <span class="sys">✉<span class="sdot"></span></span><span class="sys">📢</span><span class="sys">⚙</span>
+      </div>
+    </div>
+    <div class="gbody" style="background:radial-gradient(64% 76% at 50% 0%,color-mix(in srgb,var(--c-war) 12%,transparent),transparent 60%),linear-gradient(180deg,#f1e8d3,#f7f0e0)">
+      <svg style="position:absolute;inset:0;width:100%;height:100%;opacity:.38" viewBox="0 0 600 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#d9caa9" stroke-width="2"><path d="M188 340 L188 116 Q188 60 248 60 Q308 60 308 116 L308 340"/><path d="M300 340 L300 116 Q300 60 360 60 Q420 60 420 116 L420 340"/></g></svg>
+      <div style="position:absolute;left:0;right:0;bottom:66px;height:1px;background:linear-gradient(90deg,transparent,#d9caa9 28%,#d9caa9 72%,transparent)"></div>
+      <!-- 대표 영웅 중앙 -->
+      <div style="position:absolute;left:50%;top:0;bottom:58px;transform:translateX(-50%);width:300px">
+        <div style="position:absolute;left:50%;top:14px;transform:translateX(-50%);width:236px;height:236px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c-war) 20%,transparent),transparent 66%)"></div>
+        <div style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:170px;height:18px;border-radius:50%;background:rgba(0,0,0,.10);filter:blur(4px)"></div>
+        <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 240 470" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="#hero" style="color:var(--c-war)"/></svg>
+      </div>
+      <!-- 라이브 기능 우측 상단 -->
+      <div style="position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:62%">
+        <span class="tag">🎁 이벤트</span><span class="tag">📅 출석</span><span class="tag">🏆 랭킹</span><span class="tag">👥 친구</span><span class="tag">⚑ 길드</span>
+      </div>
+      <!-- 우측 보조 -->
+      <div style="position:absolute;right:12px;top:48px;display:flex;flex-direction:column;gap:8px;width:98px">
+        <div style="border:1px solid var(--gold);border-radius:var(--radius);background:color-mix(in srgb,var(--gold) 12%,var(--panel));padding:7px 6px;text-align:center"><span class="badge b-key">픽업</span><div class="muted small" style="font-size:9px;margin-top:3px">SSR 소환 UP</div></div>
+        <span class="btn b-sec small" style="padding:8px">🛒 상점</span>
+        <span class="btn b-sec small" style="padding:8px">🏅 미션</span>
+      </div>
+      <!-- 하단 메뉴 바 -->
+      <div style="position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:9px 12px;background:linear-gradient(0deg,var(--panel) 45%,color-mix(in srgb,var(--panel) 55%,transparent));border-top:1px solid var(--border)">
+        <span class="btn b-sec" style="flex:1;padding:13px">🎲 가챠</span>
+        <span class="btn b-sec" style="flex:1;padding:13px">📇 영입</span>
+        <span class="btn b-sec" style="flex:1;padding:13px">🛡 덱 편집</span>
+        <span class="btn b-sec" style="flex:1;padding:13px">🗂 컬렉션</span>
+        <span class="btn b-sec" style="flex:1;padding:13px">🧬 브리딩</span>
+        <span class="btn b-pri" style="flex:1.5;padding:13px">⚔ 매치 시작</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 02 HERO DETAIL ============ -->
+<div class="shot">
+  <div class="cap"><b>02</b> 영웅 상세 · Hero Detail</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">영웅 상세</span>
+      <span style="margin-left:auto;display:flex;gap:5px"><span class="tag on">정보</span><span class="tag">스킬</span><span class="tag">각성</span><span class="tag">스토리</span></span></div>
+    <div class="gbody" style="display:flex">
+      <!-- 좌: 캐릭터 -->
+      <div style="flex:0 0 40%;position:relative;background:radial-gradient(80% 60% at 50% 18%,color-mix(in srgb,var(--c-war) 20%,var(--panel-2)),var(--panel));border-right:1px solid var(--border)">
+        <div style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:150px;height:16px;border-radius:50%;background:rgba(0,0,0,.10);filter:blur(4px)"></div>
+        <svg style="position:absolute;left:50%;top:6%;bottom:6%;transform:translateX(-50%);height:88%" viewBox="0 0 240 470" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="#hero" style="color:var(--c-war)"/></svg>
+        <div style="position:absolute;left:12px;top:12px"><span class="rar ssr" style="font-size:13px;padding:2px 9px">SSR</span></div>
+        <div style="position:absolute;left:12px;bottom:12px"><div style="font-family:var(--fd);font-size:24px">리리아</div><div style="display:flex;gap:5px;margin-top:3px"><span class="cls war">⚔ 전사</span><span class="tag">화속성</span><span class="badge b-key">G3</span></div></div>
+      </div>
+      <!-- 우: 데이터 -->
+      <div style="flex:1;padding:11px;display:flex;flex-direction:column;min-height:0;overflow:auto">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="fn" style="font-size:14px">Lv.70/70</span><span class="stars">★★★★★</span><span class="muted small">컨디션 <b style="color:var(--win)">95%</b></span><span style="margin-left:auto;font-family:var(--fn);color:var(--primary);font-size:15px">전투력 14,850</span></div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:14px;flex:1;min-height:0">
+          <!-- 좌열: 능력치 + 장비 + 인자 -->
+          <div style="flex:1;display:flex;flex-direction:column">
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px">능력치</div>
+            <div class="attr"><span class="k">HP</span><span class="track"><i class="fA" style="width:92%"></i></span><span class="v">18,560</span><span class="g gA">A</span></div>
+            <div class="attr"><span class="k">공격</span><span class="track"><i class="fA" style="width:86%"></i></span><span class="v">2,150</span><span class="g gA">A</span></div>
+            <div class="attr"><span class="k">방어</span><span class="track"><i class="fB" style="width:58%"></i></span><span class="v">1,280</span><span class="g gB">B</span></div>
+            <div class="attr"><span class="k">마저</span><span class="track"><i class="fB" style="width:54%"></i></span><span class="v">1,150</span><span class="g gB">B</span></div>
+            <div class="attr"><span class="k">속도</span><span class="track"><i class="fD" style="width:26%"></i></span><span class="v">127</span><span class="g gD">D</span></div>
+            <div class="divider"></div>
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">장비 (1)</div>
+            <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:var(--radius);padding:6px;background:var(--panel-2)">
+              <div style="width:34px;height:34px;border-radius:var(--radius-sm);border:1.5px solid var(--r-sr);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--r-sr) 38%,#6a6156),#332f29);display:grid;place-items:center;font-size:15px">🗡</div>
+              <div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:600">화염의 검 <span class="fn" style="color:var(--r-sr);font-size:9px">SR</span></div><div class="muted" style="font-size:9px">공격 +120 · 화상 확률 +5%</div></div>
+              <span class="btn b-sec small" style="padding:3px 8px">교체</span>
+            </div>
+            <div class="divider"></div>
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">인자 (상속)</div>
+            <div><span class="tag" style="border-left:2px solid var(--c-war)">성격·저돌적</span><span class="tag" style="border-left:2px solid var(--c-mag)">스킬·강타</span><span class="tag" style="border-left:2px solid var(--c-heal)">패시브·화상부여</span></div>
+          </div>
+          <!-- 우열: 개인 전술 8슬롯 + 약식 가계도 -->
+          <div style="flex:1.04;display:flex;flex-direction:column;min-height:0">
+            <div style="display:flex;align-items:center;margin-bottom:4px"><span class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase">개인 전술 · 작전 8슬롯</span><span class="muted small" style="margin-left:auto;font-size:9px">조건 → 행동</span></div>
+            <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">1</span><span class="ac" style="min-width:56px;font-size:11px">돌진 베기</span><span class="cd" style="font-size:10px">2인+ 밀집 적</span></div>
+            <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">2</span><span class="ac" style="min-width:56px;font-size:11px">방패 올림</span><span class="cd" style="font-size:10px">자신 HP 40%↓</span></div>
+            <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">3</span><span class="ac" style="min-width:56px;font-size:11px">기본 공격</span><span class="cd" style="font-size:10px">가장 가까운 적</span></div>
+            <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 4 (비어 있음)</div>
+            <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 5</div>
+            <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 6</div>
+            <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 7</div>
+            <div class="tslot" style="padding:2px 6px;margin-bottom:0;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 8</div>
+            <div class="divider"></div>
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px">직계 부모</div>
+            <div style="position:relative;flex:1;min-height:96px">
+              <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g stroke="var(--border-2)" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"><line x1="50" y1="70" x2="27" y2="27"/><line x1="50" y1="70" x2="73" y2="27"/></g></svg>
+              <div style="position:absolute;left:27%;top:25%;transform:translate(-50%,-50%);text-align:center;width:56px"><div class="por" style="--tc:var(--c-mag);width:28px;height:28px;margin:0 auto;font-size:12px">아</div><div class="fn" style="font-size:8px;margin-top:1px">아쿠아론 <span class="muted">G2</span></div></div>
+              <div style="position:absolute;left:73%;top:25%;transform:translate(-50%,-50%);text-align:center;width:56px"><div class="por" style="--tc:var(--c-war);width:28px;height:28px;margin:0 auto;font-size:12px">발</div><div class="fn" style="font-size:8px;margin-top:1px">발카 <span class="muted">G1</span></div></div>
+              <div style="position:absolute;left:50%;top:79%;transform:translate(-50%,-50%);text-align:center;width:64px"><div class="por" style="--tc:var(--gold);width:34px;height:34px;margin:0 auto;font-size:14px;border-color:var(--gold)">리</div><div class="fn" style="font-size:8px;margin-top:1px;color:var(--primary)">리리아 · 본인</div></div>
+              <button class="btn b-ghost small" style="position:absolute;right:0;top:0;padding:2px 7px;font-size:9px">가계도 ▸</button>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:6px"><span class="btn b-sec" style="flex:1">전술 초기화</span><span class="btn b-sec" style="flex:1">자동 장착</span><span class="btn b-pri" style="flex:1">레벨업</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 03 COLLECTION ============ -->
+<div class="shot">
+  <div class="cap"><b>03</b> 컬렉션 · Collection</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">컬렉션</span><span class="muted small fn" style="margin-left:6px">156 / 312</span>
+      <span style="margin-left:auto;display:flex;gap:5px;align-items:center"><span class="tag on">🃏 카드</span><span class="tag">☰ 테이블</span><span class="drop small" style="padding:4px 8px">등급 <span class="c">▾</span></span><span class="drop small" style="padding:4px 8px">획득순 <span class="c">▾</span></span></span></div>
+    <div class="gbody" style="display:flex;background:var(--panel-2)">
+      <div style="flex:0 0 96px;border-right:1px solid var(--border);background:var(--panel);padding:8px 6px;display:flex;flex-direction:column;gap:4px">
+        <span class="tag on" style="justify-content:center;padding:6px 0">전체</span>
+        <span class="tag" style="justify-content:center;padding:6px 0">전사</span>
+        <span class="tag" style="justify-content:center;padding:6px 0">궁수</span>
+        <span class="tag" style="justify-content:center;padding:6px 0">법사</span>
+        <span class="tag" style="justify-content:center;padding:6px 0">힐러</span>
+        <span class="tag" style="justify-content:center;padding:6px 0">도적</span>
+      </div>
+      <div style="flex:1;padding:11px;overflow:auto">
+        <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:8px">
+          <div class="hcard ssr"><div class="p" style="--tc:var(--c-war)">그<span class="rr rar ssr">SSR</span><span class="cc" style="background:var(--c-war)">⚔</span><span class="lv">Lv.70</span></div><div class="ft"><div class="nm">그라르 <span class="gn">G3</span></div><div class="st stars">★★★★★</div></div></div>
+          <div class="hcard sr"><div class="p" style="--tc:var(--c-arc)">리<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-arc)">🏹</span><span class="lv">Lv.60</span></div><div class="ft"><div class="nm">리아나 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+          <div class="hcard sr"><div class="p" style="--tc:var(--c-mag)">세<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-mag)">✳</span><span class="lv">Lv.50</span></div><div class="ft"><div class="nm">세라 <span class="gn">G2</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+          <div class="hcard r"><div class="p" style="--tc:var(--c-heal)">미<span class="rr rar r">R</span><span class="cc" style="background:var(--c-heal)">✚</span><span class="lv">Lv.30</span></div><div class="ft"><div class="nm">미르 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+          <div class="hcard r"><div class="p" style="--tc:var(--c-rog)">나<span class="rr rar r">R</span><span class="cc" style="background:var(--c-rog)">🗡</span><span class="lv">Lv.30</span></div><div class="ft"><div class="nm">나이아 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+          <div class="hcard ssr"><div class="p" style="--tc:var(--c-mag)">엘<span class="rr rar ssr">SSR</span><span class="cc" style="background:var(--c-mag)">✳</span><span class="lv">Lv.55</span></div><div class="ft"><div class="nm">엘라 <span class="gn">G4</span></div><div class="st stars">★★★★★</div></div></div>
+          <div class="hcard n"><div class="p" style="--tc:var(--r-n)">가<span class="rr rar n">N</span><span class="lv">Lv.20</span></div><div class="ft"><div class="nm">가랑 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-n)">★★</div></div></div>
+          <div class="hcard sr"><div class="p" style="--tc:var(--c-arc)">피<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-arc)">🏹</span><span class="lv">Lv.40</span></div><div class="ft"><div class="nm">피오 <span class="gn">G2</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+          <div class="hcard r"><div class="p" style="--tc:var(--c-war)">로<span class="rr rar r">R</span><span class="cc" style="background:var(--c-war)">⚔</span><span class="lv">Lv.25</span></div><div class="ft"><div class="nm">로안 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+          <div class="hcard sr"><div class="p" style="--tc:var(--c-heal)">유<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-heal)">✚</span><span class="lv">Lv.48</span></div><div class="ft"><div class="nm">유나 <span class="gn">G2</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+          <div class="hcard r"><div class="p" style="--tc:var(--c-mag)">신<span class="rr rar r">R</span><span class="cc" style="background:var(--c-mag)">✳</span><span class="lv">Lv.22</span></div><div class="ft"><div class="nm">신 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+          <div class="hcard n"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">미획득</div></div></div>
+          <div class="hcard n" style="opacity:.5"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">?</div></div></div>
+          <div class="hcard n" style="opacity:.5"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">?</div></div></div>
+          <div class="hcard n" style="opacity:.5"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">?</div></div></div>
+          <div class="hcard n" style="opacity:.5"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">?</div></div></div>
+          <div class="hcard n" style="opacity:.5"><div class="p" style="--tc:var(--r-n)">?</div><div class="ft"><div class="nm muted">?</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FORMATION FAMILY — 같은 위젯, 3모드 ============ -->
+<div class="shot">
+  <div class="cap"><b>◆</b> 전술 편집 UI — 한 위젯(FormationTacticSetup)을 3개 모드로 재활용</div>
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div style="padding:9px 12px;border-bottom:1px solid var(--border);background:var(--panel-2);font-family:var(--fn);letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:var(--ink)">모드별 표시 요소 · 배치/전술 공통, 컨텍스트로 켜고 끔</div>
+    <div style="overflow-x:auto"><table class="mtx">
+      <thead><tr><th>요소</th><th>덱 편집 (12)</th><th>전투 준비 (04)</th><th>30초 전술 편집 (13)</th></tr></thead>
+      <tbody>
+        <tr><td>영웅 리스트 (라인업)</td><td class="y">있음</td><td class="y">있음</td><td class="n">없음</td></tr>
+        <tr><td>배치 드래그</td><td class="y">있음</td><td class="y">있음</td><td class="n">없음 (잠금)</td></tr>
+        <tr><td>프리셋 탭</td><td class="y">있음</td><td class="y">있음 (교체)</td><td class="n">없음</td></tr>
+        <tr><td>적 편성 표시</td><td class="n">없음</td><td class="y">있음</td><td class="n">없음 (전투 중)</td></tr>
+        <tr><td>per-hero (역할 3축 · 작전 8슬롯)</td><td class="y">있음</td><td class="y">있음</td><td class="y">있음</td></tr>
+        <tr><td>팀 지침 (4)</td><td class="y">있음</td><td class="y">있음</td><td class="y">있음</td></tr>
+        <tr><td>카운트다운 (00:30)</td><td class="n">없음</td><td class="n">없음</td><td class="y">있음</td></tr>
+        <tr><td>액션 버튼</td><td class="a">프리셋 저장</td><td class="a">전투 시작</td><td class="a">준비 완료 (조기종료)</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ============ 04 FORMATION SETUP ============ -->
+<div class="shot">
+  <div class="cap"><b>04</b> 전투 준비 · Formation (Setup 모드)</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">전투 준비</span><span class="modechip" style="margin-left:6px">Setup</span>
+      <span style="margin-left:8px;display:flex;gap:4px"><span class="tag on">프리셋 1</span><span class="tag">2</span><span class="tag">3</span></span>
+      <span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span class="fn" style="color:var(--accent)">아군 52,310</span><span class="muted">VS</span><span class="fn" style="color:var(--lose)">적군 48,900</span></span></div>
+    <div class="gbody" style="display:flex;flex-direction:column">
+      <div style="flex:1;display:flex;min-height:0">
+        <div style="flex:1;position:relative">
+          <div class="field"><div class="mid"></div><div class="zoneL"></div></div>
+          <div style="position:absolute;left:0;right:0;top:14%;text-align:center;font-family:var(--fn);font-size:9px;letter-spacing:.14em;color:var(--lose)">▲ 적 진영</div>
+          <div style="position:absolute;left:0;right:0;top:53%;text-align:center;font-family:var(--fn);font-size:9px;letter-spacing:.12em;color:var(--primary)">▼ 내 진영 · 배치구역</div>
+          <div class="tok en" style="--tc:var(--c-mag);left:44%;top:22%"><div class="rg">✦</div></div>
+          <div class="tok en" style="--tc:var(--c-war);left:58%;top:26%"><div class="rg">✦</div></div>
+          <div class="tok en" style="--tc:var(--c-arc);left:34%;top:24%"><div class="rg">✦</div></div>
+          <div class="tok" style="--tc:var(--c-war);left:48%;top:66%;filter:drop-shadow(0 0 0 2px var(--primary))"><div class="rg" style="box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 35%,transparent),0 2px 5px rgba(0,0,0,.35)">그<span class="role">탱</span></div><div class="hp"><i></i></div><div class="nm" style="color:var(--primary);font-weight:700">그라르 ◂ 선택</div></div>
+          <div class="tok" style="--tc:var(--c-rog);left:62%;top:72%"><div class="rg">나<span class="role">딜</span></div><div class="hp"><i></i></div><div class="nm">나이아</div></div>
+          <div class="tok" style="--tc:var(--c-arc);left:32%;top:74%"><div class="rg">리<span class="role">딜</span></div><div class="hp"><i></i></div><div class="nm">리아나</div></div>
+          <div class="tok" style="--tc:var(--c-mag);left:48%;top:84%"><div class="rg">세<span class="role">딜</span></div><div class="hp"><i></i></div><div class="nm">세라</div></div>
+          <div class="tok" style="--tc:var(--c-heal);left:66%;top:86%"><div class="rg">미<span class="role">힐</span></div><div class="hp"><i></i></div><div class="nm">미르</div></div>
+        </div>
+        <!-- per-hero 패널 (필드에서 영웅 선택 시) -->
+        <div style="flex:0 0 238px;border-left:1px solid var(--border);background:var(--panel);padding:10px;display:flex;flex-direction:column;overflow:auto">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px"><div class="por" style="--tc:var(--c-war);width:26px;height:26px;font-size:12px">그</div><div><div style="font-size:12px;font-weight:600">그라르</div><div class="muted small fn">전사 · G3</div></div><span class="tag on small" style="margin-left:auto">선택됨</span></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin:6px 0 3px">역할 3축</div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">위치 · 방어선 유지 <span class="c">▾</span></div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">대상 · 밀집한 적 <span class="c">▾</span></div>
+          <div class="drop small" style="padding:5px 8px">반응 · 근접 시 방어 <span class="c">▾</span></div>
+          <div class="divider"></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">작전 · 8슬롯 (조건→행동)</div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">1</span><span class="ac" style="min-width:52px;font-size:11px">돌진 베기</span><span class="cd" style="font-size:10px">2인+ 밀집 적</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">2</span><span class="ac" style="min-width:52px;font-size:11px">방패 올림</span><span class="cd" style="font-size:10px">자신 HP 40%↓</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">3</span><span class="ac" style="min-width:52px;font-size:11px">기본 공격</span><span class="cd" style="font-size:10px">가장 가까운 적</span></div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 4</div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 5</div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 6</div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 7</div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:0;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 8</div>
+        </div>
+      </div>
+      <!-- 보유 영웅 리스트 (배치용) — Setup/DeckEdit 표시, TacticEdit 숨김 -->
+      <div style="flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel-2);padding:6px 10px;display:flex;align-items:center;gap:6px;overflow-x:auto">
+        <span class="muted small fn" style="text-transform:uppercase;letter-spacing:.06em;flex:0 0 auto">보유 영웅 · 배치</span>
+        <div class="hcard ssr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-war);font-size:13px">그</div></div>
+        <div class="hcard sr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-arc);font-size:13px">리</div></div>
+        <div class="hcard sr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-mag);font-size:13px">세</div></div>
+        <div class="hcard r" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-heal);font-size:13px">미</div></div>
+        <div class="hcard r" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-rog);font-size:13px">나</div></div>
+        <div class="hcard n" style="width:36px;flex:0 0 auto;opacity:.5"><div class="p" style="--tc:var(--r-n);font-size:13px">＋</div></div>
+        <span class="muted small" style="margin-left:auto;flex:0 0 auto">라인업 5/5</span>
+      </div>
+      <!-- 매치레벨: 팀 지침(4) + 전투 시작 (캐릭터 선택과 무관, 상시) -->
+      <div style="flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel);padding:8px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <span class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase">팀 지침</span>
+        <div class="drop small" style="padding:5px 8px">전투 자세 · 공격적 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">진형 밀도 · 밀집 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">교전 거리 · 혼합 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">타겟 집중 · 집중 <span class="c">▾</span></div>
+        <span class="btn b-pri" style="margin-left:auto;padding:11px 24px">⚔ 전투 시작</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 05 GACHA ============ -->
+<div class="shot">
+  <div class="cap"><b>05</b> 가챠 · Summon</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">소환</span>
+      <span style="margin-left:auto;display:flex;gap:9px"><span class="cchip"><span class="cdot" style="background:var(--cur-gem)"></span>8,450</span><span class="cchip"><span class="cdot" style="background:var(--cur-ticket)"></span>12</span></span></div>
+    <div class="gbody" style="display:flex">
+      <div style="flex:0 0 120px;background:var(--panel);border-right:1px solid var(--border);padding:9px 7px;display:flex;flex-direction:column;gap:5px">
+        <span class="tag on" style="justify-content:center;padding:8px 0">픽업</span>
+        <span class="tag" style="justify-content:center;padding:8px 0">일반</span>
+        <span class="tag" style="justify-content:center;padding:8px 0">장비</span>
+      </div>
+      <div style="flex:1;position:relative;background:radial-gradient(80% 90% at 68% 20%,color-mix(in srgb,var(--c-mag) 20%,var(--panel-2)),var(--panel))">
+        <div style="position:absolute;left:20px;top:22px;max-width:52%">
+          <span class="badge b-new">LIMITED</span>
+          <div style="font-family:var(--fd);font-size:26px;color:var(--primary);margin-top:8px;line-height:1.1">SSR 리리아<br>등장 확률 UP</div>
+          <div class="muted" style="margin-top:6px;font-size:13px">10연 SR+ 보장 · 배너 종료 13일 전</div>
+          <div class="muted fn small" style="margin-top:10px">천장 <b style="color:var(--primary)">42 / 60</b> · SSR 확정</div>
+        </div>
+        <!-- featured char -->
+        <div style="position:absolute;right:6%;top:0;bottom:70px;width:210px">
+          <div style="position:absolute;left:50%;top:20px;transform:translateX(-50%);width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c-mag) 24%,transparent),transparent 66%)"></div>
+          <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 240 470" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="#hero" style="color:var(--c-mag)"/></svg>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:12px;background:linear-gradient(0deg,var(--panel) 40%,transparent)">
+          <span class="btn b-sec" style="padding:12px 26px">1회 소환 · 💎 300</span>
+          <span class="btn b-pri" style="padding:12px 26px">10회 소환 · 💎 3,000</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 05b GACHA RESULT ============ -->
+<div class="shot">
+  <div class="cap"><b>05b</b> 가챠 · 결과 리빌 (10연) <span class="muted" style="font-size:11px;text-transform:none;letter-spacing:0">— GachaResultWidget, 구현됨</span></div>
+  <div class="game">
+    <div class="gtop"><span class="ttl">소환 결과</span><span class="muted small fn" style="margin-left:8px">SSR ×1 · SR ×3 · R ×6</span>
+      <span class="muted small fn" style="margin-left:auto">천장 0 / 60 (SSR로 리셋)</span></div>
+    <div class="gbody" style="background:radial-gradient(72% 92% at 50% 18%,color-mix(in srgb,var(--c-mag) 13%,var(--bg)),var(--bg));display:flex;flex-direction:column;padding:16px 14px 12px">
+      <div style="flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-content:center">
+        <div class="hcard ssr" style="position:relative"><span class="badge b-new" style="position:absolute;top:-8px;left:50%;transform:translateX(-50%);z-index:2">NEW</span><div class="p" style="--tc:var(--c-mag)">리<span class="rr rar ssr">SSR</span><span class="cc" style="background:var(--c-mag)">✳</span></div><div class="ft"><div class="nm">리리아</div><div class="st stars">★★★★★</div></div></div>
+        <div class="hcard sr"><div class="p" style="--tc:var(--c-war)">카<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-war)">⚔</span></div><div class="ft"><div class="nm">카이</div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+        <div class="hcard sr"><div class="p" style="--tc:var(--c-arc)">노<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-arc)">🏹</span></div><div class="ft"><div class="nm">노아</div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+        <div class="hcard sr"><div class="p" style="--tc:var(--c-heal)">유<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-heal)">✚</span></div><div class="ft"><div class="nm">유나</div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-rog)">신<span class="rr rar r">R</span></div><div class="ft"><div class="nm">신</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-mag)">렌<span class="rr rar r">R</span></div><div class="ft"><div class="nm">렌</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-war)">보<span class="rr rar r">R</span></div><div class="ft"><div class="nm">보른</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-arc)">피<span class="rr rar r">R</span></div><div class="ft"><div class="nm">피오</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-heal)">라<span class="rr rar r">R</span></div><div class="ft"><div class="nm">라이</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+        <div class="hcard r"><div class="p" style="--tc:var(--c-mag)">델<span class="rr rar r">R</span></div><div class="ft"><div class="nm">델</div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><span class="btn b-sec" style="padding:11px 22px">다시 10연 · 💎 3,000</span><span class="btn b-pri" style="padding:11px 32px">확인</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 06 BREEDING SLOTS ============ -->
+<div class="shot">
+  <div class="cap"><b>06</b> 브리딩 · 슬롯 (배양 상태)</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">브리딩 챔버</span><span class="muted small fn" style="margin-left:6px">캡슐 2 / 3 사용</span>
+      <span style="margin-left:auto"><span class="cchip"><span class="cdot" style="background:var(--cur-essence)"></span>Essence 230</span></span></div>
+    <div class="gbody" style="background:radial-gradient(80% 90% at 50% 14%,#17273f,#0b0f18);display:flex;align-items:center;justify-content:center;gap:24px;padding:16px">
+      <!-- 슬롯 1: 배양 중 -->
+      <div style="flex:0 0 200px;border:1px solid rgba(140,200,230,.28);border-radius:10px;background:rgba(20,34,52,.5);padding:12px;text-align:center;color:#dbe8f2">
+        <div class="fn" style="font-size:11px;color:#7fd3a0;letter-spacing:.08em">● 배양 중</div>
+        <svg width="96" height="160" viewBox="0 0 120 200" style="color:#5ac8e6;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))"><use href="#pod"/></svg>
+        <div class="fn" style="font-size:16px;letter-spacing:.03em">02:14:30</div>
+        <div style="color:#8fb2c8;font-size:10px">예상 · SR+ · G3</div>
+        <span class="btn b-sec small" style="margin-top:8px;padding:5px 12px">💎 즉시 완료</span>
+      </div>
+      <!-- 슬롯 2: 배양 중 -->
+      <div style="flex:0 0 200px;border:1px solid rgba(230,150,120,.3);border-radius:10px;background:rgba(46,28,26,.46);padding:12px;text-align:center;color:#f2e0da">
+        <div class="fn" style="font-size:11px;color:#e6a15c;letter-spacing:.08em">● 배양 중</div>
+        <svg width="96" height="160" viewBox="0 0 120 200" style="color:#e6825a;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))"><use href="#pod"/></svg>
+        <div class="fn" style="font-size:16px;letter-spacing:.03em">00:41:12</div>
+        <div style="color:#d8a99a;font-size:10px">예상 · R · G2</div>
+        <span class="btn b-sec small" style="margin-top:8px;padding:5px 12px">💎 즉시 완료</span>
+      </div>
+      <!-- 슬롯 3: 빈 -->
+      <div style="flex:0 0 200px;min-height:250px;border:1.5px dashed rgba(160,180,200,.34);border-radius:10px;background:rgba(20,28,40,.32);padding:12px;text-align:center;color:#9fb0c2;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div style="font-size:42px;line-height:1;color:rgba(160,200,230,.5)">＋</div>
+        <div style="margin-top:8px">빈 슬롯</div>
+        <span class="btn b-pri" style="margin-top:14px;padding:9px 18px">교배 시작 ▸</span>
+        <div class="muted small" style="color:#7f92a4;margin-top:8px;font-size:9px">슬롯 탭 → 교배 편성(07)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 07 BREEDING PAIRING ============ -->
+<div class="shot">
+  <div class="cap"><b>07</b> 브리딩 · 교배 편성</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">브리딩 · 교배 편성</span>
+      <span style="margin-left:auto"><span class="cchip"><span class="cdot" style="background:var(--cur-essence)"></span>Essence 230</span></span></div>
+    <div class="gbody" style="background:radial-gradient(70% 80% at 50% 20%,#17273f,#0b0f18);display:flex;align-items:center;justify-content:center;gap:26px">
+      <!-- 부모1 = 컬렉션 카드 -->
+      <div class="hcard sr" style="width:132px"><div class="p" style="--tc:var(--c-arc)">아<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-arc)">🏹</span></div><div class="ft" style="background:var(--panel)"><div class="nm">아쿠아론 <span class="gn">G2</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+      <!-- 캡슐 -->
+      <div style="text-align:center">
+        <svg width="112" height="187" viewBox="0 0 120 200" style="color:#5ac8e6;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))"><use href="#pod"/></svg>
+        <div class="fn" style="color:#9fd4e6;font-size:12px;margin-top:6px">예상 결과 · SSR 15% · G3</div>
+        <span class="btn b-pri" style="margin-top:8px;padding:10px 20px">🧬 교배 시작 · Gold 1,000</span>
+      </div>
+      <!-- 부모2 = 컬렉션 카드 -->
+      <div class="hcard r" style="width:132px"><div class="p" style="--tc:var(--c-war)">파<span class="rr rar r">R</span><span class="cc" style="background:var(--c-war)">⚔</span></div><div class="ft" style="background:var(--panel)"><div class="nm">파이어론 <span class="gn">G2</span></div><div class="st stars" style="color:var(--r-r)">★★★</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 07b BREEDING RESULT ============ -->
+<div class="shot">
+  <div class="cap"><b>07b</b> 브리딩 · 교배 결과 (자식 리빌) <span class="muted" style="font-size:11px;text-transform:none;letter-spacing:0">— BreedingResultWidget = 영웅상세 상속 + 헤더/부모</span></div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">새로운 후계자 탄생!</span><span class="badge b-new" style="margin-left:6px">NEW</span>
+      <span class="muted small" style="margin-left:auto">교배 완료 · 컬렉션 등록</span></div>
+    <div class="gbody" style="display:flex">
+      <!-- 좌: 자식 캐릭터 리빌 -->
+      <div style="flex:0 0 40%;position:relative;background:radial-gradient(80% 62% at 50% 16%,color-mix(in srgb,var(--gold) 24%,var(--panel-2)),var(--panel));border-right:1px solid var(--border)">
+        <div style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:150px;height:16px;border-radius:50%;background:rgba(0,0,0,.10);filter:blur(4px)"></div>
+        <svg style="position:absolute;left:50%;top:6%;bottom:6%;transform:translateX(-50%);height:88%" viewBox="0 0 240 470" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="#hero" style="color:var(--c-war)"/></svg>
+        <div style="position:absolute;left:12px;top:12px"><span class="rar ssr" style="font-size:13px;padding:2px 9px">SSR</span></div>
+        <div style="position:absolute;left:12px;bottom:12px"><div style="font-family:var(--fd);font-size:24px">카일</div><div style="display:flex;gap:5px;margin-top:3px"><span class="cls war">⚔ 전사</span><span class="tag">화속성</span><span class="badge b-key">G4</span></div></div>
+      </div>
+      <!-- 우: 자식 상세 (영웅상세 재사용) + 부모 -->
+      <div style="flex:1;padding:11px;display:flex;flex-direction:column;min-height:0;overflow:auto">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="fn" style="font-size:14px">Lv.1</span><span class="stars">★★★★★</span><span class="muted small">인자 풀 <b class="fn">8</b>개 (4세대)</span><span style="margin-left:auto;font-family:var(--fn);color:var(--primary);font-size:15px">전투력 8,120</span></div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:14px;flex:1;min-height:0">
+          <div style="flex:1;display:flex;flex-direction:column">
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px">능력치</div>
+            <div class="attr"><span class="k">HP</span><span class="track"><i class="fA" style="width:88%"></i></span><span class="v">16,900</span><span class="g gA">A</span></div>
+            <div class="attr"><span class="k">공격</span><span class="track"><i class="fA" style="width:82%"></i></span><span class="v">2,040</span><span class="g gA">A</span></div>
+            <div class="attr"><span class="k">방어</span><span class="track"><i class="fB" style="width:60%"></i></span><span class="v">1,320</span><span class="g gB">B</span></div>
+            <div class="attr"><span class="k">속도</span><span class="track"><i class="fD" style="width:30%"></i></span><span class="v">134</span><span class="g gD">D</span></div>
+            <div class="divider"></div>
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">인자 (부모에서 상속)</div>
+            <div><span class="tag" style="border-left:2px solid var(--c-war)">성격·저돌적</span><span class="tag" style="border-left:2px solid var(--c-mag)">스킬·강타</span><span class="tag" style="border-left:2px solid var(--c-arc)">패시브·관통</span></div>
+          </div>
+          <!-- 부모 → 자식 (약식 가계도, 강조) -->
+          <div style="flex:1.04;display:flex;flex-direction:column">
+            <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px">부모 → 자식</div>
+            <div style="position:relative;flex:1;min-height:150px">
+              <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g stroke="var(--gold)" stroke-width="1.8" vector-effect="non-scaling-stroke" fill="none"><line x1="50" y1="70" x2="27" y2="27"/><line x1="50" y1="70" x2="73" y2="27"/></g></svg>
+              <div style="position:absolute;left:27%;top:24%;transform:translate(-50%,-50%);text-align:center;width:64px"><div class="por" style="--tc:var(--c-mag);width:34px;height:34px;margin:0 auto;font-size:14px">아</div><div class="fn" style="font-size:8.5px;margin-top:2px">아쿠아론 <span class="muted">G2</span></div></div>
+              <div style="position:absolute;left:73%;top:24%;transform:translate(-50%,-50%);text-align:center;width:64px"><div class="por" style="--tc:var(--c-war);width:34px;height:34px;margin:0 auto;font-size:14px">발</div><div class="fn" style="font-size:8.5px;margin-top:2px">발카 <span class="muted">G1</span></div></div>
+              <div style="position:absolute;left:50%;top:78%;transform:translate(-50%,-50%);text-align:center;width:72px"><div class="por" style="--tc:var(--gold);width:44px;height:44px;margin:0 auto;font-size:17px;border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 24%,transparent)">카</div><div class="fn" style="font-size:9px;margin-top:2px;color:var(--primary)">카일 · G4 (신규)</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <span class="btn b-pri" style="padding:11px;text-align:center">컬렉션에 등록</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 08 BATTLE HUD ============ -->
+<div class="shot">
+  <div class="cap"><b>08</b> 매치 진행 · Battle HUD</div>
+  <div class="game">
+    <div class="gbody" style="background:radial-gradient(85% 95% at 50% 45%,#2c3f34,#111308)">
+      <!-- 상단: 누적 HP + 라운드 타이머 -->
+      <div style="position:absolute;top:8px;left:10px;right:10px;display:flex;align-items:center;gap:10px;z-index:5">
+        <div style="flex:1;height:16px;border-radius:8px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.18);overflow:hidden;position:relative"><i style="position:absolute;inset:0;width:74%;background:linear-gradient(90deg,#4f86c6,#6fb0e6);border-radius:8px"></i><span style="position:absolute;left:8px;font-family:var(--fn);font-size:10px;color:#fff;line-height:16px">TEAM A · 2,240</span></div>
+        <div style="text-align:center;font-family:var(--fn);color:#fff;min-width:66px"><div style="font-size:9px;opacity:.8">ROUND 1 / 3</div><div style="font-size:17px;font-weight:700;line-height:1">01:28</div></div>
+        <div style="flex:1;height:16px;border-radius:8px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.18);overflow:hidden;position:relative"><i style="position:absolute;top:0;bottom:0;right:0;width:58%;background:linear-gradient(90deg,#b85149,#e0685c);border-radius:8px"></i><span style="position:absolute;right:8px;font-family:var(--fn);font-size:10px;color:#fff;line-height:16px">1,760 · TEAM B</span></div>
+      </div>
+      <!-- 미드라인 -->
+      <div style="position:absolute;left:8%;right:8%;top:50%;height:1px;background:rgba(255,255,255,.18)"></div>
+      <!-- 토큰 (양팀 교전) -->
+      <div class="tok en" style="--tc:var(--c-mag);left:45%;top:40%"><div class="rg">✦</div><div class="hp"><i style="width:30%;background:var(--lose)"></i></div></div>
+      <div class="tok en" style="--tc:var(--c-war);left:58%;top:46%"><div class="rg">✦</div><div class="hp"><i style="width:60%;background:var(--lose)"></i></div></div>
+      <div class="tok" style="--tc:var(--c-war);left:47%;top:58%"><div class="rg">그<span class="role">탱</span></div><div class="hp"><i style="width:55%"></i></div></div>
+      <div class="tok" style="--tc:var(--c-arc);left:33%;top:66%"><div class="rg">리</div><div class="hp"><i style="width:92%"></i></div></div>
+      <div class="tok" style="--tc:var(--c-mag);left:49%;top:72%"><div class="rg">세</div><div class="hp"><i style="width:70%"></i></div></div>
+      <div class="tok" style="--tc:var(--c-heal);left:64%;top:66%"><div class="rg">미</div><div class="hp"><i style="width:100%"></i></div></div>
+      <span style="position:absolute;left:44%;top:32%;font-family:var(--fn);font-weight:700;font-size:15px;color:#ffd766;text-shadow:0 1px 3px #000">-777</span>
+      <span style="position:absolute;left:59%;top:39%;font-family:var(--fn);font-weight:700;font-size:13px;color:#fff;text-shadow:0 1px 3px #000">-245</span>
+      <span style="position:absolute;left:62%;top:60%;font-family:var(--fn);font-weight:700;font-size:13px;color:#8fe6a8;text-shadow:0 1px 3px #000">+120</span>
+      <!-- 배속 / AUTO -->
+      <div style="position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;gap:5px;z-index:5">
+        <span style="font-family:var(--fn);font-size:11px;color:var(--gold);background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:4px 10px;text-align:center">×2.0</span>
+        <span style="font-family:var(--fn);font-size:11px;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:4px 10px;text-align:center">AUTO</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 09 MATCH RESULT ============ -->
+<div class="shot">
+  <div class="cap"><b>09</b> 매치 결과 · Match Result</div>
+  <div class="game">
+    <div class="gbody" style="background:radial-gradient(70% 110% at 50% -12%,color-mix(in srgb,var(--win) 16%,var(--bg)),var(--bg));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px">
+      <div style="font-family:var(--fd);font-size:clamp(30px,5vw,46px);color:var(--win);letter-spacing:.1em;line-height:1">VICTORY</div>
+      <div class="stars" style="font-size:22px;letter-spacing:4px">★★★</div>
+      <div style="display:flex;gap:12px;width:min(620px,94%)">
+        <div class="panel" style="flex:1;padding:10px 12px">
+          <div style="display:grid;grid-template-columns:auto auto;gap:3px 14px;font-size:12px">
+            <span class="muted">전투 시간</span><span class="fn" style="text-align:right">01:45</span>
+            <span class="muted">라운드</span><span class="fn" style="text-align:right"><b style="color:var(--win)">2 승</b> · 1 패</span>
+            <span class="muted">총 피해량</span><span class="fn" style="text-align:right">125,680</span>
+            <span class="muted">받은 피해</span><span class="fn" style="text-align:right">34,250</span>
+            <span class="muted">MVP</span><span class="fn" style="text-align:right;color:var(--primary)">그라르</span>
+          </div>
+        </div>
+        <div class="panel" style="flex:1;padding:10px 12px">
+          <div class="muted small fn" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">획득 보상</div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+            <span style="display:flex;align-items:center;gap:7px"><span class="cdot" style="background:var(--cur-gold)"></span>Gold <b class="fn" style="margin-left:auto;color:var(--win)">+12,500</b></span>
+            <span style="display:flex;align-items:center;gap:7px"><span class="cdot" style="background:var(--cur-essence)"></span>Essence <b class="fn" style="margin-left:auto;color:var(--win)">+230</b></span>
+            <span style="display:flex;align-items:center;gap:7px"><span class="cdot" style="background:var(--gold)"></span>Rank Point <b class="fn" style="margin-left:auto;color:var(--win)">+25</b></span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:2px"><span class="btn b-sec" style="padding:11px 26px">로비로</span><span class="btn b-pri" style="padding:11px 26px">⚔ 한번 더</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 10 RECRUIT SETUP ============ -->
+<div class="shot">
+  <div class="cap"><b>10</b> 영입 · 공개 모집 (설정)</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">영입 시장 · 공개 모집</span>
+      <span style="margin-left:auto;display:flex;gap:9px"><span class="cchip"><span class="cdot" style="background:var(--cur-gold)"></span>125,000</span><span class="cchip"><span class="cdot" style="background:var(--cur-gem)"></span>8,450</span></span></div>
+    <div class="gbody" style="display:flex">
+      <!-- 좌: 슬롯 3 -->
+      <div style="flex:0 0 42%;border-right:1px solid var(--border);background:var(--panel-2);padding:12px;display:flex;flex-direction:column;gap:9px">
+        <div class="muted small fn" style="text-transform:uppercase;letter-spacing:.06em">모집 슬롯 3</div>
+        <div style="flex:1;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:0 12px"><span class="fn" style="color:var(--c-arc)">● 모집 중</span><span class="fn" style="font-size:15px">03:59:59</span><span class="btn b-sec small" style="padding:4px 10px">💎 즉시</span></div>
+        <div style="flex:1;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:0 12px"><span class="fn" style="color:var(--c-arc)">● 모집 중</span><span class="fn" style="font-size:15px">01:12:04</span><span class="btn b-sec small" style="padding:4px 10px">💎 즉시</span></div>
+        <div style="flex:1;border:1.5px dashed var(--border-2);border-radius:var(--radius);display:grid;place-items:center;color:var(--ink-faint)">＋ 빈 슬롯</div>
+      </div>
+      <!-- 우: 태그 그리드 + 모집 시작 -->
+      <div style="flex:1;padding:14px;display:flex;flex-direction:column">
+        <div class="muted small fn" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">태그 선택 · 그리드 (최대 3)</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+          <span class="tag on" style="justify-content:center;padding:8px 0">전사</span><span class="tag" style="justify-content:center;padding:8px 0">법사</span><span class="tag" style="justify-content:center;padding:8px 0">궁수</span><span class="tag" style="justify-content:center;padding:8px 0">도적</span>
+          <span class="tag" style="justify-content:center;padding:8px 0">힐러</span><span class="tag on" style="justify-content:center;padding:8px 0">저돌적</span><span class="tag" style="justify-content:center;padding:8px 0">신중함</span><span class="tag" style="justify-content:center;padding:8px 0">차분함</span>
+        </div>
+        <div class="panel" style="margin-top:12px;padding:10px 12px;background:var(--panel-2)">
+          <div style="font-size:12px">선택 태그: <b class="hl" style="color:var(--primary)">전사 · 저돌적</b> — 해당 태그 영웅 <b>등장 확률↑</b>(유일 조건 아님)</div>
+          <div class="muted small" style="margin-top:4px">⚠ 대기 시간은 <b>결과</b>(등급 편향) — 플레이어가 고르지 않음. 긴 대기 = 좋은 결과의 soft tell</div>
+        </div>
+        <span class="btn b-pri" style="margin-top:auto;padding:12px;text-align:center">모집 시작 · Gold 100</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 11 RECRUIT RESULT ============ -->
+<div class="shot">
+  <div class="cap"><b>11</b> 영입 · 모집 완료 (결과)</div>
+  <div class="game">
+    <div class="gbody" style="background:radial-gradient(70% 90% at 50% 16%,color-mix(in srgb,var(--c-arc) 16%,var(--bg)),var(--bg));display:flex;align-items:center;justify-content:center;gap:26px;padding:20px">
+      <div style="text-align:center">
+        <div class="badge b-new" style="margin-bottom:8px">NEW</div>
+        <div class="hcard sr" style="width:150px;margin:0 auto"><div class="p" style="--tc:var(--c-arc);font-size:34px">키<span class="rr rar sr">SR</span><span class="cc" style="background:var(--c-arc)">🏹</span></div><div class="ft"><div class="nm">키에라 <span class="gn">G1</span></div><div class="st stars" style="color:var(--r-sr)">★★★★</div></div></div>
+      </div>
+      <div class="panel" style="width:min(300px,44%);padding:0">
+        <div class="strip"><span class="t">입단 원서</span></div>
+        <div class="pad" style="padding:12px">
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px">
+            <span class="muted">이름</span><span style="font-family:var(--fd)">키에라</span>
+            <span class="muted">클래스</span><span><span class="cls arc">🏹 궁수</span></span>
+            <span class="muted">등급</span><span><span class="rar sr">SR</span></span>
+            <span class="muted">세대</span><span class="fn"><span class="badge b-key">G1</span> 1세대(동형접합)</span>
+            <span class="muted">성격 인자</span><span><span class="tag">신중함</span></span>
+          </div>
+          <div class="divider"></div>
+          <div class="muted small">긴 대기(3:59)가 좋은 결과로 — 태그 <b style="color:var(--primary)">궁수</b> 적중.</div>
+          <span class="btn b-pri" style="width:100%;margin-top:10px;padding:11px">컬렉션에 획득</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 12 DECK EDIT ============ -->
+<div class="shot">
+  <div class="cap"><b>12</b> 덱 편집 · 프리셋 (DeckEdit 모드)</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">덱 편집</span><span class="modechip" style="margin-left:6px">DeckEdit</span>
+      <span style="margin-left:8px;display:flex;gap:4px"><span class="tag on">프리셋 1 · 아레나</span><span class="tag">2</span><span class="tag">3</span></span>
+      <span class="fn" style="margin-left:auto;color:var(--primary)">전투력 48,560</span></div>
+    <div class="gbody" style="display:flex;flex-direction:column">
+      <div style="flex:1;display:flex;min-height:0">
+        <div style="flex:1;position:relative">
+          <div class="field"><div class="zoneL" style="bottom:8%;height:64%"></div></div>
+          <div style="position:absolute;left:0;right:0;top:5%;text-align:center;font-family:var(--fn);font-size:9px;letter-spacing:.12em;color:var(--ink-faint)">적 없음 · 배치구역 넓음 (미드라인 없음)</div>
+          <div class="tok" style="--tc:var(--c-war);left:48%;top:42%"><div class="rg" style="box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 35%,transparent),0 2px 5px rgba(0,0,0,.35)">그<span class="role">탱</span></div><div class="nm" style="color:var(--primary);font-weight:700">그라르 ◂ 선택</div></div>
+          <div class="tok" style="--tc:var(--c-rog);left:62%;top:52%"><div class="rg">나<span class="role">딜</span></div><div class="nm">나이아</div></div>
+          <div class="tok" style="--tc:var(--c-arc);left:32%;top:56%"><div class="rg">리<span class="role">딜</span></div><div class="nm">리아나</div></div>
+          <div class="tok" style="--tc:var(--c-mag);left:48%;top:70%"><div class="rg">세<span class="role">딜</span></div><div class="nm">세라</div></div>
+          <div class="tok" style="--tc:var(--c-heal);left:64%;top:64%"><div class="rg">미<span class="role">힐</span></div><div class="nm">미르</div></div>
+        </div>
+        <!-- per-hero 패널 (공통) -->
+        <div style="flex:0 0 238px;border-left:1px solid var(--border);background:var(--panel);padding:10px;display:flex;flex-direction:column;overflow:auto">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px"><div class="por" style="--tc:var(--c-war);width:26px;height:26px;font-size:12px">그</div><div><div style="font-size:12px;font-weight:600">그라르</div><div class="muted small fn">전사 · G3</div></div><span class="tag on small" style="margin-left:auto">선택됨</span></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin:6px 0 3px">역할 3축</div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">위치 · 방어선 유지 <span class="c">▾</span></div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">대상 · 밀집한 적 <span class="c">▾</span></div>
+          <div class="drop small" style="padding:5px 8px">반응 · 근접 시 방어 <span class="c">▾</span></div>
+          <div class="divider"></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">작전 · 8슬롯 (조건→행동)</div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">1</span><span class="ac" style="min-width:52px;font-size:11px">돌진 베기</span><span class="cd" style="font-size:10px">2인+ 밀집 적</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">2</span><span class="ac" style="min-width:52px;font-size:11px">방패 올림</span><span class="cd" style="font-size:10px">자신 HP 40%↓</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">3</span><span class="ac" style="min-width:52px;font-size:11px">기본 공격</span><span class="cd" style="font-size:10px">가장 가까운 적</span></div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 4</div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 5·6·7·8</div>
+        </div>
+      </div>
+      <!-- 보유 영웅 리스트 (배치용) -->
+      <div style="flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel-2);padding:6px 10px;display:flex;align-items:center;gap:6px;overflow-x:auto">
+        <span class="muted small fn" style="text-transform:uppercase;letter-spacing:.06em;flex:0 0 auto">보유 영웅 · 배치</span>
+        <div class="hcard ssr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-war);font-size:13px">그</div></div>
+        <div class="hcard sr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-arc);font-size:13px">리</div></div>
+        <div class="hcard sr" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-mag);font-size:13px">세</div></div>
+        <div class="hcard r" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-heal);font-size:13px">미</div></div>
+        <div class="hcard r" style="width:36px;flex:0 0 auto"><div class="p" style="--tc:var(--c-rog);font-size:13px">나</div></div>
+        <div class="hcard n" style="width:36px;flex:0 0 auto;opacity:.5"><div class="p" style="--tc:var(--r-n);font-size:13px">＋</div></div>
+        <span class="muted small" style="margin-left:auto;flex:0 0 auto">라인업 5/5</span>
+      </div>
+      <!-- 팀 지침(4) + 저장 -->
+      <div style="flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel);padding:8px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <span class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase">팀 지침</span>
+        <div class="drop small" style="padding:5px 8px">전투 자세 · 균형 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">진형 밀도 · 밀집 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">교전 거리 · 혼합 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">타겟 집중 · 분산 <span class="c">▾</span></div>
+        <span class="btn b-sec" style="margin-left:auto;padding:10px 14px">자동 편성</span>
+        <span class="btn b-pri" style="padding:10px 18px">💾 프리셋 저장</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 13 TACTIC EDIT (round-between) ============ -->
+<div class="shot">
+  <div class="cap"><b>13</b> 라운드 사이 · 30초 전술 편집 (TacticEdit 모드)</div>
+  <div class="game">
+    <div class="gtop"><span class="bk">◂</span><span class="ttl">전술 편집</span><span class="modechip" style="margin-left:6px">TacticEdit</span>
+      <span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span class="muted small">라운드 1 종료 · 다음 준비</span><span class="fn" style="font-size:18px;font-weight:700;color:var(--lose)">00:30</span></span></div>
+    <div class="gbody" style="display:flex;flex-direction:column">
+      <div style="flex:1;display:flex;min-height:0">
+        <div style="flex:1;position:relative">
+          <div class="field"></div>
+          <div style="position:absolute;inset:0;background:rgba(30,26,18,.16)"></div>
+          <div style="position:absolute;left:0;right:0;top:6%;text-align:center;font-family:var(--fn);font-size:9px;letter-spacing:.12em;color:var(--ink-soft)">일시정지 · 배치/라인업/프리셋 잠금 · 필드 클릭으로 영웅 선택만</div>
+          <div class="tok" style="--tc:var(--c-war);left:46%;top:52%"><div class="rg" style="box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 40%,transparent),0 2px 5px rgba(0,0,0,.35)">그<span class="role">탱</span></div><div class="hp"><i style="width:64%"></i></div><div class="nm" style="color:var(--primary);font-weight:700">그라르 ◂ 선택</div></div>
+          <div class="tok" style="--tc:var(--c-arc);left:31%;top:62%;opacity:.85"><div class="rg">리</div><div class="hp"><i style="width:88%"></i></div></div>
+          <div class="tok" style="--tc:var(--c-mag);left:49%;top:72%;opacity:.85"><div class="rg">세</div><div class="hp"><i style="width:70%"></i></div></div>
+          <div class="tok" style="--tc:var(--c-heal);left:62%;top:60%;opacity:.85"><div class="rg">미</div><div class="hp"><i style="width:100%"></i></div></div>
+        </div>
+        <!-- per-hero 패널 (공통) -->
+        <div style="flex:0 0 238px;border-left:1px solid var(--border);background:var(--panel);padding:10px;display:flex;flex-direction:column;overflow:auto">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px"><div class="por" style="--tc:var(--c-war);width:26px;height:26px;font-size:12px">그</div><div><div style="font-size:12px;font-weight:600">그라르</div><div class="muted small fn">전사 · G3 · HP 64%</div></div><span class="tag on small" style="margin-left:auto">선택됨</span></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin:6px 0 3px">역할 3축</div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">위치 · 후퇴 (조정됨) <span class="c">▾</span></div>
+          <div class="drop small" style="margin-bottom:4px;padding:5px 8px">대상 · 최약체 적 <span class="c">▾</span></div>
+          <div class="drop small" style="padding:5px 8px">반응 · 근접 시 방어 <span class="c">▾</span></div>
+          <div class="divider"></div>
+          <div class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">작전 · 8슬롯 (조건→행동)</div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">1</span><span class="ac" style="min-width:52px;font-size:11px">방패 올림</span><span class="cd" style="font-size:10px">자신 HP 60%↓</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">2</span><span class="ac" style="min-width:52px;font-size:11px">돌진 베기</span><span class="cd" style="font-size:10px">2인+ 밀집 적</span></div>
+          <div class="tslot" style="padding:3px 6px;margin-bottom:3px"><span class="pr" style="width:15px;height:15px;font-size:10px">3</span><span class="ac" style="min-width:52px;font-size:11px">기본 공격</span><span class="cd" style="font-size:10px">가장 가까운 적</span></div>
+          <div class="tslot" style="padding:2px 6px;margin-bottom:2px;border-style:dashed;justify-content:center;color:var(--ink-faint);font-size:9.5px">＋ 슬롯 4·5·6·7·8</div>
+        </div>
+      </div>
+      <!-- 영웅 리스트·프리셋 없음 / 팀 지침(4) + 준비 완료 -->
+      <div style="flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel);padding:8px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <span class="muted small fn" style="letter-spacing:.06em;text-transform:uppercase">팀 지침</span>
+        <div class="drop small" style="padding:5px 8px">전투 자세 · 방어적 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">진형 밀도 · 분산 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">교전 거리 · 원거리 <span class="c">▾</span></div>
+        <div class="drop small" style="padding:5px 8px">타겟 집중 · 집중 <span class="c">▾</span></div>
+        <span class="btn b-pri" style="margin-left:auto;padding:11px 24px">준비 완료 ▸</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 공용 UI · 팝업 / 다이얼로그 ============ -->
+<div class="shot">
+  <div class="cap"><b>◆</b> 공용 UI · 팝업 / 다이얼로그 (전 화면 공유)</div>
+  <div class="panel" style="padding:14px">
+    <p class="muted" style="margin:0 0 12px;font-size:13px">확인/경고/삭제/보상/토스트 팝업은 <b style="color:var(--primary)">한 공용 컴포넌트</b>(CommonUI 모달 레이어 + <span class="fn" style="color:var(--ink)">ShowConfirm / ShowAlert / ShowReward</span> 헬퍼)로 처리 — 각 화면은 <b>호출만</b>. 예) 전술 편집의 "준비 완료" 확인도 이 컴포넌트를 부르는 것뿐. 오버레이 레이어라 화면 위젯과 독립.</p>
+    <div class="grid g3" style="gap:14px">
+      <!-- 확인/취소 -->
+      <div class="bkdrop">
+        <div class="panel dlg">
+          <div class="strip"><span class="t">확인</span></div>
+          <div style="padding:14px">
+            <div style="font-size:13px">지금 전투를 시작할까요?<br><span class="muted small">남은 전술 편집 시간은 소멸됩니다.</span></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><span class="btn b-sec" style="flex:1">취소</span><span class="btn b-pri" style="flex:1">확인</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- 삭제(위험) -->
+      <div class="bkdrop">
+        <div class="panel dlg">
+          <div class="strip"><span class="t" style="color:var(--lose)">프리셋 삭제</span></div>
+          <div style="padding:14px">
+            <div style="font-size:13px">프리셋 2 · '방어 조합'을 삭제할까요?<br><span class="muted small">되돌릴 수 없습니다.</span></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><span class="btn b-sec" style="flex:1">취소</span><span class="btn b-danger" style="flex:1">삭제</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- 알림(단일) -->
+      <div class="bkdrop">
+        <div class="panel dlg">
+          <div class="strip"><span class="t">알림</span></div>
+          <div style="padding:14px">
+            <div style="font-size:13px">보석이 부족합니다.<br><span class="muted small">10회 소환에 <b class="fn" style="color:var(--cur-gem)">💎 3,000</b> 필요 (보유 2,450)</span></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><span class="btn b-sec" style="flex:1">상점</span><span class="btn b-pri" style="flex:1">확인</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="grid g3" style="gap:14px;margin-top:14px">
+      <!-- 보상 획득 -->
+      <div class="bkdrop">
+        <div class="panel dlg" style="text-align:center">
+          <div class="strip" style="justify-content:center"><span class="t" style="color:var(--primary)">획득 보상</span></div>
+          <div style="padding:14px">
+            <div style="display:flex;gap:14px;justify-content:center;margin-bottom:12px">
+              <div><div style="width:40px;height:40px;border-radius:8px;border:1px solid var(--border-2);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--cur-gold) 45%,#fff),var(--panel-2));display:grid;place-items:center;margin:0 auto">◆</div><div class="fn" style="font-size:11px;margin-top:4px">12,500</div></div>
+              <div><div style="width:40px;height:40px;border-radius:8px;border:1px solid var(--border-2);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--cur-essence) 45%,#fff),var(--panel-2));display:grid;place-items:center;margin:0 auto">✦</div><div class="fn" style="font-size:11px;margin-top:4px">+230</div></div>
+              <div><div style="width:40px;height:40px;border-radius:8px;border:1px solid var(--border-2);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--gold) 45%,#fff),var(--panel-2));display:grid;place-items:center;margin:0 auto">★</div><div class="fn" style="font-size:11px;margin-top:4px">+25</div></div>
+            </div>
+            <span class="btn b-pri" style="width:100%">확인</span>
+          </div>
+        </div>
+      </div>
+      <!-- 토스트 -->
+      <div class="bkdrop" style="place-items:end center;padding-bottom:22px">
+        <div style="background:rgba(28,24,16,.9);color:#fff8ea;border-radius:99px;padding:9px 18px;font-size:12.5px;box-shadow:0 8px 20px rgba(0,0,0,.35);display:flex;align-items:center;gap:8px"><span style="color:var(--win)">✔</span>프리셋이 저장되었습니다</div>
+      </div>
+      <!-- 로딩 -->
+      <div class="bkdrop">
+        <div style="text-align:center;color:#fff8ea"><div class="spin" style="margin:0 auto"></div><div class="fn" style="font-size:12px;margin-top:10px;letter-spacing:.08em">불러오는 중…</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>

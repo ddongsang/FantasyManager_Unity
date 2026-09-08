@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512">
+  <defs>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6de95"/><stop offset=".5" stop-color="#cd9f43"/><stop offset="1" stop-color="#886724"/></linearGradient>
+    <radialGradient id="gemHeal" cx="40%" cy="34%" r="70%"><stop offset="0" stop-color="#ffeec4"/><stop offset=".5" stop-color="#d98f27"/><stop offset="1" stop-color="#8a591a"/></radialGradient>
+    <radialGradient id="glowHeal" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe4a8" stop-opacity=".9"/><stop offset="1" stop-color="#d98f27" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="24" cy="19" r="14" fill="url(#glowHeal)"/>
+  <path d="M22.5 3.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z" fill="url(#gGold)"/>
+  <path d="M13.5 17 Q13.5 27.5 24 28.5 Q34.5 27.5 34.5 17 Z" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".6"/>
+  <path d="M16.4 18.4 Q16.4 25.6 24 26.4 Q31.6 25.6 31.6 18.4 Z" fill="url(#gemHeal)"/>
+  <ellipse cx="24" cy="17" rx="10.6" ry="2.5" fill="#f2dc98" stroke="#7c5f22" stroke-width=".5"/>
+  <ellipse cx="24" cy="18" rx="7.6" ry="1.5" fill="#ffe8b4" fill-opacity=".9"/>
+  <rect x="22.4" y="28.4" width="3.2" height="7" fill="url(#gGold)"/>
+  <path d="M16.5 43.5 Q16.5 37 24 36 Q31.5 37 31.5 43.5 Z" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".6"/>
+  <ellipse cx="24" cy="43.4" rx="8" ry="2.1" fill="url(#gGold)" stroke="#7c5f22" stroke-width=".5"/>
+</svg>
