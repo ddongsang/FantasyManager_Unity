@@ -4,7 +4,7 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**전투 시각화 (애니메이션 + 원거리 프로젝타일) — 슬라이스 1+2 C++·빌드·PIE 검증 완료 (미커밋)** (2026-09-03). `docs/specs/combat-visuals.md`. AnimBP Template로 Idle/Move/Die + 공격 몽타주, `ACombatProjectile`로 Archer/Mage 코스메틱 투사체(배속 스케일). 에디터 자산(재임포트 25 AnimSequence·ABP 템플릿+child 5·몽타주 5·BP_CombatProjectile) 완료. 다음 = ① 커밋(C++ + BP/자산 type별 분할) → ② archive(combat-visuals) → ③ 첫 플레이어블 통합(다음 할 일 #7). (UI 재스킨 Phase 0~6은 이전 세션 커밋 완료 = 4721211/cf8b38f/c202b28/caa6080)
+**언리얼 → 유니티 전환 (문서 현행화 완료, 코드 미착수)** (2026-09-10). 3대 기반 결정 확정(전투=순수 C# 결정성 / UI=uGUI+UI Toolkit 하이브리드 / 데이터=CSV→JSON→POCO+프로바이더). `decisions.md` ADR 5건 + `docs/migration/unreal-to-unity.md` + `CLAUDE.md`·`architecture.md` Unity판 재작성 완료. Git 저장소 구축(master) + GitHub push. **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7). 아래 UE 진행 기록은 참조용 히스토리(전환으로 대부분 superseded — 알고리즘·데이터·디자인은 아카이브에서 이식). 직전 UE 집중: 전투 시각화 슬라이스 1+2(2026-09-03, 미커밋 — 전환으로 보류).
 
 ## 상태: 사전 제작 (Pre-production)
 - [x] 프로젝트 스캐폴딩 (CLAUDE.md, docs/, agents/, skills/, .gitignore)
@@ -181,8 +181,15 @@
 - 2026-09-01: **ui-reskin §0~§19 archive snapshot** — `docs/specs/_archive/ui-reskin-§0-§19-implemented.md` (UI 재스킨 Phase 0~6 CommonUI ②A 마이그레이션 완결 milestone. 커밋 caa6080/c202b28/cf8b38f 반영)
 - 2026-09-02: **전투 시각화 design→spec→구현** — `combat-visuals.md` 신규(코스메틱 불변식 P1/P2 + AnimBP Template, ADR 2026-09-02). 슬라이스 1(애니 코스메틱: `bIsMovingCosmetic`/`bIsDeadCosmetic` + `PlayAttackCosmetic` + `OnDeath` 마이그레이션) + 슬라이스 2(신규 `ACombatProjectile` + `ProjectileClass` + EndMatch 일괄정리). implementer+reviewer 각 통과(BLOCKER 0) + LOW 2 반영. VS 재생성 + 풀빌드 green
 - 2026-09-03: **전투 시각화 에디터 배선 + PIE 검증** — FBX→AnimSequence 재임포트 25개(§A 가이드), `ABP_Hero_Template`(로코모션 SM + Die + DefaultSlot) + child ABP 5 + Attack 몽타주 5 + `BP_CombatProjectile` + Archer/Mage `ProjectileClass`. 디버깅: 재임포트 파일 오선택(메시→애니 FBX)/State Sequence Player→Output 미연결/MoMo·Magictree 스케일 인플레(컴포넌트 재조정)/Magictree 눕기(anim 축→Import Rotation 재임포트). SceneImport 컨테이너 정리. 미커밋
+- 2026-09-08: **언리얼→유니티 전환 착수** — Unity 6(6000.3.23f1)/URP 17.3 재작업 결정, design 재활용/구현 재작성 방침. Git init(master) + Unity `.gitignore`/`.gitattributes`(LFS) + 베이스라인 커밋 7caf4bd + GitHub 원격 push(SSH 키 SangHoonDesktop + Windows ssh-agent 세팅). 브랜치 main→master 전환
+- 2026-09-08: **3대 기반 결정 + ADR 5건** — 전투=순수 C# 결정성(GAS 폐기) / UI=uGUI+UI Toolkit 하이브리드 / 정적 데이터=CSV→JSON→POCO+IGameDataProvider(v2 서버 전환 대비). decisions.md에 엔진전환 ADR + 3대 결정 ADR
+- 2026-09-08: **`docs/migration/unreal-to-unity.md` 신규** — 재활용/재작성 판정표 + UE→Unity 개념 매핑(25+) + 아카이브 알고리즘 이식 목록 + Unity 재구현 순서 10단계
+- 2026-09-08~10: **`CLAUDE.md` Unity판 전면 재작성** — C# 컨벤션 / UI 하이브리드 / Critical Don'ts(Unity) / Play Mode Smoke Test / asmdef / 빌드 커맨드 / 한국어 섹션 영어화. IDE=VS Community 2026. ue-cpp-* 폐기 → unity-csharp-* TODO
+- 2026-09-10: **`docs/architecture.md` Unity판 전면 재작성** — 서비스/씬 매니저/순수 C# 전투 시뮬/IGameDataProvider/Animator 등 목표 아키텍처(코드 미구현, UE 대응 병기)
 
 ## 다음 할 일 (순서대로)
+> **2026-09-10 유니티 전환**: 아래 UE 기준 항목들은 전환으로 보류/재해석됨. 실제 다음 작업은 `docs/migration/unreal-to-unity.md` §7 "Unity 재구현 순서"를 따른다. 1단계 = 프로젝트 기반(asmdef 도메인 구조 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService). 개별 시스템 로직·데이터·디자인은 UE 아카이브(`docs/specs/_archive/`)·design에서 이식.
+> (이하 UE 시절 항목 — 참조용 히스토리)
 1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
 2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
    - 부수: ~~**TacticEdit (Screen 3)**~~ **완료 2026-07-15** — 라운드 사이 30초 편집 화면. FormationTacticSetup 위젯 모드 재사용(배치/라인업 비활성 + Hero Detail 편집 + 클릭 선택) + Ready 조기종료 + 카운트다운(MatchHUD Txt_Time 재활용). spec §14 + ADR 2026-07-15
@@ -252,6 +259,8 @@
 - `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-09-10)**: 언리얼→유니티 전환 문서 현행화 완료(ADR 5건 + migration 문서 + CLAUDE.md + architecture.md, 커밋 예정). Git master + GitHub push 완료. ➡️ **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7): asmdef 도메인 구조 + GameBootstrap/GameServices + CombatRng(xorshift 결정성) + IGameDataProvider(CSV→JSON→POCO) 골격 + SaveService(JSON). 그 시점에 `unity-csharp-implementer/reviewer` 에이전트 생성. UE 알고리즘/데이터/디자인은 `docs/specs/_archive/` + `docs/design/`에서 이식. **세션 시작 읽기 순서: 이 파일 → migration/unreal-to-unity.md → architecture.md → CLAUDE.md.**
+- **⚠️ 유니티 전환 맥락 (2026-09-10)**: 아래 UE 시절 메모·막힘·활성명세는 대부분 참조용 히스토리. GAS/UMG/CommonUI/PIE/UBT/State Tree 관련 항목은 Unity에서 무효(각각 순수 C# 전투 / uGUI+UI Toolkit 하이브리드 / Play Mode / 자동컴파일 / 데이터 주도 AI 그래프로 대체). 알고리즘·수치·디자인 결정(유전 모델·3계층 AI·클래스값·보상 공식 등)은 유효 = 이식 대상.
 - **다음 세션 시작점 (2026-09-03)**: 전투 시각화 슬라이스 1+2 완료·PIE 검증(미커밋). ➡️ **다음 = ① 커밋(C++ 5파일 + BP/자산 + 재임포트 anims + SceneImport 삭제, docs/feat/content 분할) → ② combat-visuals archive → ③ 첫 플레이어블 전체 루프 통합(다음 할 일 #7).** 프로젝타일 정식 자산·impact VFX·hit-react는 combat-visuals §10 백로그(v2).
 - **⚠️ AnimBP Template 함정 (2026-09-03)**: State 안 Sequence Player를 **Output Animation Pose에 연결**해야 애니 나옴(안 하면 빈 포즈). 몽타주 슬롯 = 메인 AnimGraph에 **Slot 'DefaultSlot'** 필수(C++ Montage_Play 대상). placeholder 애니 스케일/축은 컴포넌트 스케일 + Import Rotation으로 보정.
 - **다음 세션 시작점 (2026-09-01)**: UI 재스킨 Phase 2~6 = C++·WBP 배치·**PIE 검증까지 완료**(spec §16~19 정밀화 완료, 미커밋). ➡️ **다음 = ① C++ + WBP 함께 커밋(type별 분할) → ② 아카이빙(ui-reskin §0~§19, 커밋 해시 참조) → ③ 폰트(Cinzel/NotoSansKR/Rajdhani, 한글 fallback)·클래스아이콘 PNG 임포트.** 그 뒤 첫 플레이어블 전체 루프 통합 검증(다음 할 일 #7).

@@ -1,100 +1,116 @@
 # CLAUDE.md
 
-> Comprehensive starter for a new Unreal Engine project. Trim sections as you discover what you actually don't need; add to "Architecture Decisions" as you decide things.
+> Operating rules for the Unity project. Migrated from the Unreal Engine version on 2026-09-08 — see `docs/migration/unreal-to-unity.md` for the reuse/rewrite map and the UE→Unity concept mapping. Trim sections as you discover what you don't need; add to "Architecture Decisions" as you decide things.
 
 ## Project
-- **Engine**: Unreal Engine 5.8 (update if changed)
-- **IDE**: Visual Studio 2022
-- **Primary language**: C++ for systems & performance-critical code, Blueprint for designer-facing logic
-- **Platform**: Windows (PC) — single platform for now
-- **Source control**: Git + Git LFS
-- **CLAUDE.md is English-only**. Write all CLAUDE.md content (rules, sections, examples) in English. Korean is fine in chat responses, code comments, commit messages, and docs/specs content — but CLAUDE.md itself is the project's English single source of truth, so non-English rules are not allowed here. If you find Korean text in CLAUDE.md, translate it to English on next touch.
+- **Engine**: Unity 6 (`6000.3.23f1`), URP `17.3`
+- **IDE**: Visual Studio Community 2026 (Rider also supported)
+- **Primary language**: C# (systems, gameplay, UI logic). No visual-scripting for gameplay.
+- **Platform**: Windows (PC) first, mobile (iOS/Android) after core validation. Design UI/input mobile-friendly from the start.
+- **Source control**: Git + Git LFS (binary art via LFS — see `.gitattributes`)
+- **CLAUDE.md is English-only**. Write all CLAUDE.md content (rules, sections, examples) in English. Korean is fine in chat responses, code comments, commit messages, and docs/specs content — but CLAUDE.md itself is the project's English single source of truth. If you find Korean text in CLAUDE.md, translate it to English on next touch.
 
 ## Workflow Preferences
-- **Check in at each phase — don't chain a multi-step task to completion.** Approving a plan (ExitPlanMode) or answering a question authorizes the *approach*, not unattended execution of every downstream step. Stop for my review at each major phase boundary. In particular: **after writing or updating a spec/design doc, stop and let me read it before delegating to `ue-cpp-implementer` or writing any code** — continue only on my explicit GO. Same gate before builds and other expensive/irreversible steps. Plan approval is never blanket approval to run spec → implement → review → build in one shot. (2026-07-09)
-- **Show me a diff before applying** any change to more than one file
-- **Ask before modifying**: `*.Build.cs`, `*.Target.cs`, `Config/Default*.ini`, `.uproject`
-- **Never run** `git commit`, `git push`, or `git reset --hard` directly — use the `git-commit` skill which waits for my approval
-- **Never offer to `git push`** — I handle push manually. After commit succeeds, just confirm the commit and stop. Don't ask "push 진행할까요?" or similar (2026-06-10)
-- **Never trigger** full editor builds without asking (they take 5+ min); prefer Live Coding for tiny C++ changes
-- **For C++ implementation work with a written spec**, delegate to the `ue-cpp-implementer` subagent
-- **After ue-cpp-implementer finishes**, invoke `ue-cpp-reviewer` subagent to verify the implementation against the spec **before** the user builds. Reviewer is read-only and reports build risks / spec coverage / CLAUDE.md+ADR violations. Skip only for trivial one-file edits.
-- **After ue-cpp-implementer + ue-cpp-reviewer**, you may automatically regenerate VS project files + run a Development Editor build in the background. If trivial build errors appear (missing include, `.generated.h` mismatch, signature drift), fix them and re-build until pass — then hand off to the user for PIE verification. **Stop and ask** if errors require a design decision (architecture choice, API rename, scope change) rather than mechanical fix. **This post-reviewer build is the one explicit exception to the "check in at each phase" gate above** — permitted because it runs only after the implementer + reviewer gates and is easily reversible. (Adopted 2026-06-10 — reduces iteration loop on heavy C++ changes; exception to the phase-gate clarified 2026-07-09.)
-- **For git commits**, use the `git-commit` skill
-- When unsure between C++ and Blueprint, ask me
-- Before implementing any system, check that system's `docs/design/02-systems/{name}.md` for unresolved `Open Questions` and ask me to decide them first
-- After any significant decision is made in conversation (architecture choice, library/plugin selection, scope cut, rejected alternative, deliberate trade-off), proactively propose an ADR-lite entry for docs/decisions.md immediately — do not wait for end-of-day. Skip for trivial details (variable names, formatting, obvious best practices).
-- **Rule migration policy**: when a new convention is added (in CLAUDE.md or via an ADR), existing code is migrated **opportunistically** — touch when the file is next modified. Force a full migration only when (a) compilation breaks, or (b) the user explicitly requests it as a separate task.
-- **Recommending new UE tech — explain trade-offs first**: When recommending a new UE technology or built-in system (GAS, Lyra, MetaHuman, Niagara, Chaos, Mass, Enhanced Input, World Partition, etc.), always present the following **before the user decides**:
+- **Check in at each phase — don't chain a multi-step task to completion.** Approving a plan or answering a question authorizes the *approach*, not unattended execution of every downstream step. Stop for my review at each major phase boundary. In particular: **after writing or updating a spec/design doc, stop and let me read it before writing any code** — continue only on my explicit GO. Same gate before Player builds and other expensive/irreversible steps. Plan approval is never blanket approval to run spec → implement → review → test in one shot. (2026-07-09)
+- **Show me a diff before applying** any change to more than one file.
+- **Ask before modifying**: `Packages/manifest.json`, `ProjectSettings/*.asset` (esp. `ProjectSettings.asset`, `EditorBuildSettings.asset`, `TagManager.asset`, input settings), any `*.asmdef`, `.gitignore`, `.gitattributes`.
+- **Never run** `git commit`, `git push`, or `git reset --hard` directly — use the `git-commit` skill, which waits for my approval.
+- **Never offer to `git push`** — I handle push manually. After a commit succeeds, just confirm the commit and stop. Don't ask "push 진행할까요?" or similar. (2026-06-10)
+- **For git commits**, use the `git-commit` skill.
+- **Never trigger Player builds** (standalone `.exe`/APK) without asking — they are slow. Note: C# **compiles automatically in the open Editor on save** (seconds), so iteration does not need a manual build. The expensive/gated operations are Player builds, large asset reimports, and destructive Editor ops.
+- **For substantial C# implementation from a written spec**, delegate to a `unity-csharp-implementer` subagent **once it exists** (TODO — the old `ue-cpp-implementer`/`ue-cpp-reviewer` agents are UE-specific and deprecated). Until the Unity agents are created, implement inline.
+- **After implementation**, verify against the spec with a `unity-csharp-reviewer` subagent (TODO) — read-only, reports Unity idiom traps / spec coverage / CLAUDE.md+ADR violations — **before** Play Mode testing. Until it exists, self-review inline against the Spec Writing Checklist. Skip only for trivial one-file edits.
+- **After implement + review**: the Editor compiles on save; ask me to report compile errors, or run EditMode tests via CLI. Fix trivial errors (missing using, signature drift, serialization rename) and iterate, then hand off to me for Play Mode verification. **Stop and ask** if an error needs a design decision (architecture change, API rename, scope change) rather than a mechanical fix. This compile-and-test loop is the one explicit exception to the phase-gate above — it runs only after the implement + review gates and is easily reversible.
+- When unsure between **plain C# vs MonoBehaviour vs ScriptableObject**, or **uGUI vs UI Toolkit**, ask me.
+- Before implementing any system, check that system's `docs/design/02-systems/{name}.md` for unresolved `Open Questions` and ask me to decide them first.
+- After any significant decision in conversation (architecture choice, package/library selection, scope cut, rejected alternative, deliberate trade-off), proactively propose an ADR-lite entry for `docs/decisions.md` immediately — do not wait for end-of-day. Skip for trivial details (variable names, formatting, obvious best practices).
+- **Rule migration policy**: when a new convention is added (in CLAUDE.md or via an ADR), existing code is migrated **opportunistically** — touch when the file is next modified. Force a full migration only when (a) compilation breaks, or (b) I explicitly request it as a separate task.
+- **Recommending new Unity tech — explain trade-offs first**: When recommending a new Unity technology or package (Addressables, UI Toolkit, DOTS/ECS, Netcode for GameObjects, Unity Behavior, Cinemachine, Timeline, Muse, Sentis, etc.), always present the following **before I decide**:
   - (a) **Why recommend it** — how it fits our game
   - (b) **Benefits** — both learning value and game-development value
-  - (c) **Costs / drawbacks** — learning curve, performance, complexity, debugging burden, mobile compatibility, etc.
-  - (d) **Fit assessment** — whether we actually need it, compared to a custom implementation
-  The user is actively interested in learning new UE tech, so weigh learning value as a factor too. Never recommend with just "this is good, let's use it." This also applies when the user proposes a tech themselves — provide the same balanced assessment so they don't regret it later.
+  - (c) **Costs / drawbacks** — learning curve, performance, complexity, debugging burden, mobile compatibility, package maturity, etc.
+  - (d) **Fit assessment** — whether we actually need it, versus a custom implementation
+  I am actively interested in learning new Unity tech, so weigh learning value as a factor too. Never recommend with just "this is good, let's use it." This also applies when I propose a tech myself — give the same balanced assessment so I don't regret it later.
 
-## Critical Don'ts (UE common pitfalls)
-- Never call `GetAllActorsOfClass`, `FindObject`, or `LoadObject` inside `Tick` or hot paths
-- Never hard-reference large assets (Mesh, Texture, Sound, Niagara) in commonly-loaded classes — use `TSoftObjectPtr` / `TSoftClassPtr`
-- Never create UObjects with `new` — use `NewObject<T>()` or `CreateDefaultSubobject<T>()`
-- Never edit generated files (`*.gen.cpp`, `*.generated.h`)
-- Never set `PrimaryActorTick.bCanEverTick = true` unless the actor genuinely needs per-frame logic
-- Never modify Engine source
+## Critical Don'ts (Unity common pitfalls)
+- Never call `GameObject.Find`, `FindObjectsByType`, `Resources.Load`, or `GetComponent` inside `Update` / hot paths — cache in `Awake`/`Start`.
+- **Never use `UnityEngine.Random` or `System.Random` in the deterministic combat sim** — all match randomness goes through the seeded `CombatRng` (ADR 2026-09-08). Determinism is required for PvP re-simulation/verification.
+- Never hard-reference large assets (mesh, texture, audio, VFX) in commonly-loaded types — use Addressables `AssetReference`; preload frequently-used assets ahead of time.
+- Never run gameplay/combat logic in a MonoBehaviour `Update` when it belongs in the deterministic fixed sim tick.
+- Never block on synchronous asset loads (`Resources.Load`, `Addressables…WaitForCompletion()`) for non-trivial assets.
+- **Never subscribe to a C# event / `UnityEvent` without a matched unsubscribe** — leaks, and recycled UI silently stops responding (Unity heir of the 2026-07-24 UE delegate-lifecycle bug). See UI Conventions.
+- Never hand-edit or delete `.meta` files, and never touch anything under `Library/` / `Temp/`.
+- Avoid `async void` except for top-level event handlers; avoid per-frame allocations (LINQ, boxing, closures in hot paths).
 
-## C++ Conventions
-- Class prefixes: `A` Actor, `U` UObject/Component, `F` struct, `E` enum, `I` Interface, `T` template
-- Public classes need module API macro: `FantasyManager_API`
-- Every `UPROPERTY` needs `Category`: `UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat")`
-- Logging: define a module log category — never use `LogTemp` in committed code
-- Smart pointers: `TWeakObjectPtr` for cached UObject refs that may die; `TSharedPtr` only for non-UObject types
-- **Validity check**: prefer `IsValid(Obj)` over `Obj != nullptr` for `UObject*` / `AActor*` — catches both nullptr and pending-kill. Use raw `nullptr` only when `IsValid` is semantically meaningless (e.g., `TSoftObjectPtr` where the path string is what matters, not load state).
-- **Async asset loading by default**: Prefer `FStreamableManager::RequestAsyncLoad` (via `TSoftObjectPtr::ToSoftObjectPath`) over `LoadSynchronous` / `LoadObject` for any non-trivial asset (SkeletalMesh, Sound, ParticleSystem, Texture, large DataAsset, etc.). Synchronous loading is allowed only for (a) tiny data assets, (b) editor-only utilities, (c) fallback after async load failure with a warning log. **Frequently used assets must be preloaded ahead of time** (e.g., during match-prep, level transition, login splash) so they are available without blocking when needed. Use `TSoftObjectPtr` over `TObjectPtr` for large assets that are not always referenced.
-- **Enum headers**: collect enums by domain into a single per-domain header rather than one file per enum (e.g., `Player/PlayerEnums.h`, `Genetics/GeneticsEnums.h`). Inline a small enum into its owning struct's header only when it is tightly coupled (e.g., `EAlleleDominance` inside `AlleleData.h`). Avoid a single project-wide enum dump — invites recompile churn.
+## C# Conventions
+- **Naming**: PascalCase for types/methods/properties/consts; camelCase for locals/params; `_camelCase` for private fields. Expose to the Inspector via `[SerializeField] private T _field;` — do **not** use `public` fields for serialization.
+- **Type choice**: prefer plain C# (POCO) for logic, data, and the combat sim (deterministic, unit-testable). Use `MonoBehaviour` only when you need scene presence / Unity lifecycle. Use `ScriptableObject` for editor-authored config — but game data flows through `IGameDataProvider`, not SO-coupled game logic (ADR 2026-09-08).
+- **Namespaces**: root `FantasyManager` + per-domain sub (`FantasyManager.Combat`, `.Genetics`, `.Data`, `.Meta`, `.UI`).
+- **Assemblies**: one `.asmdef` per domain module for compile isolation + testability. Editor-only code lives under an `Editor/` folder or a dedicated Editor asmdef.
+- **Determinism**: every match random goes through the seeded `CombatRng` (xorshift, seeded from `MatchSeed`). Never `UnityEngine.Random` / `System.Random` in the sim.
+- **Async asset loading by default**: prefer Addressables async loads over `Resources.Load` / sync loads for any non-trivial asset. Sync load only for (a) tiny data, (b) editor-only utilities, (c) fallback after async failure (with a warning). Preload frequently-used assets (match prep, scene transition, splash).
+- **Events**: subscribe and unsubscribe in a **matched lifecycle pair** (`OnEnable` ↔ `OnDisable`). Do `-=` then `+=` (idempotent) so an unbalanced path can neither double-bind nor leave a stale handler.
+- **Logging**: use a project logger wrapper with categories (e.g. `Log.Combat(...)`, `Log.Match(...)`) — never raw `Debug.Log` spam in committed code. Gate verbose logs behind conditional compilation.
+- **Serialization / DTOs**: JSON DTOs are `[Serializable]` POCOs kept engine-agnostic (avoid `UnityEngine` types in the data model). Use `[FormerlySerializedAs]` when renaming a serialized field to avoid data loss.
+- **Unity null**: remember Unity overloads `==` for destroyed objects — check `obj != null` (or `obj` truthiness) for `UnityEngine.Object`, not `is null`.
+- **Enums**: group by domain in one per-domain file (e.g. `Genetics/GeneticsEnums.cs`) rather than one file per enum; inline a small enum into its owning type only when tightly coupled.
 
-## Blueprint Conventions
-- Prefixes: `BP_` (Blueprint class), `WBP_` (Widget), `ABP_` (Anim BP), `BPI_` (Interface), `BPS_` (Struct), `BPE_` (Enum)
-- No Tick in Blueprints — use Timers, Timelines, or Events
-- Replace Cast chains with Blueprint Interfaces
-- Keep BP functions under ~20 nodes; refactor if larger
-- **UI logic in C++, WBP for layout only** (ADR 2026-07-03): For state-driven widgets, put logic in a C++ base class (`UCommonActivatableWidget` / `UUserWidget` subclass) — use `meta=(BindWidget)` UPROPERTYs to reach UMG elements (buttons, text, images) and bind delegates in a **matched lifecycle pair** (see the next rule). WBP Event Graphs should be limited to purely visual concerns (transition animations, hover/focus states, decorative timelines). This keeps UI logic testable, greppable, refactor-safe. Applies to all new WBPs going forward — existing WBP graph logic migrated opportunistically.
-- **Widget delegate binding = matched lifecycle pair** (2026-07-24 — this corrects the rule above, which previously said "`NativeOnInitialized` / `NativeDestruct`" and thereby propagated a real bug): bind and unbind in the **same** pair — `NativeConstruct` ↔ `NativeDestruct` (widget added to / removed from the tree), or `NativeOnActivated` ↔ `NativeOnDeactivated` (activatable widgets). **Never** bind in `NativeOnInitialized` (runs once per instance) while unbinding in `NativeDestruct` (runs on every removal): CommonUI containers/stacks **recycle widget instances**, so after the first removal the delegate stays unbound and the reused widget silently stops responding — it still renders and still shows hover states, only clicks/updates die, which makes it very hard to diagnose. Prefer `RemoveDynamic`-then-`AddDynamic` (idempotent) so an unbalanced path can neither double-bind nor leave a stale bind.
+## UI Conventions (uGUI + UI Toolkit hybrid, ADR 2026-09-08)
+- **Split**: **uGUI** for the match HUD + world-space HP bars (world-space strength); **UI Toolkit** (UXML/USS) for data-driven menus (collection, deck-building, gacha, recruit, breeding, currency bar). HP bars are **generated in code** (billboarded) — no prefab authoring.
+- **Logic in C#, layout in the layout layer**: UI logic goes in C# controllers (`*Controller` / `*View`). Layout is UXML/USS (authored as text — Claude writes these) or uGUI prefabs. Keep visual-only concerns (animations, hover/focus) in the layout layer.
+- **Style source**: USS variables mirror `docs/design/02-systems/ui-style-guide.md` (palette, typography). One source of truth for colors.
+- **Binding = matched lifecycle pair** (heir of the 2026-07-24 recycled-widget bug): bind and unbind in the **same** pair — `OnEnable` ↔ `OnDisable` for MonoBehaviour, `AttachToPanel` ↔ `DetachFromPanel` (or controller construct/dispose) for UI Toolkit. Always `-=` then `+=`. Never bind once in a construct-time callback but unbind on every teardown — pooled/reused panels then silently stop responding.
+- **Naming**: `*.uxml` / `*.uss` named by screen; controller classes `<Screen>Controller`; uGUI views `<Widget>View`.
 
 ## Folder Structure
 ```
-/Source/FantasyManager/
-  Public/    headers, organized by subsystem (e.g., Public/Character/, Public/Combat/)
-  Private/   implementations, mirror Public/
-
-/Content/
-  Characters/    character meshes, anims, BPs
-  Maps/          levels
-  Blueprints/    gameplay BPs, organized by feature
-  UI/            widgets, fonts, icons
-  Materials/     materials and instances
-  FX/            Niagara, particles
-  Audio/         sounds, cues
-  _Dev/          test assets — NEVER include in shipping
+/Assets/
+  _Project/
+    Scripts/
+      Core/        bootstrap, service registry, CombatRng, IGameDataProvider, save (asmdef)
+      Data/        POCO models + JSON DTOs (asmdef)
+      Combat/      deterministic sim: stats, attack, effects, AI (asmdef)
+      Genetics/    breeding, expression (asmdef)
+      Meta/        gacha, recruit, breeding slots, deck, season (asmdef)
+      UI/          uGUI HUD + UI Toolkit menus (asmdef)
+      Editor/      editor tools, CSV→JSON importer (Editor asmdef)
+    Data/          CSV (human-edited source)  →  generated JSON in StreamingAssets/
+    Art/           models, textures, materials, animations
+    UI/            UXML, USS, fonts, icons
+    Audio/
+    Scenes/        Lobby, Match, DeckEdit
+    Tests/         EditMode + PlayMode (Test Framework asmdef)
+  Settings/        URP pipeline assets
+  StreamingAssets/ baked gamedata JSON (v1 data source)
 ```
+> Starting layout — evolve as needed. Keep our code/assets under `_Project/` separate from imported store packages.
 
 ## Architecture Decisions (decided so far)
-- **Input**: Enhanced Input system (not legacy)
-- **Game Framework**: full split — GameMode + GameState + PlayerState + PlayerController + Pawn
-- **UI**: UMG widgets with C++ base classes for state-heavy widgets
+- **Input**: Unity Input System (`InputActionAsset`), not legacy Input Manager.
+- **App framework**: Scene managers + persistent C# services created/injected at bootstrap (no GameMode/GameState/PlayerController — those UE concepts map to a scene-scoped manager + services). Scenes: Lobby / Match / DeckEdit.
+- **Combat**: pure C# deterministic model — no GAS, no third-party ability package (ADR 2026-09-08).
+- **UI**: uGUI (match HUD + HP bars) + UI Toolkit (data menus) hybrid (ADR 2026-09-08).
+- **Static data**: CSV → JSON → POCO behind `IGameDataProvider` (v1 bundled JSON / v2 server JSON) (ADR 2026-09-08).
+- **Save/persistence**: JSON to `Application.persistentDataPath` (single slot v1).
+- **Determinism**: custom seeded RNG (`CombatRng`, xorshift).
 
-> Add to this section as you make architectural decisions. Each new entry should be one line. Detail goes in `docs/architecture.md` and `docs/decisions.md`.
+> Add to this section as you make architectural decisions. One line each. Detail goes in `docs/architecture.md` and `docs/decisions.md`.
 
-## When Generating C++
-- After adding new `UCLASS`/`USTRUCT`/`UENUM`: remind me to rebuild & restart editor if a header was added/changed
-- New modules: update `*.Build.cs` `PublicDependencyModuleNames` and remind me to regenerate VS project files
-- New Actor classes default to `PrimaryActorTick.bCanEverTick = false`
-- After installing new VS workloads, commit the updated `.vsconfig` so the environment is reproducible
+## When Generating C#
+- New `.asmdef` → set assembly references; put editor-only code behind an Editor asmdef/folder. Remind me if a new assembly reference is needed.
+- New `[SerializeField]` / serialized field → the value persists in the scene/prefab/asset; renaming a serialized field loses its data unless you add `[FormerlySerializedAs("old")]`.
+- A new `MonoBehaviour` only runs if it is on a GameObject in a loaded scene (or added at runtime) — remind me to place it.
+- A new Scene that must load in a Player build has to be added to Build Settings — remind me.
+- Prefer POCO + a unit test over a MonoBehaviour whenever the logic is engine-independent (especially the combat sim).
 
 ## Documentation Locations
 - **Game design** (start here for "what should we build"): `docs/design/00-overview.md`
 - System-specific design: `docs/design/02-systems/{name}.md`
-- **Tech architecture** (start here for "how is it built"): `docs/architecture.md`
+- **Migration map** (UE → Unity reuse/rewrite + concept mapping): `docs/migration/unreal-to-unity.md`
+- **Tech architecture** (start here for "how is it built"): `docs/architecture.md` *(being rewritten for Unity)*
 - Decision log (why we chose X over Y): `docs/decisions.md`
 - Current progress and next steps: `docs/progress.md`
-- Implementation specs (for subagent work): `docs/specs/{name}.md`
+- Implementation specs: `docs/specs/{name}.md` *(UE-era specs are being rewritten; `docs/specs/_archive/` is immutable reference)*
 - **Read at session start**: `docs/progress.md` and `docs/design/00-overview.md`
 
 ## Release Stages
@@ -102,88 +118,84 @@
 
 - **MVP (v1) — First playable prototype (current)**
   - Closed test (developers + a few internal beta testers)
-  - Single machine / PIE / no networking infra
-  - All v2 infra is stubbed: matchmaking server, dedicated server, HTTP backend, defender setup persistence
+  - Single machine / Play Mode / no networking infra
+  - All v2 infra is stubbed: matchmaking server, dedicated server, HTTP backend, defender-setup persistence
   - 5 classes (Warrior/Rogue/Archer/Mage/Healer), 3 characters (Warrior/Archer/Mage)
-  - **Code-based utility AI** (3-tier sum: tactic slots + hero role + team instructions). State Tree NOT used in MVP
+  - **Code-based utility AI** (3-tier sum: tactic slots + hero role + team instructions). No visual AI graph in MVP.
   - Simple straight-line movement (no NavMesh)
   - Gacha / breeding / league = code stubs, no production polish
-  - Goal: progress.md "첫 플레이어블 프로토타입" milestone
+  - Goal: progress.md first-playable-prototype milestone
 - **v2 — First public release**
-  - Matchmaking server + HTTP backend live (replaces v1 stubs)
-  - Server-side result verification (clients simulate, server re-simulates with same seed)
-  - Gameplay surface complete: Rogue / Healer characters added, UI polished (match flow, tactic editor, result screen), season system live
-  - **State Tree introduced for hero AI** — Utility AI integration, per-role tree assets (Guardian / Stalker / Sage trees), data-driven AI swap
-  - **NavMesh + AI Pathfinding (infrastructure + basic terrain)** — terrain-based movement replaces straight-line. Match map has basic obstacles. Game-identity essential: launching without it risks "different game feel" if added later. Determinism: NavMesh path query stabilized via seed-based input or path coordinates included in server re-simulation
+  - Matchmaking server + HTTP backend live (replaces v1 stubs); static data served from backend (`ServerJsonProvider`)
+  - Server-side result verification (clients simulate, server re-simulates with the same seed)
+  - Gameplay surface complete: Rogue / Healer characters added, UI polished, season system live
+  - **Data-driven AI graph for hero AI** — the v1 code evaluator is refactored behind a data-driven graph (Unity Behavior package or a custom graph), per-role assets, data swap without code changes. Evaluate Unity Behavior vs custom at that time (trade-offs-first rule).
+  - **NavMesh + AI pathfinding** via `com.unity.ai.navigation` (installed) — terrain-based movement replaces straight-line. Basic obstacles. Determinism: stabilize NavMesh path queries via seeded input or include path coordinates in server re-simulation.
   - Gacha / league live with backend persistence
 - **v3+ — Live operations expansion**
-  - **Terrain diversity expansion** — height differences (mages on hills), line-of-sight blocking (cover walls), narrow corridors (Guardian choke point semantics), multiple match maps (3~5)
-  - Class promotion system (Tier 2 / Tier 3 — Champion / Assassin / Archmage etc.)
-  - Hero allele-strength utility weighting (design §8.2 "v2" — actually applies here)
+  - Terrain diversity (height, line-of-sight blockers, corridors, 3–5 maps)
+  - Class promotion (Tier 2 / Tier 3)
+  - Hero allele-strength utility weighting
   - Hit-rate + evade-rate combined formula (currently evade-only)
-  - Damage variance per-class differentiation
+  - Per-class damage variance differentiation
 
-> When writing v1 content and a v2/v3+ item surfaces, place it in the spec's `# v2 확장 여지 (백로그)` section with the appropriate stage label. Body stays light, backlog gets the details.
+> When writing v1 content and a v2/v3+ item surfaces, place it in the spec's v2 backlog section with the appropriate stage label. Body stays light, backlog gets the details.
 
 ## Documentation Conventions
-- **v2 expansion backlog**: each `docs/specs/{name}.md` ends with a standalone backlog section for v2-only items. When v2-only items surface while writing v1 content, point to them from the body with a short reference and put the details in the backlog section. Discoverability first, body stays light. Promote to a global `docs/v2-backlog.md` index only when spec count grows ≥ 5.
+- **v2 expansion backlog**: each `docs/specs/{name}.md` ends with a standalone backlog section for v2-only items. When a v2-only item surfaces while writing v1 content, reference it briefly from the body and put the details in the backlog. Discoverability first, body stays light. Promote to a global `docs/v2-backlog.md` index only when spec count grows ≥ 5.
 
 ## Spec Writing Checklist (mandatory)
-> Apply when writing every `docs/specs/{name}.md`. Skipping these causes hidden holes that surface only at PIE time — wasted debug cycles (see the 2026-06-01 §2 BeginPlay-flow gap).
+> Apply when writing every `docs/specs/{name}.md`. Skipping these causes hidden holes that surface only at Play-Mode time — wasted debug cycles.
 
-1. **Lifecycle diagram** — when objects in this system are created / destroyed / handed off. Especially: **World boundaries (`OpenLevel`), Subsystem lifecycle, GameMode/GameState/Pawn relationships**.
-2. **Event / delegate inventory** — every broadcast site, every listener, and whether **all call paths fire it consistently**. If a function is reached via multiple paths (normal + cheat + exception), spell out each path's broadcast behavior.
-3. **Inter-system communication pattern** — which object hands what data to which, via which mechanism (GameInstance storage / URL parameter / Subsystem call / Replicated property / etc.). Pay special attention to communication that crosses World boundaries (e.g. across `OpenLevel`).
-4. **Mental simulation** — right after writing the spec, trace a hypothetical user scenario in text. Example: "user presses X → ... → result screen". When you hit a "wait, how does that get there?" blank, fill the gap in the spec.
-5. **Strict Open Questions** — list every undecided item under §X.13 (or the spec-end backlog). Mark provisional values with a `TODO` comment.
+1. **Lifecycle diagram** — when objects in this system are created / destroyed / handed off. Especially: **Scene boundaries (`SceneManager.LoadScene`), service lifetime, scene-manager ↔ GameObject relationships**.
+2. **Event inventory** — every publish site, every subscriber, and whether **all call paths fire it consistently**. If a function is reached via multiple paths (normal + cheat + exception), spell out each path's event behavior.
+3. **Inter-system communication pattern** — which object hands what data to which, via which mechanism (persistent service, scene-load parameters, static provider, C# event). Pay special attention to communication that crosses scene loads.
+4. **Mental simulation** — right after writing the spec, trace a hypothetical user scenario in text ("user presses X → … → result screen"). When you hit a "wait, how does that get there?" blank, fill the gap in the spec.
+5. **Strict Open Questions** — list every undecided item under a §X.13 (or spec-end backlog). Mark provisional values with a `TODO` comment.
 
-## Spec-Implementation Consistency (mandatory, ADR 2026-07-03)
-> spec 문서와 구현 코드는 항상 일치해야 archive/PR/온보딩 가치가 있음. 이번 세션에서 match-ui.md §7이 실제 구현(Screen Space)과 방향 다른 채 여러 commit 나감 — 원인은 UI/시각 iteration heavy 사이클에서 code만 반복 조정하고 spec 갱신을 후순위로 밀친 것.
+## Spec–Implementation Consistency (mandatory, adapted from ADR 2026-07-03)
+> Spec docs and implementation code must stay in sync, or the archive/PR/onboarding value is lost. In the UE project, a UI spec drifted from the actual implementation across several commits because the code was iterated repeatedly while the spec update was deprioritized. Same risk applies in Unity.
 
-**Rule (실시간)**: 구현 중 spec 방향 전환 발생 시 반드시 같은 세션 내에 spec 문서도 정정한다. 순서:
-1. Code 변경
-2. **동일 turn 또는 직후 turn에 관련 spec 문단 정정** (넘어가지 말 것)
-3. 큰 방향 전환이면 (예: World Space → Screen Space) `docs/decisions.md`에 ADR-lite 남김
+**Rule (real-time)**: if the implementation changes direction from the spec, correct the spec doc in the **same session**. Order:
+1. Change the code.
+2. **Correct the related spec paragraph in the same turn or the very next turn** — do not defer.
+3. If it is a large direction change, add an ADR-lite entry to `docs/decisions.md`.
 
-**대상 판단 기준**: "spec의 특정 문단이 실제 code와 반대되는 결론을 유도한다"면 방향 전환. 세부 파라미터 튜닝(예: 위치 200 → 300)은 즉시 정정 대상 아님(archive 직전 catchup으로 충분).
+**Scope test**: it is a "direction change" if a specific spec paragraph now leads to the opposite conclusion from the actual code. Fine parameter tuning (e.g. a position value 200 → 300) is not an immediate-correction target (an end-of-session catch-up is enough).
 
-**세션 마지막 catchup** (`end-of-day` skill Step 4.5): 세션 종료 시점에 이번 세션 수정된 code 파일들과 관련 spec 문단을 대조. 놓친 drift 발견되면 정정 후에만 커밋 진행. 즉 **spec drift가 있는 상태로 commit이 나가지 않도록** 최후 안전망.
+**End-of-session catch-up** (`end-of-day` skill): at session end, diff the code files changed this session against their related spec paragraphs. If drift is found, correct it **before** committing — the last safety net so a commit never ships with spec drift.
 
-## PIE Smoke Test (mandatory)
-After a build passes, smoke-test the new system in PIE within **5 minutes**.
-- For anything involving a new GameMode / Subsystem / `OpenLevel`: launch PIE → call the trigger → walk through the flow → end. One full cycle.
-- Watch Output Log for state transitions and event broadcasts. If the flow stalls anywhere, that's a spec hole — either patch the spec or land a temporary stub with a TODO marker.
-- Intentional stub behavior (e.g. empty `EnemyHeroes` causing round to end instantly) is fine to leave for now — it's testing convenience, not a defect.
+## Play Mode Smoke Test (mandatory)
+After the code compiles and EditMode tests pass, smoke-test the new system in Play Mode within **5 minutes**.
+- For anything involving a new Scene / service / scene load: enter Play Mode → trigger the entry point → walk through the flow → end. One full cycle.
+- Watch the Console for state transitions and event fires. If the flow stalls anywhere, that is a spec hole — either patch the spec or land a temporary stub with a `TODO` marker.
+- Intentional stub behavior (e.g. empty enemy list ending a round instantly) is fine to leave — it's testing convenience, not a defect.
 
-## Static Analysis Tools (ADR 2026-06-01)
-Three complementary tools — combined coverage of formatting, general C++ traps, and UE/spec/ADR semantics.
+## Static Analysis & Code Quality
+Complementary tools — formatting, general C# traps, and Unity/spec/ADR semantics.
 
-- **`.clang-format`** — automatic formatting (4-space indent, Allman braces, pointer-left, 120 cols). Enable "Format on Save" in VS/Rider. UE generated files (`*.gen.cpp`, `*.generated.h`) auto-excluded.
-- **`.clang-tidy`** — static analysis with UE-friendly whitelist (`modernize-*`, `bugprone-*`, `performance-*`, selected `readability-*`). Warnings only, no build block in v1. Runs via IDE integration.
-- **`ue-cpp-reviewer` subagent** — spec coverage / UE idiom traps (Dynamic delegate, Replicated GetLifetimeReplicatedProps, UPROPERTY GC, etc.) / CLAUDE.md+ADR violations. Read-only. Invoke after `ue-cpp-implementer` finishes, before the user builds.
+- **`.editorconfig`** — formatting + analyzer severities (4-space indent, etc.). Enable "Format on Save" in VS/Rider.
+- **Roslyn analyzers** — `Microsoft.Unity.Analyzers` (Unity-specific traps: allocations in `Update`, `CompareTag` over `==`, empty Unity messages, incorrect lifecycle) plus the built-in .NET analyzers. Warnings only, no build block in v1.
+- **`unity-csharp-reviewer` subagent (TODO)** — spec coverage / Unity idiom traps (event-lifecycle leaks, serialization/`FormerlySerializedAs`, determinism RNG, `Update` hot-path, world-vs-screen UI) / CLAUDE.md+ADR violations. Read-only. To be created; until then, self-review against this checklist.
 
-Areas of coverage (no overlap, no gap):
-- Formatting → clang-format
-- General C++ traps → clang-tidy
-- UE macro semantics + Spec/ADR alignment → reviewer
-- UE reflection validation → UHT (already built into UE build)
+Coverage areas: formatting → editorconfig; general C# traps → Roslyn/Unity analyzers; Unity semantics + spec/ADR alignment → reviewer; compilation/type validity → the C# compiler (replaces UE's UHT gate).
 
 ## Build Commands
 ```powershell
-# Generate VS project files (after .Build.cs changes or new modules)
-& "$env:UE_PATH\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe" -projectfiles -project="$PWD\FantasyManager.uproject" -game -engine -progress
+# C# compiles automatically in the open Editor on save — no manual build for iteration.
 
-# Build editor target (Development)
-& "$env:UE_PATH\Engine\Build\BatchFiles\Build.bat" FantasyManagerEditor Win64 Development -project="$PWD\FantasyManager.uproject" -waitmutex
+# Run EditMode tests headless (CLI). Set $env:UNITY_PATH to the editor exe, e.g.
+#   "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe"
+& "$env:UNITY_PATH" -batchmode -runTests -projectPath "$PWD" `
+    -testPlatform EditMode -testResults "$PWD\Temp\editmode-results.xml" -logFile -
+
+# PlayMode tests: -testPlatform PlayMode
+
+# Player build (expensive, ask first): batchmode + an -executeMethod that calls BuildPipeline.BuildPlayer.
+# & "$env:UNITY_PATH" -batchmode -quit -projectPath "$PWD" -buildTarget Win64 -executeMethod BuildTool.BuildWindows -logFile -
 ```
 
 ## Project-Specific Notes
-> (Empty for now. Add gotchas, weird workarounds, or tribal knowledge here as you discover them.)
-
-## Unreal MCP (Epic Official, UE 5.8+)
-> ADR 2026-06-26. AI agent ↔ UE Editor integration via HTTP+SSE (localhost:8000/mcp).
-
-- **UE Editor must be running** with MCP server auto-started. If MCP tool calls fail, check the editor is open + Editor Preferences > General > "Model Context Protocol" > Auto Start is enabled
-- **Live Coding incompatible**: MCP does not propagate new `UFUNCTION` declarations. After adding/removing UFUNCTIONs, restart the editor (not just Live Coding rebuild)
-- **Current toolset limitation (2026-06-26)**: Only `ToolsetRegistry.AgentSkillToolset` is shipped. Blueprint/UMG/Material/Actor creation tools are NOT available yet — those operations remain manual in the editor. Re-evaluate when Epic ships additional toolsets or when an unofficial MCP (e.g., `chongdashu/unreal-mcp`) is added
-- **MCP Client Toolset plugin** (UE → external MCP server) is the *reverse* direction and is NOT enabled. We only need Unreal MCP (external AI → UE)
+> Gotchas / workarounds / tribal knowledge.
+- **Git push (SSH)**: remote is `git@github.com:ddongsang/FantasyManager_Unity.git`, default branch `master`. Auth uses the passphrase-protected key `~/.ssh/SangHoonDesktop`. Because `git push` opens **multiple** SSH connections (git + git-lfs), a passphrase key **requires an ssh-agent** or LFS pushes fail with `Permission denied (publickey)`. The Windows OpenSSH `ssh-agent` service holds the key (added via `ssh-add`); repo `core.sshCommand` is set to `C:/Windows/System32/OpenSSH/ssh.exe` so git-lfs uses the same agent. `~/.ssh/config` maps github.com → this key.
+- **No Unity Editor MCP** is configured — Editor asset operations are manual. Most of our work is code/text (C#, UXML, USS, CSV, JSON) authored directly, which keeps manual Editor work minimal by design.
