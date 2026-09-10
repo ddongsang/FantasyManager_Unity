@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Stage, commit, and optionally push UE project changes with a well-crafted commit message. Triggered when the user says things like "커밋해줘", "커밋하자", "지금까지 한 거 커밋", "git에 올려", "푸시해줘", "올려줘", or similar commit/push phrases. Handles UE-specific concerns (binary files via LFS, large content changes, build artifacts). For session wrap-up tasks like updating progress.md and decisions.md, the end-of-day skill is separate — this one only handles git operations.
+description: Stage, commit, and optionally push Unity project changes with a well-crafted commit message. Triggered when the user says things like "커밋해줘", "커밋하자", "지금까지 한 거 커밋", "git에 올려", "푸시해줘", "올려줘", or similar commit/push phrases. Handles Unity-specific concerns (binary assets via LFS, large content changes, generated artifacts). For session wrap-up tasks like updating progress.md and decisions.md, the end-of-day skill is separate — this one only handles git operations.
 ---
 
 # Git Commit Workflow
@@ -15,16 +15,20 @@ git diff --stat
 ```
 
 Report findings to the user, organized by category:
-- **Code**: changes under `Source/`
-- **Content**: changes under `Content/` (note: `.uasset`/`.umap` are binary, just list them)
-- **Config**: `Config/*.ini`, `*.Build.cs`, `*.uproject`, `*.uplugin`
+- **Code**: changes under `Assets/_Project/Scripts/` (`.cs`)
+- **Content**: changes under `Assets/` (prefabs `.prefab`, scenes `.unity`, materials, UXML/USS, art, audio; binary assets tracked via LFS)
+- **Config**: `Packages/manifest.json`, `ProjectSettings/*`, `*.asmdef`, `.editorconfig`
 - **Docs**: `docs/`, root `*.md` files
 - **Project setup**: `.claude/`, `.gitignore`, `.gitattributes`
 
 ## 2. Decide on commit strategy
-- **One commit** if changes are cohesive (one feature, one fix, one refactor)
-- **Multiple commits** if changes span unrelated concerns
-- Ask the user if unsure
+- **Default to ONE commit** for a cohesive change (one feature, one fix, one refactor, or a docs-only pass).
+- **Always split documentation into its own `docs:` commit.** If the diff mixes docs with code/content, make two commits: a `docs:` commit for the doc files + a separate commit for the code/content (e.g., `docs:` + `feat:`). Never bundle docs into a code/content commit.
+- **Otherwise split only when the diff spans clearly-unrelated concerns** (e.g., an unrelated bug fix bundled with a feature). Non-doc supporting changes (config/chore) may ride along with their code commit.
+- **Do not ask about single-vs-multiple** — decide by these rules and proceed. (Step 6's message-approval gate still applies.)
+- **Type priority (highest first):** `docs` > `feat` > `fix` > `refactor` > `content` > `config` > `chore`
+  - `docs` (top): documentation is **always its own commit** — split it out from code/content.
+  - Among the remaining non-doc categories in a single commit, the highest-priority present type labels it (e.g., `feat` + `config` → `feat:`; `refactor` + `chore` → `refactor:`).
 
 ## 3. Stage files
 - Stage related files together with explicit paths
@@ -47,22 +51,23 @@ Format:
 - `feat:` — new gameplay feature or system
 - `fix:` — bug fix
 - `refactor:` — restructure without behavior change
-- `content:` — asset, blueprint, material, or audio changes (UE-specific)
+- `content:` — asset / prefab / material / scene / UXML·USS / art / audio changes
 - `docs:` — documentation only (including `docs/` and design changes)
-- `config:` — `Build.cs`, `.ini`, project settings, plugins
+- `config:` — `Packages/manifest.json`, `ProjectSettings/*`, `.asmdef`, `.editorconfig`
 - `chore:` — dependencies, build scripts, non-code maintenance
 
 **Language preference**:
 - Commit message body in Korean (한국어)
 - Type prefix in English (feat:, fix:, refactor:, etc.)
-- Tooling notes (e.g., `Note: rebuild + restart editor`) stay in English to match standard tool output
+- Tooling notes (e.g., `Note: verify LFS tracking`) stay in English to match standard tool output
 
-## 5. Append UE-specific footer reminders
+## 5. Append Unity-specific footer reminders
 If the commit changes any of these, append a reminder line to the body:
-- `*.Build.cs` or new headers → `Note: regenerate VS project files`
-- `Config/Default*.ini` → `Note: editor restart needed`
-- New `UCLASS` / `UPROPERTY` → `Note: rebuild + restart editor`
-- Many `.uasset` files (>10) → `Note: verify LFS tracking with 'git lfs ls-files'`
+- `Packages/manifest.json` → `Note: package change — let the Editor resolve/reimport`
+- New `*.asmdef` or changed assembly references → `Note: verify asmdef references (compile isolation)`
+- New scene (`*.unity`) that must ship → `Note: add scene to Build Settings`
+- `ProjectSettings/*` → `Note: some project settings need an Editor restart`
+- Many binary assets (>10) → `Note: verify LFS tracking with 'git lfs ls-files'`
 
 ## 6. Show message to user, wait for approval
 ALWAYS show the proposed message and wait for explicit confirmation in Korean (e.g., "좋아", "응", "OK", "괜찮아", "이대로 가자", "ㄱㄱ") or edits. Never commit silently.
@@ -86,8 +91,6 @@ feat: 전투 시스템에 자세 게이지 추가
 대한 전술적 결정 가능.
 
 docs/specs/stance-system.md 구현
-
-Note: rebuild + restart editor (new UPROPERTYs on UStanceComponent)
 ```
 
 ```
