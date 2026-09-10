@@ -148,7 +148,7 @@
 
 ## UI (uGUI + UI Toolkit 하이브리드, ADR 2026-09-08)
 > UE UMG+CommonUI 대응. 상세 컨벤션은 CLAUDE.md "UI Conventions".
-- **uGUI**: 매치 HUD(`MatchHUD`) + 폰 위 HP바(`HeroHealthBar`, **코드 생성** 빌보드). 월드스페이스 우위
+- **uGUI**: 매치 HUD(`MatchHUD`) + 폰 위 HP바(`HeroHealthBar`, **프리팹**·빌보드, `HpBarView`가 구동). 월드스페이스 우위 (HP바 저작 방식 = ADR 2026-09-10)
 - **UI Toolkit(UXML/USS)**: 데이터 주도 메뉴 — 로비/컬렉션/덱빌딩/가챠/영입/브리딩/재화바. `ui-mockup-v1.html` + `ui-style-guide.md` 팔레트를 USS로 이식
 - **로직/레이아웃 분리**: UI 로직 = C# 컨트롤러(`*Controller`/`*View`), 레이아웃 = UXML/USS(텍스트) 또는 uGUI 프리팹
 - **바인딩 = 라이프사이클 짝** (`OnEnable↔OnDisable` / `AttachToPanel↔DetachFromPanel`, `-=` 후 `+=`) — UE 2026-07-24 재활용 위젯 버그의 Unity판 방지

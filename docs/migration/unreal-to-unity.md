@@ -38,7 +38,7 @@ UE 5.8로 개발하던 **Pedigree Tactics(가제)** 를 Unity 6으로 재작업�
 각 상세·대안은 `docs/decisions.md` 2026-09-08 참조.
 
 1. **전투 모델** = 순수 C# 결정성 모델 (GAS 폐기). 스탯=struct, 데미지=순수함수, 쿨다운/상태=sim-tick 고정 dt, 난수=자체 xorshift RNG.
-2. **UI** = **하이브리드**. uGUI(매치 HUD + 폰 위 HP바) + UI Toolkit(데이터 주도 메뉴). HP바는 코드 생성.
+2. **UI** = **하이브리드**. uGUI(매치 HUD + 폰 위 HP바) + UI Toolkit(데이터 주도 메뉴). HP바는 프리팹(빌보드, `HpBarView` 구동 — ADR 2026-09-10).
 3. **정적 데이터** = CSV 원천 → JSON 런타임 → POCO + `IGameDataProvider`(v1 번들 / v2 서버 교체). ScriptableObject는 게임 로직 의존 안 함(선택적 에디터 검증용만).
 
 ## 4. 문서별 재활용 / 수정 판정
@@ -124,7 +124,7 @@ UE 5.8로 개발하던 **Pedigree Tactics(가제)** 를 Unity 6으로 재작업�
 2. **정적 데이터 파이프라인** — CSV(11종) → JSON 변환기 → POCO 로드. `GameData` 파사드
 3. **영웅 데이터 모델** — `HeroInfo`/`HeroGeneticInfo`/`AllelePool`/`ParentSnapshot` POCO + 컬렉션 서비스 + 저장
 4. **전투 시뮬 코어** — 순수 C# 결정성(`CombatStats`/`BasicAttack`/`HeroCombatant`/틱 루프). 단위 테스트로 아카이브 결정성 재현
-5. **매치 흐름** — Scene 상태머신 + 관전 카메라 + `HeroView`(GameObject) + 코드 생성 HP바(uGUI)
+5. **매치 흐름** — Scene 상태머신 + 관전 카메라 + `HeroView`(GameObject) + 프리팹 HP바(uGUI, ADR 2026-09-10)
 6. **3계층 AI** — 작전슬롯/역할/팀지침 utility 합산 + WeightedPick(아카이브 이식)
 7. **유전 시스템** — 교배 merge/발현 추첨/세대 상한
 8. **메타 UI** — UI Toolkit(컬렉션/덱빌딩/가챠/재화바) + 매치 HUD(uGUI). 목업·스타일가이드 이식

@@ -4,7 +4,7 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**언리얼 → 유니티 전환 (문서 현행화 완료, 코드 미착수)** (2026-09-10). 3대 기반 결정 확정(전투=순수 C# 결정성 / UI=uGUI+UI Toolkit 하이브리드 / 데이터=CSV→JSON→POCO+프로바이더). `decisions.md` ADR 5건 + `docs/migration/unreal-to-unity.md` + `CLAUDE.md`·`architecture.md` Unity판 재작성 완료. Git 저장소 구축(master) + GitHub push. **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7). 아래 UE 진행 기록은 참조용 히스토리(전환으로 대부분 superseded — 알고리즘·데이터·디자인은 아카이브에서 이식). 직전 UE 집중: 전투 시각화 슬라이스 1+2(2026-09-03, 미커밋 — 전환으로 보류).
+**언리얼 → 유니티 전환 (문서 현행화 완료, 코드 미착수)** (2026-09-10). 3대 기반 결정 확정(전투=순수 C# 결정성 / UI=uGUI+UI Toolkit 하이브리드 / 데이터=CSV→JSON→POCO+프로바이더). `decisions.md` 전환 ADR + `docs/migration/unreal-to-unity.md` + `CLAUDE.md`·`architecture.md` Unity판 재작성 완료. Git 저장소 구축(master) + GitHub push. **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7). 아래 UE 진행 기록은 참조용 히스토리(전환으로 대부분 superseded — 알고리즘·데이터·디자인은 아카이브에서 이식). 직전 UE 집중: 전투 시각화 슬라이스 1+2(2026-09-03, 미커밋 — 전환으로 보류).
 
 ## 상태: 사전 제작 (Pre-production)
 - [x] 프로젝트 스캐폴딩 (CLAUDE.md, docs/, agents/, skills/, .gitignore)
@@ -186,6 +186,7 @@
 - 2026-09-08: **`docs/migration/unreal-to-unity.md` 신규** — 재활용/재작성 판정표 + UE→Unity 개념 매핑(25+) + 아카이브 알고리즘 이식 목록 + Unity 재구현 순서 10단계
 - 2026-09-08~10: **`CLAUDE.md` Unity판 전면 재작성** — C# 컨벤션 / UI 하이브리드 / Critical Don'ts(Unity) / Play Mode Smoke Test / asmdef / 빌드 커맨드 / 한국어 섹션 영어화. IDE=VS Community 2026. ue-cpp-* 폐기 → unity-csharp-* TODO
 - 2026-09-10: **`docs/architecture.md` Unity판 전면 재작성** — 서비스/씬 매니저/순수 C# 전투 시뮬/IGameDataProvider/Animator 등 목표 아키텍처(코드 미구현, UE 대응 병기)
+- 2026-09-10: **HP바 저작 방식 = 프리팹 전환 + 프리팹 빌드 시트 규약** — UI 하이브리드 ADR(2026-09-08)의 "HP바 코드 생성(사용자 작업 0)"을 프리팹 저작으로 변경(uGUI 정석 + "layout in layout layer" 규약 정합 + 확장성). `HpBarView`가 fill/위치/라이프사이클 구동, 프리팹 저작·인스펙터 배선=사용자. 신규 규약: Claude가 에디터 프리팹을 못 만드므로 **빌드 시트**(GameObject 계층 트리 + 노드별 컴포넌트 구체 수치)를 제공, 사용자가 재현(UE ui-reskin §12~18/§123 분업 계승). decisions.md ADR 2026-09-10 + CLAUDE.md(HP바 라인+빌드시트 규약) + 활성 문서 드리프트 3곳 정정(architecture.md ×1 / unreal-to-unity.md ×2). 미커밋
 
 ## 다음 할 일 (순서대로)
 > **2026-09-10 유니티 전환**: 아래 UE 기준 항목들은 전환으로 보류/재해석됨. 실제 다음 작업은 `docs/migration/unreal-to-unity.md` §7 "Unity 재구현 순서"를 따른다. 1단계 = 프로젝트 기반(asmdef 도메인 구조 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService). 개별 시스템 로직·데이터·디자인은 UE 아카이브(`docs/specs/_archive/`)·design에서 이식.

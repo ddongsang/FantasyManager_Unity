@@ -56,11 +56,12 @@
 - **Enums**: group by domain in one per-domain file (e.g. `Genetics/GeneticsEnums.cs`) rather than one file per enum; inline a small enum into its owning type only when tightly coupled.
 
 ## UI Conventions (uGUI + UI Toolkit hybrid, ADR 2026-09-08)
-- **Split**: **uGUI** for the match HUD + world-space HP bars (world-space strength); **UI Toolkit** (UXML/USS) for data-driven menus (collection, deck-building, gacha, recruit, breeding, currency bar). HP bars are **generated in code** (billboarded) — no prefab authoring.
+- **Split**: **uGUI** for the match HUD + world-space HP bars (world-space strength); **UI Toolkit** (UXML/USS) for data-driven menus (collection, deck-building, gacha, recruit, breeding, currency bar). HP bars are authored as a **prefab** (World Space Canvas, billboarded); a C# `HpBarView` drives fill/position/lifecycle.
 - **Logic in C#, layout in the layout layer**: UI logic goes in C# controllers (`*Controller` / `*View`). Layout is UXML/USS (authored as text — Claude writes these) or uGUI prefabs. Keep visual-only concerns (animations, hover/focus) in the layout layer.
 - **Style source**: USS variables mirror `docs/design/02-systems/ui-style-guide.md` (palette, typography). One source of truth for colors.
 - **Binding = matched lifecycle pair** (heir of the 2026-07-24 recycled-widget bug): bind and unbind in the **same** pair — `OnEnable` ↔ `OnDisable` for MonoBehaviour, `AttachToPanel` ↔ `DetachFromPanel` (or controller construct/dispose) for UI Toolkit. Always `-=` then `+=`. Never bind once in a construct-time callback but unbind on every teardown — pooled/reused panels then silently stop responding.
 - **Naming**: `*.uxml` / `*.uss` named by screen; controller classes `<Screen>Controller`; uGUI views `<Widget>View`.
+- **Prefab build sheets (uGUI Editor authoring)**: I can't author `.prefab`/scene GameObjects in the Editor (no Editor MCP), so when a uGUI prefab or scene hierarchy needs authoring I hand off a **build sheet** for the user to replicate: the full GameObject hierarchy tree plus per-node components with concrete values — RectTransform (anchor/pivot/anchoredPosition/sizeDelta), Image (sprite/color/type/fillMethod), TMP text (font/size/color/alignment), layout groups (padding/spacing/alignment). Mark nodes the controller references so the user wires them into `[SerializeField]` slots — Unity binds by **Inspector reference (drag), not by name** (unlike UE `BindWidget`), so node names are for clarity only. Precedent: the hierarchy trees in `docs/specs/ui-reskin.md` §12–18 (UE-era — adapt UMG terms → uGUI). (UI Toolkit UXML/USS needs no build sheet — I write those files directly.)
 
 ## Folder Structure
 ```

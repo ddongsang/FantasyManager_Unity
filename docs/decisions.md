@@ -16,6 +16,23 @@
 
 ---
 
+## 2026-09-10: HP바 저작 방식 변경 — 코드 생성 → 프리팹 + 프리팹 빌드 시트 규약
+
+**맥락**: UI 하이브리드 ADR(2026-09-08)은 폰 위 HP바를 "코드 생성(빌보드)으로 사용자 작업 0"으로 잡았다. 그 근거는 순전히 "Claude가 에디터에서 프리팹을 못 만든다"는 워크플로우 제약이었지, 코드 생성이 더 나은 UI 설계라서가 아니었다. 그런데 (1) 프리팹이 uGUI의 정석이고, (2) CLAUDE.md UI 규약 "layout in the layout layer"(uGUI에선 layout layer = 프리팹)와 코드 생성이 오히려 어긋나며, (3) HP바가 나중에 버프 아이콘/애니메이션으로 확장되면 코드 생성이 번거로워진다.
+
+**결정**:
+1. **HP바를 프리팹 저작으로 전환** — World Space Canvas + Image(배경/fill, Type=Filled) + (선택)TMP. C# `HpBarView`가 빌보드·`fillAmount`·위치추적·스폰/디스폰(라이프사이클)을 구동. 역할 분담: 프리팹 저작·인스펙터 배선 = 사용자, 구동 C# = Claude.
+2. **프리팹 빌드 시트 규약 신설** — Claude는 에디터에서 프리팹/씬 GameObject를 못 만들므로(에디터 MCP 없음), uGUI 프리팹·씬 계층이 필요할 때 **빌드 시트**(GameObject 계층 트리 + 노드별 컴포넌트 구체 수치: RectTransform 앵커/피벗/anchoredPosition/sizeDelta, Image sprite/color/type/fillMethod, TMP 폰트/크기/색/정렬, 레이아웃 그룹 padding/spacing/정렬)를 제공하고 사용자가 에디터에서 그대로 재현한다. 컨트롤러가 참조하는 노드는 표시해 사용자가 `[SerializeField]`에 드래그로 배선 — Unity는 **이름이 아니라 인스펙터 참조로 바인딩**(UE BindWidget과 다름)이라 노드 이름은 가독성용. 포맷 선례: `docs/specs/ui-reskin.md` §12~18(UE 시절, UMG→uGUI로 개념 변환). UI Toolkit UXML/USS는 Claude가 텍스트로 직접 작성 → 빌드 시트 불필요.
+
+**고려한 대안**:
+- HP바 코드 생성 유지 (기각: uGUI 정석 아님, "layout in layout layer" 규약과 어긋남, 확장 시 번거로움. 원래 채택 이유 "사용자 작업 0"도 빌드 시트로 결국 사용자 손이 들어가 이점이 약함)
+
+**왜 이걸**: 코드 생성의 유일한 근거(에디터 제약)를 빌드 시트 규약이 정면으로 해소한다 — Claude가 정확한 계층+수치를 넘기고 사용자가 재현하면, uGUI 정석(프리팹)을 유지하면서 "Claude가 사양 작성 / 사용자가 에디터 입력"이라는 UE 시절 검증된 분업(ui-reskin §123)을 그대로 잇는다. 확장성·규약 정합성까지 좋아짐.
+
+**수용한 트레이드오프**: HP바 프리팹은 사용자 에디터 수작업(+인스펙터 배선) 필요 — "사용자 작업 0"은 포기. `.prefab`은 YAML이라 시각적 수정의 git diff가 C#보다 지저분. 이름 기반 자동 바인딩이 없어 배선 누락 시 조용히 깨질 수 있음(→ 빌드 시트가 참조 노드를 명시해 완화).
+
+---
+
 ## 2026-09-08: 엔진 전환 — Unreal Engine 5.8 → Unity 6
 
 **맥락**: 그간 UE 5.8로 개발해 온 Pedigree Tactics(가제)를 Unity로 재작업하기로 함. 프로젝트 스켈레톤(Unity 6000.3.23f1, URP 17.3 템플릿)과 UE 시절 design/spec 문서가 새 리포(`FantasyManager_Unity`)에 이관된 상태. 무엇을 살리고 무엇을 다시 쓸지 방침 필요.
