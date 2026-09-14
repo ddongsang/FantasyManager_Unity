@@ -4,7 +4,7 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**언리얼 → 유니티 전환 (문서 현행화 완료, 코드 미착수)** (2026-09-10). 3대 기반 결정 확정(전투=순수 C# 결정성 / UI=uGUI+UI Toolkit 하이브리드 / 데이터=CSV→JSON→POCO+프로바이더). `decisions.md` 전환 ADR + `docs/migration/unreal-to-unity.md` + `CLAUDE.md`·`architecture.md` Unity판 재작성 완료. Git 저장소 구축(master) + GitHub push. **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7). 아래 UE 진행 기록은 참조용 히스토리(전환으로 대부분 superseded — 알고리즘·데이터·디자인은 아카이브에서 이식). 직전 UE 집중: 전투 시각화 슬라이스 1+2(2026-09-03, 미커밋 — 전환으로 보류).
+**Unity 재구현 1단계 "프로젝트 기반" 완료** (2026-09-14). asmdef 8 도메인(Data 최하위→Core→Combat/Genetics/Meta/UI + Editor + Tests) + `GameBootstrap`/`GameServices`(정적 로케이터·단일 `BeforeSceneLoad` 부팅) + `CombatRng`(xorshift128+SplitMix32, **Combat 소유**) + `IGameDataProvider` 골격+Stub + `SaveService`/`SaveData`(JSON, 경로주입) + `Log`(2계층). EditMode 10종 통과 + Play Mode 스모크(`services ready`) 통과. **미커밋.** **다음 = migration §7 2단계 "정적 데이터 파이프라인"**(CSV 11종 → JSON 변환기(Editor) → POCO 로드 → `BundledJsonProvider`(`GetConstant<T>` 실구현 + 리치 테이블 getter) + `GameData` 파사드). 개별 시스템 로직·수치·csv 스키마는 UE 아카이브(`docs/specs/_archive/`)·design에서 이식. 그 아래 UE 진행 기록은 참조용 히스토리.
 
 ## 상태: 사전 제작 (Pre-production)
 - [x] 프로젝트 스캐폴딩 (CLAUDE.md, docs/, agents/, skills/, .gitignore)
@@ -187,10 +187,15 @@
 - 2026-09-08~10: **`CLAUDE.md` Unity판 전면 재작성** — C# 컨벤션 / UI 하이브리드 / Critical Don'ts(Unity) / Play Mode Smoke Test / asmdef / 빌드 커맨드 / 한국어 섹션 영어화. IDE=VS Community 2026. ue-cpp-* 폐기 → unity-csharp-* TODO
 - 2026-09-10: **`docs/architecture.md` Unity판 전면 재작성** — 서비스/씬 매니저/순수 C# 전투 시뮬/IGameDataProvider/Animator 등 목표 아키텍처(코드 미구현, UE 대응 병기)
 - 2026-09-10: **HP바 저작 방식 = 프리팹 전환 + 프리팹 빌드 시트 규약** — UI 하이브리드 ADR(2026-09-08)의 "HP바 코드 생성(사용자 작업 0)"을 프리팹 저작으로 변경(uGUI 정석 + "layout in layout layer" 규약 정합 + 확장성). `HpBarView`가 fill/위치/라이프사이클 구동, 프리팹 저작·인스펙터 배선=사용자. 신규 규약: Claude가 에디터 프리팹을 못 만드므로 **빌드 시트**(GameObject 계층 트리 + 노드별 컴포넌트 구체 수치)를 제공, 사용자가 재현(UE ui-reskin §12~18/§123 분업 계승). decisions.md ADR 2026-09-10 + CLAUDE.md(HP바 라인+빌드시트 규약) + 활성 문서 드리프트 3곳 정정(architecture.md ×1 / unreal-to-unity.md ×2). 미커밋
+- 2026-09-11~14: **Unity 재구현 1단계 "프로젝트 기반" 구현·검증 완료** — spec `docs/specs/project-foundation.md` 신규(§0~§14, Spec Writing Checklist 적용) → `unity-csharp-implementer`/`unity-csharp-reviewer` 서브에이전트 신설(폐기 ue-cpp-* 대체) → **8 asmdef**(Data 최하위→Core→도메인, 승인 후 생성) + **Data**(`IGameDataProvider`/`SaveData`/`StubGameDataProvider`) + **Core**(`Log` 2계층/`GameServices` 정적 로케이터/`SaveService` 경로주입/`GameBootstrap` 단일 `BeforeSceneLoad`) + **Combat**(`CombatRng` xorshift128+SplitMix32, Rolls, ForRound) + **EditMode 테스트 10종**. reviewer BLOCKER 0(LOW 2 중 세이브 실패 로그 `Log.Warn` 반영). 컴파일 fix 2건(`Log.cs` `Debug` 모호 CS0104 → `using System.Diagnostics` 제거+정규화 / `CombatRng` 확장메서드 `ref this`→`this ref`). **EditMode 10종 통과 + Play Mode 스모크(`services ready`) 통과.** 미커밋
+- 2026-09-11: **ADR 2건**(decisions.md) — ① 어셈블리 계층 **Data 최하위**(architecture.md "Core 최하위" 모순 정정) / ② **CombatRng=Combat 소유 + 클라·서버 로직 3분류** 원칙(클라 전용 / 공유 결정성 sim / 서버 권한). CLAUDE.md·architecture.md 정합 정정. + **로그 2계층 설계**(Info/Warn/Error 항상 + verbose 카테고리 `UNITY_EDITOR`||`DEVELOPMENT_BUILD` 자동, 텔레메트리 싱크 v2 백로그)
 
 ## 다음 할 일 (순서대로)
-> **2026-09-10 유니티 전환**: 아래 UE 기준 항목들은 전환으로 보류/재해석됨. 실제 다음 작업은 `docs/migration/unreal-to-unity.md` §7 "Unity 재구현 순서"를 따른다. 1단계 = 프로젝트 기반(asmdef 도메인 구조 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService). 개별 시스템 로직·데이터·디자인은 UE 아카이브(`docs/specs/_archive/`)·design에서 이식.
-> (이하 UE 시절 항목 — 참조용 히스토리)
+> **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
+> - [x] **1단계 프로젝트 기반** (2026-09-14 완료·검증, 미커밋) — asmdef 8 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService + Log. spec `project-foundation.md`.
+> - [ ] **2단계 정적 데이터 파이프라인 (← 현재 다음)** — CSV 11종 → JSON 변환기(Editor asmdef) → POCO 로드 → `BundledJsonProvider`(IGameDataProvider 실구현: `GetConstant<T>` + 리치 테이블 getter) + `GameData` 파사드. 아카이브 §9 csv 스키마·잠정 수치 이식.
+> - [ ] 3~10단계: 영웅 데이터 모델 → 전투 시뮬 코어 → 매치 흐름 → 3계층 AI → 유전 → 메타 UI → 획득 → 보상/시즌 (migration §7).
+> (이하 UE 시절 항목 — 참조용 히스토리, 전환으로 대부분 superseded)
 1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
 2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
    - 부수: ~~**TacticEdit (Screen 3)**~~ **완료 2026-07-15** — 라운드 사이 30초 편집 화면. FormationTacticSetup 위젯 모드 재사용(배치/라인업 비활성 + Hero Detail 편집 + 클릭 선택) + Ready 조기종료 + 카운트다운(MatchHUD Txt_Time 재활용). spec §14 + ADR 2026-07-15
@@ -260,6 +265,7 @@
 - `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-09-14)**: **1단계 "프로젝트 기반" 완료·검증**(EditMode 10종 + Play Mode 스모크 통과, 커밋 진행). ➡️ **다음 = migration §7 2단계 "정적 데이터 파이프라인"** — CSV 11종 → JSON 변환기(Editor asmdef) → POCO 로드 → `BundledJsonProvider`(`IGameDataProvider` 실구현: `GetConstant<T>` 타입 파싱 + 리치 테이블 getter 추가, 현 Stub 교체) + `GameData` 파사드. csv 스키마·잠정 수치는 아카이브 §9(`docs/specs/_archive/combat-*`)에서 이식. **위임 워크플로 정착**: spec → `unity-csharp-implementer` → `unity-csharp-reviewer` → 컴파일(Unity 자동) → EditMode 테스트 → Play Mode 스모크. **세션 시작 읽기: 이 파일 → migration/unreal-to-unity.md → architecture.md → CLAUDE.md.**
 - **다음 세션 시작점 (2026-09-10)**: 언리얼→유니티 전환 문서 현행화 완료(ADR 5건 + migration 문서 + CLAUDE.md + architecture.md, 커밋 예정). Git master + GitHub push 완료. ➡️ **다음 = Unity 재구현 1단계 "프로젝트 기반"**(migration §7): asmdef 도메인 구조 + GameBootstrap/GameServices + CombatRng(xorshift 결정성) + IGameDataProvider(CSV→JSON→POCO) 골격 + SaveService(JSON). 그 시점에 `unity-csharp-implementer/reviewer` 에이전트 생성. UE 알고리즘/데이터/디자인은 `docs/specs/_archive/` + `docs/design/`에서 이식. **세션 시작 읽기 순서: 이 파일 → migration/unreal-to-unity.md → architecture.md → CLAUDE.md.**
 - **⚠️ 유니티 전환 맥락 (2026-09-10)**: 아래 UE 시절 메모·막힘·활성명세는 대부분 참조용 히스토리. GAS/UMG/CommonUI/PIE/UBT/State Tree 관련 항목은 Unity에서 무효(각각 순수 C# 전투 / uGUI+UI Toolkit 하이브리드 / Play Mode / 자동컴파일 / 데이터 주도 AI 그래프로 대체). 알고리즘·수치·디자인 결정(유전 모델·3계층 AI·클래스값·보상 공식 등)은 유효 = 이식 대상.
 - **다음 세션 시작점 (2026-09-03)**: 전투 시각화 슬라이스 1+2 완료·PIE 검증(미커밋). ➡️ **다음 = ① 커밋(C++ 5파일 + BP/자산 + 재임포트 anims + SceneImport 삭제, docs/feat/content 분할) → ② combat-visuals archive → ③ 첫 플레이어블 전체 루프 통합(다음 할 일 #7).** 프로젝타일 정식 자산·impact VFX·hit-react는 combat-visuals §10 백로그(v2).

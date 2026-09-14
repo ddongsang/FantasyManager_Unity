@@ -18,8 +18,8 @@
 - **Never offer to `git push`** — I handle push manually. After a commit succeeds, just confirm the commit and stop. Don't ask "push 진행할까요?" or similar. (2026-06-10)
 - **For git commits**, use the `git-commit` skill.
 - **Never trigger Player builds** (standalone `.exe`/APK) without asking — they are slow. Note: C# **compiles automatically in the open Editor on save** (seconds), so iteration does not need a manual build. The expensive/gated operations are Player builds, large asset reimports, and destructive Editor ops.
-- **For substantial C# implementation from a written spec**, delegate to a `unity-csharp-implementer` subagent **once it exists** (TODO — the old `ue-cpp-implementer`/`ue-cpp-reviewer` agents are UE-specific and deprecated). Until the Unity agents are created, implement inline.
-- **After implementation**, verify against the spec with a `unity-csharp-reviewer` subagent (TODO) — read-only, reports Unity idiom traps / spec coverage / CLAUDE.md+ADR violations — **before** Play Mode testing. Until it exists, self-review inline against the Spec Writing Checklist. Skip only for trivial one-file edits.
+- **For substantial C# implementation from a written spec**, delegate to the `unity-csharp-implementer` subagent (created 2026-09-11; the old `ue-cpp-implementer`/`ue-cpp-reviewer` agents are UE-specific and deprecated). For trivial one-file edits, implement inline.
+- **After implementation**, verify against the spec with the `unity-csharp-reviewer` subagent (created 2026-09-11) — read-only, reports Unity idiom traps / spec coverage / CLAUDE.md+ADR violations — **before** Play Mode testing. Skip only for trivial one-file edits.
 - **After implement + review**: the Editor compiles on save; ask me to report compile errors, or run EditMode tests via CLI. Fix trivial errors (missing using, signature drift, serialization rename) and iterate, then hand off to me for Play Mode verification. **Stop and ask** if an error needs a design decision (architecture change, API rename, scope change) rather than a mechanical fix. This compile-and-test loop is the one explicit exception to the phase-gate above — it runs only after the implement + review gates and is easily reversible.
 - When unsure between **plain C# vs MonoBehaviour vs ScriptableObject**, or **uGUI vs UI Toolkit**, ask me.
 - Before implementing any system, check that system's `docs/design/02-systems/{name}.md` for unresolved `Open Questions` and ask me to decide them first.
@@ -68,9 +68,9 @@
 /Assets/
   _Project/
     Scripts/
-      Core/        bootstrap, service registry, CombatRng, IGameDataProvider, save (asmdef)
-      Data/        POCO models + JSON DTOs (asmdef)
-      Combat/      deterministic sim: stats, attack, effects, AI (asmdef)
+      Data/        POCO models + JSON DTOs + IGameDataProvider + SaveData — lowest, no deps (asmdef)
+      Core/        bootstrap, service registry, SaveService, logger — refs Data (asmdef)
+      Combat/      deterministic sim: CombatRng, stats, attack, effects, AI (asmdef)
       Genetics/    breeding, expression (asmdef)
       Meta/        gacha, recruit, breeding slots, deck, season (asmdef)
       UI/          uGUI HUD + UI Toolkit menus (asmdef)
@@ -93,7 +93,9 @@
 - **UI**: uGUI (match HUD + HP bars) + UI Toolkit (data menus) hybrid (ADR 2026-09-08).
 - **Static data**: CSV → JSON → POCO behind `IGameDataProvider` (v1 bundled JSON / v2 server JSON) (ADR 2026-09-08).
 - **Save/persistence**: JSON to `Application.persistentDataPath` (single slot v1).
-- **Determinism**: custom seeded RNG (`CombatRng`, xorshift).
+- **Determinism**: custom seeded RNG (`CombatRng`, xorshift128) — owned by `Combat`, part of the client+server shared-sim contract (NOT a shared Core util). Server-authoritative logic (breeding/gacha) does not use it (ADR 2026-09-11).
+- **Assembly layering**: `Data` is lowest (POCO/DTO/`IGameDataProvider`/`SaveData`, no deps); `Core` refs `Data`; domains ref `Data`+`Core` (ADR 2026-09-11).
+- **Client/server split**: 3 tiers — client-only (UI) / shared deterministic sim (combat) / server-authoritative (breeding, gacha, economy). v1 runs server-auth logic client-side but designs it as server-authoritative; formal asmdef split is v2 (ADR 2026-09-11).
 
 > Add to this section as you make architectural decisions. One line each. Detail goes in `docs/architecture.md` and `docs/decisions.md`.
 
@@ -177,7 +179,7 @@ Complementary tools — formatting, general C# traps, and Unity/spec/ADR semanti
 
 - **`.editorconfig`** — formatting + analyzer severities (4-space indent, etc.). Enable "Format on Save" in VS/Rider.
 - **Roslyn analyzers** — `Microsoft.Unity.Analyzers` (Unity-specific traps: allocations in `Update`, `CompareTag` over `==`, empty Unity messages, incorrect lifecycle) plus the built-in .NET analyzers. Warnings only, no build block in v1.
-- **`unity-csharp-reviewer` subagent (TODO)** — spec coverage / Unity idiom traps (event-lifecycle leaks, serialization/`FormerlySerializedAs`, determinism RNG, `Update` hot-path, world-vs-screen UI) / CLAUDE.md+ADR violations. Read-only. To be created; until then, self-review against this checklist.
+- **`unity-csharp-reviewer` subagent** (created 2026-09-11) — spec coverage / Unity idiom traps (event-lifecycle leaks, serialization/`FormerlySerializedAs`, determinism RNG, `Update` hot-path, world-vs-screen UI) / CLAUDE.md+ADR violations. Read-only.
 
 Coverage areas: formatting → editorconfig; general C# traps → Roslyn/Unity analyzers; Unity semantics + spec/ADR alignment → reviewer; compilation/type validity → the C# compiler (replaces UE's UHT gate).
 

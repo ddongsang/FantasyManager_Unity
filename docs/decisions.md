@@ -1976,4 +1976,29 @@ UI 재스킨(`ui-reskin.md`) 로비 배치 중, `LobbyPlayerInfo`(C2, 2026-06-25
 
 ---
 
+## 2026-09-11: 프로젝트 기반 — 어셈블리 계층(Data 최하위) + CombatRng 소유(Combat) + 클라/서버 로직 분리
+
+Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`) 작성 중 두 가지가 확정됨. 둘 다 2026-09-08 3대 기반 결정(순수 C# 전투 / UI 하이브리드 / CSV→JSON→POCO+`IGameDataProvider`)의 구체화.
+
+**결정 1 — 어셈블리 계층: `Data`가 최하위.**
+`IGameDataProvider`(계약)·`SaveData`·POCO·DTO = `Data`(의존 0). `SaveService`·서비스 로케이터·부트스트랩 = `Core`(Data 참조). 도메인(`Combat`/`Genetics`/`Meta`/`UI`) → `Data`+`Core`.
+- **왜**: architecture.md 초안은 `IGameDataProvider`/`SaveService`를 `Core`에 넣으면서 "`Core` 최하위(아무도 참조 안 함)"라고도 기술 — 그러나 provider가 Data POCO를 반환하므로 `Core`→`Data` 참조가 불가피 → 모순. 계약·데이터 모델을 `Data`로 내리면 해소. → architecture.md §어셈블리 + CLAUDE.md 정정 완료.
+
+**결정 2 — `CombatRng`는 `Combat` 소유(Core/공용 아님) + 클라/서버 로직 3분류.**
+`CombatRng`(xorshift128 결정성 RNG)를 `Combat` 어셈블리에 둔다. 이름도 `CombatRng` 유지.
+- **왜**: 두 종류의 결정성은 **다른 계약**이다. ① 전투 sim = 클라·서버가 **함께 재시뮬**해 bit-identical 검증(공유 sim 계약) → `CombatRng`는 그 일부. ② 교배(Genetics)·가챠 등은 **서버 권한 생성 로직**으로, 클라는 재실행하지 않음(결과만 수신·표시). 이 둘을 하나의 공용 RNG로 묶으면 클라/서버 경계와 계약이 뒤섞임. `CombatRng`는 원래 전투용으로 기획된 것이지 공용 유틸이 아님.
+- **파생 원칙 (클라/서버 로직 분리)**: ⓐ 클라 전용(UI/입력/표현) / ⓑ 공유 결정성 sim(전투) / ⓒ 서버 권한 로직(교배·가챠·경제·영웅 생성). v1은 ⓑⓒ를 모두 클라에서 실행하되 ⓒ를 "서버 권한"으로 설계. **정식 클라/서버 asmdef 분리(공유-sim 어셈블리 = 클라+서버 공통 빌드)는 v2**.
+
+**고려한 대안 (결정 2)**:
+- **A. `CombatRng`를 `Core`에 두고 Combat+Genetics 공용** — "순수 수학이니 공유" 논리. **기각**: 클라/서버 경계·원래 기획 의도를 무시. 서버 권한 교배가 전투 sim RNG에 의존하는 결합 발생.
+- **B. 개명(`DeterministicRng`/`SeededRng`)** — 공용 전제라 검토했으나, 공용이 아니게 되면서 무의미. `CombatRng`가 정확.
+
+**수용한 트레이드오프 / 후속**:
+- 교배가 결정성 RNG를 요구하면(재구현 step 7) **자체 RNG**를 가짐(서버 권한 독립 계약). xorshift 수학 재사용은 그때 "중립 프리미티브 추출 vs 자체 구현"으로 결정 — `CombatRng` 의존은 금지.
+- v1 전 구간 클라 단독 실행이라 asmdef 물리 분리는 없음. 서버 마인드셋으로만 설계.
+
+**관련**: `docs/specs/project-foundation.md`(§1 계층·§3 CombatRng·§13 Q1/Q4·§14 백로그) / `docs/architecture.md` §어셈블리 / `CLAUDE.md`(Folder Structure·Architecture Decisions) / ADR 2026-09-08 3대 기반 결정 / `docs/migration/unreal-to-unity.md` §7
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

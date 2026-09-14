@@ -20,15 +20,15 @@
 ## 어셈블리 구조 (asmdef)
 > UE의 "모듈"(`Build.cs`) 대응. 도메인당 `.asmdef` 하나로 컴파일 격리 + 의존성 계층 강제 + 테스트성. `references`가 UE `PublicDependencyModuleNames` 대응.
 
-- `FantasyManager.Core` — 부트스트랩, 서비스 로케이터, `CombatRng`, `IGameDataProvider`, `SaveService`
-- `FantasyManager.Data` — POCO 모델 + JSON DTO
-- `FantasyManager.Combat` — 결정성 시뮬, 스탯, 효과, AI evaluator
+- `FantasyManager.Data` — POCO 모델 + JSON DTO + `IGameDataProvider`(계약) + `SaveData` **(최하위, 의존 0)**
+- `FantasyManager.Core` — 부트스트랩, 서비스 로케이터, `SaveService`, 로거 (Data 참조)
+- `FantasyManager.Combat` — 결정성 시뮬, **`CombatRng`**, 스탯, 효과, AI evaluator
 - `FantasyManager.Genetics` — 교배, 발현
 - `FantasyManager.Meta` — 가챠, 영입, 교배 슬롯, 덱, 시즌
 - `FantasyManager.UI` — uGUI HUD + UI Toolkit 메뉴
 - `FantasyManager.Editor` — 에디터 툴, CSV→JSON 임포터 (Editor asmdef)
 - `FantasyManager.Tests` — EditMode/PlayMode (Test Framework)
-- 계층 원칙: `UI`/`Meta`/`Combat`/`Genetics` → `Data`·`Core` 참조. 역방향 금지. `Core`는 아무도 참조 안 함(최하위)
+- 계층 원칙 (2026-09-11 정정): **`Data`가 최하위**(의존 0 — POCO/DTO/`IGameDataProvider`/`SaveData`). `Core` → `Data`. `UI`/`Meta`/`Combat`/`Genetics` → `Data`·`Core`. `UI`는 `Combat`/`Meta`/`Genetics`도 참조. 역방향/순환 금지. (이전 "`Core` 최하위"는 provider가 Data POCO 반환 → Core→Data 불가피라 모순 → Data 최하위로 정정. `CombatRng`는 전투 전용·클라·서버 공유 sim 계약이라 **Combat 소유**, Core/공용 아님 — `decisions.md` 2026-09-11 참조.)
 
 ## 앱 프레임워크 (씬 매니저 + 영속 서비스)
 > UE의 GameMode/GameState/PlayerController 분리 대신, **씬 스코프 매니저 MonoBehaviour + 부트스트랩 주입 영속 C# 서비스**. ADR 2026-09-08.
@@ -211,4 +211,5 @@
 `CLAUDE.md`의 "Build Commands" 참조. (에디터 저장 시 자동 컴파일 / 테스트·Player 빌드는 batchmode CLI)
 
 ## 구현 상태
-- **2026-09-08**: 문서 재작성 완료(ADR 5건 + 마이그레이션 + CLAUDE.md + 이 문서). **Unity 코드 미구현.** 다음 = 재구현 순서(migration §7) 1단계 "프로젝트 기반"부터.
+- **2026-09-08**: 문서 재작성 완료(ADR 5건 + 마이그레이션 + CLAUDE.md + 이 문서). Unity 코드 미구현.
+- **2026-09-14**: **재구현 1단계 "프로젝트 기반" 구현·검증 완료**(spec `docs/specs/project-foundation.md`) — asmdef 8 도메인(Data 최하위→Core→도메인) + `GameBootstrap`/`GameServices`(정적 로케이터·단일 `BeforeSceneLoad`) + `CombatRng`(Combat 소유) + `IGameDataProvider` 골격+`StubGameDataProvider` + `SaveService`/`SaveData` + `Log`(2계층). EditMode 10종 + Play Mode 스모크 통과. 계층/CombatRng 소유는 ADR 2026-09-11. **다음 = migration §7 2단계 "정적 데이터 파이프라인"**(CSV→JSON→POCO + `BundledJsonProvider` 실구현).
