@@ -1,0 +1,13 @@
+{
+    "name": "FantasyManager.UI",
+    "references": [
+        "FantasyManager.Data",
+        "FantasyManager.Core",
+        "FantasyManager.Combat",
+        "FantasyManager.Meta",
+        "FantasyManager.Genetics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "autoReferenced": true
+}

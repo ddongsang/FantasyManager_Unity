@@ -1,0 +1,12 @@
+{
+    "name": "FantasyManager.Editor",
+    "references": [
+        "FantasyManager.Data",
+        "FantasyManager.Core"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "autoReferenced": true
+}

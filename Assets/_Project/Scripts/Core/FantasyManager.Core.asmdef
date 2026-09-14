@@ -1,0 +1,9 @@
+{
+    "name": "FantasyManager.Core",
+    "references": [
+        "FantasyManager.Data"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "autoReferenced": true
+}
