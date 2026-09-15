@@ -137,7 +137,7 @@ UE 5.8로 개발하던 **Pedigree Tactics(가제)** 를 Unity 6으로 재작업�
 - [ ] **`CLAUDE.md` Unity판 재작성** (C# 규약 / asmdef / 테스트 / 빌드 / 서브에이전트 재정의)
 - [ ] `docs/design/00-overview.md` 엔진 줄 정정 (opportunistic)
 - [ ] Addressables 도입 시점 결정 (자산 늘어날 때)
-- [ ] JSON 라이브러리: 내장 `JsonUtility` vs Newtonsoft (스키마 복잡도 보고 결정)
+- [x] JSON 라이브러리: **`JsonUtility`(런타임) + Editor CSV→JSON 변환기** 결정 (ADR 2026-09-14). Newtonsoft는 v2 `ServerJsonProvider` 경계로 유보
 - [ ] C# 정적분석/리뷰 에이전트(ue-cpp-* 대체) 정의
 - [ ] Scene 구성: Lobby / Match / DeckEdit (UE의 `_Default` 레벨 대응)
 

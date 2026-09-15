@@ -156,9 +156,10 @@
 
 ## 정적 데이터
 > UE `Content/Data/` csv + UDataTable → **CSV 원천 → JSON 런타임 → POCO** (ADR 2026-09-08). 상세는 `migration/unreal-to-unity.md`.
-- **파이프라인**: `Assets/_Project/Data/*.csv`(사람 편집) → CSV→JSON 임포터(Editor, 자동화) → `StreamingAssets/gamedata*.json`(번들) → `JsonLoader` → POCO → `IGameDataProvider`
+- **파이프라인**: `Assets/_Project/Data/*.csv`(사람 편집) → CSV→JSON 임포터(Editor) → `StreamingAssets/GameData/{Table}.json`(테이블당 1파일, `{rows:[]}` 래퍼) → `BundledJsonProvider.LoadAll()` → POCO(DTO) → `IGameDataProvider`
+- **v1 구현 완료 (2026-09-15, spec `static-data-pipeline.md`)**: DTO 17종(Data, engine-agnostic) + `CsvToJsonImporter`(메뉴 트리거, quote 인식 파서 + 검증 + UE종속필드 reshape) + `BundledJsonProvider`(**Core** — `Log` 의존, `GetConstant<T>` + 리치 getter 19). JSON=`JsonUtility`(ADR 2026-09-14). UE 종속 필드는 변환기에서 reshape(FLinearColor→hex / 에셋경로→키 / GameplayTag→id).
 - **v2**: 동일 JSON 스키마를 서버가 서빙(`ServerJsonProvider`). 스키마 = 클라 DTO = 서버 계약 공유
-- **11개 테이블** (스키마·잠정값 재활용):
+- **17개 테이블** (스키마·잠정값 재활용):
   - `CharacterTable` — 1세대 영웅 카탈로그(외형/스탯/기본 발현형 + ClassId + Grade). RowKey int
   - `PersonalityDominanceTable` / `SkillBasicDominanceTable` — 인자 dominance
   - `ConstantTable` — 공용 상수(교배 비용/시간, 슬롯 수, 초기값, Match/Season 키). Key=문자열(의미 있는 키)
@@ -213,3 +214,4 @@
 ## 구현 상태
 - **2026-09-08**: 문서 재작성 완료(ADR 5건 + 마이그레이션 + CLAUDE.md + 이 문서). Unity 코드 미구현.
 - **2026-09-14**: **재구현 1단계 "프로젝트 기반" 구현·검증 완료**(spec `docs/specs/project-foundation.md`) — asmdef 8 도메인(Data 최하위→Core→도메인) + `GameBootstrap`/`GameServices`(정적 로케이터·단일 `BeforeSceneLoad`) + `CombatRng`(Combat 소유) + `IGameDataProvider` 골격+`StubGameDataProvider` + `SaveService`/`SaveData` + `Log`(2계층). EditMode 10종 + Play Mode 스모크 통과. 계층/CombatRng 소유는 ADR 2026-09-11. **다음 = migration §7 2단계 "정적 데이터 파이프라인"**(CSV→JSON→POCO + `BundledJsonProvider` 실구현).
+- **2026-09-15**: **재구현 2단계 "정적 데이터 파이프라인" 구현·검증 완료**(spec `docs/specs/static-data-pipeline.md`) — DTO 17종(Data) + `IGameDataProvider` 리치 getter 19 + `BundledJsonProvider`(Core, Stub 교체) + Editor 변환기 4파일. csv 17 → JSON 17(`StreamingAssets/GameData/`). JSON=`JsonUtility`(ADR 2026-09-14). EditMode 23종 + Play Mode 스모크 통과. **다음 = migration §7 3단계 "영웅 데이터 모델"**.

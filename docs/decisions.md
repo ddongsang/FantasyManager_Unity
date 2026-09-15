@@ -2001,4 +2001,30 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-09-14: JSON 라이브러리 = JsonUtility(런타임 로더) + Editor CSV→JSON 변환기
+
+**맥락**: 재구현 2단계 "정적 데이터 파이프라인" 착수. `migration §8`의 오픈이슈 "내장 `JsonUtility` vs `Newtonsoft` (스키마 복잡도 보고 결정)"를 해소해야 함. UE 시절 DataTable CSV **17종**을 `Assets/_Project/Data/`로 이관 완료(migration 문서 "11종"·archive spec §9는 stale — opportunistic 정정 대상). 두 가지 관찰이 결정을 단순화: ① 직렬화가 **두 순간**으로 나뉜다 — 에디터 CSV→JSON 변환(에디터 전용, 빌드 미포함)과 런타임 JSON→POCO 로드(플레이어 빌드 탑재, 모바일/IL2CPP 리스크 지점). ② JSON을 **우리가 CSV에서 생성**하므로 모양을 라이브러리 친화적으로 만들 수 있어 런타임에 관대한 파싱이 불필요. 실제 17종 데이터는 전부 **flat한 원시타입 행(row) 리스트**(다형성·못 펼치는 중첩 딕셔너리 없음).
+
+**결정**:
+1. **런타임 JSON→POCO 로더 = `JsonUtility`** (내장 `com.unity.modules.jsonserialize`, 이미 매니페스트에 존재).
+2. **Editor CSV→JSON 변환기 = 순수 C# CSV 파서(quote 인식) + POCO 빌드 + `JsonUtility.ToJson`** (Editor asmdef). CSV `ClassColor` 값 `"(R=0.8,...)"`에 따옴표 안 쉼표가 있어 quote 인식 파서 필수 — 이건 JSON 라이브러리와 무관하게 직접 구현.
+3. **JSON 모양을 JsonUtility 친화로 생성** — 최상위 배열 불가 → `{ "rows": [ … ] }` 래퍼. `Dictionary` 미지원 → `ConstantTable` 키 조회는 로드 시 리스트→딕셔너리 우리가 빌드(`GetConstant<T>` 설계에 내포).
+4. **엄격 검증은 Editor 변환기 단계에 집중** — `JsonUtility`가 누락/오타 필드를 조용히 default(0/"")로 채우는 함정을, CSV 스키마를 아는 유일 지점인 변환기에서 큰 소리로 실패시켜 상쇄. 런타임은 검증된 clean JSON만 수신.
+5. **UE 종속 필드 변환도 Editor 변환기에서 reshape** — `ClassColor`(FLinearColor 문자열)→hex/float, `ClassIcon`/`SpawnClass`(UE 에셋 경로)→Unity 키, `AbilityTag`(GameplayTag)→enum/id. DTO POCO는 engine-agnostic 유지(`UnityEngine.Color` 변환은 UI 층에서, DTO엔 hex/float 보관).
+
+**고려한 대안**:
+- **`Newtonsoft.Json`** (com.unity.nuget.newtonsoft-json, 현재 `com.unity.pipeline` 0.6.0-exp.1 통해 transitive 3.2.2 존재) — 기각. 강점(Dictionary/최상위 배열/커스텀 `JsonConverter`/관대 파싱/줄번호 진단)은 우리 flat 데이터엔 오버스펙. 반면 (a) 리플렉션 기반이라 **IL2CPP/AOT 스트리핑 리스크**(모바일 타깃과 충돌, `[Preserve]`/`link.xml` 관리 부담), (b) 풋프린트·GC 큼, (c) 지금은 **실험 패키지의 transitive**일 뿐이라 정식 의존하려면 `manifest.json` 명시 필요(그거 없으면 pipeline 제거 시 증발), (d) 최하위·의존성 0인 `Data`에 실 런타임 DLL 의존이 붙어 engine-agnostic 원칙이 흐려짐.
+
+**왜 이걸**: 데이터가 flat 원시행 + JSON 자가 생성이라 `JsonUtility`로 충분하고, 무의존·AOT 안전(모바일)·최소 GC라는 실이득이 확실. `Newtonsoft`의 강점은 **v2 `ServerJsonProvider`**가 서버에서 다형/다양 스키마 JSON을 물고 올 때 진짜로 필요해지는 것들이라, 그 경계에 국한 도입하는 게 자연스럽다. CLAUDE.md "비동기/성능 규율" + "engine-agnostic `[Serializable]` POCO" 원칙과도 정합.
+
+**수용한 트레이드오프**:
+- `JsonUtility`의 누락 필드 은폐 → Editor 변환기 검증으로 상쇄(런타임 방어는 얇음).
+- `Dictionary`/최상위 배열/커스텀 컨버터 부재 → 래퍼·수동 딕셔너리 빌드·변환기 reshape로 우회(코드 약간 증가).
+- CSV 파서 직접 구현(quote 안 쉼표 대응). 라이브러리로 못 떠넘김.
+- v2에서 서버 JSON 스키마가 복잡해지면 `ServerJsonProvider` 경계에 `Newtonsoft` 별도 도입 + `manifest.json` 명시 선언 필요(그때 재평가).
+
+**관련**: `docs/migration/unreal-to-unity.md` §7(2단계)·§8(오픈이슈 해소) / ADR 2026-09-08(CSV→JSON→POCO+`IGameDataProvider`) / ADR 2026-09-11(`Data` 최하위·engine-agnostic POCO) / `docs/specs/static-data-pipeline.md`(예정)
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
