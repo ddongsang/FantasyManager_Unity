@@ -1,0 +1,11 @@
+---,ClassId,SlotIndex,ConditionId,ConditionTarget,ConditionParam,ActionId,ActionParam,bEnabled,UtilityScore
+1,Warrior,0,0,Self,0,1,0,true,1.0
+2,Warrior,1,1,Enemy,30,2,0,true,1.2
+3,Rogue,0,0,Self,0,1,0,true,1.0
+4,Rogue,1,1,Enemy,40,2,0,true,1.2
+5,Archer,0,0,Self,0,2,0,true,1.0
+6,Archer,1,1,Enemy,50,3,0,true,1.1
+7,Mage,0,0,Self,0,3,0,true,1.0
+8,Mage,1,1,Enemy,40,2,0,true,1.1
+9,Healer,0,0,Self,0,1,0,true,1.0
+10,Healer,1,1,Self,50,1,0,true,1.0

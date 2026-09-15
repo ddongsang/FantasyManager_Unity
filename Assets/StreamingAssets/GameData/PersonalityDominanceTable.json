@@ -1,0 +1,39 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "AlleleName": "공격적",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 2,
+            "AlleleName": "신중",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 3,
+            "AlleleName": "침착",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 4,
+            "AlleleName": "방어적",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 5,
+            "AlleleName": "균형",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 6,
+            "AlleleName": "충동",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 7,
+            "AlleleName": "비겁",
+            "Dominance": "Recessive"
+        }
+    ]
+}

@@ -1,0 +1,124 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "ClassId": "Warrior",
+            "SlotIndex": 0,
+            "ConditionId": 0,
+            "ConditionTarget": "Self",
+            "ConditionParam": 0,
+            "ActionId": 1,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        },
+        {
+            "Id": 2,
+            "ClassId": "Warrior",
+            "SlotIndex": 1,
+            "ConditionId": 1,
+            "ConditionTarget": "Enemy",
+            "ConditionParam": 30,
+            "ActionId": 2,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.2000000476837159
+        },
+        {
+            "Id": 3,
+            "ClassId": "Rogue",
+            "SlotIndex": 0,
+            "ConditionId": 0,
+            "ConditionTarget": "Self",
+            "ConditionParam": 0,
+            "ActionId": 1,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        },
+        {
+            "Id": 4,
+            "ClassId": "Rogue",
+            "SlotIndex": 1,
+            "ConditionId": 1,
+            "ConditionTarget": "Enemy",
+            "ConditionParam": 40,
+            "ActionId": 2,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.2000000476837159
+        },
+        {
+            "Id": 5,
+            "ClassId": "Archer",
+            "SlotIndex": 0,
+            "ConditionId": 0,
+            "ConditionTarget": "Self",
+            "ConditionParam": 0,
+            "ActionId": 2,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        },
+        {
+            "Id": 6,
+            "ClassId": "Archer",
+            "SlotIndex": 1,
+            "ConditionId": 1,
+            "ConditionTarget": "Enemy",
+            "ConditionParam": 50,
+            "ActionId": 3,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.100000023841858
+        },
+        {
+            "Id": 7,
+            "ClassId": "Mage",
+            "SlotIndex": 0,
+            "ConditionId": 0,
+            "ConditionTarget": "Self",
+            "ConditionParam": 0,
+            "ActionId": 3,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        },
+        {
+            "Id": 8,
+            "ClassId": "Mage",
+            "SlotIndex": 1,
+            "ConditionId": 1,
+            "ConditionTarget": "Enemy",
+            "ConditionParam": 40,
+            "ActionId": 2,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.100000023841858
+        },
+        {
+            "Id": 9,
+            "ClassId": "Healer",
+            "SlotIndex": 0,
+            "ConditionId": 0,
+            "ConditionTarget": "Self",
+            "ConditionParam": 0,
+            "ActionId": 1,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        },
+        {
+            "Id": 10,
+            "ClassId": "Healer",
+            "SlotIndex": 1,
+            "ConditionId": 1,
+            "ConditionTarget": "Self",
+            "ConditionParam": 50,
+            "ActionId": 1,
+            "ActionParam": 0,
+            "bEnabled": true,
+            "UtilityScore": 1.0
+        }
+    ]
+}

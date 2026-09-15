@@ -1,0 +1,6 @@
+---,DisplayName,SpawnClass,BaseHP,BaseAttack,BaseDefense,BaseSpeed,InitialPersonalityId,InitialBasicSkillId,ClassId,Grade
+1,오크 전사 그라르,/Game/Blueprints/Characters/BP_HeroPawn_Dragon.BP_HeroPawn_Dragon_C,1000,80,50,100,1,1,Warrior,N
+2,엘프 궁수 리나,/Game/Blueprints/Characters/BP_HeroPawn_Vegibi.BP_HeroPawn_Vegibi_C,800,90,40,120,3,2,Archer,N
+3,인간 마법사 칼,/Game/Blueprints/Characters/BP_HeroPawn_MagicTree.BP_HeroPawn_MagicTree_C,700,100,30,90,2,2,Mage,N
+4,그림자 단검 시인,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,600,95,35,140,6,6,Rogue,N
+5,빛의 사제 엘렌,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,750,60,40,100,5,3,Healer,N

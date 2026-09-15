@@ -4,6 +4,7 @@
         "FantasyManager.Core",
         "FantasyManager.Data",
         "FantasyManager.Combat",
+        "FantasyManager.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

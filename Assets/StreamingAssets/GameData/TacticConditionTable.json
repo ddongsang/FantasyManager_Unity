@@ -1,0 +1,52 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "Category": "HP",
+            "Comparator": "LessThan",
+            "DisplayName": "HP < X%"
+        },
+        {
+            "Id": 2,
+            "Category": "HP",
+            "Comparator": "LessEqual",
+            "DisplayName": "HP <= X%"
+        },
+        {
+            "Id": 3,
+            "Category": "HP",
+            "Comparator": "GreaterThan",
+            "DisplayName": "HP > X%"
+        },
+        {
+            "Id": 4,
+            "Category": "HP",
+            "Comparator": "GreaterEqual",
+            "DisplayName": "HP >= X%"
+        },
+        {
+            "Id": 5,
+            "Category": "Distance",
+            "Comparator": "LessThan",
+            "DisplayName": "거리 < X미터"
+        },
+        {
+            "Id": 6,
+            "Category": "Distance",
+            "Comparator": "LessEqual",
+            "DisplayName": "거리 <= X미터"
+        },
+        {
+            "Id": 7,
+            "Category": "Distance",
+            "Comparator": "GreaterThan",
+            "DisplayName": "거리 > X미터"
+        },
+        {
+            "Id": 8,
+            "Category": "Distance",
+            "Comparator": "GreaterEqual",
+            "DisplayName": "거리 >= X미터"
+        }
+    ]
+}

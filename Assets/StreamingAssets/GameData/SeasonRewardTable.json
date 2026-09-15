@@ -1,0 +1,85 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "RankAbsoluteMax": 1,
+            "RankPercentTopMax": 0,
+            "GoldReward": 200000,
+            "EssenceReward": 2000,
+            "PremiumCurrencyReward": 1000,
+            "Title": "시즌 챔피언"
+        },
+        {
+            "Id": 2,
+            "RankAbsoluteMax": 2,
+            "RankPercentTopMax": 0,
+            "GoldReward": 150000,
+            "EssenceReward": 1500,
+            "PremiumCurrencyReward": 750,
+            "Title": "시즌 준우승"
+        },
+        {
+            "Id": 3,
+            "RankAbsoluteMax": 3,
+            "RankPercentTopMax": 0,
+            "GoldReward": 120000,
+            "EssenceReward": 1200,
+            "PremiumCurrencyReward": 600,
+            "Title": "시즌 3위"
+        },
+        {
+            "Id": 4,
+            "RankAbsoluteMax": 10,
+            "RankPercentTopMax": 0,
+            "GoldReward": 80000,
+            "EssenceReward": 800,
+            "PremiumCurrencyReward": 400,
+            "Title": "Top 10"
+        },
+        {
+            "Id": 5,
+            "RankAbsoluteMax": 50,
+            "RankPercentTopMax": 0,
+            "GoldReward": 40000,
+            "EssenceReward": 400,
+            "PremiumCurrencyReward": 200,
+            "Title": "Top 50"
+        },
+        {
+            "Id": 6,
+            "RankAbsoluteMax": 0,
+            "RankPercentTopMax": 10,
+            "GoldReward": 30000,
+            "EssenceReward": 300,
+            "PremiumCurrencyReward": 150,
+            "Title": "상위 10%"
+        },
+        {
+            "Id": 7,
+            "RankAbsoluteMax": 0,
+            "RankPercentTopMax": 30,
+            "GoldReward": 15000,
+            "EssenceReward": 150,
+            "PremiumCurrencyReward": 75,
+            "Title": "상위 30%"
+        },
+        {
+            "Id": 8,
+            "RankAbsoluteMax": 0,
+            "RankPercentTopMax": 50,
+            "GoldReward": 8000,
+            "EssenceReward": 80,
+            "PremiumCurrencyReward": 40,
+            "Title": "상위 50%"
+        },
+        {
+            "Id": 9,
+            "RankAbsoluteMax": 0,
+            "RankPercentTopMax": 100,
+            "GoldReward": 1000,
+            "EssenceReward": 10,
+            "PremiumCurrencyReward": 0,
+            "Title": "참가상"
+        }
+    ]
+}

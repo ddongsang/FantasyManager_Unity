@@ -1,0 +1,39 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "ClassId": "Warrior",
+            "Position": "HoldLine",
+            "Target": "Nearest",
+            "Reaction": "Protector"
+        },
+        {
+            "Id": 2,
+            "ClassId": "Rogue",
+            "Position": "Flank",
+            "Target": "LowestHP",
+            "Reaction": "Opportunist"
+        },
+        {
+            "Id": 3,
+            "ClassId": "Archer",
+            "Position": "Retreat",
+            "Target": "HighestThreat",
+            "Reaction": "Independent"
+        },
+        {
+            "Id": 4,
+            "ClassId": "Mage",
+            "Position": "Retreat",
+            "Target": "HighestThreat",
+            "Reaction": "Avenger"
+        },
+        {
+            "Id": 5,
+            "ClassId": "Healer",
+            "Position": "Retreat",
+            "Target": "LowestHP",
+            "Reaction": "Assistant"
+        }
+    ]
+}

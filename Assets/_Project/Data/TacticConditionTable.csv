@@ -1,0 +1,9 @@
+---,Category,Comparator,DisplayName
+1,HP,LessThan,HP < X%
+2,HP,LessEqual,HP <= X%
+3,HP,GreaterThan,HP > X%
+4,HP,GreaterEqual,HP >= X%
+5,Distance,LessThan,거리 < X미터
+6,Distance,LessEqual,거리 <= X미터
+7,Distance,GreaterThan,거리 > X미터
+8,Distance,GreaterEqual,거리 >= X미터

@@ -1,0 +1,76 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "Grade": "N",
+            "DurationSeconds": 3600,
+            "Weight": 70
+        },
+        {
+            "Id": 2,
+            "Grade": "N",
+            "DurationSeconds": 32400,
+            "Weight": 25
+        },
+        {
+            "Id": 3,
+            "Grade": "N",
+            "DurationSeconds": 86400,
+            "Weight": 5
+        },
+        {
+            "Id": 4,
+            "Grade": "R",
+            "DurationSeconds": 3600,
+            "Weight": 40
+        },
+        {
+            "Id": 5,
+            "Grade": "R",
+            "DurationSeconds": 32400,
+            "Weight": 40
+        },
+        {
+            "Id": 6,
+            "Grade": "R",
+            "DurationSeconds": 86400,
+            "Weight": 20
+        },
+        {
+            "Id": 7,
+            "Grade": "SR",
+            "DurationSeconds": 3600,
+            "Weight": 15
+        },
+        {
+            "Id": 8,
+            "Grade": "SR",
+            "DurationSeconds": 32400,
+            "Weight": 40
+        },
+        {
+            "Id": 9,
+            "Grade": "SR",
+            "DurationSeconds": 86400,
+            "Weight": 45
+        },
+        {
+            "Id": 10,
+            "Grade": "SSR",
+            "DurationSeconds": 3600,
+            "Weight": 5
+        },
+        {
+            "Id": 11,
+            "Grade": "SSR",
+            "DurationSeconds": 32400,
+            "Weight": 25
+        },
+        {
+            "Id": 12,
+            "Grade": "SSR",
+            "DurationSeconds": 86400,
+            "Weight": 70
+        }
+    ]
+}

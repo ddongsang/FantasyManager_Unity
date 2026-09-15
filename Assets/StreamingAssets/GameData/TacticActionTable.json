@@ -1,0 +1,25 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "Category": "Attack",
+            "TargetSelector": "Nearest",
+            "AbilityId": "BasicAttack",
+            "DisplayName": "가장 가까운 적 공격"
+        },
+        {
+            "Id": 2,
+            "Category": "Attack",
+            "TargetSelector": "LowestHP",
+            "AbilityId": "BasicAttack",
+            "DisplayName": "HP 낮은 적 공격"
+        },
+        {
+            "Id": 3,
+            "Category": "Attack",
+            "TargetSelector": "HighestHP",
+            "AbilityId": "BasicAttack",
+            "DisplayName": "HP 높은 적 공격"
+        }
+    ]
+}

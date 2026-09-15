@@ -1,0 +1,10 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "BannerId": 1,
+            "DisplayName": "TODO 기본 배너",
+            "RateUpCharacterId": 1
+        }
+    ]
+}

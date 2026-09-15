@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+
+namespace FantasyManager.Data
+{
+    /// <summary>
+    /// Genetics-domain static data (static-data-pipeline spec §3.1) —
+    /// CharacterTable / PersonalityDominanceTable / SkillBasicDominanceTable.
+    /// Engine-agnostic POCOs: populated by CsvToJsonImporter (Editor) and
+    /// loaded by BundledJsonProvider (Core). "rows" wrapper classes exist
+    /// because JsonUtility cannot deserialize a top-level JSON array.
+    /// </summary>
+    [Serializable]
+    public class CharacterData
+    {
+        public int Id;                    // csv ---
+        public string DisplayName;
+        public string SpawnClassKey;      // UE BP path -> leaf prefab key (reshape, spec Q1)
+        public int BaseHP;
+        public int BaseAttack;
+        public int BaseDefense;
+        public int BaseSpeed;
+        public int InitialPersonalityId;
+        public int InitialBasicSkillId;
+        public string ClassId;            // HeroClassTable.ClassId reference (e.g. "Warrior")
+        public string Grade;              // N/R/SR/SSR (v1: all "N" placeholder)
+    }
+
+    [Serializable]
+    public class CharacterTable
+    {
+        public List<CharacterData> rows;
+    }
+
+    [Serializable]
+    public class PersonalityAlleleData
+    {
+        public int Id;
+        public string AlleleName;
+        public string Dominance;          // "Dominant"/"Recessive" (Genetics enum) kept as string — Data can't ref Genetics
+    }
+
+    [Serializable]
+    public class PersonalityDominanceTable
+    {
+        public List<PersonalityAlleleData> rows;
+    }
+
+    [Serializable]
+    public class SkillBasicAlleleData
+    {
+        public int Id;
+        public string AlleleName;
+        public string Dominance;
+    }
+
+    [Serializable]
+    public class SkillBasicDominanceTable
+    {
+        public List<SkillBasicAlleleData> rows;
+    }
+}

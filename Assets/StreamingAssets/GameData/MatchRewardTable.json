@@ -1,0 +1,58 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "PvPMode": "SyncPvP",
+            "MatchOutcome": "Win",
+            "GoldReward": 200,
+            "EssenceReward": 20,
+            "HeroExpReward": 100,
+            "Notes": "동기 PvP 승리 (보상 우위)"
+        },
+        {
+            "Id": 2,
+            "PvPMode": "SyncPvP",
+            "MatchOutcome": "Lose",
+            "GoldReward": 50,
+            "EssenceReward": 5,
+            "HeroExpReward": 30,
+            "Notes": "동기 PvP 패배"
+        },
+        {
+            "Id": 3,
+            "PvPMode": "SyncPvP",
+            "MatchOutcome": "Draw",
+            "GoldReward": 100,
+            "EssenceReward": 10,
+            "HeroExpReward": 50,
+            "Notes": "동기 PvP 무승부"
+        },
+        {
+            "Id": 4,
+            "PvPMode": "AsyncPvP",
+            "MatchOutcome": "Win",
+            "GoldReward": 100,
+            "EssenceReward": 10,
+            "HeroExpReward": 50,
+            "Notes": "비동기 PvP 승리"
+        },
+        {
+            "Id": 5,
+            "PvPMode": "AsyncPvP",
+            "MatchOutcome": "Lose",
+            "GoldReward": 25,
+            "EssenceReward": 3,
+            "HeroExpReward": 15,
+            "Notes": "비동기 PvP 패배"
+        },
+        {
+            "Id": 6,
+            "PvPMode": "AsyncPvP",
+            "MatchOutcome": "Draw",
+            "GoldReward": 50,
+            "EssenceReward": 5,
+            "HeroExpReward": 25,
+            "Notes": "비동기 PvP 무승부"
+        }
+    ]
+}

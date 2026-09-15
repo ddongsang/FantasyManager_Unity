@@ -1,0 +1,39 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "BannerId": 1,
+            "CharacterId": 1,
+            "Grade": "SSR",
+            "Probability": 2.0
+        },
+        {
+            "Id": 2,
+            "BannerId": 1,
+            "CharacterId": 2,
+            "Grade": "SR",
+            "Probability": 8.0
+        },
+        {
+            "Id": 3,
+            "BannerId": 1,
+            "CharacterId": 3,
+            "Grade": "SR",
+            "Probability": 8.0
+        },
+        {
+            "Id": 4,
+            "BannerId": 1,
+            "CharacterId": 4,
+            "Grade": "R",
+            "Probability": 41.0
+        },
+        {
+            "Id": 5,
+            "BannerId": 1,
+            "CharacterId": 5,
+            "Grade": "R",
+            "Probability": 41.0
+        }
+    ]
+}

@@ -1,0 +1,69 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "ClassId": "Warrior",
+            "DisplayName": "전사",
+            "BaseAttackRange": 200.0,
+            "BaseEvadeChance": 0.0,
+            "BaseCritChance": 5.0,
+            "BaseCritMultiplier": 1.5,
+            "BaseClassId": "Warrior",
+            "TierLevel": 1,
+            "ClassColorHex": "#CC2626FF",
+            "ClassIconKey": "class-warrior"
+        },
+        {
+            "Id": 2,
+            "ClassId": "Rogue",
+            "DisplayName": "도적",
+            "BaseAttackRange": 150.0,
+            "BaseEvadeChance": 5.0,
+            "BaseCritChance": 15.0,
+            "BaseCritMultiplier": 1.5,
+            "BaseClassId": "Rogue",
+            "TierLevel": 1,
+            "ClassColorHex": "#803399FF",
+            "ClassIconKey": "class-rogue"
+        },
+        {
+            "Id": 3,
+            "ClassId": "Archer",
+            "DisplayName": "궁수",
+            "BaseAttackRange": 700.0,
+            "BaseEvadeChance": 5.0,
+            "BaseCritChance": 10.0,
+            "BaseCritMultiplier": 1.5,
+            "BaseClassId": "Archer",
+            "TierLevel": 1,
+            "ClassColorHex": "#339940FF",
+            "ClassIconKey": "class-archer"
+        },
+        {
+            "Id": 4,
+            "ClassId": "Mage",
+            "DisplayName": "마법사",
+            "BaseAttackRange": 800.0,
+            "BaseEvadeChance": 0.0,
+            "BaseCritChance": 10.0,
+            "BaseCritMultiplier": 1.5,
+            "BaseClassId": "Mage",
+            "TierLevel": 1,
+            "ClassColorHex": "#3366D9FF",
+            "ClassIconKey": "class-mage"
+        },
+        {
+            "Id": 5,
+            "ClassId": "Healer",
+            "DisplayName": "힐러",
+            "BaseAttackRange": 500.0,
+            "BaseEvadeChance": 0.0,
+            "BaseCritChance": 5.0,
+            "BaseCritMultiplier": 2.0,
+            "BaseClassId": "Healer",
+            "TierLevel": 1,
+            "ClassColorHex": "#E5CC33FF",
+            "ClassIconKey": "class-healer"
+        }
+    ]
+}

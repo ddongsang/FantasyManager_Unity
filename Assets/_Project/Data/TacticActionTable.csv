@@ -1,0 +1,4 @@
+---,Category,TargetSelector,AbilityTag,DisplayName
+1,Attack,Nearest,Combat.Ability.BasicAttack,가장 가까운 적 공격
+2,Attack,LowestHP,Combat.Ability.BasicAttack,HP 낮은 적 공격
+3,Attack,HighestHP,Combat.Ability.BasicAttack,HP 높은 적 공격

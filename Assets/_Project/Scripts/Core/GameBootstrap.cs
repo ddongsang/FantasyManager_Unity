@@ -1,4 +1,3 @@
-using FantasyManager.Data;
 using UnityEngine;
 
 namespace FantasyManager.Core
@@ -20,10 +19,12 @@ namespace FantasyManager.Core
             var save = new SaveService();
             save.Load(); // load SaveData from persistentDataPath (new slot if missing)
 
-            IGameDataProvider data = new StubGameDataProvider(); // replaced by BundledJsonProvider in §2단계
+            var data = new BundledJsonProvider(); // §2단계: CSV→JSON pipeline (was StubGameDataProvider)
+            data.LoadAll();
 
             GameServices.Register(data, save);
             Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
+            Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
         }
     }
 }

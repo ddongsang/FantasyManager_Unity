@@ -1,0 +1,11 @@
+---,TagId,TagToken,DisplayName,Category
+1,1,Class_Warrior,전사,Class
+2,2,Class_Archer,궁수,Class
+3,3,Class_Mage,마법사,Class
+4,4,Class_Rogue,도적,Class
+5,5,Class_Healer,힐러,Class
+6,6,Pers_Aggressive,공격적,Personality
+7,7,Pers_Calm,차분함,Personality
+8,8,Pers_Curious,호기심,Personality
+9,9,Pers_Sly,교활함,Personality
+10,10,Pers_Kind,친절함,Personality

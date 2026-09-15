@@ -1,0 +1,39 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "AlleleName": "강타",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 2,
+            "AlleleName": "화염구",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 3,
+            "AlleleName": "치유",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 4,
+            "AlleleName": "방어막",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 5,
+            "AlleleName": "가속",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 6,
+            "AlleleName": "독격",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 7,
+            "AlleleName": "도발",
+            "Dominance": "Recessive"
+        }
+    ]
+}

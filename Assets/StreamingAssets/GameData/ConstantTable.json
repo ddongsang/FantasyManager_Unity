@@ -1,0 +1,220 @@
+{
+    "rows": [
+        {
+            "Key": "Breeding_Gold_Cost",
+            "IntValue": 1000,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Essence_Cost",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Essence_Type",
+            "IntValue": 0,
+            "FloatValue": 0.0,
+            "StringValue": "General"
+        },
+        {
+            "Key": "Breeding_Time_1G_Seconds",
+            "IntValue": 3600,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Time_2G_Seconds",
+            "IntValue": 7200,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Time_3G_Seconds",
+            "IntValue": 14400,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Slot_Count",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Player_Initial_Gold",
+            "IntValue": 10000,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Player_Initial_Essence",
+            "IntValue": 30,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Player_Initial_Gem",
+            "IntValue": 0,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Player_Initial_Ticket",
+            "IntValue": 10,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_RankPoint_Max",
+            "IntValue": 10,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_RankPoint_Min",
+            "IntValue": 1,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_RankPoint_FullWipeBonus",
+            "IntValue": 2,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_RankPoint_StartingValue",
+            "IntValue": 1000,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Season_Length_Weeks",
+            "IntValue": 4,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Hero_TurnSpeed_DegPerSec",
+            "IntValue": 0,
+            "FloatValue": 360.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Reaction_Lock_Duration_Seconds",
+            "IntValue": 0,
+            "FloatValue": 1.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_BasicAttack_Cooldown_Seconds",
+            "IntValue": 0,
+            "FloatValue": 1.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_MaxRounds",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_RoundLength_Seconds",
+            "IntValue": 0,
+            "FloatValue": 60.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_TacticEdit_Seconds",
+            "IntValue": 0,
+            "FloatValue": 30.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_PlayerZone_XMin",
+            "IntValue": 0,
+            "FloatValue": -1000.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_PlayerZone_XMax",
+            "IntValue": 0,
+            "FloatValue": -200.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_PlayerZone_YMin",
+            "IntValue": 0,
+            "FloatValue": -700.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Match_PlayerZone_YMax",
+            "IntValue": 0,
+            "FloatValue": 700.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Gacha_Pity_SSR_Count",
+            "IntValue": 60,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Gacha_Pity_RateUp_Count",
+            "IntValue": 120,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Gacha_TenPull_MinGrade",
+            "IntValue": 2,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Gacha_Ticket_Cost_Single",
+            "IntValue": 1,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Gacha_Ticket_Cost_Ten",
+            "IntValue": 10,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Recruit_Slot_Count",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Recruit_Gold_Cost",
+            "IntValue": 500,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Recruit_TagBias_Multiplier",
+            "IntValue": 0,
+            "FloatValue": 3.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Deck_MaxPresets",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_SpeedUp_Gem_Per_Hour",
+            "IntValue": 10,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        }
+    ]
+}

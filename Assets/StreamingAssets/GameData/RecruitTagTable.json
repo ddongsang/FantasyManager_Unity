@@ -1,0 +1,64 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "TagToken": "Class_Warrior",
+            "DisplayName": "전사",
+            "Category": "Class"
+        },
+        {
+            "Id": 2,
+            "TagToken": "Class_Archer",
+            "DisplayName": "궁수",
+            "Category": "Class"
+        },
+        {
+            "Id": 3,
+            "TagToken": "Class_Mage",
+            "DisplayName": "마법사",
+            "Category": "Class"
+        },
+        {
+            "Id": 4,
+            "TagToken": "Class_Rogue",
+            "DisplayName": "도적",
+            "Category": "Class"
+        },
+        {
+            "Id": 5,
+            "TagToken": "Class_Healer",
+            "DisplayName": "힐러",
+            "Category": "Class"
+        },
+        {
+            "Id": 6,
+            "TagToken": "Pers_Aggressive",
+            "DisplayName": "공격적",
+            "Category": "Personality"
+        },
+        {
+            "Id": 7,
+            "TagToken": "Pers_Calm",
+            "DisplayName": "차분함",
+            "Category": "Personality"
+        },
+        {
+            "Id": 8,
+            "TagToken": "Pers_Curious",
+            "DisplayName": "호기심",
+            "Category": "Personality"
+        },
+        {
+            "Id": 9,
+            "TagToken": "Pers_Sly",
+            "DisplayName": "교활함",
+            "Category": "Personality"
+        },
+        {
+            "Id": 10,
+            "TagToken": "Pers_Kind",
+            "DisplayName": "친절함",
+            "Category": "Personality"
+        }
+    ]
+}

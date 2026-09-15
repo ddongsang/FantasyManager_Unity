@@ -1,0 +1,6 @@
+---,ClassId,Position,Target,Reaction
+1,Warrior,HoldLine,Nearest,Protector
+2,Rogue,Flank,LowestHP,Opportunist
+3,Archer,Retreat,HighestThreat,Independent
+4,Mage,Retreat,HighestThreat,Avenger
+5,Healer,Retreat,LowestHP,Assistant
