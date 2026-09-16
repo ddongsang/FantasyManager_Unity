@@ -21,19 +21,22 @@
 > UE의 "모듈"(`Build.cs`) 대응. 도메인당 `.asmdef` 하나로 컴파일 격리 + 의존성 계층 강제 + 테스트성. `references`가 UE `PublicDependencyModuleNames` 대응.
 
 - `FantasyManager.Data` — POCO 모델 + JSON DTO + `IGameDataProvider`(계약) + `SaveData` **(최하위, 의존 0)**
-- `FantasyManager.Core` — 부트스트랩, 서비스 로케이터, `SaveService`, 로거 (Data 참조)
+- `FantasyManager.Core` — 서비스 로케이터, `SaveService`, 로거, 데이터 provider (Data 참조, **인프라 전용·도메인 무참조**)
+- `FantasyManager.Hero` — 영웅 런타임 컬렉션 서비스(`HeroCollection`/`HeroFactory`) (Data·Core 참조)
 - `FantasyManager.Combat` — 결정성 시뮬, **`CombatRng`**, 스탯, 효과, AI evaluator
 - `FantasyManager.Genetics` — 교배, 발현
 - `FantasyManager.Meta` — 가챠, 영입, 교배 슬롯, 덱, 시즌
 - `FantasyManager.UI` — uGUI HUD + UI Toolkit 메뉴
+- `FantasyManager.App` — **컴포지션 루트**(`GameBootstrap`) — 영속 서비스 생성·주입 (Core+전 도메인 참조, **최상위**)
 - `FantasyManager.Editor` — 에디터 툴, CSV→JSON 임포터 (Editor asmdef)
 - `FantasyManager.Tests` — EditMode/PlayMode (Test Framework)
-- 계층 원칙 (2026-09-11 정정): **`Data`가 최하위**(의존 0 — POCO/DTO/`IGameDataProvider`/`SaveData`). `Core` → `Data`. `UI`/`Meta`/`Combat`/`Genetics` → `Data`·`Core`. `UI`는 `Combat`/`Meta`/`Genetics`도 참조. 역방향/순환 금지. (이전 "`Core` 최하위"는 provider가 Data POCO 반환 → Core→Data 불가피라 모순 → Data 최하위로 정정. `CombatRng`는 전투 전용·클라·서버 공유 sim 계약이라 **Combat 소유**, Core/공용 아님 — `decisions.md` 2026-09-11 참조.)
+- 계층 원칙 (2026-09-11 정정): **`Data`가 최하위**(의존 0 — POCO/DTO/`IGameDataProvider`/`SaveData`). `Core` → `Data`. `Hero`/`UI`/`Meta`/`Combat`/`Genetics` → `Data`·`Core`. `UI`는 `Combat`/`Meta`/`Genetics`도 참조. 역방향/순환 금지. (이전 "`Core` 최하위"는 provider가 Data POCO 반환 → Core→Data 불가피라 모순 → Data 최하위로 정정. `CombatRng`는 전투 전용·클라·서버 공유 sim 계약이라 **Combat 소유**, Core/공용 아님 — `decisions.md` 2026-09-11 참조.)
+- **컴포지션 루트 (2026-09-16 정정)**: 서비스 조립(`GameBootstrap`)은 **`App`(최상위)** — Core+전 도메인 참조로 `new`+주입. `Core`는 인프라만(도메인 무참조), 도메인 서비스는 각 도메인 asmdef(`HeroCollection`→`Hero`). 로케이터(`GameServices`)는 인터페이스만 보유, `Register`는 `InternalsVisibleTo`로 App만. 이전 "부트스트랩=Core"는 서비스가 Core로 쏠려 god-module 되는 구조라 App 최상위로 정정 (`decisions.md` 2026-09-16).
 
 ## 앱 프레임워크 (씬 매니저 + 영속 서비스)
 > UE의 GameMode/GameState/PlayerController 분리 대신, **씬 스코프 매니저 MonoBehaviour + 부트스트랩 주입 영속 C# 서비스**. ADR 2026-09-08.
 
-- **부트스트랩**: `GameBootstrap` (첫 씬의 진입 MonoBehaviour, `RuntimeInitializeOnLoadMethod` 고려) — 영속 서비스 생성 + `GameServices` 로케이터에 등록. 씬을 넘어 유지(`DontDestroyOnLoad` 또는 순수 static)
+- **부트스트랩**: `GameBootstrap` (**`App` asmdef = 컴포지션 루트**, `RuntimeInitializeOnLoadMethod(BeforeSceneLoad)` static 클래스) — 영속 서비스 생성 + `GameServices` 로케이터에 등록. 씬을 넘어 유지(정적 서비스)
 - **씬 구성**: `Lobby` / `Match` / `DeckEdit` (UE `_Default` 레벨 대응). 전환은 `SceneManager.LoadSceneAsync`
 - **로비 매니저**: `LobbyController` (Lobby 씬) — 로비 UI 스택 + 화면 라우팅
 - **매치 매니저**: `MatchController` (Match 씬, **권한자**, 자체 시뮬 루프) — 매치 상태 머신 / 라운드 / 시뮬 호출 / 강제 종료. UE `AMatchGameMode` 대응
@@ -59,13 +62,13 @@
   - `UserId(Guid)`, `Nickname`, `Gold(long)`, `HeritageEssences(Dictionary)`, `Gem(long)`, `GachaTicket(int)`
   - `CanAfford`, `DeductResources`, `AddGold/AddEssence/AddGem/AddTicket` + `OnGold/Gem/TicketChanged` C# 이벤트
   - JSON 저장(`SaveService`). 첫 실행 시 Constant `Player_Initial_*`로 초기화
-- **`HeroCollectionService`** — 영웅 인스턴스 컬렉션. UE `UHeroCollectionSubsystem`
-  - `Dictionary<Guid, HeroInfo> Heroes`. `GetHero/AddHero/RemoveHero/GetAllHeroes/GetHeroesByCharacterId`. JSON 저장
+- **`HeroCollection`** (`Hero` asmdef, `IHeroCollection`@Data 구현) — 영웅 인스턴스 컬렉션. UE `UHeroCollectionSubsystem`. **2026-09-16 구현** (spec `hero-data-model.md`)
+  - 런타임 `Dictionary<string, HeroInfo>`(HeroId=string, 원시타입 직접 직렬화 ADR 2026-09-16). `Get/Add(중복 거부)/Remove/GetAll/GetByCharacterId` + `Changed` 이벤트. `SaveData.Heroes`(List) 기여, JSON 저장. 1세대 생성 헬퍼 `HeroFactory.CreateFirstGen`
 - **`BreedingSlotService`** — 시간 진행 교배 슬롯. UE `UBreedingSlotSubsystem`
   - `BreedingSlot[]` (크기 Constant `Breeding_Slot_Count`, 잠정 3). `StartBreedingInSlot/ClaimChild/SpeedUpSlot`
   - 진행 시간 = 양친 세대별 시간 합산(1G=1h, 2G=2h, 3G=4h, 2h~8h). JSON 저장(재시작 후 진행 유지 — 저장된 종료 시각 vs 현재 시각 비교)
 - **`GachaService`** — 가챠 + 천장. UE `UGachaSubsystem`
-  - `PullGacha(bannerId, count)` — 캐릭터별 직접 확률 1단 추첨 + 천장(60 SSR / 120 rate-up, 배너 공유 카운터) + 10뽑 SR 보장. 티켓 소모 + `GeneticsService.CreateFirstGenHero` → 컬렉션. Pity/RateUp 카운터 저장
+  - `PullGacha(bannerId, count)` — 캐릭터별 직접 확률 1단 추첨 + 천장(60 SSR / 120 rate-up, 배너 공유 카운터) + 10뽑 SR 보장. 티켓 소모 + `HeroFactory.CreateFirstGen`(Hero asmdef) → 컬렉션. Pity/RateUp 카운터 저장
 - **`RecruitSlotService`** — 태그 기반 시간제 영입 (BreedingSlot 미러). UE `URecruitSlotSubsystem`
   - `StartRecruit(slotIndex, tagIds)` — 태그 편향 단일 추첨 → 등급 편향 랜덤 대기시간(RecruitTimeTable). `ClaimRecruit`, `SpeedUpSlot`(Gem). 저장
 - **`DeckPresetService`** — 덱 프리셋 슬롯. UE `UDeckPresetSubsystem`

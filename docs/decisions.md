@@ -16,6 +16,43 @@
 
 ---
 
+## 2026-09-16: 꼭대기 컴포지션 루트 — 서비스 조립을 App asmdef로
+
+**맥락**: 서비스 로케이터(`GameServices`)와 조립 진입점(`GameBootstrap`)이 둘 다 `Core`(계층 바닥)에 있다. asmdef는 순환 참조가 불가하므로 Core는 도메인(Hero/Meta/…)을 거꾸로 참조할 수 없고, 그 결과 부트스트랩에서 `new` 하려는 새 서비스는 **Core 안이나 Data(더 아래)에 있어야만** 한다 → 예정된 서비스 10종(migration §5)이 전부 Core로 쏠려 god-module이 되는 구조적 압력. 3단계에서 첫 도메인 서비스(`HeroCollection`)를 배치하는 지금이 선례를 정하는 시점.
+
+**결정**:
+1. **`FantasyManager.App` asmdef 신설**(최상위) — Core + 모든 도메인을 참조하고 조립(`GameBootstrap`)을 전담. 부트스트랩을 Core→App으로 이동.
+2. **Core는 순수 인프라만** 유지 — `GameServices`/`SaveService`/`Log`/`BundledJsonProvider`. 도메인 서비스는 각 도메인 asmdef에.
+3. **`HeroCollection` → 신설 `FantasyManager.Hero` asmdef**. `Combat`은 이를 참조하지 않는다(sim은 `HeroInfo`를 파라미터로만 받음) → Hero를 낮게 둘 수 있음.
+4. **로케이터는 인터페이스만 보유** — `GameServices.Heroes`는 `IHeroCollection`(Data). 구현은 Hero, 조립은 App. `GameServices.Register`는 `[InternalsVisibleTo("FantasyManager.App")]`로 App만 호출(기존 테스트용 InternalsVisibleTo 패턴 확장).
+
+**고려한 대안**: (B) v1은 실용적으로 서비스도 Core에 두되 도메인 "로직"만 분리 — 기각. 서비스 10종이면 Core 비대, 도메인 독립 테스트 불가, 첫 서비스에서 잘못된 선례가 박힘.
+
+**왜 이걸**: 서비스가 Core로 쏠리는 건 Unity 특성이 아니라 "조립을 계층 바닥에 둔" 구조적 결과다. 조립을 꼭대기(App)로 올리면 Core는 영구히 작게 유지되고 도메인은 서로 독립적으로 테스트된다. 서비스가 아직 적은 지금이 전환 비용이 가장 싸다.
+
+**수용한 트레이드오프**: asmdef 2종 추가(App/Hero) + CLAUDE.md 폴더구조의 "bootstrap=Core" 서술과 어긋나 정정 필요 + `InternalsVisibleTo`·배선 소소. `BundledJsonProvider`의 Core 잔류는 opportunistic 보류(이동 시 재검토).
+
+---
+
+## 2026-09-16: 영웅 모델 원시타입 직접 직렬화 (JsonUtility 제약 대응)
+
+**맥락**: 3단계 영웅 데이터 모델(`HeroInfo`/`HeroGeneticInfo`/`AllelePool`/`ParentSnapshot`)을 v1 세이브(`JsonUtility`, ADR 2026-09-14)로 영속해야 한다. `JsonUtility`는 `Dictionary`·`Guid`·`DateTime`을 직렬화하지 못한다. UE 원본은 `TMap<int,int>`/`FGuid`/`FDateTime`을 썼다.
+
+**결정**: 모델을 `JsonUtility`-clean한 **원시타입으로 직접 직렬화**(별도 Save DTO 계층 없음):
+- `AllelePool`의 맵 → `List<AlleleEntry>{int Id,int Count}`
+- `HeroId`/`OwnerPlayerId` → `string`(`Guid.NewGuid().ToString("N")`)
+- 교배 쿨다운 → `long`(UTC ticks). 런타임 계산은 `DateTime` 헬퍼로
+- 2단계 DTO와 동일하게 **`public` 필드 + `[Serializable]`**(engine-agnostic, `[SerializeField]` 미사용). `SaveData.Heroes = List<HeroInfo>` 직접.
+- 소유자 안정성 위해 `SaveData.UserId`(첫 실행 Guid) 최소 도입.
+
+**고려한 대안**: 리치 타입 모델(Guid/DateTime/Dictionary) + 별도 `HeroSaveEntry` DTO 변환(UE §5.5 미러) — 기각. 원시타입이면 모델이 곧 세이브 형태라 DTO가 거의 중복이고, 변환 코드와 타입 이중정의 비용만 남는다.
+
+**왜 이걸**: 직렬화 제약이 어차피 경계에서 `List` 표현을 강제하므로, 모델을 처음부터 clean하게 두면 DTO 계층 자체가 불필요하다. v1 규모에 보일러플레이트 최소.
+
+**수용한 트레이드오프**: 도메인 모델이 `Guid`/`DateTime` 대신 `string`/`long`을 들어 표현력이 약간 손해(런타임 계산은 헬퍼로 보완). 향후 서버 권한 발급 시 `HeroId`/`UserId` 재정의 여지는 v2 백로그.
+
+---
+
 ## 2026-09-10: HP바 저작 방식 변경 — 코드 생성 → 프리팹 + 프리팹 빌드 시트 규약
 
 **맥락**: UI 하이브리드 ADR(2026-09-08)은 폰 위 HP바를 "코드 생성(빌보드)으로 사용자 작업 0"으로 잡았다. 그 근거는 순전히 "Claude가 에디터에서 프리팹을 못 만든다"는 워크플로우 제약이었지, 코드 생성이 더 나은 UI 설계라서가 아니었다. 그런데 (1) 프리팹이 uGUI의 정석이고, (2) CLAUDE.md UI 규약 "layout in the layout layer"(uGUI에선 layout layer = 프리팹)와 코드 생성이 오히려 어긋나며, (3) HP바가 나중에 버프 아이콘/애니메이션으로 확장되면 코드 생성이 번거로워진다.

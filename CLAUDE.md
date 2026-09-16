@@ -68,12 +68,14 @@
 /Assets/
   _Project/
     Scripts/
-      Data/        POCO models + JSON DTOs + IGameDataProvider + SaveData — lowest, no deps (asmdef)
-      Core/        bootstrap, service registry, SaveService, logger — refs Data (asmdef)
+      Data/        POCO models (hero model incl.) + JSON DTOs + IGameDataProvider + IHeroCollection + SaveData — lowest, no deps (asmdef)
+      Core/        service registry, SaveService, logger, data provider — infra only, no domain refs, refs Data (asmdef)
+      Hero/        hero runtime collection service (HeroCollection, HeroFactory) — refs Data+Core (asmdef)
       Combat/      deterministic sim: CombatRng, stats, attack, effects, AI (asmdef)
       Genetics/    breeding, expression (asmdef)
       Meta/        gacha, recruit, breeding slots, deck, season (asmdef)
       UI/          uGUI HUD + UI Toolkit menus (asmdef)
+      App/         composition root — bootstrap creates+injects services; refs Core+all domains (asmdef, top of graph)
       Editor/      editor tools, CSV→JSON importer (Editor asmdef)
     Data/          CSV (human-edited source)  →  generated JSON in StreamingAssets/
     Art/           models, textures, materials, animations
@@ -95,6 +97,7 @@
 - **Save/persistence**: JSON to `Application.persistentDataPath` (single slot v1).
 - **Determinism**: custom seeded RNG (`CombatRng`, xorshift128) — owned by `Combat`, part of the client+server shared-sim contract (NOT a shared Core util). Server-authoritative logic (breeding/gacha) does not use it (ADR 2026-09-11).
 - **Assembly layering**: `Data` is lowest (POCO/DTO/`IGameDataProvider`/`SaveData`, no deps); `Core` refs `Data`; domains ref `Data`+`Core` (ADR 2026-09-11).
+- **Composition root**: `App` asmdef (top of graph) owns bootstrap — creates/injects services, refs Core+all domains. `Core` stays infra-only (no domain refs); domain services live in domain asmdefs; the locator (`GameServices`) holds interfaces, `Register` opened to App via `InternalsVisibleTo` (ADR 2026-09-16).
 - **Client/server split**: 3 tiers — client-only (UI) / shared deterministic sim (combat) / server-authoritative (breeding, gacha, economy). v1 runs server-auth logic client-side but designs it as server-authoritative; formal asmdef split is v2 (ADR 2026-09-11).
 
 > Add to this section as you make architectural decisions. One line each. Detail goes in `docs/architecture.md` and `docs/decisions.md`.
