@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using FantasyManager.App;
 using FantasyManager.Core;
 using NUnit.Framework;
 
@@ -5,43 +8,62 @@ namespace FantasyManager.Tests.EditMode
 {
     public class GameBootstrapTests
     {
+        // Inject a temp-path SaveService so bootstrap (esp. EnsureLocalUserId's
+        // first-run write) never touches the developer's real save slot.
+        private string _tempSavePath;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _tempSavePath = Path.Combine(Path.GetTempPath(), $"fm_bootstrap_test_{Guid.NewGuid():N}.json");
+        }
+
         [TearDown]
         public void TearDown()
         {
             GameServices.Reset(); // avoid cross-test static leakage
+            if (File.Exists(_tempSavePath))
+            {
+                File.Delete(_tempSavePath);
+            }
         }
+
+        private void Init() => GameBootstrap.InitializeServices(new SaveService(_tempSavePath));
 
         [Test]
         public void GameBootstrap_InitRegistersServices()
         {
-            GameBootstrap.InitializeServices();
+            Init();
 
             Assert.IsTrue(GameServices.IsReady);
             Assert.IsNotNull(GameServices.Data);
             Assert.IsNotNull(GameServices.Save);
+            Assert.IsNotNull(GameServices.Heroes);
         }
 
         [Test]
         public void GameBootstrap_InitTwice_CleanState()
         {
-            GameBootstrap.InitializeServices();
-            GameBootstrap.InitializeServices();
+            Init();
+            Init();
 
             Assert.IsTrue(GameServices.IsReady);
             Assert.IsNotNull(GameServices.Data);
             Assert.IsNotNull(GameServices.Save);
+            Assert.IsNotNull(GameServices.Heroes);
         }
 
         [Test]
         public void GameServices_ResetClears()
         {
-            GameBootstrap.InitializeServices();
+            Init();
 
             GameServices.Reset();
 
             Assert.IsFalse(GameServices.IsReady);
             Assert.IsNull(GameServices.Data);
             Assert.IsNull(GameServices.Save);
+            Assert.IsNull(GameServices.Heroes);
         }
     }
 }

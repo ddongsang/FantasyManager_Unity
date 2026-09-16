@@ -1,0 +1,11 @@
+{
+    "name": "FantasyManager.App",
+    "references": [
+        "FantasyManager.Core",
+        "FantasyManager.Data",
+        "FantasyManager.Hero"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "autoReferenced": true
+}

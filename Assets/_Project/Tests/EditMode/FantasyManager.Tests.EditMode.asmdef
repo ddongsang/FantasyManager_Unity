@@ -5,6 +5,8 @@
         "FantasyManager.Data",
         "FantasyManager.Combat",
         "FantasyManager.Editor",
+        "FantasyManager.Hero",
+        "FantasyManager.App",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

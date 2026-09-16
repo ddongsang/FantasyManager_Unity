@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+
+namespace FantasyManager.Data
+{
+    /// <summary>
+    /// A player-owned hero (hero-data-model spec §2.4). Plain POCO — UE's
+    /// UHeroInfo (UObject) becomes pure data here (CLAUDE.md: prefer POCO for
+    /// data/logic, MonoBehaviour only for scene presence). Owned by
+    /// IHeroCollection; JsonUtility round-trips it directly (no separate save
+    /// DTO — see ADR 2026-09-16 raw-primitive serialization).
+    /// </summary>
+    [Serializable]
+    public class HeroInfo
+    {
+        // Identity (string = Guid serialization workaround; JsonUtility can't do Guid)
+        public string HeroId;
+        public string OwnerPlayerId;
+        public string DisplayName = string.Empty; // "" -> CharacterTable default name
+
+        public HeroGeneticInfo Genetic = new();
+
+        public int Level = 1; // v1: data only, growth application is a later step
+        public int Experience = 0;
+        public List<EquipmentSlot> Equipment = new(); // v1: slot structure only
+
+        public long BreedCooldownEndsAtTicks = 0; // UTC ticks (breeding cooldown)
+
+        // Gen-1 init. Caller pre-reads initial alleles from CharacterTable
+        // (see HeroFactory) — this method just applies them.
+        public void InitializeFirstGen(string heroId, string ownerPlayerId, int characterId,
+            int initialPersonality, int initialBasicSkill)
+        {
+            HeroId = heroId;
+            OwnerPlayerId = ownerPlayerId;
+            DisplayName = string.Empty;
+
+            Genetic.CharacterId = characterId;
+            Genetic.ExpressedPersonality = initialPersonality;
+            Genetic.ExpressedBasicSkill = initialBasicSkill;
+            Genetic.PersonalityPool.AddAllele(initialPersonality, 2); // homozygous
+            Genetic.BasicSkillPool.AddAllele(initialBasicSkill, 2);
+            Genetic.Generation = 1;
+            Genetic.Parent1 = new ParentSnapshot();
+            Genetic.Parent2 = new ParentSnapshot();
+            Genetic.BirthSeed = 0;
+
+            BreedCooldownEndsAtTicks = 0;
+        }
+
+        public bool IsBreedReady(DateTime serverNowUtc) => serverNowUtc.Ticks >= BreedCooldownEndsAtTicks;
+
+        public void StartBreedCooldown(DateTime serverNowUtc, int seconds)
+        {
+            BreedCooldownEndsAtTicks = serverNowUtc.AddSeconds(seconds).Ticks;
+        }
+
+        public bool CanBecomeParent(DateTime serverNowUtc) => IsBreedReady(serverNowUtc) && Genetic.CanBecomeParent();
+
+        public bool IsValid() => !string.IsNullOrEmpty(HeroId) && Genetic.IsValid();
+
+        public string ToDebugString() =>
+            $"Hero[{HeroId}] owner={OwnerPlayerId} char={Genetic.CharacterId} gen={Genetic.Generation} lvl={Level}";
+    }
+}
