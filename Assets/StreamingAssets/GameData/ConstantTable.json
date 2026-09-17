@@ -215,6 +215,12 @@
             "IntValue": 10,
             "FloatValue": 0.0,
             "StringValue": ""
+        },
+        {
+            "Key": "Combat_SimTickRate_Hz",
+            "IntValue": 30,
+            "FloatValue": 0.0,
+            "StringValue": ""
         }
     ]
 }
