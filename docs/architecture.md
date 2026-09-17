@@ -101,22 +101,25 @@
 
 ## 전투 시뮬레이션 (순수 C# 결정성, ADR 2026-09-08)
 > `FantasyManager.Combat`. **GAS 없음.** POCO 시뮬 + 시각 분리. UE §3 Combat 대응. 알고리즘은 `specs/_archive/combat-*`에서 이식.
+> **4단계 결정성 코어 구현 완료(2026-09-17, spec `combat-sim-core.md`)**: 아래 `SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`(코어 필드)/`CombatantFactory`/`CombatSimulation`/`RoundResult` 실재. AI·효과·`HeroView` 링크·`TacticSlots`/`HeroRole`/`CurrentTarget`은 5·6단계 계획.
 
-- **`CombatSim`** — 시뮬 호출 + 고정 timestep 루프
-  - `SimulateTick(matchCtx, effectiveDelta)` — `MatchController` 루프에서 호출
-  - **시뮬 틱 30Hz(33.3ms) 고정**. 배속은 프레임당 `배속 × 30`회 sub-tick 반복 (fixed-step → 배속 무관 bit-identical, UE 배속 결정성 문제 근본 해소)
-  - 도트 누적기 0.5s 별도. `ResetSimState`(라운드 시작)
-  - `OnSimTick` → 각 살아있는 `HeroCombatant`에 `EvaluateHeroAction`
-  - `ApplyDefaultBehavior` — 사거리 밖 직선 이동 / 사거리 안+쿨다운 중 kiting
-  - `MovePawnTowards` — 이동 + 회전(Yaw) 통합 헬퍼. v2 NavMesh 도입 시 한 곳만 수정
+- **`CombatSimulation`** (4단계 구현) — 고정 dt 틱루프, **단일 라운드** 진행기
+  - 생성자 `(IReadOnlyList<HeroCombatant>, CombatRng, tickInterval, roundLength)`; `Tick()`(1틱, 종료여부 반환)/`RunToEnd()`(테스트·헤드리스)/`Elapsed`. 5단계 `MatchController`가 프레임 delta만큼 `Tick()` 펌핑(다중 라운드·HP 누적은 5단계)
+  - **시뮬 틱 30Hz(33.3ms) 고정**(ConstantTable `Combat_SimTickRate_Hz`). 배속(5단계)은 프레임당 `Tick()` 호출수만 늘림 → dt 동일 → 결과 동일 (UE 배속 결정성 버그 근본 회피)
+  - **속도기반 순차 즉시적용**(ADR 2026-09-17): 처리순서 = MoveSpeed 내림차순(동속도 HeroId). 스냅샷 동시는 대안 기록(spec §6.7)
+  - 종료: 한쪽 전멸(즉시) 또는 시간만료 → `RoundResult`. 종료 Elapsed는 `[roundLength, roundLength+tickInterval)` 오버슈트
+  - **임시 최근접 타겟팅**(사거리 밖 직선 접근 / 사거리 안 기본공격) — 3계층 AI(6단계) 진입 훅. 도트 누적기(0.5s)·`ICombatEffect`는 스킬 도입 시(계획)
 - **`HeroCombatant`** (POCO, 영웅당 1개) — 매치 중 시뮬 상태
-  - `CombatStats Stats` / `float BasicAttackCd` / `StatusFlags Status` / `HeroCombatant CurrentTarget` / `TacticSlots` / `HeroRole` / `HeroView View`(시각 링크)
-  - `CanAttack` / `TickCooldowns(dt)` / `IsAlive` / `OnDeath()`(→ `View`에 사망 시각 위임)
+  - 4단계 코어 필드: `HeroId`/`TeamId`/`ClassId`/`DisplayName`/`CombatStats Stats`(불변)/`float CurrentHp`/`SimVec2 Position`/`float AttackCooldownRemaining`. `IsAlive`/`ApplyDamage(dmg)`(0 클램프)/`TickCooldown(dt)`
+  - 계획(5·6단계): `StatusFlags Status` / `HeroCombatant CurrentTarget` / `TacticSlots` / `HeroRole` / `HeroView View`(시각 링크) / `OnDeath()`(→ View 위임)
   - UE `AHeroPawn`의 로직 부분 대응(시각은 `HeroView`로 분리)
-- **`CombatStats`** (struct) — Health/MaxHealth/Attack/Defense/Speed/AttackRange/EvadeChance/CritChance/CritMultiplier. UE `UHeroAttributeSet` 대응(GAS 어트리뷰트 → 순수 struct)
-- **`BasicAttack`** (static) — 기본 공격 순수 함수
-  - `Compute(in atk, in def, rng)` → `{Damage, Evaded, Crit}`. UE `ComputeAttackResultRaw` 직접 이식
-  - 공식: `max(Attack − Defense×0.5, 1) × (Crit ? CritMul : 1) × Variance(±10%)`, 회피 우선
+- **`CombatStats`** (readonly struct, 매치 중 불변) — MaxHp/Attack/Defense/**MoveSpeed**/AttackRange/EvadeChance/CritChance/CritMultiplier/AttackCooldown. 런타임 HP는 `HeroCombatant.CurrentHp`(상한 `Stats.MaxHp`). UE `UHeroAttributeSet` 대응(GAS 어트리뷰트 → 순수 struct)
+- **`CombatMath`** (static) — 기본 공격 순수 함수
+  - `ComputeAttackResult(in atk, in tgt, ref CombatRng rng)` → **`AttackResult`**{Evaded/Critical/Damage}. UE `ComputeAttackResultRaw` 직접 이식. 롤순서 고정 = 회피(Target)→크리(Instigator)→분산(결정성 계약)
+  - 공식: `max(Attack − Defense×0.5, 1) × (Crit ? CritMul : 1) × Variance(±10%)`, 회피 우선(회피 시 이후 draw 미소비)
+- **`SimVec2`** (struct, 4단계) — 엔진비의존 2D 좌표/방향. **분기비교=제곱거리**(`SqrDistance`, sqrt 회피 = 서버 재시뮬 대비, ADR 2026-09-17). `MoveTowards`(직선 접근)
+- **`CombatantFactory`** (static, 4단계) — `CharacterData`+`HeroClassData` → `CombatStats`/`HeroCombatant`. `IGameDataProvider` 인자 주입(locator-free). 클래스 미스 시 인라인 fallback(회피/크리 0, 사거리 400)
+- **`RoundResult`** (struct, 4단계) + `RoundEndReason`{TimeExpired/TeamWiped} — 라운드 종료 결과(사유/Elapsed/틱수/팀별 생존 HP합; 승부·승점 정식은 10단계)
 - **`ICombatEffect`** — 버프/도트/힐/실드 확장. `OnApply(t)` / `Tick(t, dt)→bool(종료)`. 시뮬 dt 구동 → 결정성 유지. UE `UGameplayEffect` 대응(경량)
 - **`StatusFlags`** (`[Flags]` enum) — Alive/Dead/Stunned/Burning/OnCooldown/Retreating. UE `FCombatTags`(State) 대응
 - **`CombatRng`** — 결정성 RNG (xorshift, 시드=`MatchSeed`). **모든 매치 난수 이 헬퍼 경유.** `UnityEngine.Random`/`System.Random` 금지. UE `FCombatRng` 대응
@@ -218,3 +221,5 @@
 - **2026-09-08**: 문서 재작성 완료(ADR 5건 + 마이그레이션 + CLAUDE.md + 이 문서). Unity 코드 미구현.
 - **2026-09-14**: **재구현 1단계 "프로젝트 기반" 구현·검증 완료**(spec `docs/specs/project-foundation.md`) — asmdef 8 도메인(Data 최하위→Core→도메인) + `GameBootstrap`/`GameServices`(정적 로케이터·단일 `BeforeSceneLoad`) + `CombatRng`(Combat 소유) + `IGameDataProvider` 골격+`StubGameDataProvider` + `SaveService`/`SaveData` + `Log`(2계층). EditMode 10종 + Play Mode 스모크 통과. 계층/CombatRng 소유는 ADR 2026-09-11. **다음 = migration §7 2단계 "정적 데이터 파이프라인"**(CSV→JSON→POCO + `BundledJsonProvider` 실구현).
 - **2026-09-15**: **재구현 2단계 "정적 데이터 파이프라인" 구현·검증 완료**(spec `docs/specs/static-data-pipeline.md`) — DTO 17종(Data) + `IGameDataProvider` 리치 getter 19 + `BundledJsonProvider`(Core, Stub 교체) + Editor 변환기 4파일. csv 17 → JSON 17(`StreamingAssets/GameData/`). JSON=`JsonUtility`(ADR 2026-09-14). EditMode 23종 + Play Mode 스모크 통과. **다음 = migration §7 3단계 "영웅 데이터 모델"**.
+- **2026-09-16**: **재구현 3단계 "영웅 데이터 모델" 구현·커밋 완료**(spec `docs/specs/hero-data-model.md`, 커밋 `20fcea2`) — 데이터 POCO 5종(원시타입 직접 직렬화) + `IHeroCollection`(Data) + `HeroCollection`/`HeroFactory`(신설 `Hero` asmdef) + `SaveData.Heroes`/`UserId`. 구조 정비: `App` asmdef(꼭대기 컴포지션 루트)로 `GameBootstrap` 이동. ADR 2건. EditMode 35종 + Play Mode 스모크 통과. **다음 = migration §7 4단계 "전투 시뮬 코어"**.
+- **2026-09-17**: **재구현 4단계 "전투 시뮬 코어" 구현·검증 완료**(spec `docs/specs/combat-sim-core.md`) — 순수 C# 결정성 코어 8종(`SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`/`CombatantFactory`/`CombatSimulation`/`RoundResult`), 전 코드 **UnityEngine-free**(서버 재시뮬 계약). 속도기반 순차 즉시적용(스냅샷 동시는 대안 기록) + 롤순서 고정 + 제곱거리 분기 + sim-tick 쿨다운. ADR 2건(2026-09-17). ConstantTable `Combat_SimTickRate_Hz=30`. EditMode 신규 14종 → 전체 49/49 통과(헤드리스 CLI). 임시 최근접 타겟팅(3계층 AI=6단계), DoT/스킬 미구현(소스 없음). **다음 = migration §7 5단계 "매치 흐름"**(Scene 상태머신 + `HeroView` + 프리팹 HP바 + 관전 카메라 + `Tick()` 펌핑 + 다중 라운드 HP 누적).
