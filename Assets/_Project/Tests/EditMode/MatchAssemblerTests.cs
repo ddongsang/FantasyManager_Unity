@@ -203,6 +203,8 @@ namespace FantasyManager.Tests.EditMode
             public EnemyPresetData GetEnemyPreset(int presetId) => _presets.Find(p => p.Id == presetId);
             public IReadOnlyList<EnemyPresetData> EnemyPresets => _presets;
 
+            public IReadOnlyList<TeamInstructionData> TeamInstructions => Array.Empty<TeamInstructionData>();
+
             public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
             public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
 

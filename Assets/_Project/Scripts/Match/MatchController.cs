@@ -21,6 +21,12 @@ namespace FantasyManager.Match
         [SerializeField] private float _roundEndSettleSeconds = 1.5f;
         [SerializeField] private float _tacticEditStubSeconds = 2f; // v1 stub; real 30s edit window is 8단계
 
+        // Player combat stance (combat-ai spec §6.3, decision B-1) — debug field
+        // until the 8단계 tactic-edit UI wires it. Read by MatchLauncher and
+        // passed to MatchAssembler.Build so Team0's attack multiplier is resolved
+        // at assembly (the enemy stance comes from EnemyPresetTable).
+        [SerializeField] private CombatStance _playerStance = CombatStance.Balanced;
+
         private MatchSetup _setup;
         private ISimObserver _observer;
         private List<HeroCombatant> _allCombatants;
@@ -37,6 +43,7 @@ namespace FantasyManager.Match
         public int MaxRounds => _setup?.Config.MaxRounds ?? 0;
         public float SimToWorldScale => _simToWorldScale;
         public int Speed => _speed;
+        public CombatStance PlayerStance => _playerStance; // MatchLauncher reads this before Build (spec §6.3)
 
         public float RoundTimeRemaining =>
             _sim != null ? Mathf.Max(0f, _setup.Config.RoundLengthSeconds - _sim.Elapsed) : 0f;
@@ -85,8 +92,11 @@ namespace FantasyManager.Match
         {
             CombatRng rng = CombatRng.ForRound(_setup.MatchSeed, roundIndex);
             // New CombatSimulation, SAME combatants list every round -> HP/death/
-            // position carry over naturally (spec §5.1/§5.2, no reset here).
-            _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds, _observer);
+            // position carry over; the ctor resets ONLY AI runtime state
+            // (combat-ai §11.4). Stance multipliers + tuning were resolved at
+            // assembly and carried on MatchSetup (spec §6.3/§13).
+            _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds,
+                _observer, _setup.Team0HoldMul, _setup.Team1HoldMul, _setup.Tuning);
             _accumulator = 0f;
             SetState(MatchState.RoundInProgress);
             Log.Match($"MatchController: round {roundIndex + 1}/{_setup.Config.MaxRounds} start.");

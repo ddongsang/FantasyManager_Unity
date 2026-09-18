@@ -101,8 +101,31 @@ namespace FantasyManager.Data
         public List<DefaultHeroRoleData> rows;
     }
 
-    // Flat 5-slot x 6-field layout (Id + 30 fields) — mirrors EnemyPresetTable.csv
-    // exactly so JsonUtility can (de)serialize without a nested-array workaround.
+    // Team-instruction static data (combat-ai spec §6.3, team-instruction v1).
+    // v1 consumes only Category=="CombatStance" rows via HoldMul; the schema
+    // is intentionally forward-compatible with v2's other 3 axes (new Category
+    // rows + effect columns). Enum-like columns stay string (Data cannot
+    // reference Combat's CombatStance — layering rule).
+    [Serializable]
+    public class TeamInstructionData
+    {
+        public int Id;
+        public string Category;
+        public string Value;
+        public float HoldMul;   // combat-ai §6.3 — engagement-distance multiplier (x AttackRange)
+        public string DisplayName;
+    }
+
+    [Serializable]
+    public class TeamInstructionTable
+    {
+        public List<TeamInstructionData> rows;
+    }
+
+    // Flat 5-slot x 6-field layout (Id + 30 fields) + EnemyStance — mirrors
+    // EnemyPresetTable.csv exactly so JsonUtility can (de)serialize without a
+    // nested-array workaround. EnemyStance is appended LAST (combat-ai §4.2);
+    // existing JSON without it parses to null -> Balanced fallback (graceful).
     [Serializable]
     public class EnemyPresetData
     {
@@ -122,6 +145,8 @@ namespace FantasyManager.Data
 
         public int Slot4_CharId; public float Slot4_PosX; public float Slot4_PosY;
         public string Slot4_Position; public string Slot4_Target; public string Slot4_Reaction;
+
+        public string EnemyStance; // combat-ai §4.2 — preset-wide combat stance (empty -> Balanced)
     }
 
     [Serializable]

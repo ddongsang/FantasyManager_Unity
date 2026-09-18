@@ -90,6 +90,7 @@ namespace FantasyManager.Tests.EditMode
             public DefaultHeroRoleData GetDefaultHeroRole(string classId) => null;
             public EnemyPresetData GetEnemyPreset(int presetId) => null;
             public IReadOnlyList<EnemyPresetData> EnemyPresets => Array.Empty<EnemyPresetData>();
+            public IReadOnlyList<TeamInstructionData> TeamInstructions => Array.Empty<TeamInstructionData>();
             public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
             public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
             public GachaBannerData GetGachaBanner(int bannerId) => null;

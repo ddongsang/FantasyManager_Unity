@@ -92,5 +92,26 @@ namespace FantasyManager.Combat
             }
             return weights.Count - 1; // floating-point residual guard
         }
+
+        // Count-bounded overload (combat-ai §6.1) — reads weights[0..count) of a
+        // reused fixed buffer, so the AI's per-tick WeightedPick allocates
+        // nothing (no array slice). Identical single-draw stream behavior as the
+        // list overload; sum <= 0 -> -1. Callers keep every candidate's target
+        // valid over [0..count), so the residual-guard index is always valid.
+        public static int WeightedPick(this ref CombatRng rng, float[] weights, int count)
+        {
+            float sum = 0f;
+            for (int i = 0; i < count; i++) if (weights[i] > 0f) sum += weights[i];
+            if (sum <= 0f) return -1;
+
+            float r = rng.NextFloat01() * sum, acc = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                acc += weights[i];
+                if (r < acc) return i;
+            }
+            return count - 1; // floating-point residual guard
+        }
     }
 }

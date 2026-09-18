@@ -40,7 +40,9 @@ namespace FantasyManager.Match
 
             int seed = _randomizeSeed ? Environment.TickCount : _debugSeed;
             MatchConfig cfg = LoadConfig(GameServices.Data);
-            MatchSetup setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, seed, cfg);
+            // Player stance is a MatchController debug field (spec §6.3, B-1);
+            // read it here since Build resolves Team0's attack multiplier.
+            MatchSetup setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, seed, cfg, _controller.PlayerStance);
 
             var viewObserver = new MatchViewObserver();
             SpawnTeam(setup.Team0, viewObserver);

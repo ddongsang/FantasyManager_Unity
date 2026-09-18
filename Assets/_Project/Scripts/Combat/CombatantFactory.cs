@@ -15,6 +15,67 @@ namespace FantasyManager.Combat
         // evade0/crit0/critMul1 fallbacks below).
         public const float FallbackAttackRange = 400f;
 
+        /// <summary>
+        /// Resolves a class's tactic slots (condition/action enums baked in,
+        /// improvement I3) + 3-axis role from static data (combat-ai spec §4.1).
+        /// Assembly-time only — the sim tick never touches IGameDataProvider.
+        /// A blank classId or a class absent from the tables yields empty slots
+        /// + the fallback role (HoldLine/Nearest/Independent) so the sim still
+        /// runs (nearest-target minimum behavior).
+        /// </summary>
+        public static (TacticSlot[] slots, HeroRoleAssignment role) LoadAiData(IGameDataProvider data, string classId)
+        {
+            HeroRoleAssignment role;
+            DefaultHeroRoleData roleRow = !string.IsNullOrEmpty(classId) ? data.GetDefaultHeroRole(classId) : null;
+            if (roleRow != null)
+            {
+                role = new HeroRoleAssignment(
+                    AiEnums.ParseEnum(roleRow.Position, PositionBehavior.HoldLine),
+                    AiEnums.ParseEnum(roleRow.Target, TargetPriority.Nearest),
+                    AiEnums.ParseEnum(roleRow.Reaction, ReactionPattern.Independent));
+            }
+            else
+            {
+                role = new HeroRoleAssignment(PositionBehavior.HoldLine, TargetPriority.Nearest, ReactionPattern.Independent);
+            }
+
+            DefaultTacticData[] rows = !string.IsNullOrEmpty(classId)
+                ? data.GetDefaultTactics(classId)
+                : System.Array.Empty<DefaultTacticData>();
+            if (rows == null || rows.Length == 0)
+            {
+                return (System.Array.Empty<TacticSlot>(), role);
+            }
+
+            var slots = new TacticSlot[rows.Length];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                DefaultTacticData row = rows[i];
+                // ConditionId 0 = "always" — no condition row to resolve (skip the
+                // lookup so it doesn't warn on the common default slot).
+                TacticConditionData cond = row.ConditionId != 0 ? data.GetTacticCondition(row.ConditionId) : null;
+                TacticActionData act = data.GetTacticAction(row.ActionId);
+
+                slots[i] = new TacticSlot
+                {
+                    SlotIndex = row.SlotIndex,
+                    ConditionId = row.ConditionId,
+                    ConditionCategory = AiEnums.ParseEnum(cond?.Category, ConditionCategory.None),
+                    ConditionComparator = AiEnums.ParseEnum(cond?.Comparator, Comparator.None),
+                    ConditionTarget = AiEnums.ParseEnum(row.ConditionTarget, TacticTarget.Self),
+                    ConditionParam = row.ConditionParam,
+                    ActionId = row.ActionId,
+                    ActionCategory = AiEnums.ParseEnum(act?.Category, ActionCategory.None),
+                    ActionSelector = AiEnums.ParseEnum(act?.TargetSelector, TargetSelector.None),
+                    Enabled = row.bEnabled,
+                    UtilityScore = row.UtilityScore,
+                };
+            }
+
+            System.Array.Sort(slots, (a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
+            return (slots, role);
+        }
+
         public static CombatStats BuildStats(CharacterData ch, HeroClassData cls, float attackCooldown)
         {
             return new CombatStats(
@@ -63,16 +124,21 @@ namespace FantasyManager.Combat
                 : !string.IsNullOrEmpty(ch?.DisplayName) ? ch.DisplayName
                 : hero.HeroId;
 
+            string classId = ch?.ClassId ?? string.Empty;
+            (TacticSlot[] slots, HeroRoleAssignment role) = LoadAiData(data, classId);
+
             return new HeroCombatant
             {
                 HeroId = hero.HeroId,
                 TeamId = teamId,
-                ClassId = ch?.ClassId ?? string.Empty,
+                ClassId = classId,
                 DisplayName = displayName,
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = position,
                 AttackCooldownRemaining = 0f,
+                TacticSlots = slots,
+                Role = role,
             };
         }
 
@@ -108,16 +174,21 @@ namespace FantasyManager.Combat
 
             string displayName = !string.IsNullOrEmpty(ch?.DisplayName) ? ch.DisplayName : combatantId;
 
+            string classId = ch?.ClassId ?? string.Empty;
+            (TacticSlot[] slots, HeroRoleAssignment role) = LoadAiData(data, classId);
+
             return new HeroCombatant
             {
                 HeroId = combatantId,
                 TeamId = teamId,
-                ClassId = ch?.ClassId ?? string.Empty,
+                ClassId = classId,
                 DisplayName = displayName,
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = pos,
                 AttackCooldownRemaining = 0f,
+                TacticSlots = slots,
+                Role = role,
             };
         }
     }

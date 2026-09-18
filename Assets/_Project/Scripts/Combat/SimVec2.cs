@@ -59,5 +59,25 @@ namespace FantasyManager.Combat
             float remaining = (float)Math.Sqrt(sqrRemaining);
             return cur + delta * (maxDelta / remaining);
         }
+
+        // Straight-line retreat: advance maxDelta directly away from 'from'
+        // (combat-ai spec §10.1, Retreat pattern). Degenerate cur == from has
+        // no defined direction -> stays put. maxDelta <= 0 -> no movement.
+        // sqrt is movement-finalization only, never a branch (spec §7.4/I2).
+        public static SimVec2 MoveAwayFrom(SimVec2 cur, SimVec2 from, float maxDelta)
+        {
+            if (maxDelta <= 0f) return cur;
+
+            SimVec2 away = cur - from;
+            float sqr = away.SqrMagnitude();
+            if (sqr <= 0f) return cur;
+
+            float len = (float)Math.Sqrt(sqr);
+            return cur + away * (maxDelta / len);
+        }
+
+        // 90-degree right perpendicular (combat-ai spec §10.1, Flank pattern) —
+        // replaces the UE Target.Right basis. Pure rotation, no sqrt.
+        public static SimVec2 RightPerp(SimVec2 dir) => new SimVec2(dir.Y, -dir.X);
     }
 }

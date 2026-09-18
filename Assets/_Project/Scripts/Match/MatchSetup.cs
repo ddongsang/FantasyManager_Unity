@@ -16,5 +16,14 @@ namespace FantasyManager.Match
         public List<HeroCombatant> Team1; // enemy
         public int MatchSeed;
         public MatchConfig Config;
+
+        // Assembly-resolved AI inputs (combat-ai spec §4.3 / §6.3 / §13,
+        // improvement I5) — the stance engagement-distance multipliers and
+        // tuning constants are read from static data ONCE here and forwarded
+        // into every round's CombatSimulation, so the sim tick never touches
+        // IGameDataProvider. HoldMul: 1.0 = Balanced (hold at full range).
+        public float Team0HoldMul = 1f; // player stance
+        public float Team1HoldMul = 1f; // enemy-preset stance
+        public CombatTuning Tuning = CombatTuning.Default;
     }
 }

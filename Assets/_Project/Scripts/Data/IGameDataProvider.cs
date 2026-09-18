@@ -37,6 +37,8 @@ namespace FantasyManager.Data
         EnemyPresetData GetEnemyPreset(int presetId);            // Id lookup (spec Q10 — caller picks which preset)
         IReadOnlyList<EnemyPresetData> EnemyPresets { get; }
 
+        IReadOnlyList<TeamInstructionData> TeamInstructions { get; }   // combat-ai §6.3 — team stance rows
+
         MatchRewardData GetMatchReward(string pvpMode, string outcome);
         IReadOnlyList<SeasonRewardData> SeasonRewards { get; }
 

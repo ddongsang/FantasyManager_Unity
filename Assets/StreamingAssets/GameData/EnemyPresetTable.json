@@ -31,7 +31,8 @@
             "Slot4_PosY": 400.0,
             "Slot4_Position": "Retreat",
             "Slot4_Target": "LowestHP",
-            "Slot4_Reaction": "Assistant"
+            "Slot4_Reaction": "Assistant",
+            "EnemyStance": "Aggressive"
         },
         {
             "Id": 2,
@@ -64,7 +65,8 @@
             "Slot4_PosY": 0.0,
             "Slot4_Position": "None",
             "Slot4_Target": "None",
-            "Slot4_Reaction": "None"
+            "Slot4_Reaction": "None",
+            "EnemyStance": "Defensive"
         }
     ]
 }

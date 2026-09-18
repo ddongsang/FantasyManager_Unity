@@ -29,6 +29,8 @@ namespace FantasyManager.Data
         public EnemyPresetData GetEnemyPreset(int presetId) => null;
         public IReadOnlyList<EnemyPresetData> EnemyPresets => Array.Empty<EnemyPresetData>();
 
+        public IReadOnlyList<TeamInstructionData> TeamInstructions => Array.Empty<TeamInstructionData>();
+
         public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
         public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
 

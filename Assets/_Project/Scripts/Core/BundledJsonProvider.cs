@@ -39,6 +39,8 @@ namespace FantasyManager.Core
         private List<EnemyPresetData> _enemyPresetList;
         private Dictionary<int, EnemyPresetData> _enemyPresetsById;
 
+        private List<TeamInstructionData> _teamInstructions;
+
         private List<MatchRewardData> _matchRewards;
         private List<SeasonRewardData> _seasonRewards;
 
@@ -96,6 +98,13 @@ namespace FantasyManager.Core
             _enemyPresetList = enemyPresetTable?.rows ?? new List<EnemyPresetData>();
             _enemyPresetsById = _enemyPresetList.ToDictionary(r => r.Id);
 
+            // TeamInstructionTable is loaded GRACEFULLY (local ok, not the shared
+            // allOk) — a project that hasn't re-imported the 6단계 CSV yet must
+            // still boot, with stance multipliers defaulting to 1.0 (combat-ai
+            // §6.3). Its absence must not flip IsLoaded nor log an Error (which
+            // would fail EditMode tests that don't expect one).
+            LoadTeamInstructions();
+
             var matchRewardTable = LoadTableOrNull<MatchRewardTable>("MatchRewardTable", ref allOk);
             _matchRewards = matchRewardTable?.rows ?? new List<MatchRewardData>();
 
@@ -128,8 +137,26 @@ namespace FantasyManager.Core
             _skillBasicAlleles = skillBasicTable?.rows ?? new List<SkillBasicAlleleData>();
 
             IsLoaded = allOk;
-            if (allOk) Log.Info("BundledJsonProvider: all 17 tables loaded.");
-            else Log.Error("BundledJsonProvider: one or more tables failed to load — IsLoaded stays false.");
+            if (allOk) Log.Info($"BundledJsonProvider: all 17 core tables loaded ({_teamInstructions.Count} team-instruction rows; 18 tables total).");
+            else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
+        }
+
+        // Graceful, non-gating load (combat-ai §6.3): missing/failed file -> empty
+        // list + a Warn (never an Error), IsLoaded unaffected.
+        private void LoadTeamInstructions()
+        {
+            string path = Path.Combine(_gameDataFolder, "TeamInstructionTable.json");
+            try
+            {
+                string json = File.ReadAllText(path);
+                var table = JsonUtility.FromJson<TeamInstructionTable>(json);
+                _teamInstructions = table?.rows ?? new List<TeamInstructionData>();
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"BundledJsonProvider: TeamInstructionTable.json unavailable ({path}) — combat stance ×1.0 fallback until CSV re-import. {e.Message}");
+                _teamInstructions = new List<TeamInstructionData>();
+            }
         }
 
         private T LoadTableOrNull<T>(string tableName, ref bool allOk) where T : class
@@ -232,6 +259,8 @@ namespace FantasyManager.Core
         }
 
         public IReadOnlyList<EnemyPresetData> EnemyPresets => _enemyPresetList ?? (IReadOnlyList<EnemyPresetData>)Array.Empty<EnemyPresetData>();
+
+        public IReadOnlyList<TeamInstructionData> TeamInstructions => _teamInstructions ?? (IReadOnlyList<TeamInstructionData>)Array.Empty<TeamInstructionData>();
 
         public MatchRewardData GetMatchReward(string pvpMode, string outcome)
         {

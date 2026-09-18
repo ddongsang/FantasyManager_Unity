@@ -1,0 +1,141 @@
+using System;
+
+namespace FantasyManager.Combat
+{
+    /// <summary>
+    /// Movement facade for the sim tick (combat-ai spec §5.2 / §10). Targeting
+    /// (Reaction + behavior commit) lives inline in CombatSimulation.Tick; this
+    /// type owns only the five Position movement patterns. Combat stance is an
+    /// engagement-distance lever (design correction 2026-09-18): every role
+    /// except Advance holds at holdDist = AttackRange * HoldMul(team stance),
+    /// so a team's whole line pushes in (Aggressive) or kites at max range
+    /// (Defensive). Called EVERY tick (§11.2) — in the hold band it is a no-op.
+    /// Branch comparisons use squared distance (improvement I2); sqrt appears
+    /// only in movement-vector finalization, never in a branch.
+    /// </summary>
+    public static class HeroAi
+    {
+        public static void ApplyMovement(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float dt)
+        {
+            float step = c.Stats.MoveSpeed * dt;
+            float holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId); // stance engagement distance (§6.3)
+            float hysteresis = ctx.Tuning.HoldHysteresis;
+
+            switch (c.Role.Position)
+            {
+                case PositionBehavior.Advance:
+                    // Charge — ignores holdDist (the aggressive identity); may
+                    // overlap the target (no v1 physics).
+                    c.Position = SimVec2.MoveTowards(c.Position, engaged.Position, step);
+                    break;
+                case PositionBehavior.Flank:
+                    FlankMove(c, engaged, ctx, holdDist, step);
+                    break;
+                case PositionBehavior.Retreat:
+                    // Only role allowed to back off (ranged kiting).
+                    HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: true);
+                    break;
+                case PositionBehavior.HoldLine:
+                    HoldLineMove(c, engaged, ctx, holdDist, step, hysteresis);
+                    break;
+                // Roam + None/default: approach-and-hold, never back off (melee
+                // never steps backward; also the role-less fallback -> holdDist
+                // = AttackRange, so it engages at max range like the old chase).
+                case PositionBehavior.Roam:
+                default:
+                    HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: false);
+                    break;
+            }
+        }
+
+        // Shared: keep holdDist from targetPos (spec §10.2). holdDist <= range
+        // (HoldMul <= 1.0) so the hold band is always inside attack range -> a
+        // holding hero always attacks -> no deadlock. Squared distance (I2).
+        private static void HoldAtDistance(HeroCombatant c, SimVec2 targetPos, float holdDist, float step,
+            float hysteresis, bool backoff)
+        {
+            float sqrDist = SimVec2.SqrDistance(c.Position, targetPos);
+            float holdSqr = holdDist * holdDist;
+
+            if (sqrDist > holdSqr)
+            {
+                c.Position = SimVec2.MoveTowards(c.Position, targetPos, step);       // too far -> close in
+            }
+            else if (backoff)
+            {
+                float lower = holdDist * hysteresis;
+                if (sqrDist < lower * lower)
+                    c.Position = SimVec2.MoveAwayFrom(c.Position, targetPos, step);  // too close -> back off (Retreat only)
+            }
+            // else hold band -> no move (in range, sim attacks).
+        }
+
+        // §10.3 — approach a point offset to the engaged target's right, but only
+        // while outside holdDist; inside, hold and let the sim attack.
+        private static void FlankMove(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float holdDist, float step)
+        {
+            float sqrDist = SimVec2.SqrDistance(c.Position, engaged.Position);
+            if (sqrDist > holdDist * holdDist)
+            {
+                SimVec2 dir = Normalize(engaged.Position - c.Position);
+                SimVec2 flankPos = engaged.Position + SimVec2.RightPerp(dir) * ctx.Tuning.FlankOffset;
+                c.Position = SimVec2.MoveTowards(c.Position, flankPos, step);
+            }
+        }
+
+        // §10.5 — screen a frontmost recently-attacked ally (protection outranks
+        // stance), else hold at the stance engagement distance.
+        private static void HoldLineMove(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float holdDist, float step, float hysteresis)
+        {
+            HeroCombatant protectAlly = FindFrontmostAttackedAllyAhead(c, engaged, ctx);
+            if (protectAlly != null && protectAlly.LastAttackedBy != null && protectAlly.LastAttackedBy.IsAlive)
+            {
+                HeroCombatant enemyOfAlly = protectAlly.LastAttackedBy;
+                SimVec2 dir = Normalize(enemyOfAlly.Position - protectAlly.Position);
+                SimVec2 protectPos = protectAlly.Position + dir * ctx.Tuning.HoldLineOffset; // in front of the ally
+                c.Position = SimVec2.MoveTowards(c.Position, protectPos, step);
+                return;
+            }
+
+            HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: false);
+        }
+
+        // Recently-attacked living ally closer to the engaged enemy than self
+        // (v1 limitation: only screens allies AHEAD — spec §10.5 note).
+        private static HeroCombatant FindFrontmostAttackedAllyAhead(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx)
+        {
+            System.Collections.Generic.IReadOnlyList<HeroCombatant> all = ctx.Combatants;
+            float ownSqr = SimVec2.SqrDistance(c.Position, engaged.Position);
+            HeroCombatant best = null;
+            float minSqr = ownSqr;
+
+            for (int i = 0; i < all.Count; i++)
+            {
+                HeroCombatant a = all[i];
+                if (a.TeamId != c.TeamId || ReferenceEquals(a, c) || !a.IsAlive) continue;
+                if (!HeroRoleEvaluator.IsRecentlyAttacked(a) || !a.LastAttackedBy.IsAlive) continue;
+
+                // Strict improvement only (spec §10.5): "closer to the enemy
+                // than self". Ties resolve by processing order (deterministic).
+                float d = SimVec2.SqrDistance(a.Position, engaged.Position);
+                if (d < minSqr)
+                {
+                    minSqr = d;
+                    best = a;
+                }
+            }
+
+            return best;
+        }
+
+        // Unit vector — movement finalization only (never a branch). Degenerate
+        // zero input -> zero (caller falls back to approach/no-op).
+        private static SimVec2 Normalize(SimVec2 v)
+        {
+            float sqr = v.SqrMagnitude();
+            if (sqr <= 0f) return new SimVec2(0f, 0f);
+            float len = (float)Math.Sqrt(sqr);
+            return new SimVec2(v.X / len, v.Y / len);
+        }
+    }
+}

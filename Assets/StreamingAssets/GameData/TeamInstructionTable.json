@@ -1,0 +1,25 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "Category": "CombatStance",
+            "Value": "Balanced",
+            "HoldMul": 0.8500000238418579,
+            "DisplayName": "균형"
+        },
+        {
+            "Id": 2,
+            "Category": "CombatStance",
+            "Value": "Aggressive",
+            "HoldMul": 0.5,
+            "DisplayName": "공격적"
+        },
+        {
+            "Id": 3,
+            "Category": "CombatStance",
+            "Value": "Defensive",
+            "HoldMul": 1.0,
+            "DisplayName": "방어적"
+        }
+    ]
+}

@@ -14,7 +14,8 @@ namespace FantasyManager.Match
     {
         private const int MaxPlayerTeamSize = 5; // design §2 — 5 heroes per match
 
-        public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes, int matchSeed, MatchConfig cfg)
+        public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes, int matchSeed, MatchConfig cfg,
+            CombatStance playerStance = CombatStance.Balanced)
         {
             IReadOnlyList<HeroInfo> all = heroes.GetAll();
             int playerCount = Math.Min(all.Count, MaxPlayerTeamSize);
@@ -30,14 +31,20 @@ namespace FantasyManager.Match
             }
 
             List<HeroCombatant> team0 = BuildPlayerTeam(data, selected);
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed);
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, out CombatStance enemyStance);
 
+            // Assembly-time AI resolution (combat-ai §4.3/§6.3/§13, I5): stance
+            // engagement-distance multipliers + tuning read once here, forwarded
+            // via MatchSetup.
             return new MatchSetup
             {
                 Team0 = team0,
                 Team1 = team1,
                 MatchSeed = matchSeed,
                 Config = cfg,
+                Team0HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, playerStance),
+                Team1HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, enemyStance),
+                Tuning = CombatTuning.Resolve(data),
             };
         }
 
@@ -61,11 +68,13 @@ namespace FantasyManager.Match
         // §3.3 — EnemyPreset consumption: matchSeed % sortedCount selects the
         // preset deterministically (server re-simulation parity). Empty/failed
         // presets -> mirror fallback (safety net, enemy-preset.md §0).
-        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed)
+        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
+            out CombatStance enemyStance)
         {
             IReadOnlyList<EnemyPresetData> presets = data.EnemyPresets;
             if (presets == null || presets.Count == 0)
             {
+                enemyStance = CombatStance.Balanced; // mirror fallback = no preset stance
                 return BuildMirrorFallback(data, playerHeroes);
             }
 
@@ -76,26 +85,40 @@ namespace FantasyManager.Match
             // masking the sign bit is a deterministic non-negative index.
             int index = (matchSeed & int.MaxValue) % sorted.Count;
             EnemyPresetData picked = sorted[index];
+            enemyStance = AiEnums.ParseEnum(picked.EnemyStance, CombatStance.Balanced); // combat-ai §4.2
 
             var team1 = new List<HeroCombatant>(5);
-            AddEnemySlot(data, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY);
-            AddEnemySlot(data, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY);
-            AddEnemySlot(data, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY);
-            AddEnemySlot(data, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY);
-            AddEnemySlot(data, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY);
-            // Slot*_Position/Target/Reaction (role 3-axis) intentionally unread —
-            // v1 sim doesn't consume them yet (carried for 6단계 three-tier AI).
+            // combat-ai §4.2 — enemy role is overridden per preset slot (Position/
+            // Target/Reaction); tactic slots stay class-based (as for the player).
+            AddEnemySlot(data, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
+                picked.Slot0_Position, picked.Slot0_Target, picked.Slot0_Reaction);
+            AddEnemySlot(data, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
+                picked.Slot1_Position, picked.Slot1_Target, picked.Slot1_Reaction);
+            AddEnemySlot(data, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
+                picked.Slot2_Position, picked.Slot2_Target, picked.Slot2_Reaction);
+            AddEnemySlot(data, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
+                picked.Slot3_Position, picked.Slot3_Target, picked.Slot3_Reaction);
+            AddEnemySlot(data, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
+                picked.Slot4_Position, picked.Slot4_Target, picked.Slot4_Reaction);
 
             return team1;
         }
 
         private static void AddEnemySlot(IGameDataProvider data, List<HeroCombatant> team1, int presetId, int slotIndex,
-            int charId, float posX, float posY)
+            int charId, float posX, float posY, string posBehavior, string targetPriority, string reaction)
         {
             if (charId == 0) return; // empty slot -> skip
 
             string combatantId = $"E{presetId}_{slotIndex}";
-            team1.Add(CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1, new SimVec2(posX, posY)));
+            HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1, new SimVec2(posX, posY));
+
+            // Override the class-default role with the preset slot's role (§4.2).
+            combatant.Role = new HeroRoleAssignment(
+                AiEnums.ParseEnum(posBehavior, PositionBehavior.HoldLine),
+                AiEnums.ParseEnum(targetPriority, TargetPriority.Nearest),
+                AiEnums.ParseEnum(reaction, ReactionPattern.Independent));
+
+            team1.Add(combatant);
         }
 
         // Safety net when EnemyPresets is empty/unloaded — mirrors Team0's

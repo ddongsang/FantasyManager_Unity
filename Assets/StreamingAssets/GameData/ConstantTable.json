@@ -221,6 +221,54 @@
             "IntValue": 30,
             "FloatValue": 0.0,
             "StringValue": ""
+        },
+        {
+            "Key": "Combat_Reaction_Timeout_Seconds",
+            "IntValue": 0,
+            "FloatValue": 5.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Tactic_Slot_Weight_Base",
+            "IntValue": 0,
+            "FloatValue": 1.5,
+            "StringValue": ""
+        },
+        {
+            "Key": "Tactic_Slot_Weight_Step",
+            "IntValue": 0,
+            "FloatValue": -0.10000000149011612,
+            "StringValue": ""
+        },
+        {
+            "Key": "Tactic_Slot_Weight_Min",
+            "IntValue": 0,
+            "FloatValue": 0.10000000149011612,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_RoleWeight",
+            "IntValue": 0,
+            "FloatValue": 1.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_HoldLine_Offset",
+            "IntValue": 0,
+            "FloatValue": 200.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Flank_Offset",
+            "IntValue": 0,
+            "FloatValue": 300.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Hold_Hysteresis",
+            "IntValue": 0,
+            "FloatValue": 0.8999999761581421,
+            "StringValue": ""
         }
     ]
 }

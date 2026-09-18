@@ -1,0 +1,4 @@
+---,Category,Value,HoldMul,DisplayName
+1,CombatStance,Balanced,0.85,균형
+2,CombatStance,Aggressive,0.5,공격적
+3,CombatStance,Defensive,1.0,방어적

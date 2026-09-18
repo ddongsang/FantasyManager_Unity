@@ -40,6 +40,7 @@ namespace FantasyManager.Editor
             bool okDefaultTactic = TryConvertDefaultTacticTable(dataFolder, out var defaultTacticRows);
             bool okDefaultHeroRole = TryConvertDefaultHeroRoleTable(dataFolder, out var defaultHeroRoleRows);
             bool okEnemyPreset = TryConvertEnemyPresetTable(dataFolder, out var enemyPresetRows);
+            bool okTeamInstruction = TryConvertTeamInstructionTable(dataFolder, out var teamInstructionRows);
             bool okMatchReward = TryConvertMatchRewardTable(dataFolder, out var matchRewardRows);
             bool okSeasonReward = TryConvertSeasonRewardTable(dataFolder, out var seasonRewardRows);
             bool okGachaBanner = TryConvertGachaBannerTable(dataFolder, out var gachaBannerRows);
@@ -81,6 +82,7 @@ namespace FantasyManager.Editor
             success += WriteIfOk(okDefaultTactic, outputFolder, "DefaultTacticTable", new DefaultTacticTable { rows = defaultTacticRows });
             success += WriteIfOk(okDefaultHeroRole, outputFolder, "DefaultHeroRoleTable", new DefaultHeroRoleTable { rows = defaultHeroRoleRows });
             success += WriteIfOk(okEnemyPreset, outputFolder, "EnemyPresetTable", new EnemyPresetTable { rows = enemyPresetRows });
+            success += WriteIfOk(okTeamInstruction, outputFolder, "TeamInstructionTable", new TeamInstructionTable { rows = teamInstructionRows });
             success += WriteIfOk(okMatchReward, outputFolder, "MatchRewardTable", new MatchRewardTable { rows = matchRewardRows });
             success += WriteIfOk(okSeasonReward, outputFolder, "SeasonRewardTable", new SeasonRewardTable { rows = seasonRewardRows });
             success += WriteIfOk(okGachaBanner, outputFolder, "GachaBannerTable", new GachaBannerTable { rows = gachaBannerRows });
@@ -89,7 +91,7 @@ namespace FantasyManager.Editor
             success += WriteIfOk(okRecruitTag, outputFolder, "RecruitTagTable", new RecruitTagTable { rows = recruitTagRows });
             success += WriteIfOk(okRecruitTime, outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
 
-            const int totalTables = 17;
+            const int totalTables = 18;
             Log.Info($"CsvToJsonImporter: converted {success}/{totalTables} tables (failed {totalTables - success}).");
 
             AssetDatabase.Refresh();
@@ -269,6 +271,7 @@ namespace FantasyManager.Editor
                 expected.Add($"Slot{s}_Target");
                 expected.Add($"Slot{s}_Reaction");
             }
+            expected.Add("EnemyStance"); // combat-ai §4.2 — appended LAST
 
             return TryConvertTable(
                 "EnemyPresetTable", dataFolder,
@@ -291,10 +294,27 @@ namespace FantasyManager.Editor
 
                     Slot4_CharId = Int(row, idx, "Slot4_CharId"), Slot4_PosX = Float(row, idx, "Slot4_PosX"), Slot4_PosY = Float(row, idx, "Slot4_PosY"),
                     Slot4_Position = Str(row, idx, "Slot4_Position"), Slot4_Target = Str(row, idx, "Slot4_Target"), Slot4_Reaction = Str(row, idx, "Slot4_Reaction"),
+
+                    EnemyStance = Str(row, idx, "EnemyStance"),
                 },
                 r => r.Id.ToString(),
                 out rows);
         }
+
+        private static bool TryConvertTeamInstructionTable(string dataFolder, out List<TeamInstructionData> rows) =>
+            TryConvertTable(
+                "TeamInstructionTable", dataFolder,
+                new[] { "---", "Category", "Value", "HoldMul", "DisplayName" },
+                (row, idx) => new TeamInstructionData
+                {
+                    Id = Int(row, idx, "---"),
+                    Category = Str(row, idx, "Category"),
+                    Value = Str(row, idx, "Value"),
+                    HoldMul = Float(row, idx, "HoldMul"),
+                    DisplayName = Str(row, idx, "DisplayName"),
+                },
+                r => r.Id.ToString(),
+                out rows);
 
         private static bool TryConvertMatchRewardTable(string dataFolder, out List<MatchRewardData> rows) =>
             TryConvertTable(
