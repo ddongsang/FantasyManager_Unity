@@ -2140,4 +2140,36 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-09-18: 3계층 전투 AI = 순수 C# 평가기 이식 + 6개 개선(단순 포팅 아님)
+
+**맥락**: migration §7 6단계 "3계층 AI"(`docs/specs/combat-ai.md`). 4단계 sim의 임시 최근접 타겟팅(`SelectTarget`)+직선 이동을, UE 아카이브(§4~§6)의 3계층 utility 합산(작전슬롯+역할 3축+팀지침 → WeightedPick)으로 교체. 아카이브는 `AHeroPawn`+GAS+월드시계 기반이라 POCO sim으로 이식 필요. 사용자 지시: **"단순 포팅으로 취급하지 말고 개선할 게 있으면 개선."**
+
+**결정**: 전 평가기를 **UnityEngine-free 순수 C# static**(`Combat/AI/`)으로 이식하되, 아카이브 대비 6개 개선을 적용. (I1) 행동 타겟 **커밋**(추격 중 매 틱 WeightedPick 재추첨 → 공격 주기당 1회, Reaction만 매 틱), (I2) 분기 비교 **제곱거리**(사거리·거리조건·Retreat zone에서 sqrt 제거), (I3) enum 파싱 **조립 시 캐시**(틱 리플렉션 0), (I4) Reaction 최근성/lock을 **카운트다운 타이머**(절대시각 뺄셈 제거 → 라운드 경계 음수델타 버그 구조적 불가; 사용자 제안), (I5) 자세 배율 조립 시 해석, (I6) `TickTimers`를 `IsAlive` 체크 앞에 두어 사망 개체 `KilledRecency`도 감소(Avenger 영구발동 방지). 스코프=UE v1(조건 HP+Distance, 액션 Attack+타겟셀렉터 3종, Position 5·Reaction 4). **팀 지침 = 전투 자세만** 정식 `TeamInstructionTable`로(사용자 결정 A2). 결정성=`CombatRng` WeightedPick + 카운트다운(월드시계 미참조).
+
+**고려한 대안**: (a) 아카이브 1:1 기계 포팅(월드시계→Elapsen 최소 대체) — 개선 지시로 기각. (b) 팀 지침 stub(×1.0, UE v1 실제) 또는 ConstantTable 2키 최소 — 사용자가 정식 테이블(A2) 선택으로 기각. (c) 3 슬라이스 분할 구현 — 사용자가 한 번에 전체 포팅 선택. (d) 절대시각 저장+라운드 리셋(초안) — 사용자 지적으로 카운트다운(I4)으로 전환, 리셋은 위생용으로 강등.
+
+**왜 이걸**: 개선들은 결정성(I2/I4)·성능(I2/I3/I5)·game feel(I1, 타겟 진동 제거)·견고성(I4/I6, 버그 구조적 제거)에서 실이득. I4는 기존 `AttackCooldownRemaining` 카운트다운 패턴과 일관. 정식 `TeamInstructionTable`은 v2 팀지침 3축 확장의 그릇.
+
+**수용한 트레이드오프**: I1은 의도된 동작 변화(타겟 전환 반응성 ~1s 지연 — Reaction은 즉시라 상쇄, Play Mode 확인). 팀 자세 v1 효과는 미세(후보 전부 Attack) — 진짜 효과는 v2. Data 계층 변경 발생(`TeamInstructionData` DTO+게터, `EnemyPresetData.EnemyStance`) + CSV 신규/컬럼 → 사용자 재임포트 필요. HighestThreat/HoldLine 후방보호 등 아카이브 한계는 v2 유지.
+
+**관련**: `docs/specs/combat-ai.md` §0.1(개선 6건)·§11 / `docs/specs/combat-sim-core.md` §6.3(교체 훅) / 메모리 `improve-not-just-port`
+
+---
+
+## 2026-09-18: 전투 자세 = 교전거리 레버(utility 곱 아님)
+
+**맥락**: 6단계 3계층 AI 구현 후 리뷰(Opus)에서 규명 — 전투 자세를 "후보 utility 균일 곱"으로 구현했으나, v1 액션이 전부 Attack이라 모든 후보에 같은 배율이 곱해지고 `WeightedPick`이 합으로 정규화하므로 **같은 인덱스·같은 draw → 완전 무효**. 사용자는 팀 지침이 실제로 동작하길 원해 정식 `TeamInstructionTable`(A2)을 선택했는데, 그 구현이 아무 효과가 없었다.
+
+**결정**: 자세를 **교전 거리(engagement distance) 레버**로 재설계. 각 영웅(Advance 제외)이 `holdDist = AttackRange × HoldMul(팀 자세)`에서 교전한다. Aggressive=0.5(전진), Balanced=0.85, Defensive=1.0(사거리 끝 kiting). `TeamInstructionTable.HoldMul` 컬럼 + 조립 시 1회 해석 → sim은 float만 보유. 이동 단계(`HeroAi.ApplyMovement`)에서만 참조 → **타겟 선택·RNG 미개입(결정성 불변)**. `BehaviorEvaluator`에서 자세 곱 제거(2계층 합산). sim 틱은 이동을 매 틱 호출(hold band 안이면 no-op).
+
+**고려한 대안**: (a) v1 자세 무효 수용(프레임워크만, 실효는 v2 — 비Attack 액션 도입 시) — UE v1 현실과 동일(그들도 팀지침 stub). 스코프 최소. **기각(사용자)**: "UE에서 v1 거의 다 구현했고 지금 얇게 유지는 의미 없다, 실제로 동작시켜라." (b) utility 레이어에서 비균일 곱(일부 후보만) — v1 후보가 전부 Attack이라 차별화 불가.
+
+**왜 이걸**: 이동은 v1에서 자세가 관찰 가능한 유일한 차원(후보가 균일하지 않음). 원거리 유닛에서 특히 큰 차이(Aggressive Archer 350 vs Defensive 700) → 팀 전선이 눈에 띄게 전진/후퇴. Position 역할(방향/보호/타겟)과 자세(거리)가 직교 → FM의 역할+mentality 결.
+
+**수용한 트레이드오프**: Retreat/Roam의 거리 구분이 자세 HoldMul로 흡수돼 약화(v1 허용). 근접 유닛은 자세 효과가 작음(사거리 짧아 거리 여지 적음 — 관찰은 주로 원거리). 초안의 `Combat_Retreat_StableMin/Max` 하드코딩 zone 폐기 → HoldMul + `Combat_Hold_Hysteresis`.
+
+**관련**: `docs/specs/combat-ai.md` §6.3·§10·§11.2 / ADR 2026-09-18(3계층 AI)
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

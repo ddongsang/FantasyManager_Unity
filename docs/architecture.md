@@ -108,8 +108,8 @@
   - 종료: 한쪽 전멸(즉시) 또는 시간만료 → `RoundResult`. 종료 Elapsed는 `[roundLength, roundLength+tickInterval)` 오버슈트
   - **임시 최근접 타겟팅**(사거리 밖 직선 접근 / 사거리 안 기본공격) — 3계층 AI(6단계) 진입 훅. 도트 누적기(0.5s)·`ICombatEffect`는 스킬 도입 시(계획)
 - **`HeroCombatant`** (POCO, 영웅당 1개) — 매치 중 시뮬 상태
-  - 4단계 코어 필드: `HeroId`/`TeamId`/`ClassId`/`DisplayName`/`CombatStats Stats`(불변)/`float CurrentHp`/`SimVec2 Position`/`float AttackCooldownRemaining`. `IsAlive`/`ApplyDamage(dmg)`(0 클램프)/`TickCooldown(dt)`
-  - 계획(6단계): `StatusFlags Status` / `HeroCombatant CurrentTarget` / `TacticSlots` / `HeroRole`. **시각 링크(`HeroView View`/`OnDeath`)는 미채택** — sim은 시각을 모르고 `ISimObserver`로만 통지(디커플, ADR 2026-09-18)
+  - 4단계 코어 필드: `HeroId`/`TeamId`/`ClassId`/`DisplayName`/`CombatStats Stats`(불변)/`float CurrentHp`/`SimVec2 Position`/`float AttackCooldownRemaining`. `IsAlive`/`ApplyDamage(dmg)`(0 클램프)
+  - 6단계 3계층 AI 확장(구현됨, `docs/specs/combat-ai.md`): `TacticSlot[] TacticSlots`/`HeroRoleAssignment Role`(조립 시 세팅, enum 캐시) + AI 런타임 `CurrentTarget`/`RedecideBehavior` + 카운트다운 타이머 `AttackCooldownRemaining`/`AttackedRecency`/`KilledRecency`/`ReactionLockRemaining`(+`LastAttackedBy`/`LastKilledBy`) → `TickTimers(dt)`(4개 일괄 −dt, 사망 개체도 감소)/`ResetRoundAiState()`. **시각 링크(`HeroView View`/`OnDeath`)는 미채택** — sim은 시각을 모르고 `ISimObserver`로만 통지(디커플, ADR 2026-09-18)
   - UE `AHeroPawn`의 로직 부분 대응(시각은 `HeroView`로 분리)
 - **`CombatStats`** (readonly struct, 매치 중 불변) — MaxHp/Attack/Defense/**MoveSpeed**/AttackRange/EvadeChance/CritChance/CritMultiplier/AttackCooldown. 런타임 HP는 `HeroCombatant.CurrentHp`(상한 `Stats.MaxHp`). UE `UHeroAttributeSet` 대응(GAS 어트리뷰트 → 순수 struct)
 - **`CombatMath`** (static) — 기본 공격 순수 함수
