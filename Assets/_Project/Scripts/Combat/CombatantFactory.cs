@@ -75,5 +75,50 @@ namespace FantasyManager.Combat
                 AttackCooldownRemaining = 0f,
             };
         }
+
+        /// <summary>
+        /// Builds a HeroCombatant directly from a CharacterId, with no
+        /// HeroInfo involved (match-flow spec §3.4) — enemy-preset combatants
+        /// have no genetic/ownership identity, unlike player heroes. Shares
+        /// BuildStats and the same graceful-fallback shape as Create() above
+        /// (no duplication of the data-error defense).
+        /// </summary>
+        public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos)
+        {
+            CharacterData ch = data.GetCharacter(characterId);
+            HeroClassData cls = ch != null ? data.GetHeroClass(ch.ClassId) : null;
+            float attackCooldown = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
+
+            CombatStats stats;
+            if (ch != null)
+            {
+                stats = BuildStats(ch, cls, attackCooldown);
+            }
+            else
+            {
+                // Data-error defense, same shape as Create()'s missing-hero branch:
+                // an unresolvable CharacterId (e.g. bad EnemyPresetTable row) is a
+                // data-integrity bug, so it stays an always-on Warn.
+                Log.Warn($"[Combat] CombatantFactory.CreateFromCharacter: missing CharacterData for characterId={characterId} " +
+                    $"(combatantId='{combatantId}') — data integrity error; using graceful fallback stats.");
+                stats = new CombatStats(maxHp: 1f, attack: 0f, defense: 0f, moveSpeed: 0f,
+                    attackRange: FallbackAttackRange, evadeChance: 0f, critChance: 0f, critMultiplier: 1f,
+                    attackCooldown: attackCooldown);
+            }
+
+            string displayName = !string.IsNullOrEmpty(ch?.DisplayName) ? ch.DisplayName : combatantId;
+
+            return new HeroCombatant
+            {
+                HeroId = combatantId,
+                TeamId = teamId,
+                ClassId = ch?.ClassId ?? string.Empty,
+                DisplayName = displayName,
+                Stats = stats,
+                CurrentHp = stats.MaxHp,
+                Position = pos,
+                AttackCooldownRemaining = 0f,
+            };
+        }
     }
 }

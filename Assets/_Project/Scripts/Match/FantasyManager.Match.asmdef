@@ -1,0 +1,13 @@
+{
+    "name": "FantasyManager.Match",
+    "references": [
+        "FantasyManager.Data",
+        "FantasyManager.Core",
+        "FantasyManager.Combat",
+        "Unity.Cinemachine",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "autoReferenced": true
+}

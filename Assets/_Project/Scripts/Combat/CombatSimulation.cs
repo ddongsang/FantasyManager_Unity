@@ -4,10 +4,10 @@ namespace FantasyManager.Combat
 {
     /// <summary>
     /// Fixed-dt tick loop for a single round (combat-sim-core spec §6). Pure
-    /// C#, headless — no events, no Scene dependency (that's 5단계's
-    /// HeroView/HP-bar/event-hook layer, documented but not implemented here,
-    /// spec §6.6). Owns a value-copy CombatRng stream and mutates the
-    /// combatants list directly (shared-reference communication, spec §10.3).
+    /// C#, headless — no Scene dependency; the optional ISimObserver
+    /// (match-flow spec §6) is the only View hook, and it is UnityEngine-free
+    /// too. Owns a value-copy CombatRng stream and mutates the combatants
+    /// list directly (shared-reference communication, spec §10.3).
     /// </summary>
     public class CombatSimulation
     {
@@ -19,19 +19,27 @@ namespace FantasyManager.Combat
         private CombatRng _rng;
         private readonly float _tickInterval;
         private readonly float _roundLength;
+        private readonly ISimObserver _observer; // side-channel only, never mutates sim state (match-flow spec §6.1)
 
         private int _tickCount;
         private RoundEndReason _endReason;
 
         public float Elapsed { get; private set; }
 
-        public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval, float roundLength)
+        // Populated at the tick BuildResult() runs (both end branches below,
+        // match-flow spec §6.2) — lets a frame-pumping caller read the
+        // outcome right after an incremental Tick() returns true, without
+        // also calling RunToEnd()/BuildResult() again.
+        public RoundResult Result { get; private set; }
+
+        public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval, float roundLength, ISimObserver observer = null)
         {
             _processOrder = new List<HeroCombatant>(combatants);
             _processOrder.Sort(CompareProcessOrder);
             _rng = rng;
             _tickInterval = tickInterval;
             _roundLength = roundLength;
+            _observer = observer; // default null -> existing headless tests/tooling unaffected
         }
 
         private static int CompareProcessOrder(HeroCombatant a, HeroCombatant b)
@@ -60,13 +68,22 @@ namespace FantasyManager.Combat
                 {
                     if (c.AttackCooldownRemaining <= 0f)
                     {
+                        bool wasAlive = target.IsAlive; // captured BEFORE damage (match-flow spec §6.2)
                         AttackResult result = CombatMath.ComputeAttackResult(c.Stats, target.Stats, ref _rng);
                         if (!result.Evaded)
                         {
                             target.ApplyDamage(result.Damage);
                         }
                         c.AttackCooldownRemaining = c.Stats.AttackCooldown;
-                        // (5단계 event hook goes here — damage applied / death, spec §6.6)
+
+                        // Side-channel only — does not affect rng draws, processing
+                        // order, or damage math (determinism unchanged with/without
+                        // an observer, match-flow spec §6.2).
+                        _observer?.OnAttackResolved(c, target, result);
+                        if (wasAlive && !target.IsAlive)
+                        {
+                            _observer?.OnHeroDied(target);
+                        }
                     }
                 }
                 else
@@ -78,12 +95,14 @@ namespace FantasyManager.Combat
             if (IsTeamWiped(0) || IsTeamWiped(1))
             {
                 _endReason = RoundEndReason.TeamWiped;
+                Result = BuildResult();
                 return true;
             }
 
             if (Elapsed >= _roundLength)
             {
                 _endReason = RoundEndReason.TimeExpired;
+                Result = BuildResult();
                 return true;
             }
 
@@ -92,14 +111,15 @@ namespace FantasyManager.Combat
 
         // Drives Tick() to completion — headless test/tooling convenience
         // (spec §6.1). The 5단계 MonoBehaviour instead calls Tick() N times
-        // per frame at fixed dt.
+        // per frame at fixed dt and reads Result off the incremental call
+        // that returns true (match-flow spec §6.2).
         public RoundResult RunToEnd()
         {
             while (!Tick())
             {
             }
 
-            return BuildResult();
+            return Result;
         }
 
         // v1 placeholder targeting (spec §6.3) — replaced by the three-tier

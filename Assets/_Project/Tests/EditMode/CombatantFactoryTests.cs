@@ -113,6 +113,66 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(200f, c.Position.Y);
         }
 
+        // Group B (match-flow spec §13) — CombatantFactory.CreateFromCharacter.
+        // Enemy-preset combatants have no HeroInfo, so this overload is
+        // exercised directly with a CharacterId rather than through a hero.
+        [Test]
+        public void CreateFromCharacter_MapsStats()
+        {
+            var character = new CharacterData
+            {
+                Id = 11, DisplayName = "Grunt", BaseHP = 400, BaseAttack = 35, BaseDefense = 12, BaseSpeed = 80,
+                ClassId = "Rogue", Grade = "N",
+            };
+            var heroClass = new HeroClassData
+            {
+                Id = 5, ClassId = "Rogue", DisplayName = "도적",
+                BaseAttackRange = 120f, BaseEvadeChance = 8f, BaseCritChance = 15f, BaseCritMultiplier = 1.75f,
+                BaseClassId = "Rogue", TierLevel = 1,
+            };
+            var provider = new FakeGameDataProvider(character, heroClass, cooldown: 0.9f);
+
+            HeroCombatant c = CombatantFactory.CreateFromCharacter(provider, characterId: 11, combatantId: "E1_0",
+                teamId: 1, pos: new SimVec2(150f, -300f));
+
+            Assert.AreEqual(400f, c.Stats.MaxHp);
+            Assert.AreEqual(35f, c.Stats.Attack);
+            Assert.AreEqual(12f, c.Stats.Defense);
+            Assert.AreEqual(80f, c.Stats.MoveSpeed);
+            Assert.AreEqual(120f, c.Stats.AttackRange);
+            Assert.AreEqual(8f, c.Stats.EvadeChance);
+            Assert.AreEqual(15f, c.Stats.CritChance);
+            Assert.AreEqual(1.75f, c.Stats.CritMultiplier);
+            Assert.AreEqual(0.9f, c.Stats.AttackCooldown);
+            Assert.AreEqual("E1_0", c.HeroId);
+            Assert.AreEqual(1, c.TeamId);
+            Assert.AreEqual("Rogue", c.ClassId);
+            Assert.AreEqual("Grunt", c.DisplayName);
+            Assert.AreEqual(c.Stats.MaxHp, c.CurrentHp);
+            Assert.AreEqual(150f, c.Position.X);
+            Assert.AreEqual(-300f, c.Position.Y);
+        }
+
+        [Test]
+        public void CreateFromCharacter_MissingCharacter_GracefulNoThrow()
+        {
+            var provider = new StubGameDataProvider(); // GetCharacter -> null always
+
+            HeroCombatant c = null;
+            Assert.DoesNotThrow(() =>
+                c = CombatantFactory.CreateFromCharacter(provider, characterId: 999, combatantId: "E9_9",
+                    teamId: 1, pos: new SimVec2(1f, 2f)));
+
+            Assert.AreEqual(1f, c.Stats.MaxHp);                       // graceful non-lethal floor
+            Assert.AreEqual(0f, c.Stats.Attack);
+            Assert.AreEqual(CombatantFactory.FallbackAttackRange, c.Stats.AttackRange);
+            Assert.AreEqual(1f, c.Stats.AttackCooldown);              // GetConstant fallback
+            Assert.AreEqual("E9_9", c.DisplayName);                   // never null, falls back to combatantId
+            Assert.AreEqual(string.Empty, c.ClassId);
+            Assert.AreEqual(1, c.TeamId);
+            Assert.AreEqual(c.Stats.MaxHp, c.CurrentHp);
+        }
+
         // Minimal seeded IGameDataProvider — only the members Create() touches
         // return real data; the rest mirror StubGameDataProvider (null/empty).
         private sealed class FakeGameDataProvider : IGameDataProvider
