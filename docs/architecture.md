@@ -27,6 +27,7 @@
 - `FantasyManager.Genetics` — 교배, 발현
 - `FantasyManager.Meta` — 가챠, 영입, 교배 슬롯, 덱, 시즌
 - `FantasyManager.UI` — uGUI HUD + UI Toolkit 메뉴
+- `FantasyManager.Match` — 매치 씬 런타임(상태머신·틱펌프·`HeroView`·HP바·관전 카메라·어셈블러·HUD). Data·Core·Combat + `Unity.Cinemachine`·`Unity.TextMeshPro` 참조, **최상위 소비자**(어떤 asmdef도 Match 미참조, 단방향) — 5단계 신규(ADR 2026-09-18)
 - `FantasyManager.App` — **컴포지션 루트**(`GameBootstrap`) — 영속 서비스 생성·주입 (Core+전 도메인 참조, **최상위**)
 - `FantasyManager.Editor` — 에디터 툴, CSV→JSON 임포터 (Editor asmdef)
 - `FantasyManager.Tests` — EditMode/PlayMode (Test Framework)
@@ -84,34 +85,31 @@
   - 매치 진입: PreloadHeroes → `LoadSceneAsync(Match)`. 종료: 보상 정산(`PlayerInfoService`) → `LoadSceneAsync(Lobby)`
 
 ## 매치 라이프사이클
-> `FantasyManager.Combat` + `Match` 씬. UE `Match/` 대응.
+> `FantasyManager.Match` 씬 + `FantasyManager.Combat`(시뮬). **5단계 구현 완료(2026-09-18, spec `match-flow.md`).** UE `Match/` 대응.
 
-- **`MatchController`** (Match 씬, Tick=시뮬 루프)
-  - 상태 머신 `MatchPhase` (None / Matchmaking / Banpick / DefenderSetupReveal / FormationTacticSetup / RoundInProgress / TacticEdit / MatchEnd / Reward)
-  - `TransitionTo` + `CanTransitionTo` (그래프 검증)
-  - **고정 timestep 시뮬 루프** (아래 "전투 시뮬레이션") — UE의 배속 결정성 버그(ADR 2026-07-06)를 처음부터 fixed-step으로 회피
-  - `SetSpeedMultiplier` — SyncPvP 거부 / AsyncPvP clamp(1.0, 4.0)
-  - `ForceEndMatchAtCurrentPhase` — 디버그 강제 종료
-  - `InitializeMatch(context)` — 씬 로드 후 `MatchService`에서 컨텍스트 pull → 단계 전이 진행. v1 자동 진행, v2 UI 대기
-  - **팀 spawn**: TeamA = 전장 드래그 개별 배치(자유 좌표), TeamB = Ready 시 EnemyPreset 좌표(없으면 우측 fallback)
-  - `EndMatch` — 이벤트 발화 후 결과 계산, `HeroView`/투사체 정리
-  - C# 이벤트 5종: `OnMatchPhaseChanged / OnRoundStart / OnRoundEnd / OnTacticEditStart / OnMatchEnded`
-- **씬 간 통신**: `MatchService`가 매치 컨텍스트 보관 → `MatchController`가 씬 로드 후 소비 (UE의 GameInstance 보관 패턴 대응, 씬 경계 넘음)
-- **Self-play 매칭 stub**: `Stub_RequestMatchmakingServer`가 사용자 덱(최대 5명) 양 팀 복사. 비면 `GenerateDummyHeroes_FromCharacterTable` fallback
+- **`MatchController`** (Match 씬, MonoBehaviour) — 상태머신 + 고정 dt 틱펌프
+  - 상태 `MatchState` (**v1**: Booting / RoundInProgress / RoundEnd / TacticEdit(stub) / MatchEnd). 밴픽·방어자노출·포메이션편집·보상 단계는 **v2 목표**(6·8·10단계에서 채움)
+  - **고정 dt 틱펌프**(§전투 시뮬): `_accumulator += Time.deltaTime × _speed`, `while(≥ tickInterval) Tick()`. **배속(1x/2x/4x)은 프레임당 Tick 수만 변경 — dt 불변 → 1x·4x 결과 동일**(UE 2026-07-06 배속 결정성 버그 회피, Play Mode 검증). `_maxTicksPerFrame` death-spiral 가드
+  - **다중 라운드**: 같은 `HeroCombatant` 재사용, 라운드마다 `CombatRng.ForRound(seed, i)` + 새 `CombatSimulation`. **HP·사망·위치 이어서 누적**(위치 리셋 없음, spec §5.2). 전멸 or 마지막 라운드 → MatchEnd
+  - `SetSpeed(int)` — HUD 배속 순환버튼(1→2→4→1). `RoundEnd`/`TacticEdit`는 실시간 딜레이(view-only `[SerializeField]`)
+- **매치 진입 (v1 디버그)**: `MatchLauncher`(in-scene)가 `GameServices`에서 data/heroes pull → 어셈블 → HeroView/HP바 spawn → `MatchController.Begin`. `DebugStarterTeam`이 컬렉션 빈 경우 스타터 지급(가챠=9단계 전 임시). **Lobby↔Match 정식 핸드오프(씬-크로싱 `MatchService`)는 8단계 목표**
+- **팀 어셈블**: `MatchAssembler`(순수 static, locator-free) — TeamA=`HeroCollection` 앞 5명(PlayerZone 코드배치), TeamB=`EnemyPreset` `seed%count` 선택(빈 슬롯 skip / 미로드 시 미러 fallback). **전장 드래그 자유배치는 8단계 목표**
+- **시각 결합 = `ISimObserver` 콜백**(ADR 2026-09-18): sim이 `OnAttackResolved`/`OnHeroDied` 발행 → `MatchViewObserver` → `HeroView.ShowHit`/`PlayDeath`. 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 참조에서 매 프레임 폴링 렌더. **C# 이벤트/폴링 결합 배제**(라이프사이클 버그 회피)
+- **시각 노드**: `HeroView`(캡슐 플레이스홀더 + Facing 보간 + 사망 hide) / `HpBarView`(월드스페이스 uGUI 빌보드) / `SpectatorCameraRig`(Cinemachine Group Framing, 영웅 전원 TargetGroup 자동 프레이밍) / `MatchHud`(라운드/타이머/상태 + 배속버튼)
 
 ## 전투 시뮬레이션 (순수 C# 결정성, ADR 2026-09-08)
 > `FantasyManager.Combat`. **GAS 없음.** POCO 시뮬 + 시각 분리. UE §3 Combat 대응. 알고리즘은 `specs/_archive/combat-*`에서 이식.
-> **4단계 결정성 코어 구현 완료(2026-09-17, spec `combat-sim-core.md`)**: 아래 `SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`(코어 필드)/`CombatantFactory`/`CombatSimulation`/`RoundResult` 실재. AI·효과·`HeroView` 링크·`TacticSlots`/`HeroRole`/`CurrentTarget`은 5·6단계 계획.
+> **4단계 코어(2026-09-17) + 5단계 관측 훅(2026-09-18) 구현 완료**(spec `combat-sim-core.md`·`match-flow.md`): 아래 `SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`(코어 필드)/`CombatantFactory`(+`CreateFromCharacter`)/`CombatSimulation`(+`ISimObserver`·`Result`)/`RoundResult` 실재. AI·효과·`TacticSlots`/`HeroRole`/`CurrentTarget`은 6단계 계획. **시각 링크는 미채택**(`ISimObserver`로 디커플).
 
 - **`CombatSimulation`** (4단계 구현) — 고정 dt 틱루프, **단일 라운드** 진행기
-  - 생성자 `(IReadOnlyList<HeroCombatant>, CombatRng, tickInterval, roundLength)`; `Tick()`(1틱, 종료여부 반환)/`RunToEnd()`(테스트·헤드리스)/`Elapsed`. 5단계 `MatchController`가 프레임 delta만큼 `Tick()` 펌핑(다중 라운드·HP 누적은 5단계)
+  - 생성자 `(IReadOnlyList<HeroCombatant>, CombatRng, tickInterval, roundLength, ISimObserver observer=null)`(**5단계 observer 추가**); `Tick()`(1틱, 종료여부 반환)/`RunToEnd()`/`Elapsed` + **`Result`**(종료 후 `RoundResult`, 5단계). `MatchController`가 프레임 delta만큼 `Tick()` 펌핑 — **다중 라운드·HP 누적 구현됨**(§매치 라이프사이클). `observer=null`이면 순수 헤드리스(서버 재시뮬)
   - **시뮬 틱 30Hz(33.3ms) 고정**(ConstantTable `Combat_SimTickRate_Hz`). 배속(5단계)은 프레임당 `Tick()` 호출수만 늘림 → dt 동일 → 결과 동일 (UE 배속 결정성 버그 근본 회피)
   - **속도기반 순차 즉시적용**(ADR 2026-09-17): 처리순서 = MoveSpeed 내림차순(동속도 HeroId). 스냅샷 동시는 대안 기록(spec §6.7)
   - 종료: 한쪽 전멸(즉시) 또는 시간만료 → `RoundResult`. 종료 Elapsed는 `[roundLength, roundLength+tickInterval)` 오버슈트
   - **임시 최근접 타겟팅**(사거리 밖 직선 접근 / 사거리 안 기본공격) — 3계층 AI(6단계) 진입 훅. 도트 누적기(0.5s)·`ICombatEffect`는 스킬 도입 시(계획)
 - **`HeroCombatant`** (POCO, 영웅당 1개) — 매치 중 시뮬 상태
   - 4단계 코어 필드: `HeroId`/`TeamId`/`ClassId`/`DisplayName`/`CombatStats Stats`(불변)/`float CurrentHp`/`SimVec2 Position`/`float AttackCooldownRemaining`. `IsAlive`/`ApplyDamage(dmg)`(0 클램프)/`TickCooldown(dt)`
-  - 계획(5·6단계): `StatusFlags Status` / `HeroCombatant CurrentTarget` / `TacticSlots` / `HeroRole` / `HeroView View`(시각 링크) / `OnDeath()`(→ View 위임)
+  - 계획(6단계): `StatusFlags Status` / `HeroCombatant CurrentTarget` / `TacticSlots` / `HeroRole`. **시각 링크(`HeroView View`/`OnDeath`)는 미채택** — sim은 시각을 모르고 `ISimObserver`로만 통지(디커플, ADR 2026-09-18)
   - UE `AHeroPawn`의 로직 부분 대응(시각은 `HeroView`로 분리)
 - **`CombatStats`** (readonly struct, 매치 중 불변) — MaxHp/Attack/Defense/**MoveSpeed**/AttackRange/EvadeChance/CritChance/CritMultiplier/AttackCooldown. 런타임 HP는 `HeroCombatant.CurrentHp`(상한 `Stats.MaxHp`). UE `UHeroAttributeSet` 대응(GAS 어트리뷰트 → 순수 struct)
 - **`CombatMath`** (static) — 기본 공격 순수 함수
@@ -123,7 +121,7 @@
 - **`ICombatEffect`** — 버프/도트/힐/실드 확장. `OnApply(t)` / `Tick(t, dt)→bool(종료)`. 시뮬 dt 구동 → 결정성 유지. UE `UGameplayEffect` 대응(경량)
 - **`StatusFlags`** (`[Flags]` enum) — Alive/Dead/Stunned/Burning/OnCooldown/Retreating. UE `FCombatTags`(State) 대응
 - **`CombatRng`** — 결정성 RNG (xorshift, 시드=`MatchSeed`). **모든 매치 난수 이 헬퍼 경유.** `UnityEngine.Random`/`System.Random` 금지. UE `FCombatRng` 대응
-- **사망 처리**: `CombatStats.Health ≤ 0` → `StatusFlags.Dead` + `HeroCombatant.OnDeath()` → `HeroView` 사망 시각. 매치 종료까지 영구(부활 예외). 전멸 시 매치 즉시 종료
+- **사망 처리**(5단계): `HeroCombatant.CurrentHp ≤ 0` → `IsAlive=false`(sim 처리·타겟에서 제외) + `ISimObserver.OnHeroDied` → `MatchViewObserver` → `HeroView.PlayDeath`. 매치 종료까지 영구(부활 예외). 전멸 시 매치 즉시 종료. (`StatusFlags`는 6단계 계획)
 
 ## 3계층 AI (utility 합산, 코드 기반 v1)
 > `FantasyManager.Combat` evaluator (static/POCO). UE §4~§6 대응. `specs/_archive/combat-*`에서 이식.

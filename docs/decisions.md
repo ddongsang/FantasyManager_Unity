@@ -2092,4 +2092,52 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-09-18: sim ↔ View 결합 = `ISimObserver` 콜백 (이벤트/폴링 배제)
+
+**맥락**: migration §7 5단계 "매치 흐름"(`docs/specs/match-flow.md`). 순수 헤드리스 `CombatSimulation`(이벤트 미발행, combat-sim-core §6.6)이 `HeroView`/HP바에 데미지·크리·회피·사망을 어떻게 전달할지 5단계 결정 사항으로 남아 있었다.
+
+**결정**: **`ISimObserver` 콜백 인터페이스**(Combat asmdef, UnityEngine-free)를 `CombatSimulation` 생성자에 주입. `OnAttackResolved(attacker, target, in AttackResult)`(명중·크리·회피 **모두**) + `OnHeroDied(hero)`(사망 순간 1회). 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 `HeroCombatant` 참조에서 **매 프레임 직접 읽어 렌더**(폴링 아님, 그리기용). 이산 전투 순간만 콜백. 옵저버는 **순수 관찰 계약**(sim 상태 변이 금지 — 위반 시 결정성 붕괴).
+
+**고려한 대안**: (a) **폴링** — 배속 4x에서 한 프레임 내 다중 타격을 `CurrentHp` 델타로 뭉쳐 개별 순간(데미지 숫자·크리·회피 miss)을 유실 → 기각. (b) **C# 이벤트** — 이 프로젝트 최대 버그원인 구독/해제 라이프사이클(ADR 2026-07-24 재활용 위젯). sim이 라운드마다 재생성이라 재구독 필요 → 기각.
+
+**왜 이걸**: 콜백은 **생성 시 1회 주입 → 수명 = sim 수명** → `OnEnable`/`OnDisable` 짝이 없어 이벤트 라이프사이클 버그류를 원천 차단. 라운드 스코프 sim과 자연 정합(재구독 없음). 서버 재시뮬 = `observer: null` = 순수 무비용(공유 sim 계약 유지).
+
+**수용한 트레이드오프**: 단일 옵저버(필요 시 composite 팬아웃 — v1 YAGNI). sim 생성자에 옵저버 파라미터 결합(단 인터페이스만이라 UnityEngine-free 유지). Play-Mode에서 확인(1x/4x 결과 709 동일 → 결정성 side-channel 불변 실증).
+
+**관련**: `docs/specs/match-flow.md` §6 / `combat-sim-core.md` §6.6 / ADR 2026-07-24(이벤트 라이프사이클 버그)
+
+---
+
+## 2026-09-18: 매치 흐름 런타임 = 신규 `FantasyManager.Match` asmdef
+
+**맥락**: 5단계 Scene 런타임(상태머신·틱펌프·`HeroView`·HP바·관전 카메라·어셈블러·HUD)을 어느 asmdef에 둘지. `Combat`은 순수 sim(UnityEngine-free, 클라/서버 공유 계약)으로 유지해야 한다.
+
+**결정**: 신규 **`FantasyManager.Match`** asmdef(refs `Data`/`Core`/`Combat` + `Unity.Cinemachine` + `Unity.TextMeshPro`) — Scene MonoBehaviour + 어셈블리 헬퍼 수용. sim 수정(`ISimObserver`/observer/`Result`/`CreateFromCharacter`)만 `Combat`(순수)에. 매치 HUD도 **v1엔 Match 포함**(순수 표시뿐 — 전술편집 화면은 8단계 별도 UI asmdef이라 컨벤션 상충 없음).
+
+**고려한 대안**: (a) `App` asmdef에 편입 — App은 부트스트랩(서비스 조립) 전용이라 게임 씬 로직 혼입은 역할 흐림 → 기각. (b) `UI` asmdef — 매치 게임플레이(상태머신/`HeroView`/틱펌프)는 UI가 아님 → 기각. HUD만 UI 후보였으나 v1 결합도 위해 Match 포함(8단계 opportunistic 이관).
+
+**왜 이걸**: "도메인당 1 asmdef(컴파일 격리 + 테스트)" 원칙(ADR 2026-09-11/09-16). Match를 **최상위 소비자**로 두면 `Combat`은 순수 유지되고 어떤 asmdef도 Match를 참조하지 않는다(단방향).
+
+**수용한 트레이드오프**: asmdef 그래프 1개 성장 + 테스트 asmdef에 참조 추가. HUD가 CLAUDE.md 컨벤션상 UI 소관이나 v1엔 Match — 8단계 전술편집 화면 landing 시 이관 부담(opportunistic).
+
+**관련**: `docs/specs/match-flow.md` §1 / ADR 2026-09-16(컴포지션 루트·asmdef 계층)
+
+---
+
+## 2026-09-18: 관전 카메라 = Cinemachine + Group Framing
+
+**맥락**: 5단계 관전 카메라(migration §7-5). 순수 `Camera` 고정 쿼터뷰 vs Cinemachine(설치 3.1.7). CLAUDE.md "신규 Unity 기술 트레이드오프 먼저" 룰 대상.
+
+**결정**: **Cinemachine + Group Framing 익스텐션.** 하나의 `CinemachineCamera`(vcam)가 영웅 전원(`CinemachineTargetGroup`)을 자동 프레이밍(흩어지면 줌아웃/뭉치면 줌인). `SpectatorCameraRig`가 spawn 시 타깃그룹 멤버를 채움. **authoring은 단계적** — 일반 Main Camera로 매치 검증 후 Cinemachine을 얹음(코드가 `_cameraRig == null` 허용).
+
+**고려한 대안**: **순수 Camera 1개**(정적 쿼터뷰) — 셋업/패키지 0이나, 유닛이 흩어지면 화면 밖으로 나갈 수 있고 v2 추종/줌/킬캠 확장 시 재작업 → 기각(단 v1 first-run 검증용 fallback으로는 유효).
+
+**왜 이걸**: 자동전투는 유닛이 퍼져 **Group Framing이 v1부터 실효**(고정샷보다 관전감↑ = 관전이 Core Pillar). v2 추종/줌/킬캠 무재작업 확장 + 학습가치. 비용 = 패키지 1개(이미 설치)·러닝커브 소·모바일 호환 문제 없음.
+
+**수용한 트레이드오프**: Cinemachine 의존 + CM3 셋업 학습(Group Framing은 익스텐션, Target Group 메뉴 구조 등 초보 진입장벽 — 단계적 도입 + 일반 카메라 fallback으로 완화). 정적 샷이면 순수 Camera로도 충분했으나 확장가치로 채택.
+
+**관련**: `docs/specs/match-flow.md` §9 / `docs/migration/unreal-to-unity.md` §7-5 / CLAUDE.md "Recommending new Unity tech" 룰
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
