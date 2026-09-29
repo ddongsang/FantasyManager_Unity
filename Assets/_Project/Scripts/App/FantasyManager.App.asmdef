@@ -3,7 +3,8 @@
     "references": [
         "FantasyManager.Core",
         "FantasyManager.Data",
-        "FantasyManager.Hero"
+        "FantasyManager.Hero",
+        "FantasyManager.Genetics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

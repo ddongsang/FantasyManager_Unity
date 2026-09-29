@@ -269,6 +269,36 @@
             "IntValue": 0,
             "FloatValue": 0.8999999761581421,
             "StringValue": ""
+        },
+        {
+            "Key": "Genetics_Weight_Dominant",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Genetics_Weight_Recessive",
+            "IntValue": 1,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Genetics_Mutation_Threshold",
+            "IntValue": 8,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Genetics_Mutation_Rate_Percent",
+            "IntValue": 0,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Genetics_Mutation_Cap_Percent",
+            "IntValue": 0,
+            "FloatValue": 2.0,
+            "StringValue": ""
         }
     ]
 }

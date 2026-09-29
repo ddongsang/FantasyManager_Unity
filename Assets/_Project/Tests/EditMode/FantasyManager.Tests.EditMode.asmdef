@@ -4,6 +4,7 @@
         "FantasyManager.Core",
         "FantasyManager.Data",
         "FantasyManager.Combat",
+        "FantasyManager.Genetics",
         "FantasyManager.Editor",
         "FantasyManager.Hero",
         "FantasyManager.App",
