@@ -166,7 +166,7 @@
 2. **Event inventory** — every publish site, every subscriber, and whether **all call paths fire it consistently**. If a function is reached via multiple paths (normal + cheat + exception), spell out each path's event behavior.
 3. **Inter-system communication pattern** — which object hands what data to which, via which mechanism (persistent service, scene-load parameters, static provider, C# event). Pay special attention to communication that crosses scene loads.
 4. **Mental simulation** — right after writing the spec, trace a hypothetical user scenario in text ("user presses X → … → result screen"). When you hit a "wait, how does that get there?" blank, fill the gap in the spec.
-5. **Strict Open Questions** — list every undecided item under a §X.13 (or spec-end backlog). Mark provisional values with a `TODO` comment.
+5. **Strict Open Questions** — list every undecided item under a §X.13 (or spec-end backlog). Tag each item's status: `❗` = blocking (must decide this phase), `⏸` = deferred (safe to park — always pair with a "decide-by" trigger/stage), `✅` = confirmed. Lead the section by stating whether anything blocks (e.g. "Blocking this phase: none"). Do **not** use bare `- [ ]` checkboxes for parked items — they read as "do this now" and get confused with real blocking decisions. Mark provisional values with a `TODO` comment.
 
 ## Spec–Implementation Consistency (mandatory, adapted from ADR 2026-07-03)
 > Spec docs and implementation code must stay in sync, or the archive/PR/onboarding value is lost. In the UE project, a UI spec drifted from the actual implementation across several commits because the code was iterated repeatedly while the spec update was deprioritized. Same risk applies in Unity.

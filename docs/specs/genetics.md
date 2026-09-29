@@ -1,5 +1,7 @@
 # 유전 시스템 구현 명세
 
+> ⚠️ **SUPERSEDED (UE 시절 명세)** — Unity 재구현은 §1(영웅 데이터 모델)을 `docs/specs/hero-data-model.md`로, §2~§4(교배/발현/dominance 데이터)를 `docs/specs/genetics-breeding.md`로 이관했다. §5(자원/쿨다운/슬롯)는 9단계(획득 시스템) 소관. 이 문서는 UE(USTRUCT/UCLASS/Subsystem) 구현 청사진의 참조로만 남긴다 (migration §7 7단계, 2026-09-29). 알고리즘 정답지는 `docs/specs/_archive/genetics-§1-§5-implemented.md`.
+
 > 디자인 문서: `docs/design/02-systems/genetics.md`
 > 작성: 2026-05-18 / **수정: 2026-05-19 (ADR 2026-05-19 데이터 표현 규약 반영)**
 > 깊이: 의사코드 수준 (UE/C++ 관용구는 구현자가 결정)

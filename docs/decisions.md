@@ -2172,4 +2172,52 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-09-29: 유전 전용 결정성 RNG `GeneticsRng` (Genetics 소유, CombatRng 미참조)
+
+**맥락**: migration §7 7단계(유전 교배/발현)에 결정성 시드 RNG가 필요하다(`BirthSeed` 재현·발현 통계 단위 테스트). 기존 `CombatRng`는 Combat 소유이며 그 doc-comment가 "server-authoritative logic (Genetics/Meta) must not depend on this"(ADR 2026-09-11)를 명시하고, `FantasyManager.Genetics` asmdef은 Combat을 참조하지 않는다.
+
+**결정**: `GeneticsRng`(xorshift128 + SplitMix32, `CombatRng`와 **동일 알고리즘**)를 `FantasyManager.Genetics` 소유의 별도 struct로 둔다. `CombatRng`·`System.Random`·`UnityEngine.Random` 미사용. 유전 코어 전체는 UnityEngine-free.
+
+**고려한 대안**: (a) `CombatRng` 재사용 — 기각(도메인 경계·asmdef 의존 위반). (b) 공용 Core RNG util — 기각(ADR 2026-09-11이 결정성 RNG를 도메인 소유로 명시, Core는 인프라 전용).
+
+**왜 이걸**: 유전은 서버 권한 로직(v2 백엔드 이전 대상)이라 Combat과 독립된 결정성 경계가 맞다. 알고리즘 복제(소량)는 도메인 경계 유지의 대가.
+
+**수용한 트레이드오프**: xorshift128 코드가 Combat/Genetics 두 곳에 존재(중복). 단 교배는 서버가 결과를 **직접 계산**하므로 크로스플랫폼 bit-identical 재시뮬은 불요 — 결정성은 테스트/디버그 재현용.
+
+**관련**: `docs/specs/genetics-breeding.md` §2 / ADR 2026-09-11
+
+---
+
+## 2026-09-29: `BreedChild` = 순수 static 함수 (부수효과 0, orchestration은 호출자)
+
+**맥락**: UE `UGeneticsSubsystem::BreedChild`는 내부에서 `GetSubsystem` 조회(숨은 전역 의존) + §5 호출자가 자원/쿨다운/슬롯을 처리하는 구조였다. Unity 재구현에서 교배 실행의 부수효과 경계를 정할 필요.
+
+**결정**: `BreedingService.BreedChild`는 **순수 static 함수** — 입력(`IGameDataProvider`·부모 2·requester·seed·now)이 전부 매개변수, 출력은 자식 `HeroInfo`(또는 `BreedResult` 실패 사유). 자원 차감·양친 쿨다운 착수·슬롯 등록·`HeroCollection.Add`·저장은 **호출자(9단계) 책임**. `GameServices` 로케이터 미접근.
+
+**고려한 대안**: UE식 stateful 서비스(내부 로케이터 조회 + 부수효과 포함) — 기각. 테스트 어렵고 v2 서버 이전 시 재작업.
+
+**왜 이걸**: UE archive §2.7 "마이그레이션 친화(입출력 직렬화 가능·전역 상태 없음·외부 부수효과 없음·시드 명시)"를 구조로 강제. 순수 함수라 결정성 단위 테스트가 자연스럽고 v2 서버 함수로 그대로 이전.
+
+**수용한 트레이드오프**: 9단계 orchestration(슬롯/자원/쿨다운/저장)이 별도 레이어로 남음(의도된 분리). 7단계 Play Mode 스모크는 `DebugBreed` 하니스가 Add+저장을 대신.
+
+**관련**: `docs/specs/genetics-breeding.md` §6 / UE archive `genetics-§1-§5-implemented.md` §2.7
+
+---
+
+## 2026-09-29: 돌연변이 = 구조 완비·v1 비활성 (rate=0)
+
+**맥락**: 디자인 `genetics.md` §6은 v1에 "기본 스킬 강화 돌연변이"를 포함한다. 그러나 Unity 전투엔 아직 스킬 시스템이 없어(스킬/DoT=v2) 발현된 기본 스킬 자체가 전투 효과 0인 데이터 전용 값이고, `EnhancedSkillTable`도 없어 UE의 "강화=id+100"은 대응 테이블 행이 없는 placeholder다.
+
+**결정**(사용자 2026-09-18): 돌연변이 로직은 **완비**(임계 `Genetics_Mutation_Threshold`, 확률 `rate×보유수` cap, `ApplyMutation=id+100`)하되 `Genetics_Mutation_Rate_Percent=0`으로 **v1 비활성**. v2 스킬 시스템 + `EnhancedSkillTable` 도입 시 rate 값만 교체.
+
+**고려한 대안**: (a) UE대로 완전 이식(rate=0.4 + id+100 placeholder) — 전투 효과 없는 데이터에 허공 placeholder라 기각. (b) 돌연변이 전면 보류(코드 없음) — v2에 재작성 필요, 확장 seam 부재로 기각.
+
+**왜 이걸**: 구조를 지금 넣어두면 v2에 CSV 값만 켜면 되고(코드/스펙 변경 없음), v1엔 무해(rate=0이면 돌연변이 블록 미진입 → RNG 스트림 불변).
+
+**수용한 트레이드오프**: v1 미실행 코드 경로 유지. 활성화 시 임계 이상 풀에서 추첨 1회가 추가돼 같은 시드라도 이전 자식과 달라짐(기능 활성의 자연 결과) — 결정성 테스트는 rate 고정 가정.
+
+**관련**: `docs/specs/genetics-breeding.md` §5.4 / design `genetics.md` §6
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
