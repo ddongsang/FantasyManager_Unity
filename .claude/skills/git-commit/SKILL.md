@@ -29,6 +29,7 @@ Report findings to the user, organized by category:
 - **Type priority (highest first):** `docs` > `feat` > `fix` > `refactor` > `content` > `config` > `chore`
   - `docs` (top): documentation is **always its own commit** — split it out from code/content.
   - Among the remaining non-doc categories in a single commit, the highest-priority present type labels it (e.g., `feat` + `config` → `feat:`; `refactor` + `chore` → `refactor:`).
+  - **Commit ORDER = this priority, highest first.** When a change produces multiple commits, commit the higher-priority type FIRST — the `docs:` commit lands **before** the `feat:`/`fix:`/etc. commit. This matches the spec-first workflow (spec/ADR committed, then the implementation that fulfills it) and the project's git history (`docs: … spec` precedes `feat: …` for each step). Do NOT put the code commit first.
 
 ## 3. Stage files
 - Stage related files together with explicit paths
