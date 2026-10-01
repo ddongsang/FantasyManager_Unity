@@ -4,7 +4,8 @@ namespace FantasyManager.Core
 {
     /// <summary>
     /// Static service locator. Registered services: IGameDataProvider,
-    /// SaveService, IHeroCollection (hero-data-model spec §1.4). Remaining
+    /// SaveService, IHeroCollection (hero-data-model spec §1.4), IDeckPresets
+    /// + SceneFlow (meta-ui spec §3.2/§4). Remaining
     /// services are added by each domain step. Kept deliberately thin
     /// (properties + Register/Reset only, no logic) so a future DI swap has
     /// minimal lock-in.
@@ -22,17 +23,22 @@ namespace FantasyManager.Core
         public static IGameDataProvider Data { get; private set; }
         public static SaveService Save { get; private set; }
         public static IHeroCollection Heroes { get; private set; }
+        public static IDeckPresets DeckPresets { get; private set; } // meta-ui spec §3.2 (impl in Meta)
+        public static SceneFlow SceneFlow { get; private set; }      // meta-ui spec §4 (Core infra)
 
         public static bool IsReady { get; private set; }
 
         // Bootstrap-only registration API (internal — no arbitrary external
         // swap; only FantasyManager.App and tests may call this, via
         // InternalsVisibleTo).
-        internal static void Register(IGameDataProvider data, SaveService save, IHeroCollection heroes)
+        internal static void Register(IGameDataProvider data, SaveService save, IHeroCollection heroes,
+            IDeckPresets deckPresets, SceneFlow sceneFlow)
         {
             Data = data;
             Save = save;
             Heroes = heroes;
+            DeckPresets = deckPresets;
+            SceneFlow = sceneFlow;
             IsReady = true;
         }
 
@@ -42,6 +48,8 @@ namespace FantasyManager.Core
             Data = null;
             Save = null;
             Heroes = null;
+            DeckPresets = null;
+            SceneFlow = null;
             IsReady = false;
         }
     }

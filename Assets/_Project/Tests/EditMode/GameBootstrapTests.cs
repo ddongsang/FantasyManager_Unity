@@ -39,6 +39,10 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNotNull(GameServices.Data);
             Assert.IsNotNull(GameServices.Save);
             Assert.IsNotNull(GameServices.Heroes);
+            Assert.IsNotNull(GameServices.DeckPresets);
+            Assert.IsNotNull(GameServices.SceneFlow);
+            // DeckPresetService size-normalizes the save section at construction (meta-ui §3.2).
+            Assert.AreEqual(GameServices.DeckPresets.MaxPresets, GameServices.Save.Data.DeckPresets.Count);
         }
 
         [Test]
@@ -64,6 +68,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.Data);
             Assert.IsNull(GameServices.Save);
             Assert.IsNull(GameServices.Heroes);
+            Assert.IsNull(GameServices.DeckPresets);
+            Assert.IsNull(GameServices.SceneFlow);
         }
     }
 }

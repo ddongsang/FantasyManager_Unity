@@ -4,6 +4,7 @@
         "FantasyManager.Data",
         "FantasyManager.Core",
         "FantasyManager.Combat",
+        "FantasyManager.Meta",
         "Unity.Cinemachine",
         "Unity.TextMeshPro"
     ],

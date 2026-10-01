@@ -26,6 +26,11 @@ namespace FantasyManager.Data
 
         public long BreedCooldownEndsAtTicks = 0; // UTC ticks (breeding cooldown)
 
+        // UTC ticks of acquisition (meta-ui spec §3.4). Stamped by
+        // HeroCollection.Add when 0 (every acquisition path goes through Add);
+        // pre-8단계 saves stay 0. Primary key of the deterministic GetAll order.
+        public long AcquiredAtTicks = 0;
+
         // Gen-1 init. Caller pre-reads initial alleles from CharacterTable
         // (see HeroFactory) — this method just applies them.
         public void InitializeFirstGen(string heroId, string ownerPlayerId, int characterId,

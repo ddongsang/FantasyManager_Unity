@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FantasyManager.Core;
 using FantasyManager.Data;
 
@@ -25,19 +26,10 @@ namespace FantasyManager.Combat
         /// </summary>
         public static (TacticSlot[] slots, HeroRoleAssignment role) LoadAiData(IGameDataProvider data, string classId)
         {
-            HeroRoleAssignment role;
             DefaultHeroRoleData roleRow = !string.IsNullOrEmpty(classId) ? data.GetDefaultHeroRole(classId) : null;
-            if (roleRow != null)
-            {
-                role = new HeroRoleAssignment(
-                    AiEnums.ParseEnum(roleRow.Position, PositionBehavior.HoldLine),
-                    AiEnums.ParseEnum(roleRow.Target, TargetPriority.Nearest),
-                    AiEnums.ParseEnum(roleRow.Reaction, ReactionPattern.Independent));
-            }
-            else
-            {
-                role = new HeroRoleAssignment(PositionBehavior.HoldLine, TargetPriority.Nearest, ReactionPattern.Independent);
-            }
+            HeroRoleAssignment role = roleRow != null
+                ? ResolveRole(roleRow.Position, roleRow.Target, roleRow.Reaction, FallbackRole)
+                : FallbackRole;
 
             DefaultTacticData[] rows = !string.IsNullOrEmpty(classId)
                 ? data.GetDefaultTactics(classId)
@@ -47,34 +39,106 @@ namespace FantasyManager.Combat
                 return (System.Array.Empty<TacticSlot>(), role);
             }
 
-            var slots = new TacticSlot[rows.Length];
-            for (int i = 0; i < rows.Length; i++)
+            // (SlotIndex, Id) order — same tie-break as LineupDefaults.CreateDefault,
+            // so the class-default and lineup paths agree by construction even if
+            // the data has duplicate SlotIndex rows (meta-ui spec §3.3 parity).
+            var ordered = (DefaultTacticData[])rows.Clone();
+            System.Array.Sort(ordered, (a, b) =>
             {
-                DefaultTacticData row = rows[i];
-                // ConditionId 0 = "always" — no condition row to resolve (skip the
-                // lookup so it doesn't warn on the common default slot).
-                TacticConditionData cond = row.ConditionId != 0 ? data.GetTacticCondition(row.ConditionId) : null;
-                TacticActionData act = data.GetTacticAction(row.ActionId);
+                int bySlot = a.SlotIndex.CompareTo(b.SlotIndex);
+                return bySlot != 0 ? bySlot : a.Id.CompareTo(b.Id);
+            });
 
-                slots[i] = new TacticSlot
-                {
-                    SlotIndex = row.SlotIndex,
-                    ConditionId = row.ConditionId,
-                    ConditionCategory = AiEnums.ParseEnum(cond?.Category, ConditionCategory.None),
-                    ConditionComparator = AiEnums.ParseEnum(cond?.Comparator, Comparator.None),
-                    ConditionTarget = AiEnums.ParseEnum(row.ConditionTarget, TacticTarget.Self),
-                    ConditionParam = row.ConditionParam,
-                    ActionId = row.ActionId,
-                    ActionCategory = AiEnums.ParseEnum(act?.Category, ActionCategory.None),
-                    ActionSelector = AiEnums.ParseEnum(act?.TargetSelector, TargetSelector.None),
-                    Enabled = row.bEnabled,
-                    UtilityScore = row.UtilityScore,
-                };
+            var slots = new TacticSlot[ordered.Length];
+            for (int i = 0; i < ordered.Length; i++)
+            {
+                DefaultTacticData row = ordered[i];
+                slots[i] = ResolveSlot(data, row.SlotIndex, row.ConditionId, row.ConditionTarget, row.ConditionParam,
+                    row.ActionId, row.bEnabled, row.UtilityScore);
             }
 
-            System.Array.Sort(slots, (a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
             return (slots, role);
         }
+
+        /// <summary>
+        /// Role used when a class has no DefaultHeroRoleTable row (and the
+        /// per-axis fallback for the class-default path).
+        /// </summary>
+        public static HeroRoleAssignment FallbackRole =>
+            new HeroRoleAssignment(PositionBehavior.HoldLine, TargetPriority.Nearest, ReactionPattern.Independent);
+
+        /// <summary>
+        /// Resolves player-edited tactic slot DTOs (meta-ui spec §3.1/§8.7) —
+        /// the SAME per-slot resolution LoadAiData uses for the class-default
+        /// rows (shared ResolveSlot), so a lineup entry copied from the class
+        /// default resolves identically (LineupDefaults parity, spec §3.3).
+        /// Null entries are skipped; result sorted by SlotIndex. Assembly-time
+        /// only.
+        /// </summary>
+        public static TacticSlot[] ResolveTacticSlots(IGameDataProvider data, IReadOnlyList<TacticSlotData> slots)
+        {
+            if (slots == null || slots.Count == 0)
+            {
+                return System.Array.Empty<TacticSlot>();
+            }
+
+            var resolved = new List<TacticSlot>(slots.Count);
+            for (int i = 0; i < slots.Count; i++)
+            {
+                TacticSlotData s = slots[i];
+                if (s == null) continue;
+                resolved.Add(ResolveSlot(data, s.SlotIndex, s.ConditionId, s.ConditionTarget, s.ConditionParam,
+                    s.ActionId, s.Enabled, s.UtilityScore));
+            }
+
+            TacticSlot[] result = resolved.ToArray();
+            SortBySlotIndex(result);
+            return result;
+        }
+
+        /// <summary>
+        /// Parses the 3 role axes from enum-name strings (combat-ai §2.1).
+        /// Per-axis fallback: an empty axis silently takes the fallback axis; an
+        /// unrecognized name warns (AiEnums.ParseEnum) and takes the fallback
+        /// axis. Shared by the class-default path (fallback = FallbackRole) and
+        /// lineup overrides (fallback = the hero's class-default role).
+        /// </summary>
+        public static HeroRoleAssignment ResolveRole(string position, string target, string reaction,
+            HeroRoleAssignment fallback)
+        {
+            return new HeroRoleAssignment(
+                AiEnums.ParseEnum(position, fallback.Position),
+                AiEnums.ParseEnum(target, fallback.Target),
+                AiEnums.ParseEnum(reaction, fallback.Reaction));
+        }
+
+        // Single per-slot resolution (improvement I3 — enums baked once at
+        // assembly). ConditionId 0 = "always" — no condition row to resolve
+        // (skip the lookup so it doesn't warn on the common default slot).
+        private static TacticSlot ResolveSlot(IGameDataProvider data, int slotIndex, int conditionId,
+            string conditionTarget, int conditionParam, int actionId, bool enabled, float utilityScore)
+        {
+            TacticConditionData cond = conditionId != 0 ? data.GetTacticCondition(conditionId) : null;
+            TacticActionData act = data.GetTacticAction(actionId);
+
+            return new TacticSlot
+            {
+                SlotIndex = slotIndex,
+                ConditionId = conditionId,
+                ConditionCategory = AiEnums.ParseEnum(cond?.Category, ConditionCategory.None),
+                ConditionComparator = AiEnums.ParseEnum(cond?.Comparator, Comparator.None),
+                ConditionTarget = AiEnums.ParseEnum(conditionTarget, TacticTarget.Self),
+                ConditionParam = conditionParam,
+                ActionId = actionId,
+                ActionCategory = AiEnums.ParseEnum(act?.Category, ActionCategory.None),
+                ActionSelector = AiEnums.ParseEnum(act?.TargetSelector, TargetSelector.None),
+                Enabled = enabled,
+                UtilityScore = utilityScore,
+            };
+        }
+
+        private static void SortBySlotIndex(TacticSlot[] slots) =>
+            System.Array.Sort(slots, (a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
 
         public static CombatStats BuildStats(CharacterData ch, HeroClassData cls, float attackCooldown)
         {

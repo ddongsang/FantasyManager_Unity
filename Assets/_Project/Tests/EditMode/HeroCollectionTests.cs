@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using FantasyManager.Core;
 using FantasyManager.Data;
@@ -9,9 +10,9 @@ namespace FantasyManager.Tests.EditMode
 {
     public class HeroCollectionTests
     {
-        // No test in this file calls Load()/Save(), so the path is never
-        // touched on disk (SaveService's constructor does no IO) — no
-        // TearDown cleanup needed.
+        // No test in this file writes the save (SaveService's constructor does
+        // no IO, and Load() on a missing path only creates an in-memory slot)
+        // — no TearDown cleanup needed.
         private static SaveService NewSave() =>
             new(Path.Combine(Path.GetTempPath(), $"fm_hero_collection_test_{Guid.NewGuid():N}.json"));
 
@@ -85,6 +86,112 @@ namespace FantasyManager.Tests.EditMode
 
             collection.Remove("hero-1"); // already removed -> no fire
             Assert.AreEqual(2, fireCount);
+        }
+
+        // ── meta-ui spec §3.4 / §13 — acquisition stamp + deterministic order ──
+
+        [Test]
+        public void HeroCollection_Add_StampsAcquiredAt_OnlyWhenZero()
+        {
+            var collection = new HeroCollection(NewSave());
+            var fresh = MakeHero("hero-1");
+            var preStamped = MakeHero("hero-2");
+            preStamped.AcquiredAtTicks = 12345;
+
+            long before = DateTime.UtcNow.Ticks;
+            collection.Add(fresh);
+            collection.Add(preStamped);
+            long after = DateTime.UtcNow.Ticks;
+
+            Assert.GreaterOrEqual(fresh.AcquiredAtTicks, before);
+            Assert.LessOrEqual(fresh.AcquiredAtTicks, after);
+            Assert.AreEqual(12345L, preStamped.AcquiredAtTicks); // non-zero preserved
+        }
+
+        [Test]
+        public void HeroCollection_Add_BatchGrant_KeepsInsertionOrder()
+        {
+            // Same-frame grants (DebugStarterTeam loop) must not tie on the clock
+            // and fall back to HeroId — stamp is strictly monotonic (spec §3.4).
+            var collection = new HeroCollection(NewSave());
+            collection.Add(MakeHero("zz"));
+            collection.Add(MakeHero("mm"));
+            collection.Add(MakeHero("aa"));
+
+            CollectionAssert.AreEqual(new[] { "zz", "mm", "aa" }, Ids(collection.GetAll()));
+        }
+
+        [Test]
+        public void HeroCollection_GetAll_OrderedByAcquiredThenHeroId()
+        {
+            var collection = new HeroCollection(NewSave());
+            collection.Add(WithTicks(MakeHero("c"), 300));
+            collection.Add(WithTicks(MakeHero("b"), 100));
+            collection.Add(WithTicks(MakeHero("a"), 300)); // ties with "c" -> ordinal HeroId
+            collection.Add(WithTicks(MakeHero("B"), 300)); // ordinal: "B" < "a" < "c"
+
+            CollectionAssert.AreEqual(new[] { "b", "B", "a", "c" }, Ids(collection.GetAll()));
+        }
+
+        [Test]
+        public void HeroCollection_GetAll_RemoveThenAdd_KeepsOrder()
+        {
+            var collection = new HeroCollection(NewSave());
+            collection.Add(WithTicks(MakeHero("h1"), 100));
+            collection.Add(WithTicks(MakeHero("h2"), 200));
+            collection.Add(WithTicks(MakeHero("h3"), 300));
+
+            // Freed Dictionary slot gets reused by the next insert — order must
+            // still follow AcquiredAt, not insertion slot.
+            collection.Remove("h1");
+            collection.Add(WithTicks(MakeHero("h4"), 400));
+            CollectionAssert.AreEqual(new[] { "h2", "h3", "h4" }, Ids(collection.GetAll()));
+
+            collection.Remove("h3");
+            collection.Add(WithTicks(MakeHero("h1"), 100)); // re-added with its original stamp
+            CollectionAssert.AreEqual(new[] { "h1", "h2", "h4" }, Ids(collection.GetAll()));
+        }
+
+        [Test]
+        public void HeroCollection_GetByCharacterId_SameOrderAsGetAll()
+        {
+            var collection = new HeroCollection(NewSave());
+            collection.Add(WithTicks(MakeHero("z", characterId: 1), 100));
+            collection.Add(WithTicks(MakeHero("y", characterId: 2), 200));
+            collection.Add(WithTicks(MakeHero("x", characterId: 1), 300));
+            collection.Add(WithTicks(MakeHero("w", characterId: 1), 50));
+
+            CollectionAssert.AreEqual(new[] { "w", "z", "x" }, Ids(collection.GetByCharacterId(1)));
+        }
+
+        [Test]
+        public void HeroCollection_Load_OldSaveZeroTicks_OrderedByHeroId_NotRestamped()
+        {
+            SaveService save = NewSave();
+            save.Load(); // path doesn't exist -> fresh SaveData, no IO write
+            save.Data.Heroes.Add(MakeHero("m")); // AcquiredAtTicks = 0 (pre-8단계 save)
+            save.Data.Heroes.Add(MakeHero("k"));
+            save.Data.Heroes.Add(MakeHero("l"));
+
+            var collection = new HeroCollection(save);
+            collection.Load();
+
+            IReadOnlyList<HeroInfo> all = collection.GetAll();
+            CollectionAssert.AreEqual(new[] { "k", "l", "m" }, Ids(all));
+            foreach (HeroInfo h in all) Assert.AreEqual(0L, h.AcquiredAtTicks); // Load never stamps
+        }
+
+        private static HeroInfo WithTicks(HeroInfo hero, long ticks)
+        {
+            hero.AcquiredAtTicks = ticks;
+            return hero;
+        }
+
+        private static List<string> Ids(IReadOnlyList<HeroInfo> heroes)
+        {
+            var ids = new List<string>(heroes.Count);
+            foreach (HeroInfo h in heroes) ids.Add(h.HeroId);
+            return ids;
         }
     }
 }

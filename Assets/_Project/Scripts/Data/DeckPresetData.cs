@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+
+namespace FantasyManager.Data
+{
+    // Deck-preset DTOs (meta-ui spec §3.1). Engine-agnostic [Serializable]
+    // POCOs persisted inside SaveData via JsonUtility. Combat enum columns
+    // (role axes, condition target, team stance) are kept as string — Data
+    // cannot reference Combat (assembly layering, ADR 2026-09-11 /
+    // EnemyPresetData precedent); Combat parses them at assembly time
+    // (CombatantFactory.ResolveTacticSlots/ResolveRole).
+    //
+    // DeepCopy(): edit drafts and the stored copy must never share references
+    // (spec §3.2) — DeckPresetService copies on both Get and Save.
+
+    /// <summary>
+    /// One editable tactic slot — mirrors DefaultTacticData's shape (spec
+    /// §3.1). UtilityScore is not UI-editable: copied from the class default
+    /// and preserved.
+    /// </summary>
+    [Serializable]
+    public class TacticSlotData
+    {
+        public int SlotIndex;
+        public int ConditionId;          // 0 = always
+        public string ConditionTarget;   // TacticTarget enum name
+        public int ConditionParam;       // HP = percent, Distance = meters (combat-ai §7.3)
+        public int ActionId;
+        public bool Enabled;
+        public float UtilityScore;
+
+        public TacticSlotData DeepCopy() => (TacticSlotData)MemberwiseClone(); // all value/immutable fields
+    }
+
+    /// <summary>
+    /// One lineup hero: placement (2D sim coordinates — no height, spec §7.5)
+    /// + 3-axis role + tactic slots (max 8).
+    /// </summary>
+    [Serializable]
+    public class LineupEntryData
+    {
+        public string HeroId;
+        public float PosX;               // sim units (PlayerZone X -1000..-200)
+        public float PosY;               // sim units (PlayerZone Y -700..700)
+        public string RolePosition;      // PositionBehavior enum name
+        public string RoleTarget;        // TargetPriority enum name
+        public string RoleReaction;      // ReactionPattern enum name
+        public List<TacticSlotData> TacticSlots = new(); // max 8
+
+        public LineupEntryData DeepCopy()
+        {
+            var copy = (LineupEntryData)MemberwiseClone();
+            copy.TacticSlots = new List<TacticSlotData>(TacticSlots?.Count ?? 0);
+            if (TacticSlots != null)
+            {
+                foreach (TacticSlotData slot in TacticSlots)
+                {
+                    if (slot != null) copy.TacticSlots.Add(slot.DeepCopy());
+                }
+            }
+            return copy;
+        }
+    }
+
+    /// <summary>
+    /// One deck preset slot (spec §3.1) — lineup (max 5) + team stance.
+    /// InUse=false marks an empty slot.
+    /// </summary>
+    [Serializable]
+    public class DeckPresetData
+    {
+        public bool InUse;
+        public List<LineupEntryData> Heroes = new(); // max 5
+        public string TeamStance = "Balanced";       // CombatStance enum name
+
+        public DeckPresetData DeepCopy()
+        {
+            var copy = (DeckPresetData)MemberwiseClone();
+            copy.Heroes = new List<LineupEntryData>(Heroes?.Count ?? 0);
+            if (Heroes != null)
+            {
+                foreach (LineupEntryData entry in Heroes)
+                {
+                    if (entry != null) copy.Heroes.Add(entry.DeepCopy());
+                }
+            }
+            return copy;
+        }
+    }
+}

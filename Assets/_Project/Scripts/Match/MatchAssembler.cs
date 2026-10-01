@@ -1,36 +1,52 @@
-using System;
 using System.Collections.Generic;
 using FantasyManager.Combat;
+using FantasyManager.Core;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 
 namespace FantasyManager.Match
 {
     /// <summary>
-    /// Locator-free match assembly (match-flow spec §3) — takes
-    /// IGameDataProvider/IHeroCollection as parameters (1단계 rule,
+    /// Locator-free match assembly (match-flow spec §3, meta-ui spec §8.7) —
+    /// takes IGameDataProvider/IHeroCollection as parameters (1단계 rule,
     /// CombatantFactory precedent), never touches GameServices. Pure static.
+    /// Determinism: MatchSetup = f(lineup, seed, static data).
     /// </summary>
     public static class MatchAssembler
     {
-        private const int MaxPlayerTeamSize = 5; // design §2 — 5 heroes per match
+        private const int MaxPlayerTeamSize = LineupDefaults.MaxLineupSize; // design §2 — 5 heroes per match
 
+        /// <summary>
+        /// Collection-driven build (pre-8단계 entry, kept for the debug path and
+        /// existing callers): the auto lineup (LineupDefaults.AutoFill — sorted
+        /// first 5, code placement, class-default AI) fed through the lineup
+        /// overload. Results are identical to the pre-8단계 implementation.
+        /// </summary>
         public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes, int matchSeed, MatchConfig cfg,
             CombatStance playerStance = CombatStance.Balanced)
         {
-            IReadOnlyList<HeroInfo> all = heroes.GetAll();
-            int playerCount = Math.Min(all.Count, MaxPlayerTeamSize);
-
             // Always the normal collection-read path (2026-09-17 decision B) —
             // no empty-collection special case here. Granting a starter team
             // when the collection is empty is the entry step's job
-            // (DebugStarterTeam), a separate concern (spec §3.2).
-            var selected = new List<HeroInfo>(playerCount);
-            for (int i = 0; i < playerCount; i++)
-            {
-                selected.Add(all[i]);
-            }
+            // (DebugStarterTeam), a separate concern (match-flow §3.2).
+            List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, heroes);
+            return Build(data, heroes, lineup, matchSeed, cfg, playerStance);
+        }
 
-            List<HeroCombatant> team0 = BuildPlayerTeam(data, selected);
+        /// <summary>
+        /// Lineup-driven build (meta-ui spec §8.7). In lineup order: a HeroId
+        /// missing from the collection (or duplicated) is skipped + warned; the
+        /// position is clamped to the PlayerZone; tactic slots/role override the
+        /// class default (empty slot list or an empty role axis keeps the class
+        /// default; an unknown enum name warns and falls back per axis). At most
+        /// 5 heroes are assembled.
+        /// </summary>
+        public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes,
+            IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
+            CombatStance playerStance = CombatStance.Balanced)
+        {
+            var selected = new List<HeroInfo>(MaxPlayerTeamSize);
+            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected);
             List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, out CombatStance enemyStance);
 
             // Assembly-time AI resolution (combat-ai §4.3/§6.3/§13, I5): stance
@@ -48,35 +64,16 @@ namespace FantasyManager.Match
             };
         }
 
-        // §3.2 — code placement: a vertical evenly-spaced line, at the front
-        // edge of the player zone (XMax — nearest the opposing side). Free
-        // drag placement is 8단계.
-        private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, List<HeroInfo> selected)
-        {
-            (_, float xMax, float yMin, float yMax) = ReadPlayerZone(data);
-            float x = xMax;
-
-            var team0 = new List<HeroCombatant>(selected.Count);
-            for (int i = 0; i < selected.Count; i++)
-            {
-                float y = EvenlySpacedY(i, selected.Count, yMin, yMax);
-                team0.Add(CombatantFactory.Create(data, selected[i], teamId: 0, position: new SimVec2(x, y)));
-            }
-            return team0;
-        }
-
-        // §3.3 — EnemyPreset consumption: matchSeed % sortedCount selects the
-        // preset deterministically (server re-simulation parity). Empty/failed
-        // presets -> mirror fallback (safety net, enemy-preset.md §0).
-        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            out CombatStance enemyStance)
+        /// <summary>
+        /// Deterministic enemy preset pick (match-flow §3.3): matchSeed %
+        /// count over presets sorted by Id. Public so the Setup preview and the
+        /// real assembly use the SAME function — preview = actual (meta-ui
+        /// §8.7). Null when no presets exist (caller falls back to mirror).
+        /// </summary>
+        public static EnemyPresetData PickEnemyPreset(IGameDataProvider data, int matchSeed)
         {
             IReadOnlyList<EnemyPresetData> presets = data.EnemyPresets;
-            if (presets == null || presets.Count == 0)
-            {
-                enemyStance = CombatStance.Balanced; // mirror fallback = no preset stance
-                return BuildMirrorFallback(data, playerHeroes);
-            }
+            if (presets == null || presets.Count == 0) return null;
 
             var sorted = new List<EnemyPresetData>(presets);
             sorted.Sort((a, b) => a.Id.CompareTo(b.Id)); // determinism: stable id order before the modulo pick
@@ -84,7 +81,71 @@ namespace FantasyManager.Match
             // (matchSeed & int.MaxValue), not Math.Abs — Abs(int.MinValue) throws;
             // masking the sign bit is a deterministic non-negative index.
             int index = (matchSeed & int.MaxValue) % sorted.Count;
-            EnemyPresetData picked = sorted[index];
+            return sorted[index];
+        }
+
+        private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
+            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected)
+        {
+            var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
+            if (lineup == null) return team0;
+
+            PlayerZone zone = PlayerZone.FromData(data);
+            for (int i = 0; i < lineup.Count; i++)
+            {
+                LineupEntryData entry = lineup[i];
+                if (entry == null) continue;
+
+                if (team0.Count >= MaxPlayerTeamSize)
+                {
+                    Log.Warn($"[Match] MatchAssembler: lineup has more than {MaxPlayerTeamSize} heroes; " +
+                        $"entry '{entry.HeroId}' and later are ignored.");
+                    break;
+                }
+
+                HeroInfo hero = !string.IsNullOrEmpty(entry.HeroId) ? heroes?.Get(entry.HeroId) : null;
+                if (hero == null)
+                {
+                    // Deleted/unknown hero referenced by a saved preset (meta-ui §3.2).
+                    Log.Warn($"[Match] MatchAssembler: lineup hero '{entry.HeroId}' not in collection — skipped.");
+                    continue;
+                }
+                if (selected.Contains(hero))
+                {
+                    Log.Warn($"[Match] MatchAssembler: duplicate lineup hero '{entry.HeroId}' — skipped.");
+                    continue;
+                }
+
+                var pos = new SimVec2(zone.ClampX(entry.PosX), zone.ClampY(entry.PosY));
+                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos);
+
+                // Override the class default (already resolved by Create) with the
+                // lineup's edited AI. Same resolver code as the class-default path.
+                if (entry.TacticSlots != null && entry.TacticSlots.Count > 0)
+                {
+                    combatant.TacticSlots = CombatantFactory.ResolveTacticSlots(data, entry.TacticSlots);
+                }
+                combatant.Role = CombatantFactory.ResolveRole(entry.RolePosition, entry.RoleTarget, entry.RoleReaction,
+                    combatant.Role);
+
+                selected.Add(hero);
+                team0.Add(combatant);
+            }
+            return team0;
+        }
+
+        // §3.3 — EnemyPreset consumption via PickEnemyPreset. Empty/failed
+        // presets -> mirror fallback (safety net, enemy-preset.md §0).
+        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
+            out CombatStance enemyStance)
+        {
+            EnemyPresetData picked = PickEnemyPreset(data, matchSeed);
+            if (picked == null)
+            {
+                enemyStance = CombatStance.Balanced; // mirror fallback = no preset stance
+                return BuildMirrorFallback(data, playerHeroes);
+            }
+
             enemyStance = AiEnums.ParseEnum(picked.EnemyStance, CombatStance.Balanced); // combat-ai §4.2
 
             var team1 = new List<HeroCombatant>(5);
@@ -113,10 +174,10 @@ namespace FantasyManager.Match
             HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1, new SimVec2(posX, posY));
 
             // Override the class-default role with the preset slot's role (§4.2).
-            combatant.Role = new HeroRoleAssignment(
-                AiEnums.ParseEnum(posBehavior, PositionBehavior.HoldLine),
-                AiEnums.ParseEnum(targetPriority, TargetPriority.Nearest),
-                AiEnums.ParseEnum(reaction, ReactionPattern.Independent));
+            // Fallback = the fixed FallbackRole (HoldLine/Nearest/Independent),
+            // unchanged from the pre-8단계 behavior.
+            combatant.Role = CombatantFactory.ResolveRole(posBehavior, targetPriority, reaction,
+                CombatantFactory.FallbackRole);
 
             team1.Add(combatant);
         }
@@ -126,33 +187,18 @@ namespace FantasyManager.Match
         // so a match can still be assembled (enemy-preset.md §0).
         private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes)
         {
-            (_, float xMax, float yMin, float yMax) = ReadPlayerZone(data);
-            float mirroredX = -xMax;
+            PlayerZone zone = PlayerZone.FromData(data);
+            float mirroredX = -zone.XMax;
 
             var team1 = new List<HeroCombatant>(playerHeroes.Count);
             for (int i = 0; i < playerHeroes.Count; i++)
             {
-                float y = EvenlySpacedY(i, playerHeroes.Count, yMin, yMax);
+                float y = zone.EvenlySpacedY(i, playerHeroes.Count);
                 int characterId = playerHeroes[i].Genetic.CharacterId;
                 string combatantId = $"Mirror_{i}";
                 team1.Add(CombatantFactory.CreateFromCharacter(data, characterId, combatantId, teamId: 1, new SimVec2(mirroredX, y)));
             }
             return team1;
-        }
-
-        private static (float xMin, float xMax, float yMin, float yMax) ReadPlayerZone(IGameDataProvider data)
-        {
-            float xMin = data.GetConstant("Match_PlayerZone_XMin", -1000f);
-            float xMax = data.GetConstant("Match_PlayerZone_XMax", -200f);
-            float yMin = data.GetConstant("Match_PlayerZone_YMin", -700f);
-            float yMax = data.GetConstant("Match_PlayerZone_YMax", 700f);
-            return (xMin, xMax, yMin, yMax);
-        }
-
-        private static float EvenlySpacedY(int index, int count, float yMin, float yMax)
-        {
-            if (count <= 1) return (yMin + yMax) * 0.5f;
-            return yMin + (yMax - yMin) * index / (count - 1);
         }
     }
 }

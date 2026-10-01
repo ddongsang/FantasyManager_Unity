@@ -16,6 +16,7 @@ namespace FantasyManager.Hero
     {
         private readonly Dictionary<string, HeroInfo> _heroes = new();
         private readonly SaveService _save;
+        private long _lastStampTicks; // monotonic AcquiredAt stamp floor (spec §3.4)
 
         public HeroCollection(SaveService save)
         {
@@ -28,12 +29,29 @@ namespace FantasyManager.Hero
 
         public HeroInfo Get(string heroId) => _heroes.TryGetValue(heroId, out var hero) ? hero : null;
 
-        // .ToList() kept as-is for this step (spec Q5) — revisit caching/a
-        // read-only view once 8단계 UI shows actual call frequency.
-        public IReadOnlyList<HeroInfo> GetAll() => _heroes.Values.ToList();
+        // Deterministic order (meta-ui spec §3.4): AcquiredAtTicks ascending,
+        // ties by HeroId ordinal. Dictionary enumeration order is unspecified
+        // (freed slots are reused after Remove), so it is never relied on.
+        // HeroId is unique, so the comparison is a total order and the
+        // (unstable) List.Sort is still deterministic.
+        // Fresh list per call kept (hero-data-model Q5) — revisit caching/a
+        // read-only view if 8단계 UI shows a hot call frequency.
+        private static readonly Comparison<HeroInfo> AcquisitionOrder = (a, b) =>
+        {
+            int byTicks = a.AcquiredAtTicks.CompareTo(b.AcquiredAtTicks);
+            return byTicks != 0 ? byTicks : string.CompareOrdinal(a.HeroId, b.HeroId);
+        };
+
+        public IReadOnlyList<HeroInfo> GetAll() => SortedList(_heroes.Values.ToList());
 
         public IReadOnlyList<HeroInfo> GetByCharacterId(int characterId) =>
-            _heroes.Values.Where(h => h.Genetic.CharacterId == characterId).ToList();
+            SortedList(_heroes.Values.Where(h => h.Genetic.CharacterId == characterId).ToList());
+
+        private static List<HeroInfo> SortedList(List<HeroInfo> list)
+        {
+            list.Sort(AcquisitionOrder);
+            return list;
+        }
 
         public void Add(HeroInfo hero)
         {
@@ -47,6 +65,16 @@ namespace FantasyManager.Hero
                 Log.Warn($"HeroCollection.Add: rejected duplicate HeroId={hero.HeroId}.");
                 return;
             }
+            // Acquisition stamp (spec §3.4) — one place covers every path
+            // (gacha/recruit/breeding/debug all go through Add). A non-zero
+            // value (e.g. a re-added hero) is preserved. Strictly monotonic:
+            // a same-frame batch grant (clock resolution ~1-15ms) would otherwise
+            // tie and fall back to HeroId (a GUID) — random acquisition order.
+            if (hero.AcquiredAtTicks == 0)
+            {
+                hero.AcquiredAtTicks = Math.Max(DateTime.UtcNow.Ticks, _lastStampTicks + 1);
+            }
+            _lastStampTicks = Math.Max(_lastStampTicks, hero.AcquiredAtTicks);
             _heroes[hero.HeroId] = hero;
             Changed?.Invoke();
         }
@@ -64,6 +92,7 @@ namespace FantasyManager.Hero
         public void Load()
         {
             _heroes.Clear();
+            _lastStampTicks = 0;
             foreach (var hero in _save.Data.Heroes)
             {
                 if (hero == null || !hero.IsValid())
@@ -77,13 +106,15 @@ namespace FantasyManager.Hero
                     continue;
                 }
                 _heroes[hero.HeroId] = hero;
+                _lastStampTicks = Math.Max(_lastStampTicks, hero.AcquiredAtTicks);
             }
         }
 
-        // Dictionary -> SaveData.Heroes (List), then full-file write via SaveService.
+        // Dictionary -> SaveData.Heroes (List, in GetAll order so the file is
+        // stable too), then full-file write via SaveService.
         public void Save()
         {
-            _save.Data.Heroes = _heroes.Values.ToList();
+            _save.Data.Heroes = SortedList(_heroes.Values.ToList());
             _save.Save();
         }
     }

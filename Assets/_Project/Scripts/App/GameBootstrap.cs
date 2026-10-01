@@ -1,6 +1,7 @@
 using System;
 using FantasyManager.Core;
 using FantasyManager.Hero;
+using FantasyManager.Meta;
 using UnityEngine;
 
 namespace FantasyManager.App
@@ -34,7 +35,10 @@ namespace FantasyManager.App
             var heroes = new HeroCollection(save); // Hero asmdef — SaveService-injected
             heroes.Load(); // SaveData.Heroes -> runtime index
 
-            GameServices.Register(data, save, heroes);
+            var deckPresets = new DeckPresetService(data, save); // Meta asmdef — size-normalizes SaveData.DeckPresets (meta-ui spec §3.2)
+            var sceneFlow = new SceneFlow(); // Core — Lobby<->Match transitions + PendingMatch handoff (meta-ui spec §4)
+
+            GameServices.Register(data, save, heroes, deckPresets, sceneFlow);
             Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
             Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
             Log.Info($"GameBootstrap: heroes loaded={heroes.Count}."); // hero-data-model spec §1.5 milestone

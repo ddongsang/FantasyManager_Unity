@@ -14,10 +14,17 @@ namespace FantasyManager.Data
         int Count { get; }
 
         HeroInfo Get(string heroId); // null if not found
-        IReadOnlyList<HeroInfo> GetAll();
-        IReadOnlyList<HeroInfo> GetByCharacterId(int characterId);
 
-        void Add(HeroInfo hero); // rejects (warns) null/empty HeroId/duplicate HeroId
+        // Order contract (meta-ui spec §3.4): deterministic — AcquiredAtTicks
+        // ascending, ties broken by HeroId ordinal compare. Independent of the
+        // backing store's enumeration order, so it survives reloads and
+        // remove-then-add. Both list getters return a fresh snapshot list.
+        IReadOnlyList<HeroInfo> GetAll();
+        IReadOnlyList<HeroInfo> GetByCharacterId(int characterId); // same order as GetAll
+
+        // Rejects (warns) null/empty HeroId/duplicate HeroId. Stamps
+        // AcquiredAtTicks = DateTime.UtcNow.Ticks when it is 0.
+        void Add(HeroInfo hero);
         bool Remove(string heroId);
 
         // Fires on successful Add/Remove only (not on rejected/no-op paths).
