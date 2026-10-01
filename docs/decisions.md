@@ -2238,4 +2238,46 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-09-30: 8단계 = 한 사이클, 획득 UI(가챠/영입/브리딩/재화바)는 9단계로
+
+**맥락**: migration §7의 8단계가 가챠/재화바 UI를 포함하나 해당 백엔드(가챠 천장/영입 타이머/브리딩 슬롯/재화 서비스)는 9단계.
+
+**결정**(사용자 2026-09-30): 8단계 = UITK 기반 + 로비 + 컬렉션/상세 + 덱 프리셋 + 전투 준비 + TacticEdit + HUD 정리를 **한 사이클**로(구현은 슬라이스 6개 게이트). 가챠/영입/브리딩/재화바 화면은 **9단계에서 백엔드와 함께**. 로비엔 버튼 자리만(비활성).
+
+**고려한 대안**: (a) 8a/8b/8c 분할 — 사용자 한 사이클 선호로 기각. (b) 획득 UI를 stub 데이터로 선구현 — 9단계 백엔드 확정 시 재배선 위험으로 기각.
+
+**수용한 트레이드오프**: spec이 큼 → 슬라이스별 CLI/스모크로 관리.
+
+**관련**: `docs/specs/meta-ui.md` §0/§14
+
+---
+
+## 2026-09-30: UI Toolkit 화면 구성 = 단일 UIDocument + C# ScreenStack + UiScreenCatalog
+
+**결정**(사용자 2026-09-30): Scene당 UIDocument 1개. `ScreenController`(순수 C#, `IDisposable`)를 `ScreenStack`이 push/pop, 구독 쌍 = ctor ↔ Dispose, 모달은 별도 레이어, 뒤로가기 = Pop. UXML 참조는 ScriptableObject 카탈로그 1개(Scene마다 카탈로그만 배선).
+
+**고려한 대안**: 화면별 UIDocument GameObject — 화면마다 Editor 배선(Editor MCP 없음)·정렬/포커스/뒤로가기 분산으로 기각. UXML 직접 `[SerializeField]` — Scene마다 중복 배선으로 기각. `Resources.Load` — CLAUDE.md 비권장.
+
+**왜 이걸**: 수작업 최소, 바인딩 라이프사이클 규칙과 직결, UITK 표준 구조(학습 가치).
+
+**수용한 트레이드오프**: ScreenStack 자체 구현 + Scene 언로드 시 `DisposeAll` 필수.
+
+**관련**: `docs/specs/meta-ui.md` §2
+
+---
+
+## 2026-09-30: 편성 필드 = 3D. 덱 편집은 로비 임시 무대, 전투 준비/전술 편집은 실제 맵
+
+**맥락**: 추후 맵 지형(v3)을 보며 배치해야 함(사용자) + 프리셋 수정만을 위한 로딩은 원치 않음(사용자).
+
+**결정**(사용자 2026-09-30): 3D 편성 필드 컴포넌트 1벌을 로비 "편성 무대"(평지, 로딩 0)와 Match 씬 실제 맵이 공유. 덱 편집 = 로비 무대, Setup/TacticEdit = Match 실제 맵. 배치는 **sim 2D 좌표로 저장**, 높이는 배치 시 `IGroundHeightSampler`로 실제 맵에서 샘플링(v1 `FlatGround`, v3 지형 레이캐스트).
+
+**고려한 대안**: (a) UITK 2D 스키매틱 — 지형을 볼 수 없어 기각. (b) UE식 DeckEdit 전용 맵 — 로딩 + 맵마다 복사본 동기화 부담으로 기각. (c) 덱 편집도 Match 씬 — 프리셋 수정에 로딩 발생으로 기각.
+
+**수용한 트레이드오프**: 덱 편집 무대엔 지형이 안 보임(지형 맞춤 조정은 Setup에서). 평지에서 둔 자리가 실제 맵 장애물 안일 수 있음 → v2 NavMesh `SamplePosition` 스냅(백로그).
+
+**관련**: `docs/specs/meta-ui.md` §7/§8
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

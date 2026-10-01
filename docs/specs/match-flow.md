@@ -113,6 +113,7 @@ static class MatchAssembler:
 
 ### 3.2 플레이어 팀(Team0)
 - `heroes.GetAll()`에서 앞 **최대 5명**(design §2: 매치당 5명). 덱/밴픽 선택은 8단계 — v1은 컬렉션 앞 순서.
+  - **8단계 갱신(meta-ui §3.3/§8.7)**: 이 경로는 `LineupDefaults.AutoFill`(결정적 순서 = 획득순, 같은 코드 배치 좌표) 경유로 재구현 — 결과 동일. 프리셋/편성 draft는 신규 오버로드 `Build(data, heroes, lineup, seed, cfg, stance)`가 소비. 적 선택은 공개 `PickEnemyPreset(data, seed)`.
 - **컬렉션을 항상 정상 경로로 읽는다**(사용자 결정 2026-09-17 = B). 어셈블러엔 빈-컬렉션 특수분기 없음(빈 컬렉션이면 Team0 빈 리스트 반환 — 지급 책임은 진입 단계).
 - **디버그 스타터 지급**(§11 `DebugStarterTeam`): 지금은 영웅 획득 경로(가챠/영입/브리딩=9단계)가 없어 신규 세이브 컬렉션이 0명 → 매치 테스트 불가. 별도 디버그 유틸이 `CharacterTable` 앞 N개로 `HeroInfo.InitializeFirstGen`(Data-layer, Hero asmdef 의존 없음 — `CharacterData.Initial{Personality,BasicSkill}Id` 사용)를 만들어 `GameServices.Heroes.Add`+세이브 **1회 지급** → 이후 컬렉션이 채워짐. 9단계 가챠가 이 자리를 대체. (어셈블러가 아니라 진입 단계 책임 — 관심사 분리.)
 - 위치: `Match_PlayerZone_{XMin,XMax,YMin,YMax}` 안에 **코드 배치**(세로 등간격 라인). 자유배치 드래그는 8단계.
@@ -251,6 +252,7 @@ public interface ISimObserver:
 
 ### 7.1 좌표 매핑 `SimWorld`
 - sim 2D 지면 평면 → Unity XZ 지면(Y=up): `world = new Vector3(sim.X, 0, sim.Y) * SimToWorldScale`.
+- **8단계 확장(meta-ui §7.4/§7.5)**: 역변환 `FromWorld(world, scale) → SimVec2` + 높이 샘플링 오버로드 `ToWorld(p, scale, IGroundHeightSampler)`(v1 `FlatGround`, v3 지형). 높이는 뷰 전용 — sim은 2D 유지.
 - `SimToWorldScale`(**`[SerializeField]` Inspector 노출**, View 전용, **결정성 무관** — sim은 sim단위 그대로 계산): 잠정 `0.01`(UE cm→m 감각, 1000 sim = 10m). Play Mode 중 Inspector로 실시간 조정(§12).
 
 ### 7.2 매 프레임 (`Update` or `LateUpdate`)

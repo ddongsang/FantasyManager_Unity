@@ -174,7 +174,7 @@ struct HeroRoleAssignment:
 static (TacticSlot[], HeroRoleAssignment) LoadAiData(IGameDataProvider data, string classId):
     // 작전 슬롯 — DefaultTacticTable (게터 이미 존재)
     DefaultTacticData[] rows = data.GetDefaultTactics(classId)
-    slots = rows.OrderBy(SlotIndex).Select(row => TacticSlot 조립):   // 정렬·해석 조립 시 1회
+    slots = rows.OrderBy(SlotIndex).ThenBy(Id).Select(row => TacticSlot 조립):   // 정렬·해석 조립 시 1회 (Id 동률 처리 = 8단계 LineupDefaults와 동일 규칙, meta-ui §3.3)
         cond = data.GetTacticCondition(row.ConditionId)   // enum 해석용, 조립 시만
         act  = data.GetTacticAction(row.ActionId)
         → { SlotIndex, ConditionId=row.ConditionId,

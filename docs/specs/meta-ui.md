@@ -1,0 +1,499 @@
+# 메타 UI (로비 · 컬렉션 · 덱 편집 · 전투 준비 · 30초 전술 편집) — 구현 명세 [Unity]
+
+> 작성: 2026-09-30 (초안 v2 — 3D 편성 필드 방향 반영) · migration §7 **8단계**
+> 의존 design: `docs/design/02-systems/meta-cycle.md`(로비/컬렉션/덱빌딩) · `match-ui.md`(FormationTacticSetup 3모드) · `ui-style-guide.md`(비주얼 SSOT) · `genetics.md` §10(가계도)
+> 의존 spec(Unity): `match-flow.md`(매치 상태머신/`MatchAssembler`/`MatchHud`/`SimWorld`) · `combat-ai.md`(작전 슬롯/역할 3축/팀 자세) · `hero-data-model.md`(`HeroInfo`/`IHeroCollection`)
+> 참조(UE 아카이브, 결정 재사용): `meta-cycle.md`(UE) §2~§7 · `ui-reskin.md` · 목업 `docs/design/mockups/ui-mockup-v1.html`
+> 의존 ADR: 2026-09-08 uGUI+UITK 하이브리드 · 2026-09-16 App 컴포지션 루트 · **2026-09-30 ×3(신규)**: 8단계 범위 / UITK 단일 UIDocument+ScreenStack / 편성 필드 = 로비 임시 무대 + 실제 맵
+
+---
+
+## 0. 범위 (Scope)
+
+### ✅ 포함 (8단계 = 한 사이클, 구현은 §14 슬라이스 단위 게이트)
+1. **UI Toolkit 기반** — 테마 USS(스타일가이드 토큰), `ScreenStack`(push/pop + 모달 레이어), 화면 컨트롤러 베이스, 공용 확인 팝업, `UiScreenCatalog`.
+2. **Lobby Scene 신규** + **Scene 전환 서비스**(`SceneFlow`) + **Lobby → Match 핸드오프**(`MatchRequest`) + **MatchEnd → Lobby 복귀**.
+3. **로비 화면** — 하단 메인 메뉴(컬렉션 / 덱 편집 / **매치 시작**) + 9단계 버튼 자리(가챠/영입/브리딩 = 비활성).
+4. **컬렉션 뷰** — 카드 그리드(가상화) + 필터(클래스/등급) + 정렬(획득순/등급/세대). `HeroInfo.AcquiredAtTicks` 신규.
+5. **영웅 상세** — 데이터 카드(스탯/클래스/세대/인자 풀/직계 부모). **표시 전용**.
+6. **덱 프리셋** — 라인업 5명 + 배치 좌표(2D) + 역할 3축 + 작전 8슬롯 + 팀 자세, **3슬롯 탭**(`SaveData` 영속).
+7. **3D 편성 필드**(공용 컴포넌트) — 바닥 평면 위 영웅 드래그 배치. **로비 편성 무대**(임시 평지, 로딩 0)와 **Match 실제 맵** 양쪽에서 동일 코드.
+8. **포메이션 화면 1개, 3모드**(style-guide §8) — **DeckEdit**(로비 무대) / **Setup**(Match 실제 맵, 전투 직전) / **TacticEdit**(Match, 라운드 사이 30초, 배치 잠금).
+9. **매치 측 정리** — `Formation` 상태 신설, TacticEdit 실구현(자동 stub 대체), `MatchHud` UI asmdef 이관 + "로비로" 버튼.
+
+### ❌ 범위 밖
+- **가챠 / 영입 / 브리딩 화면 / 재화 바** → **9단계**(백엔드와 함께, ADR 2026-09-30). 로비에는 버튼 자리만(비활성 + "준비 중").
+- 보상/승점/시즌 → 10단계. MatchEnd는 누적 HP 표시만 유지.
+- 지형(높이/장애물) → v3. 이번엔 **높이 보정 seam만**(§7.5). 벽/절벽 위치 보정 → v2 NavMesh(⏸).
+- 캐릭터 아트/클래스 아이콘/초상 → placeholder(캡슐 + 클래스색, UI는 빈 박스).
+- 동기 PvP 밴픽 / 20 로스터 / 상대 전술 표시 → v2.
+
+---
+
+## 1. 아키텍처 & 어셈블리
+
+### 1.1 코드 배치
+| 어셈블리 | 추가/변경 | 비고 |
+|---|---|---|
+| **Data** | `DeckPresetData` / `LineupEntryData` / `TacticSlotData`(DTO) · `MatchRequest` · `IDeckPresets` · `SaveData` 필드 2개 · `HeroInfo.AcquiredAtTicks` | 엔진 무관 `[Serializable]` POCO. Combat enum은 **문자열로** 보관(Data→Combat 참조 금지, `EnemyPresetData` 선례) |
+| **Core** | `SceneFlow` · `GameServices.Register` 확장 | 인프라만(도메인 무참조 유지) |
+| **Hero** | `HeroCollection.Add`에서 `AcquiredAtTicks` 스탬프 · `GetAll()` 결정적 정렬 | §3.4 |
+| **Meta** | `DeckPresetService : IDeckPresets` · `LineupDefaults` · `PlayerZone`(readonly struct — 구역 경계/`FromData`/`ClampX·Y`/`EvenlySpacedY`) | refs Data+Core. 순수 C#(UnityEngine-free) |
+| **Combat** | `CombatantFactory.ResolveTacticSlots(data, IReadOnlyList<TacticSlotData>)` · `ResolveRole(...)` | 기존 `LoadAiData` 해석 로직 추출·재사용. 순수 |
+| **Match** | `Formation/`(신규 폴더): `FormationField` · `FormationPawn` · `IGroundHeightSampler` + `FlatGround` · `FormationStage` — 그 외 `MatchState.Formation` · `MatchAssembler.Build(lineup)` 오버로드 + `PickEnemyPreset` 공개 · `MatchController` 편성/TacticEdit API · `MatchLauncher` 흐름 재구성 · `SimWorld` 역변환/높이 | 3D 씬 컴포넌트라 UI가 아닌 Match 소속(Lobby Scene도 사용 — §1.4) |
+| **UI** | `Framework/`(ScreenStack, ScreenController, ModalLayer, ConfirmPopup, UiScreenCatalog, UiRoot) · `Lobby/` · `Collection/` · `HeroDetail/` · `Formation/`(FormationScreen, TacticSlotRow) · `Match/`(`MatchHud` 이관, `MatchUiRoot`) | UITK 컨트롤러 + uGUI HUD |
+| **App** | `GameBootstrap` — `DeckPresetService`·`SceneFlow` 생성/등록 | 컴포지션 루트 |
+
+### 1.2 asmdef 참조 변경 ⚠️ 승인 필요
+- **UI** += `FantasyManager.Match`, `Unity.TextMeshPro`, `Unity.InputSystem`(뒤로가기 액션). Match → UI 역참조 **없음**(순환 없음).
+- **App** += `FantasyManager.Meta` (없으면).
+- **Tests.EditMode** += `FantasyManager.Meta`, `FantasyManager.UI`(ScreenStack 순수 로직 테스트).
+- **Match** += `Unity.InputSystem`(필드 포인터 입력) — 없으면.
+
+### 1.3 파일 레이아웃 (UXML/USS)
+```
+Assets/_Project/UI/
+  Theme/        Theme.uss (토큰 변수) · Components.uss (버튼/패널/칩/카드 공용 클래스)
+  Screens/      Lobby.uxml · Collection.uxml · HeroDetail.uxml · Formation.uxml
+  Components/   CollectionCard.uxml · TacticSlotRow.uxml · ConfirmPopup.uxml · LineupListItem.uxml
+  Fonts/        NotoSansKR (사용자 임포트, §15-6)
+  UiScreenCatalog.asset · LobbyPanelSettings.asset · MatchPanelSettings.asset  (Editor 생성 — §15)
+```
+
+### 1.4 편성 필드가 Match asmdef에 있는 이유
+- 필드는 **3D 씬 오브젝트**(카메라 레이, 바닥 평면, 캡슐)이고 `SimWorld`·`PickEnemyPreset`을 쓴다 → Match 소속이 응집도 최고. Lobby Scene이 Match 어셈블리 컴포넌트를 배치하는 것은 문제 없음(asmdef는 컴파일 경계일 뿐 Scene 경계 아님).
+- ⏸ 편성 코드가 커지면 `FantasyManager.Formation` asmdef 분리 — 결정 시점: v2 NavMesh 배치 보정 도입 시.
+
+---
+
+## 2. UI Toolkit 기반 (ADR 2026-09-30)
+
+### 2.1 구조 — 단일 UIDocument + ScreenStack
+```
+[Scene] ──> UiRoot 파생(MonoBehaviour, UIDocument + UiScreenCatalog 참조)
+              └─ rootVisualElement (Theme.uss/Components.uss 적용)
+                   ├─ #screen-layer   ← ScreenStack이 화면 push/pop (최상단만 표시)
+                   └─ #modal-layer    ← 팝업(ConfirmPopup) — 화면 위, 배경 딤 + 입력 차단
+```
+- **`ScreenController`**(추상, 순수 C#, `IDisposable`):
+  - ctor(`VisualTreeAsset tree`, 의존 서비스들) → `Root = tree.Instantiate()`; `Q<>` 조회 캐시 + **이벤트 구독**(`-=` 후 `+=`).
+  - `OnShow()` / `OnHide()` — 스택 최상단 진입/이탈(가려짐) 훅. 데이터 새로고침은 `OnShow`.
+  - `Dispose()` — **구독 전부 해제** + `Root.RemoveFromHierarchy()`. **구독 쌍 = ctor ↔ Dispose**(CLAUDE.md UI Conventions). 멱등(두 번 호출 안전).
+  - `virtual bool OnBackRequested()` — 뒤로가기 가로채기(미저장 확인 등). `true` = 처리됨(pop 안 함).
+- **`ScreenStack`**(순수 C#): `Push` / `Pop` / `Top` / `Count` / `DisposeAll`. Push = 이전 Top `OnHide` + `display:none` → 새 화면 add + `OnShow`. Pop = Top `Dispose` + 이전 화면 `display:flex` + `OnShow`. 루트 화면 Pop 불가.
+- **`ModalLayer`**: `ShowConfirm(title, body, okLabel, cancelLabel, Action onOk, Action onCancel = null)`. v1 동시 1개. 팝업도 `ScreenController` 파생 → 닫힐 때 Dispose.
+- **뒤로가기**: Input System `UI/Cancel`(Esc / Android Back) → `UiRoot`가 모달 먼저 닫고, 없으면 `Top.OnBackRequested()` → false면 `Pop()`.
+- **`UiScreenCatalog`**(ScriptableObject, ✅Q4): 화면/컴포넌트 `VisualTreeAsset` + `Theme`/`Components` `StyleSheet` 참조 모음. 각 Scene의 `UiRoot`는 `[SerializeField]`로 **카탈로그 1개만** 참조 → 인스펙터 배선 1곳, Lobby·Match 공유.
+- **`UiRoot`**(추상 MonoBehaviour): 카탈로그 스타일 적용 · 레이어 생성 · 스택 소유 · 뒤로가기 입력(`OnEnable` ↔ `OnDisable`) · `OnDestroy`에서 `DisposeAll`. 파생 = `LobbyUiRoot`(§5) / `MatchUiRoot`(§8.4).
+
+### 2.2 3D 위 UI 오버레이 규칙
+- 편성 화면은 3D 필드 위에 뜬다. `Formation.uxml`의 중앙 필드 영역은 **투명 + `picking-mode: Ignore`** → 포인터가 UI를 통과해 3D로 감.
+- `FormationField`는 포인터가 UI 위에 있으면 무시해야 함 → `UiRoot`가 `Func<Vector2, bool> IsPointerOverUi`(패널 `Pick` 기반, 스크린→패널 좌표 변환)를 필드에 **주입**. 필드는 UI 어셈블리를 모름(참조 방향 유지).
+
+### 2.3 테마 (`Theme.uss`)
+- `:root { --color-bg: #F1E8D3; --color-panel: #FFFDF8; ... }` — style-guide §3.1 중립/주색 전부, §3.2 클래스 5색, §3.3 등급 4색(SSR = 단색 `#E3A63C` + 테두리. 그라디언트는 ⏸ — S2에서 USS 지원 확인), §3.5 의미/능력치 색.
+- 동적 색(클래스/등급 틴트)은 **USS 클래스 토글**(`.cls-warrior`, `.grade-sr`) — C#에 HEX 하드코딩 금지. 단일 출처 = `Theme.uss`. (3D 캡슐 색은 예외 — 기존처럼 `HeroClassData.ClassColorHex` 파싱.)
+- 반경: 패널 6px / 소형·칩 4px / 수집 카드 10px. 헤더 스트립 `.header-strip`(panel-2 배경 + 하단 1px border).
+- 폰트: **Noto Sans KR**(✅Q6, 한국어 라벨). Rajdhani/Cinzel은 ⏸(확보 시).
+- PanelSettings: **Scale With Screen Size**, 기준 1920×1080, Match 0.5 — 모바일 대비.
+
+---
+
+## 3. 데이터 모델 · 영속
+
+### 3.1 DTO (Data, `[Serializable]`)
+```
+class TacticSlotData   { int SlotIndex; int ConditionId; string ConditionTarget; int ConditionParam;
+                         int ActionId; bool Enabled; float UtilityScore; }          // DefaultTacticData 모양 미러
+class LineupEntryData  { string HeroId; float PosX; float PosY;                       // sim 좌표 2D — 높이 없음(§7.5)
+                         string RolePosition; string RoleTarget; string RoleReaction; // Combat enum 이름
+                         List<TacticSlotData> TacticSlots = new(); }                  // 최대 8
+class DeckPresetData   { bool InUse; List<LineupEntryData> Heroes = new();            // 최대 5
+                         string TeamStance = "Balanced"; }                            // CombatStance 이름
+class MatchRequest     { int PresetIndex; int MatchSeed; }                             // Lobby → Match (§4)
+```
+- `SaveData` += `List<DeckPresetData> DeckPresets = new();` + `int LastUsedPresetIndex;`. **SchemaVersion 유지(1)** — JsonUtility가 누락 필드를 기본값으로 채워 구 세이브 호환.
+- `UtilityScore` = UI **편집 안 함**(클래스 기본값 복사 후 보존). 조건/대상/파라미터/행동/사용여부만 편집.
+- **좌표 = sim 좌표 2D**(PlayerZone X −1000~−200, Y −700~700). 화면 픽셀·월드 좌표·높이 저장 안 함 → 해상도/맵/지형 무관(§7.5).
+
+### 3.2 `IDeckPresets` (Data) / `DeckPresetService` (Meta)
+```
+interface IDeckPresets {
+    int MaxPresets { get; }                        // ConstantTable Deck_MaxPresets (fallback 3)
+    int LastUsedIndex { get; }
+    DeckPresetData Get(int index);                 // 복사본. 범위 밖 → null
+    bool IsValid(int index);                       // InUse && Heroes.Count>0
+    void Save(int index, DeckPresetData preset);   // 깊은 복사 저장 + LastUsed=index + SaveService.Save() + Changed
+    void SetLastUsed(int index);                   // + Save + Changed
+    event Action Changed;                          // 성공 경로에서만
+}
+```
+- ctor(`IGameDataProvider`, `SaveService`) — `DeckPresets` 크기를 `MaxPresets`로 보정(부족분 `InUse=false`).
+- **깊은 복사**(Get/Save 양쪽): 편집 draft와 저장본의 참조 공유 차단 — draft 편집이 저장본을 조용히 바꾸는 버그 방지.
+- `Save`는 저장 복사본을 항상 `InUse = true`로 기록(유효성은 `IsValid` = ≥1명이 판정). 범위 밖 인덱스 = `Log.Warn` + 미발행, `Get` 범위 밖 = null.
+- 크기 보정은 부족분 채우기만 — 세이브에 `MaxPresets` 초과분이 있으면 **보존**하되 API로 접근 불가(데이터 유실 없음).
+- `Changed`는 메모리 상태 성공 기준 — `SaveService.Save()`가 IO 예외를 삼켜도 발행(디스크 실패는 로그로만).
+- 삭제된 영웅 참조: 저장본 유지, 로드 시(§7.3) 컬렉션에 없는 `HeroId`는 skip + `Log.Warn`.
+
+### 3.3 `LineupDefaults` (Meta, 순수 static)
+- `LineupEntryData CreateDefault(IGameDataProvider data, HeroInfo hero, float x, float y)` — `CharacterTable[hero.CharacterId].ClassId`로 `DefaultTacticTable`(SlotIndex 오름차순, 최대 8) + `DefaultHeroRoleTable` 행을 **문자열 그대로** 복사. `CombatantFactory.LoadAiData`와 **결과 동일**(테스트로 고정, §14.1).
+- `List<LineupEntryData> AutoFill(data, heroes)` — 컬렉션 **정렬된** 앞 5명(§3.4) + 기존 `MatchAssembler` 코드 배치(PlayerZone XMax 세로 등간격)와 같은 좌표.
+- `(float x, float y) NextFreeSlot(PlayerZone zone, IReadOnlyList<LineupEntryData> existing)` — 리스트에서 영웅 추가 시 기본 좌표. XMax 위 등간격 5칸 중 비어 있는 첫 칸(기존 영웅이 슬롯 간격의 절반 이내면 점유로 간주 → 드래그된 영웅도 가장 가까운 칸을 막음). 전부 점유 = 0번 칸. (Meta는 UnityEngine-free라 `Vector2` 대신 튜플.)
+- `CreateDefault`는 작전 슬롯 **최대 8개**로 자름(초과 시 Warn) — `LoadAiData`는 상한 없음. 현재 CSV는 클래스당 ≤2행이라 두 경로 결과 동일. 클래스 기본 행이 8개를 넘게 되면 두 경로가 갈라짐(그때 `LoadAiData`에도 상한 적용).
+- 기본 작전 행 정렬 = **(SlotIndex, Id)** — `CreateDefault`와 `LoadAiData` 동일 규칙(SlotIndex 중복 데이터에서도 결과 일치).
+
+### 3.4 획득순 · 결정적 순서 (✅Q5)
+- **`HeroInfo.AcquiredAtTicks`**(long, UTC ticks) 신규. `HeroCollection.Add`에서 **0이면 `max(UtcNow.Ticks, 직전 스탬프+1)` 기록**(엄격 단조 — 같은 프레임 일괄 지급도 추가 순서 유지. 획득 경로 무관 일괄 — 가챠/영입/브리딩/디버그 모두 Add 경유). 0이 아니면 보존. 구 세이브 = 0(Load는 스탬프 안 함). `Save`도 같은 순서로 기록(세이브 파일 안정).
+- **`HeroCollection.GetAll()` 순서 = `AcquiredAtTicks` 오름차순 → 동률 `HeroId` 서수(ordinal) 비교**. 내부 `Dictionary` 나열 순서 의존 제거(규격상 비보장 — 삭제 후 추가 시 빈자리 재사용). → 재접속/삭제 후에도 동일 순서.
+- 컬렉션 정렬: 획득순 = 위 순서 / 등급↓ = `CharacterTable.Grade`(N<R<SR<SSR, v1 전부 N) / 세대↓ = `Genetic.Generation` — **모든 정렬의 동률 처리 = 획득순**(안정 정렬).
+- 부수 효과: `MatchAssembler`/`AutoFill`의 "앞 5명"도 결정적으로 고정.
+
+---
+
+## 4. Scene 흐름 · 핸드오프 (Core `SceneFlow`)
+```
+class SceneFlow {
+    MatchRequest PendingMatch { get; }
+    void LoadLobby();                         // SceneManager.LoadScene("Lobby")
+    void LoadMatch(MatchRequest request);     // PendingMatch = request → LoadScene("Match")
+    MatchRequest ConsumePendingMatch();       // 반환 후 null (1회성)
+}
+```
+- `GameServices.SceneFlow`로 등록(`GameBootstrap`, 영속). ctor에 선택 인자 `Action<string> loadScene`(테스트 seam — 기본 = 동기 `SceneManager.LoadScene`). `LoadMatch(null)` = Warn + 거부.
+- **동기 `LoadScene`**(v1 씬 2개·경량). 로딩 화면/비동기 = ⏸(Addressables 도입 시).
+- **로딩 발생 지점 = 매치 진입/복귀 2곳뿐.** 덱 편집·컬렉션은 로비 안(로딩 0).
+- Build Settings: **Lobby = 0**, Match = 1 (사용자 Editor 작업, `EditorBuildSettings.asset` — 승인 후, §15).
+- 맵 구조: **v1 = Match 씬 1개(맵 내장)**. ⏸ 다중 맵 → "Match 로직 씬 + 맵 씬 additive 로드"로 분리 — 결정 시점: v3 지형/다중 맵 도입 시(바뀌는 곳 = `LoadMatch` 1곳).
+
+---
+
+## 5. 로비 (Lobby Scene)
+
+### 5.1 Scene 구성 (빌드시트 §15-3)
+```
+Lobby.unity
+  Main Camera (+CinemachineBrain)
+  CM_LobbyView     (CinemachineCamera, Priority 10) — 로비 배경 뷰
+  CM_StageView     (CinemachineCamera, Priority 0)  — 편성 무대 탑다운-쿼터뷰
+  FormationStage   (Match asmdef) ─ Ground(Plane) · ZoneIndicator · PawnRoot · FormationField
+  LobbyUI          (UIDocument + LobbyUiRoot)
+  EventSystem      (Input System UI Input Module)
+```
+- **편성 무대 = 임시 평지**: 아레나 크기 평면 + 플레이어 배치 구역 표시 + 격자. 적/지형 없음. 로비 배경과 떨어진 위치(예: X=+100)에 둠.
+- 무대 전환 = **Cinemachine Priority 스왑**(`CM_StageView` 20 ↔ 0) → 부드러운 블렌드. `FormationStage.Activate()/Deactivate()`가 담당.
+
+### 5.2 `LobbyUiRoot` (UI asmdef, `UiRoot` 파생)
+- `Start()`: `GameServices.IsReady` 확인 → `DebugStarterTeam.EnsureTeam()`(빈 세이브 스타터 — 9단계 가챠가 대체) → `Push(new LobbyScreen(...))`.
+- `[SerializeField] FormationStage _stage` — DeckEdit 화면에 주입.
+
+### 5.3 `LobbyScreen` (style-guide §7, 목업 01)
+- **중앙** = 대표 영웅 placeholder(컬렉션 첫 영웅 이름 + 클래스색 박스).
+- **상단 스트립** = 플레이어 표시(`UserId` 앞 8자). 재화 칩 자리 비움(9단계).
+- **하단 바**(좌→우): 가챠 · 영입 · 브리딩(비활성, "준비 중") · **덱 편집** · **컬렉션** · **매치 시작**(최우측 primary).
+  - 컬렉션 → `Push(CollectionScreen)`.
+  - 덱 편집 → `Push(FormationScreen(DeckEdit, field: _stage.Field))` — **Scene 로드 없음**.
+  - 매치 시작 → `SceneFlow.LoadMatch(new MatchRequest{ PresetIndex = LastUsed, MatchSeed = Environment.TickCount })` — 편성(Setup)은 Match 씬에서(§8). *시드 소스만 비결정, v2 = 서버 발급.*
+
+---
+
+## 6. 컬렉션 · 영웅 상세
+
+### 6.1 `CollectionScreen` (목업 03)
+- 목록 = UITK **`ListView`**(가상화) — 행마다 카드 N장(폭에 따라 열 수 계산, 행 단위 가상화). 100명+ 대응.
+- 카드(`CollectionCard.uxml`, radius 10px): 이름(DisplayName 비면 CharacterTable 이름) / 클래스 띠 / 등급 배지 / `G{n}` / Lv. 아이콘 자리 = 빈 박스.
+- 툴바: 클래스 필터(DropdownField 전체+5) · 등급 필터(전체+N/R/SR/SSR) · 정렬(획득순/등급/세대) · 보유 수.
+- 필터/정렬 → `itemsSource` 교체 + `RefreshItems()`. 동률 = 획득순(§3.4).
+- `IHeroCollection.Changed` 구독(ctor ↔ Dispose) → 재구성(9단계 대비 + 계약상 첫 구독자).
+- 카드 탭 → `Push(HeroDetailScreen(heroId))`.
+
+### 6.2 `HeroDetailScreen` (목업 02, style-guide §10 — **표시 전용** ✅Q7)
+- 헤더: 등급 · 이름 · 클래스 · G1~G4 · Lv.
+- 능력치: HP/공/방/속 = `CharacterData`, 사거리/회피/크리 = `HeroClassData`. 바 색 = 강/중/약 — **v1 기준 = CharacterTable 전체 대비 3분위**(`TODO` 잠정, 스탯 등급 기획 대기).
+- 인자: 발현 성격/기본 스킬(dominance 테이블 `AlleleName`) + 풀 목록(우성/열성 표시).
+- 가계도(약식): 직계 부모 2 `ParentSnapshot`(외형 캐릭터 이름/클래스/세대/풀 크기). 1세대 = "1세대(부모 없음)".
+- 기본 역할 3축 표시(DefaultHeroRoleTable). 장비 1칸 = 빈 자리.
+
+---
+
+## 7. 3D 편성 필드 (Match asmdef `Formation/`) — 로비 무대 · 실제 맵 공용
+
+### 7.1 `FormationField` (MonoBehaviour)
+```
+[SerializeField] Camera _camera;              // 레이 발사용 (CinemachineBrain 붙은 Main Camera)
+[SerializeField] float _simToWorldScale;      // MatchController와 같은 값 (0.01)
+[SerializeField] float _pickRadiusPx = 60;    // 모바일 손가락 기준
+public Func<Vector2,bool> IsPointerOverUi;    // UiRoot가 주입 (§2.2)
+public IGroundHeightSampler Ground;           // v1 FlatGround (§7.5)
+
+void SetZone(PlayerZone playerZone);          // Meta.PlayerZone.FromData (ConstantTable Match_PlayerZone_*)
+void Clear();
+void AddToken(string heroId, Transform t, bool draggable);   // FormationPawn 또는 HeroView transform
+void RemoveToken(string heroId);
+void SetEditable(bool canDrag);               // TacticEdit = false (선택만)
+void SetSelected(string heroId);              // 선택 링 표시
+
+event Action<string> TokenSelected;           // heroId
+event Action<string, float, float> TokenMoved; // heroId, simX, simY (드래그 확정 시 1회)
+```
+- **입력**(`Update`, Input System `Pointer.current`): 누름 → UI 위면 무시 → 토큰들을 화면 좌표로 투영해 **가장 가까운 토큰(≤ `_pickRadiusPx`)** 선택(물리/콜라이더/레이어 불필요) → `TokenSelected`. 드래그 중 = 카메라 레이 ∩ **바닥 평면** → 월드 → `SimWorld.FromWorld` → **PlayerZone clamp** → 토큰 이동. 놓음 → `TokenMoved` 1회.
+- 드래그 가능 토큰만 이동(적 미리보기 토큰 = `draggable:false`, 선택도 불가).
+- 필드는 **draft를 모름** — 토큰 transform과 이벤트만 다룸. 데이터 갱신은 `FormationScreen` 책임(§8.3).
+
+### 7.2 `FormationPawn` (MonoBehaviour, 프리팹)
+- 편성용 **경량 미리보기**: 캡슐(클래스색) + 선택 링 + (선택) 이름 라벨. `HeroCombatant`와 무관(전투 로직 없음).
+- `Init(string heroId, Color classColor)` · `SetSelected(bool)` · `SetDimmed(bool)`.
+- 적 미리보기도 같은 프리팹(팀 색 테두리/회색).
+
+### 7.3 `FormationStage` (MonoBehaviour, 로비 무대 루트)
+- `[SerializeField] FormationField _field; CinemachineCamera _stageCam; FormationPawn _pawnPrefab; Transform _pawnRoot;`
+- `Activate()` = 카메라 Priority↑ + 무대 표시 / `Deactivate()` = 역 + 토큰/폰 전부 정리.
+- `SpawnPawns(IReadOnlyList<LineupEntryData>, IGameDataProvider, IHeroCollection)` / `DespawnPawn(heroId)` — 폰 생성 + `_field.AddToken`. Match 씬에도 같은 컴포넌트를 둬서(§8.1) 폰 관리 코드 공유.
+
+### 7.4 좌표 변환 (`SimWorld` 확장)
+- 기존 `ToWorld(SimVec2 p, float scale)` 유지 + **`FromWorld(Vector3 w, float scale) → SimVec2`**(X,Z → X,Y) + **`ToWorld(p, scale, IGroundHeightSampler ground)`**(Y = 지형 높이).
+
+### 7.5 높이 보정 seam (v1 평지, v3 지형)
+```
+interface IGroundHeightSampler { float SampleHeight(float worldX, float worldZ); }
+class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
+// v3: TerrainGround — 아래로 레이캐스트(지형 콜라이더) → 높이
+```
+- **프리셋은 2D(X,Y)만 저장** → 로비 평지에서 편집한 배치가 실제 맵에 그대로 적용되고, **높이는 배치 시점에 실제 맵에서 샘플링**. 로비 무대 = `FlatGround`, Match = v1 `FlatGround`(v3에 교체 — 바뀌는 곳 = Match 씬 샘플러 1개).
+- sim은 계속 2D(결정성 무관 — 높이는 뷰 전용). 높이가 sim에 영향을 주는 규칙(고지대 보너스 등)은 v3+ 별도 설계.
+- ⏸ **실제 맵 장애물 안 배치 보정**: 평지에서 둔 자리가 실제 맵에선 벽/절벽 안일 수 있음 → Match 배치 시 "가장 가까운 이동 가능 지점"으로 스냅(`NavMesh.SamplePosition`). 결정 시점: v2 NavMesh 도입. v1 평지라 해당 없음.
+- ⏸ 덱 편집 무대에 실제 맵 지형 윤곽(탑다운 베이크 텍스처) 표시 — 결정 시점: v3 다중 맵 도입 시.
+
+---
+
+## 8. 포메이션 화면 (`FormationScreen`, 3모드) + 매치 측
+
+### 8.1 모드별 요소 (style-guide §8)
+| 요소 | DeckEdit | Setup | TacticEdit |
+|---|:---:|:---:|:---:|
+| 위치 / 맵 | 로비 편성 무대(평지) | Match 실제 맵 | Match 실제 맵 |
+| 진입 로딩 | 없음 | 매치 진입 로딩(원래 필요) | 없음 |
+| 보유 영웅 리스트(추가) | O | O | X |
+| 배치 드래그 | O | O | X(선택만) |
+| 프리셋 탭 3개 | O(편집 대상) | O(불러오기) | X |
+| 적 편성 표시 | X | O(맵 위 실제 위치) | (전투 개체 그대로) |
+| per-hero 패널(역할 3축 + 작전 8슬롯) | O | O | O |
+| 팀 자세 | O | O | O |
+| 카운트다운 | X | X | O(30s) |
+| 주 액션 | **저장** | **전투 시작** | **준비 완료** |
+| 뒤로 | 미저장 확인 → 로비 화면 | 확인 → 로비 Scene | 불가(만료 = 자동 확정) |
+
+- 화면 코드 1벌. 모드 + 주입 의존(`FormationField`, 폰 관리자, 콜백)으로 동작 차이. **어느 Scene이든 `FormationField`만 있으면 뜸**.
+
+### 8.2 편집 대상 = draft
+- 화면은 항상 **draft(`DeckPresetData` 깊은 복사본)** 편집. 저장본/라이브 전투 개체 직접 수정 금지.
+- `_dirty` — 추가/제거/이동/역할/작전/자세 변경 시 set, Load/Save 시 clear. 거친 플래그(원복해도 dirty — UE 한계 수용, ⏸).
+
+### 8.3 화면 ↔ 필드 동기화
+- draft 로드 → `stage.SpawnPawns(draft.Heroes)` (폰 생성 + 토큰 등록, 좌표 = `SimWorld.ToWorld(pos, scale, ground)`).
+- 리스트에서 영웅 탭 → `LineupDefaults.CreateDefault(... NextFreeSlot)` → draft 추가 → 폰 spawn → 선택. 5명이면 추가 불가(체크 표시 = 라인업 포함, 재탭 = 선택).
+- `TokenSelected(heroId)` → per-hero 패널 전환 + `SetSelected`.
+- `TokenMoved(heroId, x, y)` → draft 좌표 갱신 + dirty.
+- per-hero "제외" → draft 제거 + `DespawnPawn`.
+- 필드 이벤트 구독 = 화면 ctor ↔ Dispose. 화면 Dispose 시 `stage.Deactivate()`(DeckEdit) → 폰 정리.
+
+### 8.4 per-hero 패널
+- 역할 3축 = `DropdownField` ×3(옵션 = `PositionBehavior`/`TargetPriority`/`ReactionPattern` enum 이름 — 한글 표시명은 ⏸).
+- 작전 8슬롯 = `TacticSlotRow` ×N: [사용 토글] [조건(TacticConditionTable DisplayName, 0=항상)] [대상(Self/Ally/Enemy)] [파라미터 IntegerField(HP%=0~100, 거리=m)] [행동(TacticActionTable DisplayName)]. CSV 전체 노출.
+- 슬롯 순서 변경/추가/삭제 = ⏸. v1은 클래스 기본 슬롯 수 고정, 내용만 편집.
+- 팀 자세 = 하단 바 `DropdownField`(TeamInstructionTable Category=="CombatStance" DisplayName). 나머지 3카테고리 = 자리만(비활성).
+
+### 8.5 프리셋 탭 (✅Q3 상단 탭 3개)
+- "프리셋 1~3"(빈 슬롯 = 흐리게 "비어 있음"). 진입 기본 = `LastUsedIndex`.
+- **DeckEdit**: 탭 전환 시 dirty면 `ShowConfirm("저장 안 한 변경이 있습니다. 저장 없이 전환할까요?")`. **저장** → `IDeckPresets.Save(current, draft)`(0명이면 거부 안내). **뒤로** → dirty면 "저장 없이 나갈까요?" → Pop(무대 비활성, 로비 카메라 복귀).
+- **Setup**: 탭 = 즉시 재로드(편집 transient, 저장 없음 — UE 결정). 빈 프리셋 → `AutoFill`. **전투 시작** → ≥1명 확인 → `SetLastUsed(current)`(InUse일 때만) → `onStartBattle(draft)` 콜백(§8.7). **뒤로** → 확인 → `SceneFlow.LoadLobby()`.
+
+### 8.6 매치 상태 · 흐름 (`MatchState` += `Formation`)
+```
+Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd → TacticEdit(30s) → RoundInProgress … → MatchEnd
+```
+- `MatchLauncher.Start`:
+  1. `req = SceneFlow.ConsumePendingMatch()`. **null(Match 씬 직접 Play) → 디버그 요청** 합성: `PresetIndex = LastUsed`, `MatchSeed = _debugSeed/_randomize`. `DebugStarterTeam.EnsureTeam()`.
+  2. draft = `IsValid(PresetIndex) ? Get(PresetIndex) : AutoFill`.
+  3. 적 미리보기 = `MatchAssembler.PickEnemyPreset(data, seed)` → 적 폰(draggable false). 플레이어 draft → 폰.
+  4. `controller.EnterFormation()` → `MatchUiRoot`가 감지 → `FormationScreen(Setup)` push.
+  - `[SerializeField] bool _debugAutoStart` — 켜면 3~4 건너뛰고 바로 전투(기존 디버그 흐름 보존, 자동 검증용).
+- **전투 시작**(`MatchLauncher.StartBattle(DeckPresetData draft)`): 폰 전부 제거 → `MatchAssembler.Build(data, heroes, draft.Heroes, seed, cfg, stance)` → 기존 `SpawnTeam`(HeroView + HP바) → `controller.Begin(setup, observer, draft)`.
+  - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관.
+
+### 8.7 조립 — `MatchAssembler.Build(data, heroes, IReadOnlyList<LineupEntryData> lineup, int seed, MatchConfig cfg, CombatStance stance)`
+- lineup 순서대로: `heroes.Get(HeroId)` 없으면 skip + Warn · **중복 HeroId skip + Warn · 최대 5명** → `CombatantFactory.Create(data, hero, 0, (PosX,PosY) clamp PlayerZone)` → `TacticSlots = ResolveTacticSlots(...)`(**빈 리스트 = 클래스 기본 유지**), `Role = ResolveRole(..., fallback = 클래스 기본 역할)`(**축별 fallback**: 빈 축 = 조용히 기본, 알 수 없는 이름 = Warn + 기본). `stance` 기본값 Balanced.
+- 적 팀/HoldMul/Tuning = 기존 경로. 기존 `Build(data, heroes, seed, cfg, stance)`는 `AutoFill` 경유로 재구현(결과 동일, 기존 테스트 유지).
+- `PickEnemyPreset(data, seed)` 공개 — Setup 미리보기와 실제 조립이 **같은 함수** → 표시 = 실제.
+
+### 8.8 TacticEdit (라운드 사이)
+- `MatchController`:
+  - `_tacticEditStubSeconds`(2s) 제거 → `MatchConfig.TacticEditSeconds`(ConstantTable `Match_TacticEdit_Seconds`=30).
+  - `float StateTimeRemaining { get; }`.
+  - `void ApplyPlayerTactics(DeckPresetData draft)` — **TacticEdit 상태에서만 유효**. HeroId로 Team0 개체 매칭 → `TacticSlots`/`Role` 교체 + `_setup.Team0HoldMul` 재해석(sim이 라운드마다 새로 생성 → 다음 라운드에 자연 반영). 보관 draft 갱신.
+  - `void EndTacticEdit()` — 즉시 다음 라운드(기존 전이 재사용).
+- 화면: 입력 draft = 컨트롤러 보관 draft 복사. 필드 = 실제 HeroView transform을 **토큰으로 등록(draggable false)** → 탭으로 선택만. 사망자 = 흐리게 + 편집 비활성.
+- 확정 경로 2개(준비 완료 / 시간 만료) **모두** `ApplyPlayerTactics` → `EndTacticEdit` 순서(한쪽만 적용 = 시간 만료 시 편집 유실 홀).
+- 카메라: Formation/TacticEdit = `CM_FormationView`(Priority↑) ↔ RoundInProgress = 기존 관전 카메라.
+- ⚠️ combat-ai §11.4 "역할 라운드 간 불변" → "라운드 **내** 불변, TacticEdit에서만 교체"로 정정(§16).
+
+### 8.9 `MatchUiRoot` (UI asmdef, `UiRoot` 파생, Match 씬)
+- `[SerializeField] MatchController _controller; MatchLauncher _launcher; FormationStage _stage;`
+- `Update()`에서 `_controller.State` **폴링** → 전이 감지: Formation 진입 → `Push(FormationScreen(Setup))` / TacticEdit 진입 → `Push(FormationScreen(TacticEdit))` / 이탈 → Pop. (이벤트 구독 없음 — match-flow HUD 선례.)
+- uGUI HUD(`MatchHud`)와의 겹침: TacticEdit/Formation 동안 UITK 패널이 위에 와야 함 → PanelSettings `Sort Order` vs HUD Canvas 관계 S5 스모크에서 확인(`TODO`).
+
+### 8.10 `MatchHud` 이관 + MatchEnd
+- `MatchHud.cs`(+`.meta`) → `Scripts/UI/Match/`로 **`git mv`**(GUID 보존 → Scene 참조 유지). 네임스페이스 `FantasyManager.UI`.
+- MatchEnd 패널에 **"로비로"** 버튼 → `MatchHud.ReturnToLobby()` → `SceneFlow.LoadLobby()`.
+- Formation 상태에선 라운드/타이머 숨김.
+
+---
+
+## 9. 라이프사이클 다이어그램 (Checklist §1)
+```
+[앱 부팅] GameBootstrap(RIOLM BeforeSceneLoad)
+   → Data / Save / Heroes / DeckPresets(Meta) / SceneFlow → GameServices.Register   // 영속, Scene 무관
+
+[Lobby Scene 로드] (Build index 0)
+   LobbyUiRoot.Start → EnsureTeam → LobbyScreen push                // CM_LobbyView
+   ├─ Collection push → (HeroDetail push → pop) → pop
+   ├─ Formation(DeckEdit) push → stage.Activate (CM_StageView 블렌드, 폰 spawn)
+   │      편집(draft) → Save(복사) → 뒤로 → Dispose → stage.Deactivate (폰 정리, 카메라 복귀)
+   └─ 매치 시작 → SceneFlow.LoadMatch({PresetIndex, Seed})   ── PendingMatch(영속 서비스)
+[Lobby 언로드] LobbyUiRoot.OnDestroy → stack.DisposeAll (서비스 이벤트 구독 해제 보장)
+
+[Match Scene 로드]
+   MatchLauncher.Start → Consume(or 디버그 합성) → draft 로드 → 적/아군 폰 → controller.EnterFormation
+   MatchUiRoot(폴링) → Formation(Setup) push  (CM_FormationView)
+     → 전투 시작 → SetLastUsed → Pop → launcher.StartBattle: 폰 제거 → Build(draft, seed) → HeroView spawn → Begin
+   라운드 → RoundEnd → TacticEdit: Formation(TacticEdit) push (HeroView를 토큰으로)
+     → 준비완료/만료 → ApplyPlayerTactics → EndTacticEdit → Pop → 다음 라운드
+   MatchEnd → "로비로" → SceneFlow.LoadLobby
+[Match 언로드] 폰/HeroView/개체/sim/스택 파괴. GameServices만 잔존.
+```
+- **Scene 경계를 넘는 것 = `GameServices`뿐**(`PendingMatch` 포함). draft/폰/화면은 전부 Scene 스코프.
+- **draft 수명**: Formation 화면 소유 → Dispose 시 폐기. 탈출 경로 = `IDeckPresets.Save`(복사) / `StartBattle(draft)` / `ApplyPlayerTactics(draft)` 3곳.
+
+## 10. 이벤트 인벤토리 (Checklist §2)
+| 발행 | 지점 | 모든 경로 일관? | 구독자 (쌍) |
+|---|---|---|---|
+| `IHeroCollection.Changed` | `Add`/`Remove` 성공 | ✅ 기존 계약 | `CollectionScreen`, `FormationScreen` 리스트 (ctor ↔ Dispose) |
+| `IDeckPresets.Changed` | `Save`/`SetLastUsed` 성공 | ✅ 둘 다. 범위 밖 = 거부·미발행 | `FormationScreen` 탭 (ctor ↔ Dispose) |
+| `FormationField.TokenSelected` | 포인터 누름 → 토큰 hit | ✅ 드래그 가능/불가 토큰 모두(적 미리보기 제외) | `FormationScreen` (ctor ↔ Dispose) |
+| `FormationField.TokenMoved` | 드래그 **놓을 때 1회** | ✅ clamp 후 값. 이동 없는 탭 = 미발행 | `FormationScreen` (ctor ↔ Dispose) |
+| UITK `ClickEvent`/`ChangeEvent<T>` | 화면 요소 | — | 각 컨트롤러 (ctor ↔ Dispose) |
+| Input `UI/Cancel` | `UiRoot` | — | `UiRoot` (OnEnable ↔ OnDisable) |
+| MatchController 상태 | — | 폴링(이벤트 아님) | `MatchHud`, `MatchUiRoot` |
+- **경로 일관성**: 프리셋 저장 = DeckEdit "저장" 1경로(Setup 전투 시작 = `SetLastUsed`만, 의도). TacticEdit 확정 = 준비 완료/만료 **양쪽 동일 순서**. 전투 시작 = 버튼/`_debugAutoStart` **양쪽 모두 `StartBattle` 경유**.
+- **Scene 언로드 안전망**: 영속 서비스 이벤트를 Scene 스코프 컨트롤러가 구독 → `UiRoot.OnDestroy`의 `DisposeAll` 필수. `FormationField`(Scene 오브젝트) 이벤트는 화면과 같은 Scene 수명 — Dispose에서 해제(파괴 순서 무관하게 C# `-=`는 안전).
+
+## 11. 시스템 간 통신 (Checklist §3)
+```
+GameServices.Heroes/Data ──read──► Collection / HeroDetail / FormationScreen / LineupDefaults
+GameServices.DeckPresets ◄─Save/SetLastUsed─ FormationScreen ─Get(복사)─►
+LobbyScreen ──MatchRequest{Preset,Seed}──► SceneFlow.PendingMatch ──[Scene 로드]──► MatchLauncher.Consume
+FormationScreen ◄──TokenSelected/TokenMoved── FormationField ◄──폰/HeroView transform── FormationStage/Launcher
+FormationScreen(Setup) ──onStartBattle(draft)──► MatchLauncher.StartBattle ──► MatchAssembler.Build ──► MatchController.Begin
+FormationScreen(TacticEdit) ──ApplyPlayerTactics/EndTacticEdit──► MatchController
+MatchUiRoot ──폴링──► MatchController.State/StateTimeRemaining
+MatchHud "로비로" ──► SceneFlow.LoadLobby
+```
+- 크로스 Scene = `SceneFlow.PendingMatch` 1곳(1회성). **Lobby→Match로 넘기는 건 "어떤 프리셋 + 시드"뿐**, draft는 Match가 서비스에서 다시 읽음.
+- `GameServices` 정적 접근 = `*UiRoot` / `MatchLauncher` / `MatchHud.ReturnToLobby` 진입점에서만. 컨트롤러는 ctor 주입(단위 테스트 가능).
+
+## 12. Mental Simulation (Checklist §4)
+> 신규 세이브, Lobby Scene Play.
+- 부팅 → 서비스 등록, 프리셋 3슬롯 빈 상태. 로비 → 스타터 3명 지급(Add → AcquiredAt 스탬프). ✅
+- **컬렉션** → 카드 3장(획득순). Mage 필터 → 1장. 탭 → 상세(1세대, 부모 없음). Esc → 컬렉션 → Esc → 로비. ✅
+  - "wait, 뒤로 갈 때 `Changed` 구독 해제?" → Pop = Dispose = `-=`. ✅
+- **덱 편집** → 로딩 없이 CM_StageView 블렌드, 평지 무대. 탭1(빈) → 필드 비어 있음. 리스트에서 Warrior 탭 → 무대에 캡슐 + per-hero 패널(클래스 기본). 캡슐 드래그 → 구역 끝에서 멈춤(clamp) → 놓음 → `TokenMoved` → draft 갱신 + dirty. 작전 슬롯0 조건 변경. 탭2 클릭 → 확인 팝업 → 취소. **저장** → Save(0). 뒤로 → 무대 비활성, 로비 카메라 복귀. ✅
+  - "wait, 패널 위에서 드래그하면 캡슐이 움직이나?" → `IsPointerOverUi` true → 필드 무시. ✅
+  - "wait, 저장 후 계속 편집하면 저장본도 바뀌나?" → 깊은 복사. ✅
+- **매치 시작** → `LoadMatch({0, seed})` → Match 로딩. Launcher: draft = 프리셋0(Warrior 1명) → 실제 맵에 아군 폰 + 적 폰(PickEnemyPreset(seed)). Formation(Setup) 표시. Archer 추가(transient) → 드래그. **전투 시작** → SetLastUsed(0) → 폰 제거 → Build(draft, seed) → HeroView 2 + 적 → 라운드0. ✅
+  - "wait, 미리보기 적과 실제 적이 같나?" → 같은 `PickEnemyPreset(seed)`. ✅
+  - "wait, 덱 편집(평지) 좌표가 실제 맵에서 떠 있거나 묻히나?" → 2D 저장 + 배치 시 `Ground.SampleHeight`(v1 평지 = 0). ✅
+- 라운드0 시간 만료 → TacticEdit(30s) → CM_FormationView, Formation(TacticEdit): 리스트/드래그 없음, HeroView 탭 → 선택. Archer Target=LowestHp → 시간 만료 → Apply → End → 라운드1 반영. ✅
+- MatchEnd → "로비로" → Lobby 재로드 → 새 스택. ✅
+- **Match 씬 직접 Play** → Consume null → 디버그 합성(LastUsed/AutoFill) → Setup 화면(또는 `_debugAutoStart`로 즉시 전투). ✅
+- "wait, 프리셋 영웅이 (9단계 이후) 삭제되면?" → draft 로드·Build 양쪽에서 skip + Warn. ✅
+
+---
+
+## 13. 단위 테스트 계획 (EditMode)
+- `DeckPresetService`: 크기 보정(0→3) / Save·Get 깊은 복사 / 범위 밖 거부·미발행 / Changed / SaveData round-trip(JsonUtility).
+- `HeroCollection`: Add 스탬프(0일 때만) / `GetAll` 순서 = AcquiredAt→HeroId(삭제 후 추가해도 불변) / 구 세이브(0) 처리.
+- `LineupDefaults.CreateDefault` ↔ `CombatantFactory.LoadAiData` **동일 결과**(드리프트 차단) · `AutoFill` 좌표 = 기존 코드 배치 · `NextFreeSlot`.
+- `MatchAssembler.Build(lineup)`: 순서/좌표 · clamp · 삭제 영웅 skip · 작전/역할 override · 같은 입력 → 같은 setup · 기존 `Build` 결과 불변(회귀).
+- `SimWorld.FromWorld(ToWorld(p)) == p`(왕복).
+- `SceneFlow.ConsumePendingMatch` 1회성.
+- `ScreenStack`(가짜 컨트롤러): Push/Pop 순서, Pop 시 Dispose 1회, 루트 Pop 불가, OnShow/OnHide 순서, DisposeAll.
+- `MatchController.ApplyPlayerTactics`: TacticEdit 외 무시 / HeroId 매칭 교체 / HoldMul 재해석.
+- (EditMode 불가 — 스모크로) 포인터 드래그/피킹, 카메라 블렌드, UITK 레이아웃.
+
+## 14. 구현 슬라이스 (각 끝 = CLI 검증 · S2/S4/S5/S6 끝 = Play Mode 스모크)
+1. **S1 데이터·흐름(비 UI)** — DTO/`SaveData`/`AcquiredAtTicks` · `IDeckPresets`+`DeckPresetService` · `LineupDefaults` · `SceneFlow` · 등록 · `ResolveTacticSlots/ResolveRole` · `MatchAssembler.Build(lineup)`+`PickEnemyPreset` · `SimWorld` 확장 + `IGroundHeightSampler`/`FlatGround`. 테스트 §13.
+2. **S2 UITK 기반 + 로비** — Theme/Components USS · ScreenStack/Controller/Modal/Catalog/UiRoot · `LobbyUiRoot` + `LobbyScreen`. Lobby Scene·PanelSettings·Catalog·폰트 = 빌드시트. → 스모크: 로비 + 버튼 + Esc.
+3. **S3 컬렉션 + 영웅 상세**. → 스모크: 필터/정렬/상세/뒤로.
+4. **S4 편성 필드 + DeckEdit** — `FormationField`/`FormationPawn`/`FormationStage` + `FormationScreen`(DeckEdit) + 로비 무대. → 스모크: 무대 전환·드래그·저장·확인 팝업.
+5. **S5 Setup + 핸드오프** — `MatchState.Formation` · Launcher 흐름 · `MatchUiRoot` · Setup 모드 · 전투 시작. → 스모크: 로비→매치(미리보기=실제)→전투.
+6. **S6 TacticEdit + HUD** — 30초 실구현 · `ApplyPlayerTactics` · `MatchHud` 이관 + 로비로. → 스모크: 전체 루프 1회.
+
+## 15. 빌드시트 핸드오프 (Editor 작업 = 사용자)
+> UXML/USS/C#은 Claude 작성. 아래 **에셋/Scene만** Editor. 슬라이스별 상세 트리(RectTransform 없음 — 3D/UIDocument 위주)는 해당 슬라이스 산출물에 첨부.
+1. **PanelSettings ×2**(S2/S5): `Create > UI Toolkit > Panel Settings Asset` → `UI/LobbyPanelSettings`, `UI/MatchPanelSettings`. Scale With Screen Size, 1920×1080, Match 0.5.
+2. **UiScreenCatalog**(S2): `Create > FantasyManager > UI Screen Catalog` → `UI/UiScreenCatalog.asset`, 슬롯마다 UXML/USS 드래그.
+3. **Lobby Scene**(S2 기본, S4 무대 추가): §5.1 트리. `FormationStage`: Plane(아레나 크기 = ConstantTable 좌표 × 0.01), 구역 표시(반투명 Quad), `CM_StageView`(구역 프레이밍), `FormationPawn` 프리팹 드래그.
+4. **Match Scene**(S5/S6): `MatchUI`(UIDocument + `MatchUiRoot`), `FormationStage`(폰 루트 + 필드, 무대 평면 없이 실제 맵 사용), `CM_FormationView`. MatchEnd 패널에 "로비로" 버튼 → `MatchHud.ReturnToLobby`.
+5. **FormationPawn 프리팹**(S4): 캡슐 + 선택 링(평면 원) + `FormationPawn` 컴포넌트.
+6. **폰트**(S2): Noto Sans KR TTF(Google Fonts) 임포트 → `Create > Text > Font Asset`(Dynamic) → 카탈로그 or Theme에서 참조.
+7. **Build Settings**(⚠️ `EditorBuildSettings.asset` — 승인 후): Lobby(0), Match(1).
+
+## 16. Spec 동기화 대상 (같은 사이클 정정)
+- `match-flow.md` §2(Formation 상태 추가, TacticEdit 실구현) / §3.2(컬렉션 앞 5명 → draft, 결정적 순서) / §10(HUD 위치·로비 버튼) / §11(런처 = 핸드오프 + 편성) / §7.1(SimWorld 확장).
+- `combat-ai.md` §11.4 역할 불변 → "라운드 내 불변, TacticEdit 교체".
+- `hero-data-model.md` — `AcquiredAtTicks` + `GetAll` 순서 계약.
+- migration §7 8·9단계 문구(ADR 2026-09-30).
+- CLAUDE.md Folder Structure `Scenes/ Lobby, Match, DeckEdit` → DeckEdit 씬 없음(로비 무대) — 다음 CLAUDE.md 수정 시.
+
+---
+
+## 17. Open Questions (Checklist §5)
+
+**이번 단계 차단 항목: 없음** — 아래 ✅ 확정으로 S1 착수 가능(GO 대기).
+
+**✅ 확정**
+- ✅ 8단계 한 사이클 + 획득 UI(가챠/영입/브리딩/재화바) 9단계 (사용자 2026-09-30, ADR).
+- ✅ UITK 단일 UIDocument + ScreenStack (사용자 2026-09-30, ADR).
+- ✅ Q1/Q2 **3D 편성** — 덱 편집 = **로비 임시 평지 무대(로딩 0)**, Setup/TacticEdit = **Match 실제 맵**, 배치는 **2D 저장 + 높이 배치 시 보정** (사용자 2026-09-30, ADR).
+- ✅ Q3 프리셋 교체 = 상단 탭 3개.
+- ✅ Q4 UXML 참조 = `UiScreenCatalog` ScriptableObject.
+- ✅ Q5 획득순 = `HeroInfo.AcquiredAtTicks` + 동률 HeroId, `GetAll` 결정적 순서.
+- ✅ Q6 한국어 라벨 + Noto Sans KR.
+- ✅ Q7 영웅 상세 = 표시 전용.
+- ✅ 맵 구조 = v1 Match 씬 1개(맵 내장).
+- ✅ (UE 계승) 필터 클래스+등급 / 정렬 획득·등급·세대 / 등급 = `CharacterTable.Grade` / 프리셋 = 라인업+배치+전술 3슬롯 / 매치 진입 = 최근 프리셋 / Setup 편집 transient / 미저장 전환·닫기 = 확인 팝업 / 가계도 = 직계 부모 / 팀 지침 v1 = CombatStance만.
+
+**⏸ 보류**
+- ⏸ 장애물 안 배치 스냅(`NavMesh.SamplePosition`) — v2 NavMesh 도입 시.
+- ⏸ 덱 편집 무대의 지형 윤곽 표시 · 맵 씬 additive 분리 — v3 다중 맵 도입 시.
+- ⏸ `FantasyManager.Formation` asmdef 분리 — v2 배치 보정 도입 시.
+- ⏸ dirty 정밀화(내용 비교) — v1 플레이테스트에서 팝업이 거슬릴 때.
+- ⏸ 작전 슬롯 ▲▼/추가·삭제 — v1 후반 작전 튜닝 시.
+- ⏸ 역할/작전 한글 표시명 테이블 — S4 스모크 후(enum 이름이 읽기 불편하면).
+- ⏸ 능력치 강/중/약 기준(3분위 잠정 `TODO`) — 스탯 등급 기획 시.
+- ⏸ 비동기 Scene 로드 + 로딩 화면 — Addressables 도입 시(v2).
+- ⏸ SSR 그라디언트 · Rajdhani/Cinzel 폰트 — 아트/폰트 확보 시.
+- ⏸ TacticEdit 3D 탭 선택 외 포트레이트 스트립 — S6 스모크에서 탭 선택이 불편하면.
+
+## 18. v2+ 백로그
+- 리스트→필드 드래그 추가 · 영웅 비교 뷰 · 컬렉션 성격 필터(인자 시스템 후).
+- 프리셋 이름 편집 · 밴픽 로스터(~20) · 상황별 자동 스왑 · 동기 PvP Setup(상대 전술 표시, 60초).
+- 서버 재시뮬 입력 = (draft + seed) + 라운드별 `ApplyPlayerTactics` 기록 — v2 결정성 계약.
+- 가계도 전체(4세대) · 상속 출처 색 · 교배 결과 화면(9단계에서 상세 재사용).
+- 다크 UI 테마 · 로비 이벤트/배너 · 비동기 로딩.
+
+---
+
+## 구현 상태
+- **명세**: v2(3D 편성 필드) 확정. 
+- **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). 다음 = S2(UITK 기반 + 로비). S5 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
+- **마지막 업데이트**: 2026-10-01

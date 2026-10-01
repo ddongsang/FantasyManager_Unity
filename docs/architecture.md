@@ -38,11 +38,11 @@
 > UE의 GameMode/GameState/PlayerController 분리 대신, **씬 스코프 매니저 MonoBehaviour + 부트스트랩 주입 영속 C# 서비스**. ADR 2026-09-08.
 
 - **부트스트랩**: `GameBootstrap` (**`App` asmdef = 컴포지션 루트**, `RuntimeInitializeOnLoadMethod(BeforeSceneLoad)` static 클래스) — 영속 서비스 생성 + `GameServices` 로케이터에 등록. 씬을 넘어 유지(정적 서비스)
-- **씬 구성**: `Lobby` / `Match` / `DeckEdit` (UE `_Default` 레벨 대응). 전환은 `SceneManager.LoadSceneAsync`
-- **로비 매니저**: `LobbyController` (Lobby 씬) — 로비 UI 스택 + 화면 라우팅
+- **씬 구성**: `Lobby` / `Match` 2개 (DeckEdit 전용 씬 없음 — 덱 편집은 로비 안 "편성 무대", ADR 2026-09-30). 전환은 `SceneFlow`(Core, 동기 `LoadScene` v1 — 비동기/로딩화면은 Addressables 도입 시)
+- **로비 매니저**: `LobbyUiRoot` (Lobby 씬, UI asmdef) — UIDocument 1개 + `ScreenStack` 소유, 화면 push/pop (ADR 2026-09-30)
 - **매치 매니저**: `MatchController` (Match 씬, **권한자**, 자체 시뮬 루프) — 매치 상태 머신 / 라운드 / 시뮬 호출 / 강제 종료. UE `AMatchGameMode` 대응
 - **매치 상태**: `MatchState` (POCO/직렬화, `MatchController` 보유) — MatchPhase / CurrentRound / MatchElapsedTime / TacticEditElapsed / SpeedMultiplier / TeamA·B AccumulatedHP / Outcome. UE `AMatchGameState` 대응(단 v1은 로컬, 복제는 v2 Netcode)
-- **덱편집 매니저**: `DeckEditController` (DeckEdit 씬) — 배치/라인업/드래그/배치구역 로직을 매치 셋업과 **공유 컴포넌트**로 재활용, 라운드·전투·보상 경로엔 안 들어감. UE `ADeckEditGameMode`(상속) 대응 — Unity에선 공용 `FormationSetup` 컴포넌트 재사용(상속 대신 구성)
+- **편성 필드**: `FormationField`/`FormationPawn`/`FormationStage` (Match asmdef `Formation/`) — 3D 드래그 배치 컴포넌트 1벌을 **로비 임시 평지 무대**(덱 편집, 로딩 0)와 **Match 실제 맵**(전투 준비·TacticEdit)이 공유(상속 대신 구성). 배치는 sim 2D 저장, 높이는 `IGroundHeightSampler`로 배치 시 보정(v1 `FlatGround`). ADR 2026-09-30 · spec `meta-ui.md` §7
 - **관전 카메라**: `SpectatorCamera` (Cinemachine) — 자동전투 관전. UE `AMatchSpectatorPawn` 대응
 - **영웅 표현**: `HeroView` (GameObject 프리팹 + MonoBehaviour) — 매치 중 시각. 시뮬 상태(`HeroCombatant`, POCO)와 **분리**. UE `AHeroPawn` 대응
 - **입력**: 씬별 입력 핸들러 + Input System `InputActionAsset`. UE `PlayerController` + Enhanced Input 대응
@@ -65,6 +65,7 @@
   - JSON 저장(`SaveService`). 첫 실행 시 Constant `Player_Initial_*`로 초기화
 - **`HeroCollection`** (`Hero` asmdef, `IHeroCollection`@Data 구현) — 영웅 인스턴스 컬렉션. UE `UHeroCollectionSubsystem`. **2026-09-16 구현** (spec `hero-data-model.md`)
   - 런타임 `Dictionary<string, HeroInfo>`(HeroId=string, 원시타입 직접 직렬화 ADR 2026-09-16). `Get/Add(중복 거부)/Remove/GetAll/GetByCharacterId` + `Changed` 이벤트. `SaveData.Heroes`(List) 기여, JSON 저장. 1세대 생성 헬퍼 `HeroFactory.CreateFirstGen`
+  - **순서 계약(8단계)**: `GetAll`/`GetByCharacterId`/저장 = `AcquiredAtTicks`(Add 시 엄격 단조 스탬프) → `HeroId` 동률. Dictionary 나열 순서 비의존
 - **`BreedingSlotService`** — 시간 진행 교배 슬롯. UE `UBreedingSlotSubsystem`
   - `BreedingSlot[]` (크기 Constant `Breeding_Slot_Count`, 잠정 3). `StartBreedingInSlot/ClaimChild/SpeedUpSlot`
   - 진행 시간 = 양친 세대별 시간 합산(1G=1h, 2G=2h, 3G=4h, 2h~8h). JSON 저장(재시작 후 진행 유지 — 저장된 종료 시각 vs 현재 시각 비교)
@@ -72,9 +73,11 @@
   - `PullGacha(bannerId, count)` — 캐릭터별 직접 확률 1단 추첨 + 천장(60 SSR / 120 rate-up, 배너 공유 카운터) + 10뽑 SR 보장. 티켓 소모 + `HeroFactory.CreateFirstGen`(Hero asmdef) → 컬렉션. Pity/RateUp 카운터 저장
 - **`RecruitSlotService`** — 태그 기반 시간제 영입 (BreedingSlot 미러). UE `URecruitSlotSubsystem`
   - `StartRecruit(slotIndex, tagIds)` — 태그 편향 단일 추첨 → 등급 편향 랜덤 대기시간(RecruitTimeTable). `ClaimRecruit`, `SpeedUpSlot`(Gem). 저장
-- **`DeckPresetService`** — 덱 프리셋 슬롯. UE `UDeckPresetSubsystem`
-  - `DeckPreset[3]` (Constant `Deck_MaxPresets`) — 라인업(HeroId) + 배치 좌표 + 역할 3축 + 작전 슬롯 **통째**. `GetPreset/IsPresetValid/SavePreset/Get·SetLastUsedIndex` + `OnPresetsChanged`
-  - `PendingEditIndex` — 로비가 설정, `DeckEditController`가 씬 로드 후 소비(씬 경계 넘는 진입 인자)
+- **`DeckPresetService`** (`Meta`, `IDeckPresets`@Data 구현) — 덱 프리셋 슬롯. **2026-10-01 구현** (spec `meta-ui.md` §3)
+  - 3슬롯(Constant `Deck_MaxPresets`) — 라인업(HeroId) + 2D 배치 + 역할 3축 + 작전 슬롯 + 팀 자세 통째. `Get/IsValid/Save/SetLastUsed` + `Changed`. **Get/Save 깊은 복사**(편집 draft ↔ 저장본 분리). `SaveData.DeckPresets` 기여
+  - 덱 편집은 로비 안에서 끝나므로 씬 경계 진입 인자 불필요(UE `PendingEditIndex` 폐기)
+- **`SceneFlow`** (`Core`) — 씬 전환 + 씬 경계 전달. **2026-10-01 구현**
+  - `LoadLobby()` / `LoadMatch(MatchRequest{PresetIndex, MatchSeed})` / `ConsumePendingMatch()`(1회성). v1 Lobby→Match 핸드오프 담당 — `MatchService`(매칭/보상 오케스트레이션)는 v2 매칭 서버 시점
 - **`SeasonService`** — 시즌/랭크포인트. UE `USeasonSubsystem`
   - SeasonId / SeasonRankPoint(baseline 1000, floor 0) + SeasonId 불일치 시 baseline 리셋. `AddRankPoint` 시 자동 저장
 - **`AssetPreloadService`** — 비동기 자산 preload (Addressables). UE `UAssetPreloadSubsystem`
@@ -88,12 +91,12 @@
 > `FantasyManager.Match` 씬 + `FantasyManager.Combat`(시뮬). **5단계 구현 완료(2026-09-18, spec `match-flow.md`).** UE `Match/` 대응.
 
 - **`MatchController`** (Match 씬, MonoBehaviour) — 상태머신 + 고정 dt 틱펌프
-  - 상태 `MatchState` (**v1**: Booting / RoundInProgress / RoundEnd / TacticEdit(stub) / MatchEnd). 밴픽·방어자노출·포메이션편집·보상 단계는 **v2 목표**(6·8·10단계에서 채움)
+  - 상태 `MatchState` (**v1**: Booting / RoundInProgress / RoundEnd / TacticEdit(stub) / MatchEnd). **8단계 S5/S6에서 `Formation`(전투 준비) 추가 + TacticEdit 30초 실구현** 예정(meta-ui §8). 밴픽·방어자노출·보상 단계는 v2/10단계
   - **고정 dt 틱펌프**(§전투 시뮬): `_accumulator += Time.deltaTime × _speed`, `while(≥ tickInterval) Tick()`. **배속(1x/2x/4x)은 프레임당 Tick 수만 변경 — dt 불변 → 1x·4x 결과 동일**(UE 2026-07-06 배속 결정성 버그 회피, Play Mode 검증). `_maxTicksPerFrame` death-spiral 가드
   - **다중 라운드**: 같은 `HeroCombatant` 재사용, 라운드마다 `CombatRng.ForRound(seed, i)` + 새 `CombatSimulation`. **HP·사망·위치 이어서 누적**(위치 리셋 없음, spec §5.2). 전멸 or 마지막 라운드 → MatchEnd
   - `SetSpeed(int)` — HUD 배속 순환버튼(1→2→4→1). `RoundEnd`/`TacticEdit`는 실시간 딜레이(view-only `[SerializeField]`)
 - **매치 진입 (v1 디버그)**: `MatchLauncher`(in-scene)가 `GameServices`에서 data/heroes pull → 어셈블 → HeroView/HP바 spawn → `MatchController.Begin`. `DebugStarterTeam`이 컬렉션 빈 경우 스타터 지급(가챠=9단계 전 임시). **Lobby↔Match 정식 핸드오프(씬-크로싱 `MatchService`)는 8단계 목표**
-- **팀 어셈블**: `MatchAssembler`(순수 static, locator-free) — TeamA=`HeroCollection` 앞 5명(PlayerZone 코드배치), TeamB=`EnemyPreset` `seed%count` 선택(빈 슬롯 skip / 미로드 시 미러 fallback). **전장 드래그 자유배치는 8단계 목표**
+- **팀 어셈블**: `MatchAssembler`(순수 static, locator-free) — TeamA = **라인업 draft 기반 `Build(lineup)`**(8단계 S1 — 위치/작전/역할 override, PlayerZone clamp) 또는 기존 `Build` = `LineupDefaults.AutoFill`(획득순 앞 5명, 결과 동일), TeamB=`EnemyPreset` `seed%count` 선택(빈 슬롯 skip / 미로드 시 미러 fallback). 적 선택 = 공개 `PickEnemyPreset(seed)`(미리보기와 실제가 같은 함수)
 - **시각 결합 = `ISimObserver` 콜백**(ADR 2026-09-18): sim이 `OnAttackResolved`/`OnHeroDied` 발행 → `MatchViewObserver` → `HeroView.ShowHit`/`PlayDeath`. 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 참조에서 매 프레임 폴링 렌더. **C# 이벤트/폴링 결합 배제**(라이프사이클 버그 회피)
 - **시각 노드**: `HeroView`(캡슐 플레이스홀더 + Facing 보간 + 사망 hide) / `HpBarView`(월드스페이스 uGUI 빌보드) / `SpectatorCameraRig`(Cinemachine Group Framing, 영웅 전원 TargetGroup 자동 프레이밍) / `MatchHud`(라운드/타이머/상태 + 배속버튼)
 
@@ -156,7 +159,7 @@
 - **UI Toolkit(UXML/USS)**: 데이터 주도 메뉴 — 로비/컬렉션/덱빌딩/가챠/영입/브리딩/재화바. `ui-mockup-v1.html` + `ui-style-guide.md` 팔레트를 USS로 이식
 - **로직/레이아웃 분리**: UI 로직 = C# 컨트롤러(`*Controller`/`*View`), 레이아웃 = UXML/USS(텍스트) 또는 uGUI 프리팹
 - **바인딩 = 라이프사이클 짝** (`OnEnable↔OnDisable` / `AttachToPanel↔DetachFromPanel`, `-=` 후 `+=`) — UE 2026-07-24 재활용 위젯 버그의 Unity판 방지
-- **화면 스택/라우팅**: CommonUI Activatable 스택 대응 = 경량 화면 라우터(C#)
+- **화면 스택/라우팅**: 씬당 UIDocument 1개 + C# `ScreenStack`(`ScreenController` 생성자↔`Dispose` 구독 쌍, 모달 레이어, 뒤로가기=Pop) + UXML 참조는 `UiScreenCatalog`(SO 1개). ADR 2026-09-30 · spec `meta-ui.md` §2
 
 ## 정적 데이터
 > UE `Content/Data/` csv + UDataTable → **CSV 원천 → JSON 런타임 → POCO** (ADR 2026-09-08). 상세는 `migration/unreal-to-unity.md`.
@@ -221,3 +224,4 @@
 - **2026-09-15**: **재구현 2단계 "정적 데이터 파이프라인" 구현·검증 완료**(spec `docs/specs/static-data-pipeline.md`) — DTO 17종(Data) + `IGameDataProvider` 리치 getter 19 + `BundledJsonProvider`(Core, Stub 교체) + Editor 변환기 4파일. csv 17 → JSON 17(`StreamingAssets/GameData/`). JSON=`JsonUtility`(ADR 2026-09-14). EditMode 23종 + Play Mode 스모크 통과. **다음 = migration §7 3단계 "영웅 데이터 모델"**.
 - **2026-09-16**: **재구현 3단계 "영웅 데이터 모델" 구현·커밋 완료**(spec `docs/specs/hero-data-model.md`, 커밋 `20fcea2`) — 데이터 POCO 5종(원시타입 직접 직렬화) + `IHeroCollection`(Data) + `HeroCollection`/`HeroFactory`(신설 `Hero` asmdef) + `SaveData.Heroes`/`UserId`. 구조 정비: `App` asmdef(꼭대기 컴포지션 루트)로 `GameBootstrap` 이동. ADR 2건. EditMode 35종 + Play Mode 스모크 통과. **다음 = migration §7 4단계 "전투 시뮬 코어"**.
 - **2026-09-17**: **재구현 4단계 "전투 시뮬 코어" 구현·검증 완료**(spec `docs/specs/combat-sim-core.md`) — 순수 C# 결정성 코어 8종(`SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`/`CombatantFactory`/`CombatSimulation`/`RoundResult`), 전 코드 **UnityEngine-free**(서버 재시뮬 계약). 속도기반 순차 즉시적용(스냅샷 동시는 대안 기록) + 롤순서 고정 + 제곱거리 분기 + sim-tick 쿨다운. ADR 2건(2026-09-17). ConstantTable `Combat_SimTickRate_Hz=30`. EditMode 신규 14종 → 전체 49/49 통과(헤드리스 CLI). 임시 최근접 타겟팅(3계층 AI=6단계), DoT/스킬 미구현(소스 없음). **다음 = migration §7 5단계 "매치 흐름"**(Scene 상태머신 + `HeroView` + 프리팹 HP바 + 관전 카메라 + `Tick()` 펌핑 + 다중 라운드 HP 누적).
+- **2026-10-01**: **8단계 "메타 UI" S1/6 구현·검증**(spec `meta-ui.md`) — 프리셋(`DeckPresetService`@Meta)/`SceneFlow`(Core)/`AcquiredAtTicks` 결정적 순서/`MatchAssembler.Build(lineup)`+`PickEnemyPreset`/`CombatantFactory.ResolveTacticSlots·ResolveRole`/`SimWorld` 역변환+높이 seam. EditMode CLI 전건 통과. **다음 = S2 UITK 기반 + 로비**.

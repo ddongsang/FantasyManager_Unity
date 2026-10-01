@@ -208,6 +208,7 @@ public class HeroInfo
     public List<EquipmentSlot> Equipment = new();  // v1: 슬롯 구조만
 
     public long BreedCooldownEndsAtTicks = 0;       // UTC ticks (교배 쿨다운)
+    public long AcquiredAtTicks = 0;                // UTC ticks (획득 시각, HeroCollection.Add가 스탬프 — 8단계 meta-ui §3.4)
 
     // === 함수 ===
     // 1세대 초기화. 초기 인자는 호출자가 미리 읽어 전달(§5 배선)
@@ -319,6 +320,7 @@ namespace FantasyManager.Hero
 ```
 
 - **런타임 인덱스는 `Dictionary<string,HeroInfo>`**(빠른 lookup). 직렬화는 `SaveData.Heroes`(List) ↔ Dictionary 변환(§4). Dictionary 자체는 저장 안 함.
+- **순서 계약(8단계 갱신, meta-ui §3.4)**: Dictionary 나열 순서는 규격상 비보장(삭제 후 추가 시 빈자리 재사용) → 위 코드의 `_heroes.Values.ToList()`는 대체됨. `GetAll`/`GetByCharacterId`/`Save` 모두 **`AcquiredAtTicks` 오름차순 → 동률 `HeroId` ordinal**. `Add`는 `AcquiredAtTicks==0`이면 `max(UtcNow.Ticks, 직전+1)`로 스탬프(엄격 단조). `Load`는 스탬프 안 함(구 세이브 = 0 → HeroId 순으로 맨 앞).
 - `Changed`는 **구독자 없어도 정의**만(8단계 UI가 붙을 자리). 구독 시 CLAUDE.md 매칭 페어(`OnEnable↔OnDisable`) 규율 적용 — 3단계엔 구독자 없음.
 
 ---
