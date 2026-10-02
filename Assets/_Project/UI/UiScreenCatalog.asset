@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79d154ecee83eba4aaf605ca619da3be, type: 3}
+  m_Name: UiScreenCatalog
+  m_EditorClassIdentifier: FantasyManager.UI::FantasyManager.UI.UiScreenCatalog
+  _theme: {fileID: 7433441132597879392, guid: 1bfd8cdc7c7268e4c835ff26b003f362, type: 3}
+  _components: {fileID: 7433441132597879392, guid: 7c963c161ca1b494d9d4484441f485e9, type: 3}
+  _bodyFont: {fileID: 11400000, guid: 34082bb949897154ab09d80bcd34c9c8, type: 2}
+  _lobby: {fileID: 9197481963319205126, guid: 0d1c3f4981ea2c6478d361a7a307d268, type: 3}
+  _confirmPopup: {fileID: 9197481963319205126, guid: b5f09cd0366333a4d9c74eb19dbe96c6, type: 3}
