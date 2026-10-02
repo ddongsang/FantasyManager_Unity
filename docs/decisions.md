@@ -2262,6 +2262,8 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 **수용한 트레이드오프**: ScreenStack 자체 구현 + Scene 언로드 시 `DisposeAll` 필수.
 
+**보강 (2026-10-01, 사용자)**: `UiRoot` = **`sealed` 독립 컴포넌트** + Scene별 진입 컴포넌트(`LobbyEntry`/`MatchEntry`, sealed) 분리. 기각: (a) 상속(`UiRoot` 파생) — Unity는 메시지(`Start`/`OnDestroy` 등)를 이름으로 찾아 호출하므로 파생 클래스가 같은 이름을 선언하면 기반의 `DisposeAll`/입력 해제가 경고 없이 누락(구독 누수). (b) `protected virtual` + `base` 호출(UE `Super::` 패턴, uGUI `UIBehaviour` 선례) — 표준적이나 `base` 누락이 조용히 실패하고 상속을 막을 수 없음. `sealed`는 상속 자체를 컴파일 에러(CS0509)로 차단. 트레이드오프: GameObject당 컴포넌트 1개 증가.
+
 **관련**: `docs/specs/meta-ui.md` §2
 
 ---

@@ -41,7 +41,7 @@
 | **Meta** | `DeckPresetService : IDeckPresets` · `LineupDefaults` · `PlayerZone`(readonly struct — 구역 경계/`FromData`/`ClampX·Y`/`EvenlySpacedY`) | refs Data+Core. 순수 C#(UnityEngine-free) |
 | **Combat** | `CombatantFactory.ResolveTacticSlots(data, IReadOnlyList<TacticSlotData>)` · `ResolveRole(...)` | 기존 `LoadAiData` 해석 로직 추출·재사용. 순수 |
 | **Match** | `Formation/`(신규 폴더): `FormationField` · `FormationPawn` · `IGroundHeightSampler` + `FlatGround` · `FormationStage` — 그 외 `MatchState.Formation` · `MatchAssembler.Build(lineup)` 오버로드 + `PickEnemyPreset` 공개 · `MatchController` 편성/TacticEdit API · `MatchLauncher` 흐름 재구성 · `SimWorld` 역변환/높이 | 3D 씬 컴포넌트라 UI가 아닌 Match 소속(Lobby Scene도 사용 — §1.4) |
-| **UI** | `Framework/`(ScreenStack, ScreenController, ModalLayer, ConfirmPopup, UiScreenCatalog, UiRoot) · `Lobby/` · `Collection/` · `HeroDetail/` · `Formation/`(FormationScreen, TacticSlotRow) · `Match/`(`MatchHud` 이관, `MatchUiRoot`) | UITK 컨트롤러 + uGUI HUD |
+| **UI** | `Framework/`(ScreenStack, ScreenController, ModalLayer, ConfirmPopup, UiScreenCatalog, UiRoot) · `Lobby/` · `Collection/` · `HeroDetail/` · `Formation/`(FormationScreen, TacticSlotRow) · `Match/`(`MatchHud` 이관, `MatchEntry`) | UITK 컨트롤러 + uGUI HUD |
 | **App** | `GameBootstrap` — `DeckPresetService`·`SceneFlow` 생성/등록 | 컴포지션 루트 |
 
 ### 1.2 asmdef 참조 변경 ⚠️ 승인 필요
@@ -70,7 +70,7 @@ Assets/_Project/UI/
 
 ### 2.1 구조 — 단일 UIDocument + ScreenStack
 ```
-[Scene] ──> UiRoot 파생(MonoBehaviour, UIDocument + UiScreenCatalog 참조)
+[Scene GameObject] UIDocument + UiRoot(sealed, 카탈로그 참조) + 진입 컴포넌트(LobbyEntry / MatchEntry)
               └─ rootVisualElement (Theme.uss/Components.uss 적용)
                    ├─ #screen-layer   ← ScreenStack이 화면 push/pop (최상단만 표시)
                    └─ #modal-layer    ← 팝업(ConfirmPopup) — 화면 위, 배경 딤 + 입력 차단
@@ -78,13 +78,15 @@ Assets/_Project/UI/
 - **`ScreenController`**(추상, 순수 C#, `IDisposable`):
   - ctor(`VisualTreeAsset tree`, 의존 서비스들) → `Root = tree.Instantiate()`; `Q<>` 조회 캐시 + **이벤트 구독**(`-=` 후 `+=`).
   - `OnShow()` / `OnHide()` — 스택 최상단 진입/이탈(가려짐) 훅. 데이터 새로고침은 `OnShow`.
-  - `Dispose()` — **구독 전부 해제** + `Root.RemoveFromHierarchy()`. **구독 쌍 = ctor ↔ Dispose**(CLAUDE.md UI Conventions). 멱등(두 번 호출 안전).
+  - `Dispose()` — **구독 전부 해제** + `Root.RemoveFromHierarchy()`. **구독 쌍 = ctor ↔ Dispose**(CLAUDE.md UI Conventions). 멱등(두 번 호출 안전). `OnDispose` 훅·각 해제자는 개별 try/catch(`Log.Error`) — 하나가 throw해도 나머지 해제 + Root 제거는 반드시 실행.
+  - 구독은 `RegisterCallback`/`Subscribe` 헬퍼로 등록 → Dispose가 자동 해제(쌍 누락 방지). 테스트용 ctor(`VisualElement root`) 제공.
   - `virtual bool OnBackRequested()` — 뒤로가기 가로채기(미저장 확인 등). `true` = 처리됨(pop 안 함).
-- **`ScreenStack`**(순수 C#): `Push` / `Pop` / `Top` / `Count` / `DisposeAll`. Push = 이전 Top `OnHide` + `display:none` → 새 화면 add + `OnShow`. Pop = Top `Dispose` + 이전 화면 `display:flex` + `OnShow`. 루트 화면 Pop 불가.
-- **`ModalLayer`**: `ShowConfirm(title, body, okLabel, cancelLabel, Action onOk, Action onCancel = null)`. v1 동시 1개. 팝업도 `ScreenController` 파생 → 닫힐 때 Dispose.
+- **`ScreenStack`**(순수 C#): `Push` / `Pop` / `Top` / `Count` / `DisposeAll`. Push = 이전 Top `OnHide` + `display:none` → 새 화면 add + `OnShow`. Pop = Top `OnHide`(try/catch) → `Dispose` → 이전 화면 `display:flex` + `OnShow`(Push와 대칭). 루트 화면 Pop 불가. 같은 인스턴스 중복 Push / 이미 Dispose된 화면 Push = Warn + 무시.
+- **`ModalLayer`**: ctor(`VisualElement layer`, `Func<VisualElement> confirmRootFactory`) — 패널 없이 테스트 가능. `bool ShowConfirm(title, body, okLabel, cancelLabel, Action onOk, Action onCancel = null)` — 이미 열려 있으면 false. v1 동시 1개. 팝업(`ConfirmPopup`)도 `ScreenController` 파생 → 닫힐 때 Dispose.
 - **뒤로가기**: Input System `UI/Cancel`(Esc / Android Back) → `UiRoot`가 모달 먼저 닫고, 없으면 `Top.OnBackRequested()` → false면 `Pop()`.
 - **`UiScreenCatalog`**(ScriptableObject, ✅Q4): 화면/컴포넌트 `VisualTreeAsset` + `Theme`/`Components` `StyleSheet` 참조 모음. 각 Scene의 `UiRoot`는 `[SerializeField]`로 **카탈로그 1개만** 참조 → 인스펙터 배선 1곳, Lobby·Match 공유.
-- **`UiRoot`**(추상 MonoBehaviour): 카탈로그 스타일 적용 · 레이어 생성 · 스택 소유 · 뒤로가기 입력(`OnEnable` ↔ `OnDisable`) · `OnDestroy`에서 `DisposeAll`. 파생 = `LobbyUiRoot`(§5) / `MatchUiRoot`(§8.4).
+- **`UiRoot`**(**`sealed`** MonoBehaviour, `[RequireComponent(UIDocument)]`, `[DefaultExecutionOrder(-50)]` — 사용자 결정 2026-10-01, **상속 금지**): 카탈로그 스타일·폰트 적용 · 레이어 생성 · 스택/모달 소유 · 뒤로가기 입력(`OnEnable` ↔ `OnDisable`) · `OnDestroy`에서 모달→스택 `DisposeAll`. API = `Catalog` / `Stack` / `Modal`(첫 접근 시 lazy·멱등 빌드) / `HandleBack()` / `IsPointerOverUi()`. **UIDocument 루트 교체 감지**(비활성→재활성/PanelSettings 변경 시 UIDocument가 루트 재생성) → 스타일 재적용 + 두 레이어를 새 루트로 이동(스택 보존).
+- **진입 컴포넌트**(`sealed`, `[RequireComponent(UiRoot)]`): Scene별 첫 화면을 push — `LobbyEntry`(§5) / `MatchEntry`(§8.9). 별도 컴포넌트라 Unity 메시지(`Start`/`OnDestroy` 등)를 자유롭게 선언해도 `UiRoot` 정리를 가리지 않음. *기각: 상속(`UiRoot` 파생) — Unity는 메시지를 이름으로 찾아 호출하므로 파생 클래스가 같은 이름을 선언하면 기반 정리(`DisposeAll`)가 조용히 누락됨. virtual+`base` 호출안도 `base` 누락 위험이 남아 기각.*
 
 ### 2.2 3D 위 UI 오버레이 규칙
 - 편성 화면은 3D 필드 위에 뜬다. `Formation.uxml`의 중앙 필드 영역은 **투명 + `picking-mode: Ignore`** → 포인터가 UI를 통과해 3D로 감.
@@ -94,7 +96,7 @@ Assets/_Project/UI/
 - `:root { --color-bg: #F1E8D3; --color-panel: #FFFDF8; ... }` — style-guide §3.1 중립/주색 전부, §3.2 클래스 5색, §3.3 등급 4색(SSR = 단색 `#E3A63C` + 테두리. 그라디언트는 ⏸ — S2에서 USS 지원 확인), §3.5 의미/능력치 색.
 - 동적 색(클래스/등급 틴트)은 **USS 클래스 토글**(`.cls-warrior`, `.grade-sr`) — C#에 HEX 하드코딩 금지. 단일 출처 = `Theme.uss`. (3D 캡슐 색은 예외 — 기존처럼 `HeroClassData.ClassColorHex` 파싱.)
 - 반경: 패널 6px / 소형·칩 4px / 수집 카드 10px. 헤더 스트립 `.header-strip`(panel-2 배경 + 하단 1px border).
-- 폰트: **Noto Sans KR**(✅Q6, 한국어 라벨). Rajdhani/Cinzel은 ⏸(확보 시).
+- 폰트: **Noto Sans KR**(✅Q6, 한국어 라벨) — `UiScreenCatalog.BodyFont`(UITK `FontAsset`)에 지정, `UiRoot`가 루트에 `unityFontDefinition`으로 적용(USS 경로 참조 없음). Rajdhani/Cinzel은 ⏸(확보 시).
 - PanelSettings: **Scale With Screen Size**, 기준 1920×1080, Match 0.5 — 모바일 대비.
 
 ---
@@ -176,20 +178,20 @@ Lobby.unity
   CM_LobbyView     (CinemachineCamera, Priority 10) — 로비 배경 뷰
   CM_StageView     (CinemachineCamera, Priority 0)  — 편성 무대 탑다운-쿼터뷰
   FormationStage   (Match asmdef) ─ Ground(Plane) · ZoneIndicator · PawnRoot · FormationField
-  LobbyUI          (UIDocument + LobbyUiRoot)
+  LobbyUI          (UIDocument + UiRoot + LobbyEntry)
   EventSystem      (Input System UI Input Module)
 ```
 - **편성 무대 = 임시 평지**: 아레나 크기 평면 + 플레이어 배치 구역 표시 + 격자. 적/지형 없음. 로비 배경과 떨어진 위치(예: X=+100)에 둠.
 - 무대 전환 = **Cinemachine Priority 스왑**(`CM_StageView` 20 ↔ 0) → 부드러운 블렌드. `FormationStage.Activate()/Deactivate()`가 담당.
 
-### 5.2 `LobbyUiRoot` (UI asmdef, `UiRoot` 파생)
+### 5.2 `LobbyEntry` (UI asmdef, `sealed` MonoBehaviour, `[RequireComponent(UiRoot)]`)
 - `Start()`: `GameServices.IsReady` 확인 → `DebugStarterTeam.EnsureTeam()`(빈 세이브 스타터 — 9단계 가챠가 대체) → `Push(new LobbyScreen(...))`.
 - `[SerializeField] FormationStage _stage` — DeckEdit 화면에 주입.
 
 ### 5.3 `LobbyScreen` (style-guide §7, 목업 01)
 - **중앙** = 대표 영웅 placeholder(컬렉션 첫 영웅 이름 + 클래스색 박스).
 - **상단 스트립** = 플레이어 표시(`UserId` 앞 8자). 재화 칩 자리 비움(9단계).
-- **하단 바**(좌→우): 가챠 · 영입 · 브리딩(비활성, "준비 중") · **덱 편집** · **컬렉션** · **매치 시작**(최우측 primary).
+- **하단 바**(좌→우): 가챠 · 영입 · 브리딩(비활성 + 버튼 아래 가시 라벨 "준비 중" — 런타임 UITK 패널은 tooltip 미표시) · **덱 편집** · **컬렉션** · **매치 시작**(최우측 primary).
   - 컬렉션 → `Push(CollectionScreen)`.
   - 덱 편집 → `Push(FormationScreen(DeckEdit, field: _stage.Field))` — **Scene 로드 없음**.
   - 매치 시작 → `SceneFlow.LoadMatch(new MatchRequest{ PresetIndex = LastUsed, MatchSeed = Environment.TickCount })` — 편성(Setup)은 Match 씬에서(§8). *시드 소스만 비결정, v2 = 서버 발급.*
@@ -315,7 +317,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
   1. `req = SceneFlow.ConsumePendingMatch()`. **null(Match 씬 직접 Play) → 디버그 요청** 합성: `PresetIndex = LastUsed`, `MatchSeed = _debugSeed/_randomize`. `DebugStarterTeam.EnsureTeam()`.
   2. draft = `IsValid(PresetIndex) ? Get(PresetIndex) : AutoFill`.
   3. 적 미리보기 = `MatchAssembler.PickEnemyPreset(data, seed)` → 적 폰(draggable false). 플레이어 draft → 폰.
-  4. `controller.EnterFormation()` → `MatchUiRoot`가 감지 → `FormationScreen(Setup)` push.
+  4. `controller.EnterFormation()` → `MatchEntry`가 감지 → `FormationScreen(Setup)` push.
   - `[SerializeField] bool _debugAutoStart` — 켜면 3~4 건너뛰고 바로 전투(기존 디버그 흐름 보존, 자동 검증용).
 - **전투 시작**(`MatchLauncher.StartBattle(DeckPresetData draft)`): 폰 전부 제거 → `MatchAssembler.Build(data, heroes, draft.Heroes, seed, cfg, stance)` → 기존 `SpawnTeam`(HeroView + HP바) → `controller.Begin(setup, observer, draft)`.
   - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관.
@@ -336,7 +338,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 - 카메라: Formation/TacticEdit = `CM_FormationView`(Priority↑) ↔ RoundInProgress = 기존 관전 카메라.
 - ⚠️ combat-ai §11.4 "역할 라운드 간 불변" → "라운드 **내** 불변, TacticEdit에서만 교체"로 정정(§16).
 
-### 8.9 `MatchUiRoot` (UI asmdef, `UiRoot` 파생, Match 씬)
+### 8.9 `MatchEntry` (UI asmdef, `sealed` MonoBehaviour, `[RequireComponent(UiRoot)]`, Match 씬)
 - `[SerializeField] MatchController _controller; MatchLauncher _launcher; FormationStage _stage;`
 - `Update()`에서 `_controller.State` **폴링** → 전이 감지: Formation 진입 → `Push(FormationScreen(Setup))` / TacticEdit 진입 → `Push(FormationScreen(TacticEdit))` / 이탈 → Pop. (이벤트 구독 없음 — match-flow HUD 선례.)
 - uGUI HUD(`MatchHud`)와의 겹침: TacticEdit/Formation 동안 UITK 패널이 위에 와야 함 → PanelSettings `Sort Order` vs HUD Canvas 관계 S5 스모크에서 확인(`TODO`).
@@ -354,16 +356,16 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
    → Data / Save / Heroes / DeckPresets(Meta) / SceneFlow → GameServices.Register   // 영속, Scene 무관
 
 [Lobby Scene 로드] (Build index 0)
-   LobbyUiRoot.Start → EnsureTeam → LobbyScreen push                // CM_LobbyView
+   LobbyEntry.Start → EnsureTeam → LobbyScreen push                // CM_LobbyView
    ├─ Collection push → (HeroDetail push → pop) → pop
    ├─ Formation(DeckEdit) push → stage.Activate (CM_StageView 블렌드, 폰 spawn)
    │      편집(draft) → Save(복사) → 뒤로 → Dispose → stage.Deactivate (폰 정리, 카메라 복귀)
    └─ 매치 시작 → SceneFlow.LoadMatch({PresetIndex, Seed})   ── PendingMatch(영속 서비스)
-[Lobby 언로드] LobbyUiRoot.OnDestroy → stack.DisposeAll (서비스 이벤트 구독 해제 보장)
+[Lobby 언로드] UiRoot.OnDestroy → modal·stack.DisposeAll (서비스 이벤트 구독 해제 보장)
 
 [Match Scene 로드]
    MatchLauncher.Start → Consume(or 디버그 합성) → draft 로드 → 적/아군 폰 → controller.EnterFormation
-   MatchUiRoot(폴링) → Formation(Setup) push  (CM_FormationView)
+   MatchEntry(폴링) → Formation(Setup) push  (CM_FormationView)
      → 전투 시작 → SetLastUsed → Pop → launcher.StartBattle: 폰 제거 → Build(draft, seed) → HeroView spawn → Begin
    라운드 → RoundEnd → TacticEdit: Formation(TacticEdit) push (HeroView를 토큰으로)
      → 준비완료/만료 → ApplyPlayerTactics → EndTacticEdit → Pop → 다음 라운드
@@ -382,7 +384,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 | `FormationField.TokenMoved` | 드래그 **놓을 때 1회** | ✅ clamp 후 값. 이동 없는 탭 = 미발행 | `FormationScreen` (ctor ↔ Dispose) |
 | UITK `ClickEvent`/`ChangeEvent<T>` | 화면 요소 | — | 각 컨트롤러 (ctor ↔ Dispose) |
 | Input `UI/Cancel` | `UiRoot` | — | `UiRoot` (OnEnable ↔ OnDisable) |
-| MatchController 상태 | — | 폴링(이벤트 아님) | `MatchHud`, `MatchUiRoot` |
+| MatchController 상태 | — | 폴링(이벤트 아님) | `MatchHud`, `MatchEntry` |
 - **경로 일관성**: 프리셋 저장 = DeckEdit "저장" 1경로(Setup 전투 시작 = `SetLastUsed`만, 의도). TacticEdit 확정 = 준비 완료/만료 **양쪽 동일 순서**. 전투 시작 = 버튼/`_debugAutoStart` **양쪽 모두 `StartBattle` 경유**.
 - **Scene 언로드 안전망**: 영속 서비스 이벤트를 Scene 스코프 컨트롤러가 구독 → `UiRoot.OnDestroy`의 `DisposeAll` 필수. `FormationField`(Scene 오브젝트) 이벤트는 화면과 같은 Scene 수명 — Dispose에서 해제(파괴 순서 무관하게 C# `-=`는 안전).
 
@@ -394,11 +396,11 @@ LobbyScreen ──MatchRequest{Preset,Seed}──► SceneFlow.PendingMatch ─�
 FormationScreen ◄──TokenSelected/TokenMoved── FormationField ◄──폰/HeroView transform── FormationStage/Launcher
 FormationScreen(Setup) ──onStartBattle(draft)──► MatchLauncher.StartBattle ──► MatchAssembler.Build ──► MatchController.Begin
 FormationScreen(TacticEdit) ──ApplyPlayerTactics/EndTacticEdit──► MatchController
-MatchUiRoot ──폴링──► MatchController.State/StateTimeRemaining
+MatchEntry ──폴링──► MatchController.State/StateTimeRemaining
 MatchHud "로비로" ──► SceneFlow.LoadLobby
 ```
 - 크로스 Scene = `SceneFlow.PendingMatch` 1곳(1회성). **Lobby→Match로 넘기는 건 "어떤 프리셋 + 시드"뿐**, draft는 Match가 서비스에서 다시 읽음.
-- `GameServices` 정적 접근 = `*UiRoot` / `MatchLauncher` / `MatchHud.ReturnToLobby` 진입점에서만. 컨트롤러는 ctor 주입(단위 테스트 가능).
+- `GameServices` 정적 접근 = `LobbyEntry` / `MatchEntry` / `MatchLauncher` / `MatchHud.ReturnToLobby` 진입점에서만. 컨트롤러는 ctor 주입(단위 테스트 가능).
 
 ## 12. Mental Simulation (Checklist §4)
 > 신규 세이브, Lobby Scene Play.
@@ -431,20 +433,20 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 
 ## 14. 구현 슬라이스 (각 끝 = CLI 검증 · S2/S4/S5/S6 끝 = Play Mode 스모크)
 1. **S1 데이터·흐름(비 UI)** — DTO/`SaveData`/`AcquiredAtTicks` · `IDeckPresets`+`DeckPresetService` · `LineupDefaults` · `SceneFlow` · 등록 · `ResolveTacticSlots/ResolveRole` · `MatchAssembler.Build(lineup)`+`PickEnemyPreset` · `SimWorld` 확장 + `IGroundHeightSampler`/`FlatGround`. 테스트 §13.
-2. **S2 UITK 기반 + 로비** — Theme/Components USS · ScreenStack/Controller/Modal/Catalog/UiRoot · `LobbyUiRoot` + `LobbyScreen`. Lobby Scene·PanelSettings·Catalog·폰트 = 빌드시트. → 스모크: 로비 + 버튼 + Esc.
+2. **S2 UITK 기반 + 로비** — Theme/Components USS · ScreenStack/Controller/Modal/Catalog/UiRoot · `LobbyEntry` + `LobbyScreen`. Lobby Scene·PanelSettings·Catalog·폰트 = 빌드시트. → 스모크: 로비 + 버튼 + Esc.
 3. **S3 컬렉션 + 영웅 상세**. → 스모크: 필터/정렬/상세/뒤로.
 4. **S4 편성 필드 + DeckEdit** — `FormationField`/`FormationPawn`/`FormationStage` + `FormationScreen`(DeckEdit) + 로비 무대. → 스모크: 무대 전환·드래그·저장·확인 팝업.
-5. **S5 Setup + 핸드오프** — `MatchState.Formation` · Launcher 흐름 · `MatchUiRoot` · Setup 모드 · 전투 시작. → 스모크: 로비→매치(미리보기=실제)→전투.
+5. **S5 Setup + 핸드오프** — `MatchState.Formation` · Launcher 흐름 · `MatchEntry` · Setup 모드 · 전투 시작. → 스모크: 로비→매치(미리보기=실제)→전투.
 6. **S6 TacticEdit + HUD** — 30초 실구현 · `ApplyPlayerTactics` · `MatchHud` 이관 + 로비로. → 스모크: 전체 루프 1회.
 
 ## 15. 빌드시트 핸드오프 (Editor 작업 = 사용자)
-> UXML/USS/C#은 Claude 작성. 아래 **에셋/Scene만** Editor. 슬라이스별 상세 트리(RectTransform 없음 — 3D/UIDocument 위주)는 해당 슬라이스 산출물에 첨부.
+> UXML/USS/C#은 Claude 작성. 아래 **에셋/Scene만** Editor. 슬라이스별 상세 트리(RectTransform 없음 — 3D/UIDocument 위주)는 해당 슬라이스 산출물에 첨부. **트리 표기 규칙: 들여쓴 하위 항목이 `(컴포넌트)`면 같은 GameObject에 Add Component, `[GameObject]`면 자식 오브젝트.**
 1. **PanelSettings ×2**(S2/S5): `Create > UI Toolkit > Panel Settings Asset` → `UI/LobbyPanelSettings`, `UI/MatchPanelSettings`. Scale With Screen Size, 1920×1080, Match 0.5.
 2. **UiScreenCatalog**(S2): `Create > FantasyManager > UI Screen Catalog` → `UI/UiScreenCatalog.asset`, 슬롯마다 UXML/USS 드래그.
 3. **Lobby Scene**(S2 기본, S4 무대 추가): §5.1 트리. `FormationStage`: Plane(아레나 크기 = ConstantTable 좌표 × 0.01), 구역 표시(반투명 Quad), `CM_StageView`(구역 프레이밍), `FormationPawn` 프리팹 드래그.
-4. **Match Scene**(S5/S6): `MatchUI`(UIDocument + `MatchUiRoot`), `FormationStage`(폰 루트 + 필드, 무대 평면 없이 실제 맵 사용), `CM_FormationView`. MatchEnd 패널에 "로비로" 버튼 → `MatchHud.ReturnToLobby`.
+4. **Match Scene**(S5/S6): `MatchUI`(UIDocument + `UiRoot` + `MatchEntry`), `FormationStage`(폰 루트 + 필드, 무대 평면 없이 실제 맵 사용), `CM_FormationView`. MatchEnd 패널에 "로비로" 버튼 → `MatchHud.ReturnToLobby`.
 5. **FormationPawn 프리팹**(S4): 캡슐 + 선택 링(평면 원) + `FormationPawn` 컴포넌트.
-6. **폰트**(S2): Noto Sans KR TTF(Google Fonts) 임포트 → `Create > Text > Font Asset`(Dynamic) → 카탈로그 or Theme에서 참조.
+6. **폰트**(S2): Noto Sans KR TTF(Google Fonts) 임포트 → TTF 우클릭 **`Create > Text Core > Font Asset > SDF`**(TMP Font Asset 아님, Atlas = Dynamic) → 카탈로그 `Body Font` 슬롯.
 7. **Build Settings**(⚠️ `EditorBuildSettings.asset` — 승인 후): Lobby(0), Match(1).
 
 ## 16. Spec 동기화 대상 (같은 사이클 정정)
@@ -495,5 +497,5 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 
 ## 구현 상태
 - **명세**: v2(3D 편성 필드) 확정. 
-- **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). 다음 = S2(UITK 기반 + 로비). S5 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
+- **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). **S2 구현 완료**(2026-10-02, Sonnet — 리뷰 HIGH(UiRoot 상속) → sealed 분리 반영, CLI + Play Mode 스모크 통과). 다음 = S3(컬렉션 + 영웅 상세). S5 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
 - **마지막 업데이트**: 2026-10-01
