@@ -10,6 +10,7 @@
         "FantasyManager.App",
         "FantasyManager.Match",
         "FantasyManager.Meta",
+        "FantasyManager.UI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

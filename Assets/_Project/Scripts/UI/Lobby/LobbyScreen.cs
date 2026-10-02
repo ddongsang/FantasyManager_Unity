@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using FantasyManager.Core;
+using FantasyManager.Data;
+using UnityEngine.UIElements;
+
+namespace FantasyManager.UI
+{
+    /// <summary>
+    /// Lobby screen (meta-ui spec §5.3, style-guide §7). Dependencies are
+    /// ctor-injected by LobbyUiRoot (no GameServices access in here → unit
+    /// testable). Bindings: ctor &lt;-&gt; Dispose via the base helpers.
+    /// </summary>
+    public sealed class LobbyScreen : ScreenController
+    {
+        private const string EmptyHeroText = "영웅 없음";
+        private const string ClassClassPrefix = "cls-";
+
+        private readonly SceneFlow _sceneFlow;
+        private readonly IDeckPresets _deckPresets;
+        private readonly IHeroCollection _heroes;
+        private readonly IGameDataProvider _data;
+
+        private readonly VisualElement _heroBox;
+        private readonly Label _heroName;
+        private readonly Label _heroClass;
+        private string _appliedClassClass; // currently toggled .cls-* class (USS holds the colors)
+
+        public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
+            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data)
+            : base(tree)
+        {
+            _sceneFlow = sceneFlow;
+            _deckPresets = deckPresets;
+            _heroes = heroes;
+            _data = data;
+
+            Label playerText = Require<Label>("player-label");
+            if (playerText != null) playerText.text = playerLabel;
+
+            _heroBox = Require<VisualElement>("hero-box");
+            _heroName = Require<Label>("hero-name");
+            _heroClass = Require<Label>("hero-class");
+
+            RegisterClick(Require<Button>("btn-deck"), OnDeckClicked);
+            RegisterClick(Require<Button>("btn-collection"), OnCollectionClicked);
+            RegisterClick(Require<Button>("btn-match"), OnMatchClicked);
+            // btn-gacha / btn-recruit / btn-breeding stay disabled until 9단계 (UXML enabled="false").
+
+            if (_heroes != null)
+            {
+                Subscribe(() => _heroes.Changed += RefreshHero, () => _heroes.Changed -= RefreshHero);
+            }
+        }
+
+        public override void OnShow() => RefreshHero();
+
+        // Representative hero = first of the deterministic GetAll order (spec §3.4).
+        private void RefreshHero()
+        {
+            if (_heroBox == null || _heroName == null) return;
+
+            ClearClassClass();
+
+            HeroInfo hero = null;
+            if (_heroes != null)
+            {
+                IReadOnlyList<HeroInfo> all = _heroes.GetAll();
+                if (all.Count > 0) hero = all[0];
+            }
+
+            if (hero == null)
+            {
+                _heroName.text = EmptyHeroText;
+                if (_heroClass != null) _heroClass.text = string.Empty;
+                _heroBox.AddToClassList("hero-box--empty");
+                return;
+            }
+
+            CharacterData character = _data?.GetCharacter(hero.Genetic.CharacterId);
+            string displayName = !string.IsNullOrEmpty(hero.DisplayName) ? hero.DisplayName : character?.DisplayName;
+            _heroName.text = string.IsNullOrEmpty(displayName) ? hero.HeroId : displayName;
+
+            string classId = character?.ClassId;
+            if (_heroClass != null)
+            {
+                HeroClassData classData = string.IsNullOrEmpty(classId) ? null : _data.GetHeroClass(classId);
+                _heroClass.text = classData != null && !string.IsNullOrEmpty(classData.DisplayName)
+                    ? classData.DisplayName
+                    : classId ?? string.Empty;
+            }
+
+            _heroBox.RemoveFromClassList("hero-box--empty");
+            if (!string.IsNullOrEmpty(classId))
+            {
+                _appliedClassClass = ClassClassPrefix + classId.ToLowerInvariant();
+                _heroBox.AddToClassList(_appliedClassClass);
+            }
+        }
+
+        private void ClearClassClass()
+        {
+            if (_appliedClassClass == null) return;
+            _heroBox.RemoveFromClassList(_appliedClassClass);
+            _appliedClassClass = null;
+        }
+
+        private void OnDeckClicked()
+        {
+            // TODO S4: Push FormationScreen(DeckEdit) + stage activate.
+            Log.Info("Lobby: 덱 편집 — not implemented yet (S4).");
+        }
+
+        private void OnCollectionClicked()
+        {
+            // TODO S3: Push CollectionScreen.
+            Log.Info("Lobby: 컬렉션 — not implemented yet (S3).");
+        }
+
+        private void OnMatchClicked()
+        {
+            if (_sceneFlow == null || _deckPresets == null)
+            {
+                Log.Error("LobbyScreen: SceneFlow/IDeckPresets missing — cannot start match.");
+                return;
+            }
+
+            // Seed source is non-deterministic by design in v1 (v2 = server-issued, spec §5.3).
+            _sceneFlow.LoadMatch(new MatchRequest
+            {
+                PresetIndex = _deckPresets.LastUsedIndex,
+                MatchSeed = Environment.TickCount,
+            });
+        }
+    }
+}

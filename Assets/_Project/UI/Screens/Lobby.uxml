@@ -1,0 +1,43 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Lobby screen (meta-ui spec §5.3, style-guide §7). Structure only — styles come from
+         Theme.uss / Components.uss, added by UiRoot. Root is picking-mode Ignore so the 3D
+         lobby view stays visible/clickable behind the transparent areas. -->
+    <ui:VisualElement name="lobby-root" class="lobby-root" picking-mode="Ignore">
+        <ui:VisualElement name="lobby-top" class="lobby-top" picking-mode="Ignore">
+            <ui:Label name="player-label" class="chip" text="-" />
+            <!-- currency chips: 9단계 -->
+        </ui:VisualElement>
+
+        <ui:VisualElement name="lobby-center" class="lobby-center" picking-mode="Ignore">
+            <ui:VisualElement name="hero-box" class="hero-box hero-box--empty">
+                <ui:Label name="hero-name" class="hero-name" text="영웅 없음" />
+                <ui:Label name="hero-class" class="hero-class" text="" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="lobby-bar" class="lobby-bar">
+            <ui:VisualElement class="menu-slot">
+                <ui:Button name="btn-gacha" class="btn btn--secondary" text="가챠" enabled="false" />
+                <ui:Label class="menu-hint" text="준비 중" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-slot">
+                <ui:Button name="btn-recruit" class="btn btn--secondary" text="영입" enabled="false" />
+                <ui:Label class="menu-hint" text="준비 중" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-slot">
+                <ui:Button name="btn-breeding" class="btn btn--secondary" text="브리딩" enabled="false" />
+                <ui:Label class="menu-hint" text="준비 중" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-slot">
+                <ui:Button name="btn-deck" class="btn btn--secondary" text="덱 편집" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-slot">
+                <ui:Button name="btn-collection" class="btn btn--secondary" text="컬렉션" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-spacer" picking-mode="Ignore" />
+            <ui:VisualElement class="menu-slot menu-start">
+                <ui:Button name="btn-match" class="btn btn--primary" text="매치 시작" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

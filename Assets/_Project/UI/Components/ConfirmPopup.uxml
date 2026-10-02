@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Common confirm popup (meta-ui spec §2.1, style-guide §9). The .modal-dim root covers
+         the screen and swallows pointer input behind the dialog. -->
+    <ui:VisualElement name="confirm-root" class="modal-dim">
+        <ui:VisualElement name="confirm-dialog" class="modal-dialog">
+            <ui:Label name="confirm-title" class="header-strip" text="" />
+            <ui:Label name="confirm-body" class="modal-body" text="" />
+            <ui:VisualElement class="modal-actions">
+                <ui:Button name="confirm-cancel" class="btn btn--secondary" text="취소" />
+                <ui:Button name="confirm-ok" class="btn btn--primary" text="확인" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

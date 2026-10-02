@@ -1,0 +1,57 @@
+/* Theme.uss — design tokens (ui-style-guide §3.1–§3.5). SINGLE SOURCE of colors:
+   no hex anywhere else (C# or other USS). UiRoot adds this sheet to the root element.
+   meta-ui spec §2.3. */
+
+:root {
+    /* §3.1 neutrals / primary (Warm Beige) */
+    --color-bg: #F1E8D3;
+    --color-panel: #FFFDF8;
+    --color-panel-2: #F4EDDD;
+    --color-panel-3: #ECE2CC;
+    --color-border: #DCCDAC;
+    --color-border-2: #C9B88F;
+    --color-ink: #403626;
+    --color-ink-soft: #7A6C53;
+    --color-ink-faint: #A89A7C;
+    --color-primary: #B0813F;
+    --color-primary-ink: #FFF8EA;
+    --color-accent: #4E81C8;
+    --color-gold: #C39A44;
+
+    /* Helpers not in the style guide: text on class/grade tints + modal dim (ink @ 55%) */
+    --color-on-tint: #FFFFFF;
+    --color-dim: rgba(64, 54, 38, 0.55);
+    --color-primary-hover: #C0924F;
+    --color-primary-active: #9A6F33;
+
+    /* §3.2 class colors (fixed) */
+    --color-cls-warrior: #C4463B;
+    --color-cls-rogue: #8C5BC7;
+    --color-cls-archer: #4E9E5B;
+    --color-cls-mage: #3E82C9;
+    --color-cls-healer: #D98F27;
+
+    /* §3.3 grades (fixed). SSR = solid gold for now (gradient parked, spec §17). */
+    --color-grade-n: #9AA0B0;
+    --color-grade-r: #4F86C6;
+    --color-grade-sr: #A968D8;
+    --color-grade-ssr: #E3A63C;
+
+    /* §3.4 currencies (fixed) */
+    --color-currency-gold: #E0A92F;
+    --color-currency-gem: #3FABD0;
+    --color-currency-ticket: #D066A0;
+    --color-currency-essence: #8A6FCE;
+
+    /* §3.5 semantic + stat strong/mid/weak (fixed) */
+    --color-win: #3E9E6E;
+    --color-lose: #C24B3E;
+    --color-stat-strong: #3E9E6E;
+    --color-stat-mid: #DCA43A;
+    --color-stat-weak: #7F8CA0;
+
+    /* §5 radii */
+    --radius-panel: 6px;
+    --radius-small: 4px;
+    --radius-card: 10px;
+}

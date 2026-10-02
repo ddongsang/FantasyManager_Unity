@@ -5,7 +5,10 @@
         "FantasyManager.Core",
         "FantasyManager.Combat",
         "FantasyManager.Meta",
-        "FantasyManager.Genetics"
+        "FantasyManager.Genetics",
+        "FantasyManager.Match",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
