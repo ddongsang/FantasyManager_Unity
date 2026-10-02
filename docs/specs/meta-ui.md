@@ -82,6 +82,7 @@ Assets/_Project/UI/
   - 구독은 `RegisterCallback`/`Subscribe` 헬퍼로 등록 → Dispose가 자동 해제(쌍 누락 방지). 테스트용 ctor(`VisualElement root`) 제공.
   - `virtual bool OnBackRequested()` — 뒤로가기 가로채기(미저장 확인 등). `true` = 처리됨(pop 안 함).
 - **`ScreenStack`**(순수 C#): `Push` / `Pop` / `Top` / `Count` / `DisposeAll`. Push = 이전 Top `OnHide` + `display:none` → 새 화면 add + `OnShow`. Pop = Top `OnHide`(try/catch) → `Dispose` → 이전 화면 `display:flex` + `OnShow`(Push와 대칭). 루트 화면 Pop 불가. 같은 인스턴스 중복 Push / 이미 Dispose된 화면 Push = Warn + 무시.
+  - **오버레이 Push**(`Push(screen, overlay: true)`, 2026-10-02 사용자 피드백): 이전 Top은 `OnHide`만 받고 **`display:flex` 유지**(아래에 보임). 오버레이 화면 루트 = 딤 배경(`.overlay-dim`, 아래 화면 입력 차단) + 가운데 다이얼로그. 일반 Push는 보이는 화면 전부 숨김(오버레이 위 일반 Push 포함). Pop 시 드러난 Top이 오버레이면 첫 비-오버레이까지 아래 체인을 다시 표시. 엔트리별 overlay 플래그를 스택이 보관.
 - **`ModalLayer`**: ctor(`VisualElement layer`, `Func<VisualElement> confirmRootFactory`) — 패널 없이 테스트 가능. `bool ShowConfirm(title, body, okLabel, cancelLabel, Action onOk, Action onCancel = null)` — 이미 열려 있으면 false. v1 동시 1개. 팝업(`ConfirmPopup`)도 `ScreenController` 파생 → 닫힐 때 Dispose.
 - **뒤로가기**: Input System `UI/Cancel`(Esc / Android Back) → `UiRoot`가 모달 먼저 닫고, 없으면 `Top.OnBackRequested()` → false면 `Pop()`.
 - **`UiScreenCatalog`**(ScriptableObject, ✅Q4): 화면/컴포넌트 `VisualTreeAsset` + `Theme`/`Components` `StyleSheet` 참조 모음. 각 Scene의 `UiRoot`는 `[SerializeField]`로 **카탈로그 1개만** 참조 → 인스펙터 배선 1곳, Lobby·Match 공유.
@@ -204,16 +205,19 @@ Lobby.unity
 - 목록 = UITK **`ListView`**(가상화) — 행마다 카드 N장(폭에 따라 열 수 계산, 행 단위 가상화). 100명+ 대응.
 - 카드(`CollectionCard.uxml`, radius 10px): 이름(DisplayName 비면 CharacterTable 이름) / 클래스 띠 / 등급 배지 / `G{n}` / Lv. 아이콘 자리 = 빈 박스.
 - 툴바: 클래스 필터(DropdownField 전체+5) · 등급 필터(전체+N/R/SR/SSR) · 정렬(획득순/등급/세대) · 보유 수.
-- 필터/정렬 → `itemsSource` 교체 + `RefreshItems()`. 동률 = 획득순(§3.4).
+- 필터/정렬 → 행(카드 N장 묶음) 재계산 → `itemsSource` 교체. 열 수 변경(폭 변화, `GeometryChangedEvent`) 시 `ListView.Rebuild()`. 동률 = 획득순(§3.4, 명시적 인덱스 tie-break — 안정 정렬). 순수 로직은 `CollectionQuery`(필터/정렬/행 분할/열 수)로 분리·테스트.
 - `IHeroCollection.Changed` 구독(ctor ↔ Dispose) → 재구성(9단계 대비 + 계약상 첫 구독자).
-- 카드 탭 → `Push(HeroDetailScreen(heroId))`.
+- **hover/눌림 = 카드 단위**(사용자 피드백 2026-10-02): ListView 행 항목의 기본 테마 hover/선택 배경은 투명으로 덮고, `.collection-card:hover`(주색 테두리)·`:active`로 카드만 강조.
+- 카드 탭 = ListView에 ClickEvent 1개 → 대상에서 `.collection-card`까지 올라가 `userData`(heroId) 읽음(카드별 콜백 없음 — 재바인딩 누적 없음) → **`Push(HeroDetailScreen, overlay: true)`**. 클래스 필터 목록 = v1 5클래스 ID 고정(⏸ provider에 클래스 목록 getter 생기면 교체). 보유 수 = 전체 보유 수.
 
 ### 6.2 `HeroDetailScreen` (목업 02, style-guide §10 — **표시 전용** ✅Q7)
+- **오버레이 다이얼로그**(사용자 피드백 2026-10-02 — 전체 화면 아님): 컬렉션 위 딤 배경 + 가운데 패널(가로 ~60%, 최소 520px, 최대 높이 88%, 내용 스크롤). 닫기 = 헤더 ✕ / 딤 배경 클릭(배경 자체만) / Esc — 모두 같은 Pop 경로.
 - 헤더: 등급 · 이름 · 클래스 · G1~G4 · Lv.
-- 능력치: HP/공/방/속 = `CharacterData`, 사거리/회피/크리 = `HeroClassData`. 바 색 = 강/중/약 — **v1 기준 = CharacterTable 전체 대비 3분위**(`TODO` 잠정, 스탯 등급 기획 대기).
-- 인자: 발현 성격/기본 스킬(dominance 테이블 `AlleleName`) + 풀 목록(우성/열성 표시).
+- 능력치: **HP/공/방/속 = `CharacterData` — 단색 막대, 길이 = 값 ÷ CharacterTable 전체 중 해당 스탯 최고값**(최소 4% 표시), 숫자는 값만. 강/중/약 색 코딩 없음(⏸ 스탯 등급 기획 시 — `StatTiering.TierOf`는 테스트와 함께 보관, 미사용). **클래스 보정**(사거리/회피/치명/치명배율 = `HeroClassData`)은 소제목 아래 **같은 행 모양으로 세로 나열 + 막대, 길이 = 값 ÷ 클래스 테이블(v1 5클래스, `UiStyleClasses.V1ClassIds`) 중 해당 수치 최고값**(사용자 결정 2026-10-02 — 성장/장비로 영웅별 증감 시 그대로 반영). 실제 0(예: 회피 0%)은 빈 막대(최소 표시 없음). 회피·치명은 CSV 퍼센트 값 그대로 %, InvariantCulture.
+- 인자: 발현 성격/기본 스킬(dominance 테이블 `AlleleName`) + 풀 목록(인자명 · `xN` 보유 수) + 설명 한 줄 "xN = 풀 보유 수". **우성/열성 표기 없음**(사용자 결정 2026-10-02) — 우열은 교배 시 두 풀을 합쳐 발현을 뽑을 때만 의미(이 영웅의 발현은 이미 확정). 우열 기반 발현 확률은 교배 화면 미리보기(9단계 / v2 백로그)에서.
 - 가계도(약식): 직계 부모 2 `ParentSnapshot`(외형 캐릭터 이름/클래스/세대/풀 크기). 1세대 = "1세대(부모 없음)".
-- 기본 역할 3축 표시(DefaultHeroRoleTable). 장비 1칸 = 빈 자리.
+- **역할 3축은 표시하지 않음**(사용자 결정 2026-10-02, style-guide §10 일치) — 역할은 영웅이 아니라 **덱 프리셋 소속**이라, 상세에 클래스 기본값을 보이면 "내 영웅의 역할"로 오해(프리셋마다 다를 수 있음). 역할 표시·편집은 포메이션 per-hero 패널(§8.4)에서만.
+- 장비 1칸 = 빈 자리.
 
 ---
 
@@ -481,7 +485,7 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 - ⏸ dirty 정밀화(내용 비교) — v1 플레이테스트에서 팝업이 거슬릴 때.
 - ⏸ 작전 슬롯 ▲▼/추가·삭제 — v1 후반 작전 튜닝 시.
 - ⏸ 역할/작전 한글 표시명 테이블 — S4 스모크 후(enum 이름이 읽기 불편하면).
-- ⏸ 능력치 강/중/약 기준(3분위 잠정 `TODO`) — 스탯 등급 기획 시.
+- ⏸ 능력치 강/중/약 색 코딩(현재 단색 막대, `StatTiering.TierOf` 3분위 보관 중) — 스탯 등급 기획 시.
 - ⏸ 비동기 Scene 로드 + 로딩 화면 — Addressables 도입 시(v2).
 - ⏸ SSR 그라디언트 · Rajdhani/Cinzel 폰트 — 아트/폰트 확보 시.
 - ⏸ TacticEdit 3D 탭 선택 외 포트레이트 스트립 — S6 스모크에서 탭 선택이 불편하면.

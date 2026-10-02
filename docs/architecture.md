@@ -159,7 +159,7 @@
 - **UI Toolkit(UXML/USS)**: 데이터 주도 메뉴 — 로비/컬렉션/덱빌딩/가챠/영입/브리딩/재화바. `ui-mockup-v1.html` + `ui-style-guide.md` 팔레트를 USS로 이식
 - **로직/레이아웃 분리**: UI 로직 = C# 컨트롤러(`*Controller`/`*View`), 레이아웃 = UXML/USS(텍스트) 또는 uGUI 프리팹
 - **바인딩 = 라이프사이클 짝** (`OnEnable↔OnDisable` / `AttachToPanel↔DetachFromPanel`, `-=` 후 `+=`) — UE 2026-07-24 재활용 위젯 버그의 Unity판 방지
-- **화면 스택/라우팅**: 씬당 UIDocument 1개 + C# `ScreenStack`(`ScreenController` 생성자↔`Dispose` 구독 쌍, 모달 레이어, 뒤로가기=Pop) + UXML 참조는 `UiScreenCatalog`(SO 1개). ADR 2026-09-30 · spec `meta-ui.md` §2
+- **화면 스택/라우팅**: 씬당 UIDocument 1개 + C# `ScreenStack`(`ScreenController` 생성자↔`Dispose` 구독 쌍, 모달 레이어, 뒤로가기=Pop, **오버레이 push** = 아래 화면 유지 + 딤 다이얼로그) + UXML 참조는 `UiScreenCatalog`(SO 1개). ADR 2026-09-30 · spec `meta-ui.md` §2
 
 ## 정적 데이터
 > UE `Content/Data/` csv + UDataTable → **CSV 원천 → JSON 런타임 → POCO** (ADR 2026-09-08). 상세는 `migration/unreal-to-unity.md`.
@@ -226,3 +226,4 @@
 - **2026-09-17**: **재구현 4단계 "전투 시뮬 코어" 구현·검증 완료**(spec `docs/specs/combat-sim-core.md`) — 순수 C# 결정성 코어 8종(`SimVec2`/`CombatStats`/`AttackResult`/`CombatMath`/`HeroCombatant`/`CombatantFactory`/`CombatSimulation`/`RoundResult`), 전 코드 **UnityEngine-free**(서버 재시뮬 계약). 속도기반 순차 즉시적용(스냅샷 동시는 대안 기록) + 롤순서 고정 + 제곱거리 분기 + sim-tick 쿨다운. ADR 2건(2026-09-17). ConstantTable `Combat_SimTickRate_Hz=30`. EditMode 신규 14종 → 전체 49/49 통과(헤드리스 CLI). 임시 최근접 타겟팅(3계층 AI=6단계), DoT/스킬 미구현(소스 없음). **다음 = migration §7 5단계 "매치 흐름"**(Scene 상태머신 + `HeroView` + 프리팹 HP바 + 관전 카메라 + `Tick()` 펌핑 + 다중 라운드 HP 누적).
 - **2026-10-01**: **8단계 "메타 UI" S1/6 구현·검증**(spec `meta-ui.md`) — 프리셋(`DeckPresetService`@Meta)/`SceneFlow`(Core)/`AcquiredAtTicks` 결정적 순서/`MatchAssembler.Build(lineup)`+`PickEnemyPreset`/`CombatantFactory.ResolveTacticSlots·ResolveRole`/`SimWorld` 역변환+높이 seam. EditMode CLI 전건 통과. **다음 = S2 UITK 기반 + 로비**.
 - **2026-10-02**: **8단계 S2/6 구현·검증** — UITK 기반(Theme/Components USS, `ScreenController`/`ScreenStack`/`ModalLayer`/`ConfirmPopup`, `UiScreenCatalog` SO, `UiRoot` sealed 컴포넌트) + 로비(`LobbyEntry`/`LobbyScreen`) + Lobby 씬(Build index 0). CLI + Play Mode 스모크 통과. **다음 = S3 컬렉션 + 영웅 상세**.
+- **2026-10-02**: **8단계 S3/6** — 컬렉션(행 단위 가상화 카드 그리드 + 필터/정렬 `CollectionQuery`) + 영웅 상세(오버레이 팝업). Play Mode 스모크 통과. **다음 = S4 3D 편성 필드 + 덱 편집**.
