@@ -16,4 +16,7 @@ MonoBehaviour:
   _components: {fileID: 7433441132597879392, guid: 7c963c161ca1b494d9d4484441f485e9, type: 3}
   _bodyFont: {fileID: 11400000, guid: 34082bb949897154ab09d80bcd34c9c8, type: 2}
   _lobby: {fileID: 9197481963319205126, guid: 0d1c3f4981ea2c6478d361a7a307d268, type: 3}
+  _collection: {fileID: 9197481963319205126, guid: ceb39c1fd8e89bf4a8d687d5662d5fbf, type: 3}
+  _heroDetail: {fileID: 9197481963319205126, guid: bc8f975d735645f44860ecf3fffca73c, type: 3}
   _confirmPopup: {fileID: 9197481963319205126, guid: b5f09cd0366333a4d9c74eb19dbe96c6, type: 3}
+  _collectionCard: {fileID: 9197481963319205126, guid: c8862113c73471c4bbf8e8a376914fb2, type: 3}
