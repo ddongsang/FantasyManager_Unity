@@ -119,6 +119,8 @@
 }
 
 /* ---- Class tint (background) — toggled from C#, never hex in code ---- */
+/* Unknown/absent class fallback — must stay BEFORE the .cls-* rules (same specificity, later rule wins). */
+.card-band { background-color: var(--color-ink-faint); }
 .cls-warrior { background-color: var(--color-cls-warrior); }
 .cls-rogue   { background-color: var(--color-cls-rogue); }
 .cls-archer  { background-color: var(--color-cls-archer); }
@@ -196,3 +198,168 @@
 .lobby-bar .menu-hint { font-size: 11px; color: var(--color-ink-faint); -unity-text-align: middle-center; }
 .lobby-bar .menu-spacer { flex-grow: 1; }
 .lobby-bar .menu-start > .btn { min-width: 200px; min-height: 56px; font-size: 20px; }
+
+/* ---- Shared opaque screens (Collection / HeroDetail; meta-ui spec 6).
+   NEW RULES USE LONGHAND ONLY — var() inside shorthand is unverified (S2 review). ---- */
+.screen-root { flex-grow: 1; background-color: var(--color-bg); }
+.screen-header { flex-direction: row; align-items: center; }
+.screen-header .btn-back { min-width: 44px; min-height: 36px; margin-right: 12px; padding-left: 8px; padding-right: 8px; }
+.screen-title { font-size: 20px; -unity-font-style: bold; color: var(--color-ink); }
+
+/* ---- Collection (spec 6.1) ---- */
+.toolbar {
+    flex-direction: row;
+    align-items: center;
+    padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+    background-color: var(--color-panel-2);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-border);
+}
+.toolbar-field { min-width: 200px; margin-right: 12px; }
+.toolbar-field > Label { color: var(--color-ink-soft); min-width: 48px; }
+.list-area { flex-grow: 1; }
+.hero-list { flex-grow: 1; background-color: rgba(0, 0, 0, 0); }
+.empty-label {
+    position: absolute; left: 0; right: 0; top: 40px;
+    -unity-text-align: middle-center;
+    font-size: 16px;
+    color: var(--color-ink-faint);
+}
+
+/* Row/card geometry mirrors CollectionScreen.CardSlotWidth (180 + 2*8) / RowHeight (152 + 2*8). */
+.card-row { flex-direction: row; padding-left: 8px; }
+.collection-card {
+    width: 180px; height: 152px;
+    margin-left: 8px; margin-right: 8px; margin-top: 8px; margin-bottom: 8px;
+    background-color: var(--color-panel-2);
+    overflow: hidden;
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+    border-bottom-left-radius: var(--radius-card);
+    border-bottom-right-radius: var(--radius-card);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-border);
+    border-right-color: var(--color-border);
+    border-bottom-color: var(--color-border);
+    border-left-color: var(--color-border);
+}
+/* Per-card feedback. The ListView default theme paints hover/selected/focus on the WHOLE row item,
+   so neutralize it for this list (specificity 0,3,0 beats the theme's 0,2,0). */
+.hero-list .unity-collection-view__item,
+.hero-list .unity-collection-view__item:hover,
+.hero-list .unity-collection-view__item:active,
+.hero-list .unity-collection-view__item:focus,
+.hero-list .unity-collection-view__item:checked,
+.hero-list .unity-collection-view__item--selected,
+.hero-list .unity-collection-view__item--alternate-background,
+.hero-list .unity-list-view__item,
+.hero-list .unity-list-view__item:hover,
+.hero-list .unity-list-view__item:active,
+.hero-list .unity-list-view__item:focus,
+.hero-list .unity-list-view__item:checked {
+    background-color: rgba(0, 0, 0, 0);
+    border-top-color: rgba(0, 0, 0, 0);
+    border-right-color: rgba(0, 0, 0, 0);
+    border-bottom-color: rgba(0, 0, 0, 0);
+    border-left-color: rgba(0, 0, 0, 0);
+}
+.collection-card:hover {
+    background-color: var(--color-panel);
+    border-top-color: var(--color-primary);
+    border-right-color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+}
+.collection-card:active {
+    background-color: var(--color-panel-3);
+    border-top-color: var(--color-primary-active);
+    border-right-color: var(--color-primary-active);
+    border-bottom-color: var(--color-primary-active);
+    border-left-color: var(--color-primary-active);
+}
+.card-band { height: 8px; }   /* default band color is declared ABOVE the .cls-* block so the class tint wins (same specificity → source order) */
+.card-icon { flex-grow: 1; background-color: var(--color-panel-3); }   /* empty icon box */
+.card-body { padding-left: 8px; padding-right: 8px; padding-top: 6px; padding-bottom: 6px; }
+.card-name { font-size: 14px; -unity-font-style: bold; color: var(--color-ink); overflow: hidden; }
+.card-meta { flex-direction: row; align-items: center; margin-top: 4px; }
+.card-meta-text { font-size: 12px; color: var(--color-ink-soft); margin-left: 8px; }
+
+/* ---- Hero detail (spec 6.2) ---- */
+/* Overlay dialog (ScreenStack overlay push): dim backdrop blocks input below; dialog is centered. */
+.overlay-root { flex-grow: 1; }   /* inside the screen's TemplateContainer, which ScreenController already absolute-fills */
+.overlay-dialog > .header-strip { flex-shrink: 0; }   /* the ScrollView absorbs height limits, never the header */
+.overlay-dim {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    background-color: var(--color-dim);
+    align-items: center;
+    justify-content: center;
+    /* picking-mode default (Position) => swallows pointer input behind the dialog */
+}
+.overlay-dialog {
+    width: 60%;
+    min-width: 520px;
+    max-height: 88%;
+    background-color: var(--color-panel);
+    overflow: hidden;
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+}
+
+.detail-scroll { flex-grow: 0; flex-shrink: 1; }
+.detail-body { padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 16px; }
+.detail-header { flex-direction: row; align-items: center; margin-bottom: 12px; }
+.detail-grade { margin-right: 10px; font-size: 14px; }
+.detail-name { margin-right: 12px; }
+.detail-chip { margin-right: 8px; font-size: 14px; }
+.detail-section {
+    margin-bottom: 12px;
+    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+}
+.section-title { font-size: 16px; -unity-font-style: bold; color: var(--color-ink); margin-bottom: 8px; }
+
+.stat-row { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.stat-label { width: 80px; font-size: 14px; color: var(--color-ink-soft); }
+.stat-value { width: 72px; font-size: 14px; -unity-font-style: bold; color: var(--color-ink); }
+.stat-bar { flex-grow: 1; height: 10px; background-color: var(--color-panel-3); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
+.stat-fill { height: 10px; background-color: var(--color-primary); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
+/* Tier colors (stat-fill--strong/mid/weak) removed: StatTiering is parked, nothing applies them. */
+.class-mod-title { margin-top: 8px; margin-bottom: 2px; }
+.pool-legend { margin-top: 6px; }
+
+.gene-line { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.gene-key { width: 120px; }
+.pool-heading { margin-top: 8px; margin-bottom: 4px; }
+.pool-list { margin-bottom: 4px; }
+.pool-row { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.pool-name { width: 120px; font-size: 14px; color: var(--color-ink); }
+.pool-row .chip { margin-right: 6px; }
+
+.parent-row { flex-direction: row; }
+.parent-card {
+    flex-grow: 1; flex-basis: 0;
+    margin-right: 8px;
+    padding-left: 10px; padding-right: 10px; padding-top: 8px; padding-bottom: 8px;
+    background-color: var(--color-panel-2);
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+}
+.parent-text { white-space: normal; }
+
+.equip-slot {
+    width: 96px; height: 96px;
+    align-items: center; justify-content: center;
+    background-color: var(--color-panel-3);
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+}

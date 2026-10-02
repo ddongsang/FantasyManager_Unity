@@ -20,6 +20,7 @@ namespace FantasyManager.UI
         private readonly IDeckPresets _deckPresets;
         private readonly IHeroCollection _heroes;
         private readonly IGameDataProvider _data;
+        private readonly Action _openCollection;
 
         private readonly VisualElement _heroBox;
         private readonly Label _heroName;
@@ -27,9 +28,10 @@ namespace FantasyManager.UI
         private string _appliedClassClass; // currently toggled .cls-* class (USS holds the colors)
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
-            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data)
+            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, Action openCollection)
             : base(tree)
         {
+            _openCollection = openCollection;
             _sceneFlow = sceneFlow;
             _deckPresets = deckPresets;
             _heroes = heroes;
@@ -113,8 +115,12 @@ namespace FantasyManager.UI
 
         private void OnCollectionClicked()
         {
-            // TODO S3: Push CollectionScreen.
-            Log.Info("Lobby: 컬렉션 — not implemented yet (S3).");
+            if (_openCollection == null)
+            {
+                Log.Error("LobbyScreen: openCollection delegate missing — cannot open collection.");
+                return;
+            }
+            _openCollection();
         }
 
         private void OnMatchClicked()

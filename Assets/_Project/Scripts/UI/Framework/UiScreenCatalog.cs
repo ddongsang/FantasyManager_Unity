@@ -22,17 +22,22 @@ namespace FantasyManager.UI
 
         [Header("Screens")]
         [SerializeField] private VisualTreeAsset _lobby;
+        [SerializeField] private VisualTreeAsset _collection;
+        [SerializeField] private VisualTreeAsset _heroDetail;
 
         [Header("Components")]
         [SerializeField] private VisualTreeAsset _confirmPopup;
+        [SerializeField] private VisualTreeAsset _collectionCard;
 
-        // TODO S3: Collection, HeroDetail, CollectionCard
         // TODO S4: Formation, TacticSlotRow, LineupListItem
 
         public StyleSheet Theme => _theme;
         public StyleSheet Components => _components;
         public FontAsset BodyFont => _bodyFont;
         public VisualTreeAsset Lobby => _lobby;
+        public VisualTreeAsset Collection => _collection;
+        public VisualTreeAsset HeroDetail => _heroDetail;
         public VisualTreeAsset ConfirmPopup => _confirmPopup;
+        public VisualTreeAsset CollectionCard => _collectionCard;
     }
 }

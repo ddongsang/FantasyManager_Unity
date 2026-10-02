@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Collection screen (meta-ui spec 6.1, mockup 03). Structure only; styles from Theme/Components.uss.
+         Choices of the three dropdowns are filled by CollectionScreen. -->
+    <ui:VisualElement name="collection-root" class="screen-root">
+        <ui:VisualElement name="header" class="header-strip screen-header">
+            <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
+            <ui:Label class="screen-title" text="컬렉션" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="toolbar" class="toolbar">
+            <ui:DropdownField name="filter-class" label="클래스" class="toolbar-field" />
+            <ui:DropdownField name="filter-grade" label="등급" class="toolbar-field" />
+            <ui:DropdownField name="sort-by" label="정렬" class="toolbar-field" />
+            <ui:VisualElement class="grow" picking-mode="Ignore" />
+            <ui:Label name="owned-count" class="chip" text="0명" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="list-area">
+            <ui:ListView name="hero-list" class="hero-list" />
+            <ui:Label name="empty-label" class="empty-label" text="보유한 영웅이 없습니다" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

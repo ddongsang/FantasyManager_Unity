@@ -1,0 +1,73 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Hero detail (meta-ui spec 6.2, mockup 02, style-guide 10). Display only.
+         Stat rows and allele pool rows are appended by HeroDetailScreen. -->
+    <!-- Shown as an OVERLAY popup (ScreenStack.Push(..., overlay: true)): the dim backdrop blocks
+         input to the screen below; clicking the backdrop itself closes. -->
+    <ui:VisualElement name="hero-detail-root" class="overlay-root">
+      <ui:VisualElement name="backdrop" class="overlay-dim">
+       <ui:VisualElement name="dialog" class="overlay-dialog">
+        <ui:VisualElement name="header" class="header-strip screen-header">
+            <ui:Label class="screen-title grow" text="영웅 상세" />
+            <ui:Button name="btn-close" class="btn btn--ghost btn-back" text="✕" />
+        </ui:VisualElement>
+
+        <ui:ScrollView name="detail-scroll" class="detail-scroll">
+            <ui:VisualElement class="detail-body">
+                <!-- Header: grade / name / class / generation / level -->
+                <ui:VisualElement class="detail-header">
+                    <ui:Label name="hd-grade" class="badge detail-grade" text="?" />
+                    <ui:Label name="hd-name" class="text-title detail-name" text="?" />
+                    <ui:Label name="hd-class" class="badge detail-chip" text="?" />
+                    <ui:Label name="hd-gen" class="chip detail-chip" text="G1" />
+                    <ui:Label name="hd-level" class="chip detail-chip" text="Lv.1" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="panel detail-section">
+                    <ui:Label class="section-title" text="능력치" />
+                    <ui:VisualElement name="stats-list" class="stats-list" />
+                    <ui:Label class="text-soft class-mod-title" text="클래스 보정" />
+                    <ui:VisualElement name="class-stats-list" class="stats-list" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="panel detail-section">
+                    <ui:Label class="section-title" text="인자" />
+                    <ui:VisualElement class="gene-line">
+                        <ui:Label class="text-soft gene-key" text="발현 성격" />
+                        <ui:Label name="expressed-personality" class="text-body" text="?" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="gene-line">
+                        <ui:Label class="text-soft gene-key" text="발현 기본 스킬" />
+                        <ui:Label name="expressed-skill" class="text-body" text="?" />
+                    </ui:VisualElement>
+                    <ui:Label class="text-soft pool-heading" text="성격 풀" />
+                    <ui:VisualElement name="pool-personality" class="pool-list" />
+                    <ui:Label class="text-soft pool-heading" text="기본 스킬 풀" />
+                    <ui:VisualElement name="pool-skill" class="pool-list" />
+                    <ui:Label name="pool-legend" class="text-faint pool-legend" text="" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="panel detail-section">
+                    <ui:Label class="section-title" text="가계도" />
+                    <ui:Label name="lineage-first-gen" class="text-soft" text="1세대 (부모 없음)" />
+                    <ui:VisualElement name="parent-row" class="parent-row">
+                        <ui:VisualElement class="parent-card">
+                            <ui:Label name="parent1-text" class="text-body parent-text" text="?" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="parent-card">
+                            <ui:Label name="parent2-text" class="text-body parent-text" text="?" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="panel detail-section">
+                    <ui:Label class="section-title" text="장비" />
+                    <ui:VisualElement class="equip-slot">
+                        <ui:Label class="text-faint text-center" text="장비 없음" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:ScrollView>
+       </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
