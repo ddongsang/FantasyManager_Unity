@@ -121,7 +121,7 @@ static class MatchAssembler:
 ### 3.3 적 팀(Team1) — EnemyPreset 소비 (사용자 결정 2026-09-17)
 데이터 계층은 **이미 이식됨**(`EnemyPresetData`/`GetEnemyPreset`/`EnemyPresets`/`EnemyPresetTable.csv`+`.json`). 이 단계는 **소비만**.
 ```
-presets = data.EnemyPresets
+presets = data.GetRows<EnemyPresetData>()
 if presets 비었거나 로드 실패:
     fallback = 플레이어 팀 미러(Team0 CharacterId 복제, 우측 배치)  // 안전망(enemy-preset.md §0)
 else:
@@ -142,8 +142,8 @@ else:
 적 개체는 `HeroInfo`(유전/소유 정체성)가 없다 → CharacterId 직결 오버로드 추가:
 ```
 static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos):
-    ch = data.GetCharacter(characterId)
-    cls = ch != null ? data.GetHeroClass(ch.ClassId) : null
+    ch = data.GetById<CharacterData>(characterId)
+    cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null
     cd = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f)
     stats = ch != null ? BuildStats(ch, cls, cd) : <graceful 최소 스탯>   // 기존 Create의 데이터오류 방어와 동일
     return HeroCombatant { HeroId=combatantId, TeamId=teamId, ClassId=ch?.ClassId ?? "",

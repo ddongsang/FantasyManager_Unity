@@ -276,8 +276,8 @@ BreedChild(data, p1, p2, requester, seed, now):
 
     # 6. dominance 딕셔너리 구축(§6.4) + 튜닝
     tuning = new GeneticsTuning(data)
-    personalityDom = BuildDominance(data.PersonalityAlleles)
-    skillDom       = BuildDominance(data.SkillBasicAlleles)
+    personalityDom = BuildDominance(data.GetRows<PersonalityAlleleData>())
+    skillDom       = BuildDominance(data.GetRows<SkillBasicAlleleData>())
 
     # 7. 발현 추첨 — 순서 고정: 성격 → 스킬 (결정성)
     expressedPersonality = AlleleExpression.ExpressPersonality(childPersonalityPool, personalityDom, tuning, ref rng)

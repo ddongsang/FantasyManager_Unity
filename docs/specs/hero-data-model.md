@@ -21,7 +21,7 @@ migration §7이 genetics 스펙을 둘로 가른다. **3단계 = 순수 데이�
 | `InitializeFirstGen` (1세대 생성) | `PlayerInfo`(권위 UserId 발급) → 9단계 (§8 Open Q) |
 | **구조 정비: 꼭대기 컴포지션 루트** (§1) | 매치 진입 시 데이터 위임 → 5단계 |
 
-**테스트 가능 슬라이스**: 부팅 → 세이브 로드(첫 실행 = 빈 컬렉션) → `InitializeFirstGen`으로 1세대 영웅 생성(2단계 `GetCharacter`에서 초기 인자 읽음) → 컬렉션 등록 → 저장 → 재부팅 → 로드 → 영웅 복원 확인. 교배 없이 자족적으로 닫힘.
+**테스트 가능 슬라이스**: 부팅 → 세이브 로드(첫 실행 = 빈 컬렉션) → `InitializeFirstGen`으로 1세대 영웅 생성(2단계 `GetCharacter`(8단계 S4-0 이후 `GetById<CharacterData>`)에서 초기 인자 읽음) → 컬렉션 등록 → 저장 → 재부팅 → 로드 → 영웅 복원 확인. 교배 없이 자족적으로 닫힘.
 
 ---
 
@@ -381,7 +381,7 @@ EnsureLocalUserId(save):
 
 ```
 HeroFactory.CreateFirstGen(provider, ownerId, characterId) → HeroInfo:
-    CharacterData c = provider.GetCharacter(characterId)
+    CharacterData c = provider.GetById<CharacterData>(characterId)
     if c == null: Log.Warn; return null
     HeroInfo h = new()
     h.InitializeFirstGen(Guid.NewGuid().ToString("N"), ownerId,
@@ -434,11 +434,11 @@ Save_EmptyCollection_FirstRun             // 세이브 없을 때 빈 컬렉션
 - **App(조립)** → 서비스 `new` + `GameServices.Register`. 유일하게 전 도메인 참조.
 - **소비자**(테스트/치트, 후속 UI/Meta) → `GameServices.Heroes`(IHeroCollection) 읽기.
 - **저장** → `HeroCollection`이 `SaveService.Data.Heroes`에 자기 섹션 기여(contributor). `SaveService`는 도메인 무지, `JsonUtility`로 전체 파일 IO.
-- **정적 데이터** → `InitializeFirstGen` 초기 인자는 `GameServices.Data.GetCharacter()`에서. combat sim 규율(로케이터 미접근)은 3단계 무관(sim 아님).
+- **정적 데이터** → `InitializeFirstGen` 초기 인자는 `GameServices.Data.GetById<CharacterData>()`에서. combat sim 규율(로케이터 미접근)은 3단계 무관(sim 아님).
 
 ### 7.4 멘탈 시뮬레이션
 1. 첫 실행: 세이브 파일 없음 → `SaveService.Load` = 새 `SaveData`(빈 Heroes) → `HeroCollection.Load` = 빈 → `Count==0`. ✅
-2. 치트/테스트: `CreateFirstGenHero(provider, owner, 1)` → `GetCharacter(1)`=그라르 → `InitializeFirstGen`(personality/skill=1/1) → `Heroes.Add` → `Changed` fire → `Heroes.Save`. ✅
+2. 치트/테스트: `CreateFirstGenHero(provider, owner, 1)` → `GetById<CharacterData>(1)`=그라르 → `InitializeFirstGen`(personality/skill=1/1) → `Heroes.Add` → `Changed` fire → `Heroes.Save`. ✅
 3. 재부팅: `SaveService.Load` = 파일에서 `Heroes[1]` 역직렬화 → `HeroCollection.Load` = Dictionary 재구성 → `Get(id)` 복원, `Genetic.PersonalityPool.GetCount(1)==2` 유지. ✅
    - "wait" 지점: `HeroId`가 string이라 Dictionary 키 그대로 round-trip. `AllelePool.Entries`가 List라 JsonUtility OK. 빈 `Parent`는 `CharacterId==0`으로 복원. → 구멍 없음.
 

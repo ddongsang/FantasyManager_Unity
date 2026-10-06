@@ -78,7 +78,7 @@ Combat/AI/
 - `Combat/SimVec2.cs` — `MoveAwayFrom` + `RightPerp` 추가 (§10.1)
 - `Match/MatchAssembler.cs` — 적 프리셋 역할 override (§4.2) + 팀 자세 해석 (§6.3)
 - `Match/MatchSetup.cs` / `MatchConfig.cs` / `MatchController.cs` — 팀 자세 배율 필드 + 플레이어 자세 디버그 세팅 (§6.3)
-- **Data 계층 변경(A2)**: `Data/CombatTableData.cs` — `TeamInstructionData` DTO 신규 + `EnemyPresetData`에 `EnemyStance` 필드 추가. `Data/IGameDataProvider.cs` + 구현(`BundledJsonProvider`/`StubGameDataProvider`) — `TeamInstructions` 게터 신규. (§6.3·§4.2)
+- **Data 계층 변경(A2)**: `Data/CombatTableData.cs` — `TeamInstructionData` DTO 신규 + `EnemyPresetData`에 `EnemyStance` 필드 추가. `Data/IGameDataProvider.cs` + 구현(`BundledJsonProvider`/`StubGameDataProvider`) — `TeamInstructions` 게터 신규(8단계 S4-0에서 `GetRows<TeamInstructionData>()`로 대체). (§6.3·§4.2)
 - `Assets/_Project/Data/` CSV — `TeamInstructionTable.csv` 신규 + `EnemyPresetTable.csv`에 `EnemyStance` 컬럼 + `ConstantTable.csv` 신규 키(§13). **CSV→JSON 재임포트(사용자 Editor)**. 미임포트 시 코드 fallback graceful.
 
 ---
@@ -175,8 +175,8 @@ static (TacticSlot[], HeroRoleAssignment) LoadAiData(IGameDataProvider data, str
     // 작전 슬롯 — DefaultTacticTable (게터 이미 존재)
     DefaultTacticData[] rows = data.GetDefaultTactics(classId)
     slots = rows.OrderBy(SlotIndex).ThenBy(Id).Select(row => TacticSlot 조립):   // 정렬·해석 조립 시 1회 (Id 동률 처리 = 8단계 LineupDefaults와 동일 규칙, meta-ui §3.3)
-        cond = data.GetTacticCondition(row.ConditionId)   // enum 해석용, 조립 시만
-        act  = data.GetTacticAction(row.ActionId)
+        cond = data.GetById<TacticConditionData>(row.ConditionId)   // enum 해석용, 조립 시만
+        act  = data.GetById<TacticActionData>(row.ActionId)
         → { SlotIndex, ConditionId=row.ConditionId,
             ConditionCategory = ParseEnum(cond?.Category, None),
             ConditionComparator = ParseEnum(cond?.Comparator, None),
@@ -188,7 +188,7 @@ static (TacticSlot[], HeroRoleAssignment) LoadAiData(IGameDataProvider data, str
             Enabled = row.bEnabled, UtilityScore = row.UtilityScore }
         (ConditionId==0 → Log.Combat 1회, 디자이너 의도 확인, verbose)
     // 역할 — DefaultHeroRoleTable (게터 이미 존재)
-    r = data.GetDefaultHeroRole(classId)
+    r = data.GetByKey<DefaultHeroRoleData>(classId)
     role = r != null ? { Parse(r.Position,HoldLine), Parse(r.Target,Nearest), Parse(r.Reaction,Independent) }
                      : { HoldLine, Nearest, Independent }   // 클래스 미매칭 fallback
     return (slots, role)
@@ -291,7 +291,7 @@ SlotWeight(i) = Max(base + i*step, min)   // base=1.5, step=-0.1, min=0.1 → 0:
 **`TeamInstructionData` DTO** (Data 계층, string 유지):
 ```
 class TeamInstructionData { int Id; string Category; string Value; float HoldMul; string DisplayName; }
-IGameDataProvider: IReadOnlyList<TeamInstructionData> TeamInstructions { get; }
+IGameDataProvider: GetRows<TeamInstructionData>()   // 8단계 S4-0 이후 (원안: TeamInstructions 게터)
 ```
 
 **해석 = 조립 시 1회(개선 I5)** — `TeamStanceEvaluator`:

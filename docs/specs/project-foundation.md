@@ -253,7 +253,7 @@ TEST CombatRng_Float01_Range
 
 ## §4 `IGameDataProvider` 골격
 
-> 정적 게임 데이터 단일 책임(ADR 2026-09-08). 이번 단계는 **인터페이스 계약 + Stub 구현**만. 타입드 테이블 조회(GetHeroClass/Characters/...)는 **§2단계**(CSV→JSON 파이프라인 + POCO 정의)에서 확장. 배치는 **Data**(순수 계약).
+> 정적 게임 데이터 단일 책임(ADR 2026-09-08). 이번 단계는 **인터페이스 계약 + Stub 구현**만. 타입드 테이블 조회(GetHeroClass/Characters/...)는 **§2단계**(CSV→JSON 파이프라인 + POCO 정의)에서 확장. 배치는 **Data**(순수 계약). *(2026-10-06: 타입별 getter는 8단계 S4-0에서 제네릭 `GetRows<T>/GetById<T>/GetByKey<T>`로 대체 — `static-data-pipeline.md` §5.3. 아래 주석 블록은 1단계 당시 예고안.)*
 
 ### §4.1 인터페이스 (Data)
 > **조회는 두 종류**: ① **리치 테이블**(11개 중 대부분) = 행이 컬럼 많은 struct → `key/id → struct`(정석·UE `UDataTable::GetRowByName<T>` 대응). ② **ConstantTable**(딱 하나) = `(Key,Value)` 스칼라 잡동사니 상수 모음 → 제네릭 `GetConstant<T>` 1개.

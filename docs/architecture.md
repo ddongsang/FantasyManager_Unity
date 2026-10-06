@@ -52,7 +52,7 @@
 
 - **`IGameDataProvider`** — 정적 게임 데이터 단일 책임 (ADR 2026-09-08). UE `UGameDataSubsystem` 대응
   - 구현: `BundledJsonProvider`(v1, StreamingAssets JSON) / `ServerJsonProvider`(v2, HTTP JSON). 게임 로직은 인터페이스 + POCO만 의존 → v1→v2 전환 = 구현체 교체
-  - 조회 API: `GetHeroClass(id)`, `Characters`, `GetConstant(key)`, `GetTacticCondition/Action`, `GetEnemyPreset(seed)` 등 (타입 안전, 캐시)
+  - 조회 API (**제네릭, 2026-10-06 S4-0, ADR**): `GetRows<T>()`(테이블 전체·파일 순서) / `GetById<T>(int)` / `GetByKey<T>(string)` — DTO 마커 `ITableRow`/`IIntKeyedRow`/`IStringKeyedRow`로 키 타입이 행 타입에 묶여 컴파일 타임 검사. 특수 조회만 개별 유지: `GetConstant<T>`, `GetDefaultTactics(classId)`, `GetMatchReward(mode, outcome)`, `GetGachaBannerChars(bannerId)`. 중복/빈 키 = 비치명(첫 행 유지 + Error + `IsLoaded=false`)
   - CSV(원천) → JSON(런타임/전송) → POCO. 상세는 "정적 데이터"
 - **`GeneticsService`** — 교배/발현 (서버 권한 마인드셋). UE `UGeneticsSubsystem`
   - `BreedChild(p1, p2, seed, now)` — 시드 RNG 결정성
@@ -188,7 +188,7 @@
 > `Data/HeroClassData.cs` + `HeroClassTable.csv` (5 row). UE §7 대응.
 - **`HeroClassData`** (POCO) — ClassId(string 키) / DisplayName / BaseAttackRange / BaseEvadeChance / BaseCritChance / BaseCritMultiplier / BaseClassId / TierLevel(승급 v2 자리)
 - **5 클래스 잠정값**: Warrior 200/0/5/1.5 · Rogue 150/5/15/1.5 · Archer 700/5/10/1.5 · Mage 800/0/10/1.5 · Healer 500/0/5/2.0
-- `IGameDataProvider.GetHeroClass(classId)` 컬럼 조회. `InitializeForMatch`에서 AttackRange 적용 + 클래스 태그
+- `IGameDataProvider.GetByKey<HeroClassData>(classId)` 컬럼 조회(클래스 목록 = `GetRows<HeroClassData>()`). `InitializeForMatch`에서 AttackRange 적용 + 클래스 태그
 - 미스율 → 회피율(EvadeChance만). `CombatRng.RollEvade`
 
 ## 네트워킹

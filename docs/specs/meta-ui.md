@@ -208,12 +208,12 @@ Lobby.unity
 - 필터/정렬 → 행(카드 N장 묶음) 재계산 → `itemsSource` 교체. 열 수 변경(폭 변화, `GeometryChangedEvent`) 시 `ListView.Rebuild()`. 동률 = 획득순(§3.4, 명시적 인덱스 tie-break — 안정 정렬). 순수 로직은 `CollectionQuery`(필터/정렬/행 분할/열 수)로 분리·테스트.
 - `IHeroCollection.Changed` 구독(ctor ↔ Dispose) → 재구성(9단계 대비 + 계약상 첫 구독자).
 - **hover/눌림 = 카드 단위**(사용자 피드백 2026-10-02): ListView 행 항목의 기본 테마 hover/선택 배경은 투명으로 덮고, `.collection-card:hover`(주색 테두리)·`:active`로 카드만 강조.
-- 카드 탭 = ListView에 ClickEvent 1개 → 대상에서 `.collection-card`까지 올라가 `userData`(heroId) 읽음(카드별 콜백 없음 — 재바인딩 누적 없음) → **`Push(HeroDetailScreen, overlay: true)`**. 클래스 필터 목록 = v1 5클래스 ID 고정(⏸ provider에 클래스 목록 getter 생기면 교체). 보유 수 = 전체 보유 수.
+- 카드 탭 = ListView에 ClickEvent 1개 → 대상에서 `.collection-card`까지 올라가 `userData`(heroId) 읽음(카드별 콜백 없음 — 재바인딩 누적 없음) → **`Push(HeroDetailScreen, overlay: true)`**. 클래스 필터 목록 = `GetRows<HeroClassData>()`(파일 순서, S4-0 — 하드코딩 제거). 보유 수 = 전체 보유 수.
 
 ### 6.2 `HeroDetailScreen` (목업 02, style-guide §10 — **표시 전용** ✅Q7)
 - **오버레이 다이얼로그**(사용자 피드백 2026-10-02 — 전체 화면 아님): 컬렉션 위 딤 배경 + 가운데 패널(가로 ~60%, 최소 520px, 최대 높이 88%, 내용 스크롤). 닫기 = 헤더 ✕ / 딤 배경 클릭(배경 자체만) / Esc — 모두 같은 Pop 경로.
 - 헤더: 등급 · 이름 · 클래스 · G1~G4 · Lv.
-- 능력치: **HP/공/방/속 = `CharacterData` — 단색 막대, 길이 = 값 ÷ CharacterTable 전체 중 해당 스탯 최고값**(최소 4% 표시), 숫자는 값만. 강/중/약 색 코딩 없음(⏸ 스탯 등급 기획 시 — `StatTiering.TierOf`는 테스트와 함께 보관, 미사용). **클래스 보정**(사거리/회피/치명/치명배율 = `HeroClassData`)은 소제목 아래 **같은 행 모양으로 세로 나열 + 막대, 길이 = 값 ÷ 클래스 테이블(v1 5클래스, `UiStyleClasses.V1ClassIds`) 중 해당 수치 최고값**(사용자 결정 2026-10-02 — 성장/장비로 영웅별 증감 시 그대로 반영). 실제 0(예: 회피 0%)은 빈 막대(최소 표시 없음). 회피·치명은 CSV 퍼센트 값 그대로 %, InvariantCulture.
+- 능력치: **HP/공/방/속 = `CharacterData` — 단색 막대, 길이 = 값 ÷ CharacterTable 전체 중 해당 스탯 최고값**(최소 4% 표시), 숫자는 값만. 강/중/약 색 코딩 없음(⏸ 스탯 등급 기획 시 — `StatTiering.TierOf`는 테스트와 함께 보관, 미사용). **클래스 보정**(사거리/회피/치명/치명배율 = `HeroClassData`)은 소제목 아래 **같은 행 모양으로 세로 나열 + 막대, 길이 = 값 ÷ 클래스 테이블(`GetRows<HeroClassData>()` — S4-0) 중 해당 수치 최고값**(사용자 결정 2026-10-02 — 성장/장비로 영웅별 증감 시 그대로 반영). 실제 0(예: 회피 0%)은 빈 막대(최소 표시 없음). 회피·치명은 CSV 퍼센트 값 그대로 %, InvariantCulture.
 - 인자: 발현 성격/기본 스킬(dominance 테이블 `AlleleName`) + 풀 목록(인자명 · `xN` 보유 수) + 설명 한 줄 "xN = 풀 보유 수". **우성/열성 표기 없음**(사용자 결정 2026-10-02) — 우열은 교배 시 두 풀을 합쳐 발현을 뽑을 때만 의미(이 영웅의 발현은 이미 확정). 우열 기반 발현 확률은 교배 화면 미리보기(9단계 / v2 백로그)에서.
 - 가계도(약식): 직계 부모 2 `ParentSnapshot`(외형 캐릭터 이름/클래스/세대/풀 크기). 1세대 = "1세대(부모 없음)".
 - **역할 3축은 표시하지 않음**(사용자 결정 2026-10-02, style-guide §10 일치) — 역할은 영웅이 아니라 **덱 프리셋 소속**이라, 상세에 클래스 기본값을 보이면 "내 영웅의 역할"로 오해(프리셋마다 다를 수 있음). 역할 표시·편집은 포메이션 per-hero 패널(§8.4)에서만.

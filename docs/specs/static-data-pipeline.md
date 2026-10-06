@@ -287,8 +287,25 @@ public T GetConstant<T>(string key, T fallback) {
 - 지원 `T`: `int`/`long`/`float`/`bool`/`string`(1단계 §4.1 예고 계승). 값 컬럼 3개(Int/Float/String) 중 `T`에 맞는 것 선택. `bool`은 `IntValue!=0`.
 - ⚠️ **분기는 `typeof(T)`로** — 초안의 `default(T) switch { … }`는 `T=string`에서 깨진다(`default(string)`=null → 타입 패턴 불일치 → 항상 fallback). 구현·리뷰에서 확정(2026-09-15).
 
-### §5.3 리치 테이블 getter (IGameDataProvider 확장)
-1단계에서 주석 예고만 한 것들을 정식 선언·구현:
+### §5.3 리치 테이블 조회 — ⚠️ **2026-10-06 개정: 제네릭 조회로 대체 (S4-0, ADR 2026-10-06)**
+
+**현행 API**(아래 "원안" 블록의 타입별 getter 16개는 삭제됨):
+```csharp
+// Data/TableRow.cs — DTO 마커 (명시적 인터페이스 속성, JsonUtility 직렬화·CSV/JSON 스키마 무영향)
+interface ITableRow { }
+interface IIntKeyedRow : ITableRow    { int RowKey { get; } }     // 대부분 Id / GachaBannerData = BannerId
+interface IStringKeyedRow : ITableRow { string RowKey { get; } }  // HeroClassData·DefaultHeroRoleData = ClassId / ConstantData = Key
+
+IReadOnlyList<T> GetRows<T>()        where T : class, ITableRow;        // 테이블 전체, 파일 순서(재정렬 없음 — 결정성 보존)
+T                GetById<T>(int id)  where T : class, IIntKeyedRow;     // 미스 → Log.Warn + null
+T                GetByKey<T>(string key) where T : class, IStringKeyedRow; // 미스/null/빈 → Log.Warn + null (대소문자 구분 유지)
+// 유지되는 특수 조회: GetConstant<T>(key, fallback) / GetDefaultTactics(classId)(다행) / GetMatchReward(mode, outcome)(복합키) / GetGachaBannerChars(bannerId)(다행)
+```
+- 키 타입이 행 타입에 묶여 **컴파일 타임 검사**: `GetById<HeroClassData>(1)`·`GetRows<HeroInfo>()`는 컴파일 에러. 새 테이블/목록이 필요해도 인터페이스 불변(구현체 `Register` 1줄).
+- `BundledJsonProvider` = 타입 키 레지스트리(행 리스트 + 키 인덱스, 로드 시 1회). 미등록 타입 `GetRows` → 타입당 1회 Warn + 빈 리스트. **중복/빈 키는 비치명**: 첫 행 유지 + `Log.Error` + `IsLoaded=false`(변환기가 `Id` 외 보조 키(ClassId/BannerId)는 중복 검사 안 함 → 부팅이 예외로 죽지 않게). `TeamInstructionTable`은 기존대로 graceful(Warn만).
+- 테스트: 공용 `FakeGameData`(`Add<T>(rows)`/`SetConstant`) + 레지스트리 완전성(Data 어셈블리의 모든 `ITableRow` 구현체가 등록됐는지 리플렉션 검사).
+
+**원안 (2026-09-15, 참조용 — S4-0에서 대체)** — 1단계에서 주석 예고만 한 것들을 정식 선언·구현:
 ```csharp
 CharacterData                GetCharacter(int id);
 IReadOnlyList<CharacterData> Characters { get; }

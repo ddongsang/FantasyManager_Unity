@@ -151,8 +151,8 @@ static class CombatantFactory:
         }
 
     static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 pos):
-        CharacterData ch = data.GetCharacter(hero.Genetic.CharacterId)
-        HeroClassData cls = (ch != null) ? data.GetHeroClass(ch.ClassId) : null
+        CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId)
+        HeroClassData cls = (ch != null) ? data.GetByKey<HeroClassData>(ch.ClassId) : null
         float cd = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1.0f)
         var stats = BuildStats(ch, cls, cd)
         return new HeroCombatant {
@@ -313,7 +313,7 @@ sim 코어는 이벤트를 **발행하지 않는다**(순수·헤드리스). 5�
 ```
 [조립 — 5단계 매치 진입 or 테스트]
   CombatantFactory.Create(IGameDataProvider, HeroInfo, teamId, pos)
-    GetCharacter(charId) → GetHeroClass(classId) → GetConstant(cooldown)
+    GetById<CharacterData>(charId) → GetByKey<HeroClassData>(classId) → GetConstant(cooldown)
     → BuildStats → HeroCombatant{CurrentHp=MaxHp}
   (적은 EnemyPreset 경로, 5단계에서 동일 팩토리 재사용)
 

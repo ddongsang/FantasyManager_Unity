@@ -2298,4 +2298,20 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-10-06: 정적 데이터 조회 = 제네릭 3종 (`GetRows<T>`/`GetById<T>`/`GetByKey<T>`), 타입별 getter 폐지
+
+**맥락**: 8단계 S4(작전 슬롯 드롭다운)에 조건/행동 테이블 **전체 목록**이 필요했으나 `IGameDataProvider`엔 id 단건 조회뿐. 테이블·목록이 필요할 때마다 인터페이스 + 구현체 + 스텁 + 테스트 가짜 7곳을 고쳐야 하는 구조.
+
+**결정**(사용자 2026-10-06): DTO에 마커 인터페이스(`ITableRow` / `IIntKeyedRow` / `IStringKeyedRow`, 키는 기존 필드를 가리키는 명시적 속성 `RowKey`)를 붙이고, 조회를 제네릭 3종으로 통일 — `GetRows<T>()`(파일 순서) / `GetById<T>(int)` / `GetByKey<T>(string)`. **기존 타입별 getter 16개는 삭제하고 호출부 전부 이전**(사용자 요청 — 점진 마이그레이션 대신 일괄). 특수 조회(`GetConstant<T>`, `GetDefaultTactics`, `GetMatchReward`, `GetGachaBannerChars`)만 유지. 테스트 가짜 6개 → 공용 `FakeGameData`. 중복/빈 키는 비치명(첫 행 유지 + Error + `IsLoaded=false`).
+
+**고려한 대안**: (a) 목록마다 속성 추가(`TacticConditions` 등) — 매번 인터페이스·가짜 7곳 수정, 기각. (b) 키를 `object`로 받는 단일 `GetRow<T>(object)` — 키 타입 불일치가 런타임까지 숨음, 기각(사용자). (c) `GetRow<TKey,TRow>` — 타입 인자 2개 중복·불일치 가능, 기각. (d) 제네릭 추가 + 기존 getter는 껍데기로 남기고 점진 이전 — 이중 API 혼재, 가짜 구현이 양쪽을 다 구현해야 해 기각(사용자).
+
+**왜 이걸**: 키 타입이 행 타입에 묶여 `GetById<HeroClassData>(1)`·`GetRows<HeroInfo>()`가 **컴파일 에러** — 타입 안전을 유지하면서 새 테이블/목록에 인터페이스 변경 0. 부수 효과로 UI의 하드코딩 5클래스 목록 제거(`GetRows<HeroClassData>()`).
+
+**수용한 트레이드오프**: 미등록 행 타입의 `GetRows`는 런타임 Warn(→ 레지스트리 완전성 리플렉션 테스트로 보완). 34개 호출부·전투/유전 경로 일괄 변경(→ 조회 호출만 교체·순서 보존, Opus 리뷰 "결정성 유지" 판정 + EditMode 전건). `GetRows`는 내부 리스트를 그대로 반환(호출자는 정렬 전 복사 — 현 호출부 전부 준수).
+
+**관련**: `docs/specs/static-data-pipeline.md` §5.3 / `docs/specs/meta-ui.md` §6.1·§6.2 / ADR 2026-09-08(IGameDataProvider 단일 책임)
+
+---
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
