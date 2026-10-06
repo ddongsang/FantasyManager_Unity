@@ -56,13 +56,13 @@ namespace FantasyManager.UI
                 return;
             }
 
-            CharacterData character = _data?.GetCharacter(hero.Genetic.CharacterId);
+            CharacterData character = _data?.GetById<CharacterData>(hero.Genetic.CharacterId);
             if (character == null)
             {
                 WarnOnce("character", $"HeroDetailScreen: character {hero.Genetic.CharacterId} not found (hero '{_heroId}').");
             }
             string classId = character?.ClassId;
-            HeroClassData cls = string.IsNullOrEmpty(classId) ? null : _data?.GetHeroClass(classId);
+            HeroClassData cls = string.IsNullOrEmpty(classId) ? null : _data?.GetByKey<HeroClassData>(classId);
             if (cls == null)
             {
                 WarnOnce("class", $"HeroDetailScreen: class '{classId}' not found (hero '{_heroId}').");
@@ -110,7 +110,7 @@ namespace FantasyManager.UI
             // Base stats: single-color bar, length = value / max of that stat across CharacterTable.
             // (Tier colors parked: StatTiering is kept for the future stat-grade design.)
             int maxHp = 0, maxAtk = 0, maxDef = 0, maxSpd = 0;
-            IReadOnlyList<CharacterData> all = _data?.Characters;
+            IReadOnlyList<CharacterData> all = _data?.GetRows<CharacterData>();
             if (all != null)
             {
                 for (int i = 0; i < all.Count; i++)
@@ -130,13 +130,15 @@ namespace FantasyManager.UI
 
             // Class modifiers (user decision 2026-10-02): same row layout, bar = value / max of that stat
             // across the class table — ready for when growth/equipment make these vary per hero.
+            // Class list = every HeroClassTable row (S4-0: data-driven, replaced the hard-coded v1 id list).
             VisualElement classList = Require<VisualElement>("class-stats-list");
             if (classList == null) return;
 
             float maxRange = 0f, maxEvade = 0f, maxCrit = 0f, maxCritMul = 0f;
-            for (int i = 0; i < UiStyleClasses.V1ClassIds.Length; i++)
+            IReadOnlyList<HeroClassData> classes = _data?.GetRows<HeroClassData>();
+            for (int i = 0; classes != null && i < classes.Count; i++)
             {
-                HeroClassData c = _data?.GetHeroClass(UiStyleClasses.V1ClassIds[i]);
+                HeroClassData c = classes[i];
                 if (c == null) continue;
                 maxRange = Math.Max(maxRange, c.BaseAttackRange);
                 maxEvade = Math.Max(maxEvade, c.BaseEvadeChance);
@@ -206,8 +208,8 @@ namespace FantasyManager.UI
 
         private void BuildGenetics(HeroGeneticInfo genetic)
         {
-            IReadOnlyList<PersonalityAlleleData> personalities = _data?.PersonalityAlleles;
-            IReadOnlyList<SkillBasicAlleleData> skills = _data?.SkillBasicAlleles;
+            IReadOnlyList<PersonalityAlleleData> personalities = _data?.GetRows<PersonalityAlleleData>();
+            IReadOnlyList<SkillBasicAlleleData> skills = _data?.GetRows<SkillBasicAlleleData>();
 
             SetText("expressed-personality", PersonalityName(personalities, genetic.ExpressedPersonality, out _));
             SetText("expressed-skill", SkillName(skills, genetic.ExpressedBasicSkill, out _));
@@ -301,14 +303,14 @@ namespace FantasyManager.UI
         {
             if (parent == null || parent.IsEmpty()) return Unknown;
 
-            CharacterData character = _data?.GetCharacter(parent.CharacterId);
+            CharacterData character = _data?.GetById<CharacterData>(parent.CharacterId);
             if (character == null) WarnOnce("parent", $"HeroDetailScreen: parent character {parent.CharacterId} not found.");
             string name = character != null && !string.IsNullOrEmpty(character.DisplayName) ? character.DisplayName : Unknown;
 
             string className = Unknown;
             if (character != null && !string.IsNullOrEmpty(character.ClassId))
             {
-                HeroClassData cls = _data?.GetHeroClass(character.ClassId);
+                HeroClassData cls = _data?.GetByKey<HeroClassData>(character.ClassId);
                 className = cls != null && !string.IsNullOrEmpty(cls.DisplayName) ? cls.DisplayName : character.ClassId;
             }
 

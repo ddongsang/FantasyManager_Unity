@@ -37,7 +37,7 @@ namespace FantasyManager.App
             }
 
             string ownerId = GameServices.Save?.Data?.UserId ?? string.Empty;
-            IReadOnlyList<CharacterData> characters = GameServices.Data.Characters;
+            IReadOnlyList<CharacterData> characters = GameServices.Data.GetRows<CharacterData>();
             int grant = Math.Min(3, characters.Count);
             for (int i = 0; i < grant; i++)
             {

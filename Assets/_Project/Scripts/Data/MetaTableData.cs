@@ -8,8 +8,12 @@ namespace FantasyManager.Data
     /// banners/rates, recruit pool/tags/times.
     /// </summary>
     [Serializable]
-    public class GachaBannerData
+    public class GachaBannerData : IIntKeyedRow
     {
+        // Keyed by BannerId, NOT the CSV row Id — preserves the pre-S4-0
+        // GetGachaBanner(bannerId) semantics (GetById<GachaBannerData>(bannerId)).
+        int IIntKeyedRow.RowKey => BannerId;
+
         public int Id;
         public int BannerId;
         public string DisplayName;
@@ -23,8 +27,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class GachaBannerCharData
+    public class GachaBannerCharData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;   // per-banner lists stay on GetGachaBannerChars(bannerId)
+
         public int Id;
         public int BannerId;
         public int CharacterId;
@@ -39,8 +45,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class RecruitPoolData
+    public class RecruitPoolData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public int CharacterId;
         public string Grade;
@@ -55,8 +63,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class RecruitTagData
+    public class RecruitTagData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string TagToken;
         public string DisplayName;
@@ -70,8 +80,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class RecruitTimeData
+    public class RecruitTimeData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string Grade;
         public int DurationSeconds;

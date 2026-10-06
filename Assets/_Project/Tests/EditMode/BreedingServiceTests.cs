@@ -7,8 +7,8 @@ using NUnit.Framework;
 namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
-    /// BreedingService.BreedChild tests (genetics-breeding §11). Uses a minimal
-    /// IGameDataProvider serving only the 7+7 allele dominance rows; GetConstant
+    /// BreedingService.BreedChild tests (genetics-breeding §11). Uses FakeGameData
+    /// seeded with only the 7+7 allele dominance rows; GetConstant
     /// returns the fallback, so GeneticsTuning gets the v1 defaults (mutation
     /// rate 0 → breeding is fully deterministic here).
     /// </summary>
@@ -18,14 +18,14 @@ namespace FantasyManager.Tests.EditMode
 
         private static IGameDataProvider Provider()
         {
-            var personality = new List<PersonalityAlleleData>();
-            var skill = new List<SkillBasicAlleleData>();
+            // Allele rows only; no constants seeded → GetConstant returns the fallback.
+            var data = new FakeGameData();
             for (int id = 1; id <= 7; id++)
             {
-                personality.Add(new PersonalityAlleleData { Id = id, AlleleName = $"P{id}", Dominance = "Dominant" });
-                skill.Add(new SkillBasicAlleleData { Id = id, AlleleName = $"S{id}", Dominance = "Dominant" });
+                data.Add(new PersonalityAlleleData { Id = id, AlleleName = $"P{id}", Dominance = "Dominant" });
+                data.Add(new SkillBasicAlleleData { Id = id, AlleleName = $"S{id}", Dominance = "Dominant" });
             }
-            return new GeneticsTestProvider(personality, skill);
+            return data;
         }
 
         private static HeroInfo FirstGen(string heroId, int characterId, int personality, int basicSkill,
@@ -200,44 +200,5 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(a.PersonalityPoolSize, b.PersonalityPoolSize);
             Assert.AreEqual(a.BasicSkillPoolSize, b.BasicSkillPoolSize);
         }
-    }
-
-    /// <summary>
-    /// Minimal IGameDataProvider serving only allele dominance rows (mirrors
-    /// StubGameDataProvider, which is sealed so it can't be derived). GetConstant
-    /// returns the fallback → GeneticsTuning resolves to the v1 defaults.
-    /// </summary>
-    internal sealed class GeneticsTestProvider : IGameDataProvider
-    {
-        private readonly IReadOnlyList<PersonalityAlleleData> _personality;
-        private readonly IReadOnlyList<SkillBasicAlleleData> _skill;
-
-        public GeneticsTestProvider(IReadOnlyList<PersonalityAlleleData> personality, IReadOnlyList<SkillBasicAlleleData> skill)
-        {
-            _personality = personality;
-            _skill = skill;
-        }
-
-        public bool IsLoaded => true;
-        public T GetConstant<T>(string key, T fallback) => fallback;
-        public CharacterData GetCharacter(int id) => null;
-        public IReadOnlyList<CharacterData> Characters => Array.Empty<CharacterData>();
-        public HeroClassData GetHeroClass(string classId) => null;
-        public TacticActionData GetTacticAction(int id) => null;
-        public TacticConditionData GetTacticCondition(int id) => null;
-        public DefaultTacticData[] GetDefaultTactics(string classId) => Array.Empty<DefaultTacticData>();
-        public DefaultHeroRoleData GetDefaultHeroRole(string classId) => null;
-        public EnemyPresetData GetEnemyPreset(int presetId) => null;
-        public IReadOnlyList<EnemyPresetData> EnemyPresets => Array.Empty<EnemyPresetData>();
-        public IReadOnlyList<TeamInstructionData> TeamInstructions => Array.Empty<TeamInstructionData>();
-        public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
-        public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
-        public GachaBannerData GetGachaBanner(int bannerId) => null;
-        public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => Array.Empty<GachaBannerCharData>();
-        public IReadOnlyList<RecruitPoolData> RecruitPool => Array.Empty<RecruitPoolData>();
-        public IReadOnlyList<RecruitTagData> RecruitTags => Array.Empty<RecruitTagData>();
-        public IReadOnlyList<RecruitTimeData> RecruitTimes => Array.Empty<RecruitTimeData>();
-        public IReadOnlyList<PersonalityAlleleData> PersonalityAlleles => _personality;
-        public IReadOnlyList<SkillBasicAlleleData> SkillBasicAlleles => _skill;
     }
 }

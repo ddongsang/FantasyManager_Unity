@@ -34,11 +34,11 @@ namespace FantasyManager.Meta
             };
             if (hero == null) return entry;
 
-            CharacterData ch = data.GetCharacter(hero.Genetic.CharacterId);
+            CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId);
             string classId = ch?.ClassId;
             if (string.IsNullOrEmpty(classId)) return entry;
 
-            DefaultHeroRoleData roleRow = data.GetDefaultHeroRole(classId);
+            DefaultHeroRoleData roleRow = data.GetByKey<DefaultHeroRoleData>(classId);
             if (roleRow != null)
             {
                 entry.RolePosition = roleRow.Position;

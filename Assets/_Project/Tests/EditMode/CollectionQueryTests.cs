@@ -10,13 +10,13 @@ namespace FantasyManager.Tests.EditMode
     public class CollectionQueryTests
     {
         // Characters: 1 Warrior/N, 2 Archer/R, 3 Mage/SR, 4 Warrior/SSR
-        private static FakeLineupDataProvider Provider()
+        private static FakeGameData Provider()
         {
-            var p = new FakeLineupDataProvider();
-            p.AddCharacter(new CharacterData { Id = 1, DisplayName = "W", ClassId = "Warrior", Grade = "N" });
-            p.AddCharacter(new CharacterData { Id = 2, DisplayName = "A", ClassId = "Archer", Grade = "R" });
-            p.AddCharacter(new CharacterData { Id = 3, DisplayName = "M", ClassId = "Mage", Grade = "SR" });
-            p.AddCharacter(new CharacterData { Id = 4, DisplayName = "W2", ClassId = "Warrior", Grade = "SSR" });
+            var p = new FakeGameData();
+            p.Add(new CharacterData { Id = 1, DisplayName = "W", ClassId = "Warrior", Grade = "N" });
+            p.Add(new CharacterData { Id = 2, DisplayName = "A", ClassId = "Archer", Grade = "R" });
+            p.Add(new CharacterData { Id = 3, DisplayName = "M", ClassId = "Mage", Grade = "SR" });
+            p.Add(new CharacterData { Id = 4, DisplayName = "W2", ClassId = "Warrior", Grade = "SSR" });
             return p;
         }
 

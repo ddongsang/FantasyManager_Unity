@@ -79,14 +79,14 @@ namespace FantasyManager.UI
                 return;
             }
 
-            CharacterData character = _data?.GetCharacter(hero.Genetic.CharacterId);
+            CharacterData character = _data?.GetById<CharacterData>(hero.Genetic.CharacterId);
             string displayName = !string.IsNullOrEmpty(hero.DisplayName) ? hero.DisplayName : character?.DisplayName;
             _heroName.text = string.IsNullOrEmpty(displayName) ? hero.HeroId : displayName;
 
             string classId = character?.ClassId;
             if (_heroClass != null)
             {
-                HeroClassData classData = string.IsNullOrEmpty(classId) ? null : _data.GetHeroClass(classId);
+                HeroClassData classData = string.IsNullOrEmpty(classId) ? null : _data.GetByKey<HeroClassData>(classId);
                 _heroClass.text = classData != null && !string.IsNullOrEmpty(classData.DisplayName)
                     ? classData.DisplayName
                     : classId ?? string.Empty;

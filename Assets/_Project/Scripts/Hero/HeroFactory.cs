@@ -13,7 +13,7 @@ namespace FantasyManager.Hero
     {
         public static HeroInfo CreateFirstGen(IGameDataProvider provider, string ownerId, int characterId)
         {
-            var character = provider.GetCharacter(characterId);
+            var character = provider.GetById<CharacterData>(characterId);
             if (character == null)
             {
                 Log.Warn($"HeroFactory.CreateFirstGen: unknown characterId={characterId}.");

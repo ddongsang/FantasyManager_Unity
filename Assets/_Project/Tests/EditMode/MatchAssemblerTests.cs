@@ -47,15 +47,15 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Assembler_EnemyPreset_SelectedBySeed_Deterministic()
         {
-            var provider = new FakeMatchDataProvider();
-            provider.AddCharacter(new CharacterData
+            var provider = new FakeGameData();
+            provider.Add(new CharacterData
             {
                 Id = 1, DisplayName = "Grunt1", BaseHP = 100, BaseAttack = 10, BaseDefense = 5, BaseSpeed = 50,
                 ClassId = "Warrior", Grade = "N",
             });
             provider.SetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
-            provider.AddPreset(MakePreset(id: 1, charId0: 1));
-            provider.AddPreset(MakePreset(id: 2, charId0: 1));
+            provider.Add(MakePreset(id: 1, charId0: 1));
+            provider.Add(MakePreset(id: 2, charId0: 1));
 
             var heroes = new HeroCollection(NewSave());
             MatchConfig cfg = MakeConfig();
@@ -74,19 +74,19 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Assembler_EnemyPreset_SkipsEmptySlots()
         {
-            var provider = new FakeMatchDataProvider();
-            provider.AddCharacter(new CharacterData
+            var provider = new FakeGameData();
+            provider.Add(new CharacterData
             {
                 Id = 1, DisplayName = "Grunt1", BaseHP = 100, BaseAttack = 10, BaseDefense = 5, BaseSpeed = 50,
                 ClassId = "Warrior", Grade = "N",
             });
-            provider.AddCharacter(new CharacterData
+            provider.Add(new CharacterData
             {
                 Id = 2, DisplayName = "Grunt2", BaseHP = 120, BaseAttack = 12, BaseDefense = 6, BaseSpeed = 55,
                 ClassId = "Warrior", Grade = "N",
             });
             provider.SetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
-            provider.AddPreset(MakePreset(id: 1, charId0: 1, charId1: 0, charId2: 2, charId3: 0, charId4: 0));
+            provider.Add(MakePreset(id: 1, charId0: 1, charId1: 0, charId2: 2, charId3: 0, charId4: 0));
 
             var heroes = new HeroCollection(NewSave());
             MatchConfig cfg = MakeConfig();
@@ -103,8 +103,8 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Assembler_EmptyPresets_FallsBackToMirror()
         {
-            var provider = new FakeMatchDataProvider();
-            provider.AddCharacter(new CharacterData
+            var provider = new FakeGameData();
+            provider.Add(new CharacterData
             {
                 Id = 3, DisplayName = "Warrior", BaseHP = 500, BaseAttack = 40, BaseDefense = 20, BaseSpeed = 90,
                 ClassId = "Warrior", Grade = "N",
@@ -114,7 +114,7 @@ namespace FantasyManager.Tests.EditMode
             provider.SetConstant("Match_PlayerZone_XMax", -200f);
             provider.SetConstant("Match_PlayerZone_YMin", -700f);
             provider.SetConstant("Match_PlayerZone_YMax", 700f);
-            // No presets added -> EnemyPresets is empty.
+            // No presets added -> GetRows<EnemyPresetData>() is empty.
 
             var heroes = new HeroCollection(NewSave());
             heroes.Add(MakeHero("hero-1", characterId: 3));
@@ -136,8 +136,8 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Assembler_PlayerTeam_FromCollection_MaxFive()
         {
-            var provider = new FakeMatchDataProvider();
-            provider.AddCharacter(new CharacterData
+            var provider = new FakeGameData();
+            provider.Add(new CharacterData
             {
                 Id = 4, DisplayName = "Archer", BaseHP = 300, BaseAttack = 30, BaseDefense = 8, BaseSpeed = 100,
                 ClassId = "Archer", Grade = "N",
@@ -147,7 +147,7 @@ namespace FantasyManager.Tests.EditMode
             provider.SetConstant("Match_PlayerZone_XMax", -200f);
             provider.SetConstant("Match_PlayerZone_YMin", -700f);
             provider.SetConstant("Match_PlayerZone_YMax", 700f);
-            provider.AddPreset(MakePreset(id: 1, charId0: 4)); // keeps this test on the preset path
+            provider.Add(MakePreset(id: 1, charId0: 4)); // keeps this test on the preset path
 
             var heroes = new HeroCollection(NewSave());
             for (int i = 0; i < 7; i++)
@@ -167,56 +167,6 @@ namespace FantasyManager.Tests.EditMode
                 Assert.GreaterOrEqual(c.Position.Y, -700f);
                 Assert.LessOrEqual(c.Position.Y, 700f);
             }
-        }
-
-        // Minimal seeded IGameDataProvider fake — supports the members
-        // MatchAssembler/CombatantFactory touch; the rest mirror
-        // StubGameDataProvider (null/empty).
-        private sealed class FakeMatchDataProvider : IGameDataProvider
-        {
-            private readonly Dictionary<int, CharacterData> _characters = new();
-            private readonly Dictionary<string, HeroClassData> _classes = new();
-            private readonly List<EnemyPresetData> _presets = new();
-            private readonly Dictionary<string, object> _constants = new();
-
-            public void AddCharacter(CharacterData ch) => _characters[ch.Id] = ch;
-            public void AddClass(HeroClassData cls) => _classes[cls.ClassId] = cls;
-            public void AddPreset(EnemyPresetData preset) => _presets.Add(preset);
-            public void SetConstant(string key, object value) => _constants[key] = value;
-
-            public bool IsLoaded => true;
-
-            public T GetConstant<T>(string key, T fallback) =>
-                _constants.TryGetValue(key, out object v) && v is T typed ? typed : fallback;
-
-            public CharacterData GetCharacter(int id) => _characters.TryGetValue(id, out var ch) ? ch : null;
-            public IReadOnlyList<CharacterData> Characters => _characters.Values.ToList();
-
-            public HeroClassData GetHeroClass(string classId) =>
-                classId != null && _classes.TryGetValue(classId, out var cls) ? cls : null;
-
-            public TacticActionData GetTacticAction(int id) => null;
-            public TacticConditionData GetTacticCondition(int id) => null;
-            public DefaultTacticData[] GetDefaultTactics(string classId) => Array.Empty<DefaultTacticData>();
-            public DefaultHeroRoleData GetDefaultHeroRole(string classId) => null;
-
-            public EnemyPresetData GetEnemyPreset(int presetId) => _presets.Find(p => p.Id == presetId);
-            public IReadOnlyList<EnemyPresetData> EnemyPresets => _presets;
-
-            public IReadOnlyList<TeamInstructionData> TeamInstructions => Array.Empty<TeamInstructionData>();
-
-            public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
-            public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
-
-            public GachaBannerData GetGachaBanner(int bannerId) => null;
-            public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => Array.Empty<GachaBannerCharData>();
-
-            public IReadOnlyList<RecruitPoolData> RecruitPool => Array.Empty<RecruitPoolData>();
-            public IReadOnlyList<RecruitTagData> RecruitTags => Array.Empty<RecruitTagData>();
-            public IReadOnlyList<RecruitTimeData> RecruitTimes => Array.Empty<RecruitTimeData>();
-
-            public IReadOnlyList<PersonalityAlleleData> PersonalityAlleles => Array.Empty<PersonalityAlleleData>();
-            public IReadOnlyList<SkillBasicAlleleData> SkillBasicAlleles => Array.Empty<SkillBasicAlleleData>();
         }
     }
 }

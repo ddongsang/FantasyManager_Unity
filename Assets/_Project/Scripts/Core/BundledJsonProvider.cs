@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,12 +11,18 @@ namespace FantasyManager.Core
     /// <summary>
     /// Real IGameDataProvider implementation — reads the CSV→JSON pipeline's
     /// output (StreamingAssets/GameData/*.json, produced by the Editor
-    /// CsvToJsonImporter) and builds Dictionary/List indexes once at boot.
+    /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 17 small JSON files read once at boot
+    /// load: v1 desktop only, 18 small JSON files read once at boot
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
+    ///
+    /// Generic lookup (meta-ui S4-0): every loaded table is registered in a
+    /// type-keyed registry — rows in file order (GetRows) + a unique-key index
+    /// for IIntKeyedRow/IStringKeyedRow types (GetById/GetByKey). A duplicate or
+    /// empty key is non-fatal (first row wins + Log.Error + IsLoaded=false) —
+    /// unlike the old ToDictionary, which threw out of boot.
     /// </summary>
     public sealed class BundledJsonProvider : IGameDataProvider
     {
@@ -23,36 +30,31 @@ namespace FantasyManager.Core
 
         public bool IsLoaded { get; private set; }
 
+        // ── Type-keyed registry (rebuilt by LoadAll) ─────────────────────
+        private readonly Dictionary<Type, IList> _rowsByType = new();            // List<T>, file order
+        private readonly Dictionary<Type, IDictionary> _indexByType = new();     // Dictionary<int|string, T>
+        private readonly Dictionary<Type, MissLabel> _missLabels = new();        // per-table miss-warning wording
+        private readonly HashSet<Type> _warnedUnregistered = new();
+        private bool _keysOk = true; // false if any non-graceful table had a duplicate/empty key (ReportBadKey)
+
+        // Typed shortcuts for the hot-ish / special lookups.
         private Dictionary<string, ConstantData> _constants;
-
-        private List<CharacterData> _characterList;
-        private Dictionary<int, CharacterData> _charactersById;
-
-        private Dictionary<string, HeroClassData> _heroClassByClassId;
-
-        private Dictionary<int, TacticActionData> _tacticActionsById;
-        private Dictionary<int, TacticConditionData> _tacticConditionsById;
-
         private Dictionary<string, DefaultTacticData[]> _defaultTacticsByClassId;
-        private Dictionary<string, DefaultHeroRoleData> _defaultHeroRoleByClassId;
-
-        private List<EnemyPresetData> _enemyPresetList;
-        private Dictionary<int, EnemyPresetData> _enemyPresetsById;
-
-        private List<TeamInstructionData> _teamInstructions;
-
         private List<MatchRewardData> _matchRewards;
-        private List<SeasonRewardData> _seasonRewards;
-
-        private Dictionary<int, GachaBannerData> _gachaBannersById;
         private Dictionary<int, List<GachaBannerCharData>> _gachaBannerCharsByBannerId;
 
-        private List<RecruitPoolData> _recruitPool;
-        private List<RecruitTagData> _recruitTags;
-        private List<RecruitTimeData> _recruitTimes;
+        // Keeps the pre-S4-0 warning text per table ("character missing: id=999").
+        private readonly struct MissLabel
+        {
+            public readonly string Table;
+            public readonly string KeyName;
 
-        private List<PersonalityAlleleData> _personalityAlleles;
-        private List<SkillBasicAlleleData> _skillBasicAlleles;
+            public MissLabel(string table, string keyName)
+            {
+                Table = table;
+                KeyName = keyName;
+            }
+        }
 
         // overrideGameDataFolder: test-only seam (mirrors SaveService's
         // overridePath) so EditMode tests can point at a scratch fixture
@@ -64,99 +66,164 @@ namespace FantasyManager.Core
                 ?? Path.Combine(Application.streamingAssetsPath, "GameData");
         }
 
+        /// <summary>Row types registered by the last LoadAll (test seam — registry completeness).</summary>
+        internal IReadOnlyCollection<Type> RegisteredRowTypes => _rowsByType.Keys;
+
         public void LoadAll()
         {
             bool allOk = true;
+            _keysOk = true;
+            _rowsByType.Clear();
+            _indexByType.Clear();
+            _missLabels.Clear();
+            _warnedUnregistered.Clear();
 
             var constantTable = LoadTableOrNull<ConstantTable>("ConstantTable", ref allOk);
-            _constants = (constantTable?.rows ?? new List<ConstantData>()).ToDictionary(r => r.Key);
+            Register(constantTable?.rows, "constant", "key");
+            _constants = (Dictionary<string, ConstantData>)_indexByType[typeof(ConstantData)];
 
             var characterTable = LoadTableOrNull<CharacterTable>("CharacterTable", ref allOk);
-            _characterList = characterTable?.rows ?? new List<CharacterData>();
-            _charactersById = _characterList.ToDictionary(r => r.Id);
+            Register(characterTable?.rows, "character", "id");
 
             var heroClassTable = LoadTableOrNull<HeroClassTable>("HeroClassTable", ref allOk);
-            _heroClassByClassId = (heroClassTable?.rows ?? new List<HeroClassData>()).ToDictionary(r => r.ClassId);
+            Register(heroClassTable?.rows, "hero class", "classId");
 
             var tacticActionTable = LoadTableOrNull<TacticActionTable>("TacticActionTable", ref allOk);
-            _tacticActionsById = (tacticActionTable?.rows ?? new List<TacticActionData>()).ToDictionary(r => r.Id);
+            Register(tacticActionTable?.rows, "tactic action", "id");
 
             var tacticConditionTable = LoadTableOrNull<TacticConditionTable>("TacticConditionTable", ref allOk);
-            _tacticConditionsById = (tacticConditionTable?.rows ?? new List<TacticConditionData>()).ToDictionary(r => r.Id);
+            Register(tacticConditionTable?.rows, "tactic condition", "id");
 
             var defaultTacticTable = LoadTableOrNull<DefaultTacticTable>("DefaultTacticTable", ref allOk);
+            List<DefaultTacticData> defaultTactics = Register(defaultTacticTable?.rows, "default tactic", "id");
             _defaultTacticsByClassId = new Dictionary<string, DefaultTacticData[]>();
-            foreach (var group in (defaultTacticTable?.rows ?? new List<DefaultTacticData>()).GroupBy(r => r.ClassId))
+            foreach (var group in defaultTactics.GroupBy(r => r.ClassId))
             {
                 _defaultTacticsByClassId[group.Key] = group.ToArray();
             }
 
             var defaultHeroRoleTable = LoadTableOrNull<DefaultHeroRoleTable>("DefaultHeroRoleTable", ref allOk);
-            _defaultHeroRoleByClassId = (defaultHeroRoleTable?.rows ?? new List<DefaultHeroRoleData>()).ToDictionary(r => r.ClassId);
+            Register(defaultHeroRoleTable?.rows, "default hero role", "classId");
 
             var enemyPresetTable = LoadTableOrNull<EnemyPresetTable>("EnemyPresetTable", ref allOk);
-            _enemyPresetList = enemyPresetTable?.rows ?? new List<EnemyPresetData>();
-            _enemyPresetsById = _enemyPresetList.ToDictionary(r => r.Id);
+            Register(enemyPresetTable?.rows, "enemy preset", "id");
 
             // TeamInstructionTable is loaded GRACEFULLY (local ok, not the shared
             // allOk) — a project that hasn't re-imported the 6단계 CSV yet must
             // still boot, with stance multipliers defaulting to 1.0 (combat-ai
             // §6.3). Its absence must not flip IsLoaded nor log an Error (which
             // would fail EditMode tests that don't expect one).
-            LoadTeamInstructions();
+            int teamInstructionCount = LoadTeamInstructions();
 
             var matchRewardTable = LoadTableOrNull<MatchRewardTable>("MatchRewardTable", ref allOk);
-            _matchRewards = matchRewardTable?.rows ?? new List<MatchRewardData>();
+            _matchRewards = Register(matchRewardTable?.rows, "match reward", "id");
 
             var seasonRewardTable = LoadTableOrNull<SeasonRewardTable>("SeasonRewardTable", ref allOk);
-            _seasonRewards = seasonRewardTable?.rows ?? new List<SeasonRewardData>();
+            Register(seasonRewardTable?.rows, "season reward", "id");
 
             var gachaBannerTable = LoadTableOrNull<GachaBannerTable>("GachaBannerTable", ref allOk);
-            _gachaBannersById = (gachaBannerTable?.rows ?? new List<GachaBannerData>()).ToDictionary(r => r.BannerId);
+            Register(gachaBannerTable?.rows, "gacha banner", "bannerId"); // RowKey = BannerId
 
             var gachaBannerCharTable = LoadTableOrNull<GachaBannerCharTable>("GachaBannerCharTable", ref allOk);
+            List<GachaBannerCharData> bannerChars = Register(gachaBannerCharTable?.rows, "gacha banner char", "id");
             _gachaBannerCharsByBannerId = new Dictionary<int, List<GachaBannerCharData>>();
-            foreach (var group in (gachaBannerCharTable?.rows ?? new List<GachaBannerCharData>()).GroupBy(r => r.BannerId))
+            foreach (var group in bannerChars.GroupBy(r => r.BannerId))
             {
                 _gachaBannerCharsByBannerId[group.Key] = group.ToList();
             }
 
             var recruitPoolTable = LoadTableOrNull<RecruitPoolTable>("RecruitPoolTable", ref allOk);
-            _recruitPool = recruitPoolTable?.rows ?? new List<RecruitPoolData>();
+            Register(recruitPoolTable?.rows, "recruit pool", "id");
 
             var recruitTagTable = LoadTableOrNull<RecruitTagTable>("RecruitTagTable", ref allOk);
-            _recruitTags = recruitTagTable?.rows ?? new List<RecruitTagData>();
+            Register(recruitTagTable?.rows, "recruit tag", "id");
 
             var recruitTimeTable = LoadTableOrNull<RecruitTimeTable>("RecruitTimeTable", ref allOk);
-            _recruitTimes = recruitTimeTable?.rows ?? new List<RecruitTimeData>();
+            Register(recruitTimeTable?.rows, "recruit time", "id");
 
             var personalityTable = LoadTableOrNull<PersonalityDominanceTable>("PersonalityDominanceTable", ref allOk);
-            _personalityAlleles = personalityTable?.rows ?? new List<PersonalityAlleleData>();
+            Register(personalityTable?.rows, "personality allele", "id");
 
             var skillBasicTable = LoadTableOrNull<SkillBasicDominanceTable>("SkillBasicDominanceTable", ref allOk);
-            _skillBasicAlleles = skillBasicTable?.rows ?? new List<SkillBasicAlleleData>();
+            Register(skillBasicTable?.rows, "skill-basic allele", "id");
 
+            allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 17 core tables loaded ({_teamInstructions.Count} team-instruction rows; 18 tables total).");
+            if (allOk) Log.Info($"BundledJsonProvider: all 17 core tables loaded ({teamInstructionCount} team-instruction rows; 18 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 
         // Graceful, non-gating load (combat-ai §6.3): missing/failed file -> empty
-        // list + a Warn (never an Error), IsLoaded unaffected.
-        private void LoadTeamInstructions()
+        // list + a Warn (never an Error), IsLoaded unaffected. Registered either way.
+        private int LoadTeamInstructions()
         {
             string path = Path.Combine(_gameDataFolder, "TeamInstructionTable.json");
             try
             {
                 string json = File.ReadAllText(path);
                 var table = JsonUtility.FromJson<TeamInstructionTable>(json);
-                _teamInstructions = table?.rows ?? new List<TeamInstructionData>();
+                return Register(table?.rows, "team instruction", "id", graceful: true).Count;
             }
             catch (Exception e)
             {
                 Log.Warn($"BundledJsonProvider: TeamInstructionTable.json unavailable ({path}) — combat stance ×1.0 fallback until CSV re-import. {e.Message}");
-                _teamInstructions = new List<TeamInstructionData>();
+                return Register(new List<TeamInstructionData>(), "team instruction", "id").Count;
             }
+        }
+
+        /// <summary>
+        /// Registers a table's rows (file order; null → empty) and, for keyed
+        /// row types, builds the unique-key index. A duplicate or null/empty key
+        /// is NON-FATAL (S4-0 review): first row wins, Log.Error (Warn when
+        /// <paramref name="graceful"/>), and IsLoaded goes false — a CSV mistake in a
+        /// secondary key the importer doesn't check (ClassId/BannerId) must not
+        /// throw out of boot. Rows list itself is untouched (GetRows unchanged).
+        /// </summary>
+        private List<T> Register<T>(List<T> rows, string table, string keyName, bool graceful = false)
+            where T : class, ITableRow
+        {
+            rows ??= new List<T>();
+            Type type = typeof(T);
+
+            if (typeof(IIntKeyedRow).IsAssignableFrom(type))
+            {
+                var index = new Dictionary<int, T>(rows.Count);
+                foreach (T row in rows)
+                {
+                    int key = ((IIntKeyedRow)row).RowKey;
+                    if (!index.TryAdd(key, row)) ReportBadKey(table, keyName, key.ToString(), graceful);
+                }
+                _indexByType[type] = index;
+            }
+            else if (typeof(IStringKeyedRow).IsAssignableFrom(type))
+            {
+                var index = new Dictionary<string, T>(rows.Count); // default comparer = ordinal, case-sensitive (unchanged)
+                foreach (T row in rows)
+                {
+                    string key = ((IStringKeyedRow)row).RowKey;
+                    if (string.IsNullOrEmpty(key) || !index.TryAdd(key, row))
+                    {
+                        ReportBadKey(table, keyName, key ?? "<null>", graceful);
+                    }
+                }
+                _indexByType[type] = index;
+            }
+
+            _rowsByType[type] = rows;
+            _missLabels[type] = new MissLabel(table, keyName);
+            return rows;
+        }
+
+        private void ReportBadKey(string table, string keyName, string key, bool graceful)
+        {
+            string msg = $"BundledJsonProvider: {table} has a duplicate/empty {keyName}={key} — first row kept, later row unreachable by key.";
+            if (graceful)
+            {
+                Log.Warn(msg);
+                return;
+            }
+            Log.Error(msg);
+            _keysOk = false;
         }
 
         private T LoadTableOrNull<T>(string tableName, ref bool allOk) where T : class
@@ -206,61 +273,60 @@ namespace FantasyManager.Core
             return (T)value;
         }
 
-        // ── §5.3 Rich getters ────────────────────────────────────────────
-        public CharacterData GetCharacter(int id)
+        // ── Generic lookups (meta-ui S4-0) ───────────────────────────────
+        public IReadOnlyList<T> GetRows<T>() where T : class, ITableRow
         {
-            if (_charactersById != null && _charactersById.TryGetValue(id, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: character missing: id={id}");
+            if (_rowsByType.TryGetValue(typeof(T), out IList rows)) return (List<T>)rows;
+
+            if (_warnedUnregistered.Add(typeof(T)))
+            {
+                Log.Warn($"BundledJsonProvider: no table registered for row type {typeof(T).Name} — returning empty.");
+            }
+            return Array.Empty<T>();
+        }
+
+        public T GetById<T>(int id) where T : class, IIntKeyedRow
+        {
+            if (_indexByType.TryGetValue(typeof(T), out IDictionary index)
+                && ((Dictionary<int, T>)index).TryGetValue(id, out T row))
+            {
+                return row;
+            }
+            WarnMiss(typeof(T), id.ToString());
             return null;
         }
 
-        public IReadOnlyList<CharacterData> Characters => _characterList ?? (IReadOnlyList<CharacterData>)Array.Empty<CharacterData>();
-
-        public HeroClassData GetHeroClass(string classId)
+        public T GetByKey<T>(string key) where T : class, IStringKeyedRow
         {
-            if (_heroClassByClassId != null && _heroClassByClassId.TryGetValue(classId, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: hero class missing: classId={classId}");
+            if (!string.IsNullOrEmpty(key)
+                && _indexByType.TryGetValue(typeof(T), out IDictionary index)
+                && ((Dictionary<string, T>)index).TryGetValue(key, out T row))
+            {
+                return row;
+            }
+            WarnMiss(typeof(T), key);
             return null;
         }
 
-        public TacticActionData GetTacticAction(int id)
+        private void WarnMiss(Type type, string key)
         {
-            if (_tacticActionsById != null && _tacticActionsById.TryGetValue(id, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: tactic action missing: id={id}");
-            return null;
+            if (_missLabels.TryGetValue(type, out MissLabel label))
+            {
+                Log.Warn($"BundledJsonProvider: {label.Table} missing: {label.KeyName}={key}");
+            }
+            else
+            {
+                Log.Warn($"BundledJsonProvider: {type.Name} missing: key={key} (table not registered)");
+            }
         }
 
-        public TacticConditionData GetTacticCondition(int id)
-        {
-            if (_tacticConditionsById != null && _tacticConditionsById.TryGetValue(id, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: tactic condition missing: id={id}");
-            return null;
-        }
-
+        // ── Special lookups ──────────────────────────────────────────────
         public DefaultTacticData[] GetDefaultTactics(string classId)
         {
             if (_defaultTacticsByClassId != null && _defaultTacticsByClassId.TryGetValue(classId, out var rows)) return rows;
             Log.Warn($"BundledJsonProvider: default tactics missing: classId={classId}");
             return Array.Empty<DefaultTacticData>();
         }
-
-        public DefaultHeroRoleData GetDefaultHeroRole(string classId)
-        {
-            if (_defaultHeroRoleByClassId != null && _defaultHeroRoleByClassId.TryGetValue(classId, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: default hero role missing: classId={classId}");
-            return null;
-        }
-
-        public EnemyPresetData GetEnemyPreset(int presetId)
-        {
-            if (_enemyPresetsById != null && _enemyPresetsById.TryGetValue(presetId, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: enemy preset missing: id={presetId}");
-            return null;
-        }
-
-        public IReadOnlyList<EnemyPresetData> EnemyPresets => _enemyPresetList ?? (IReadOnlyList<EnemyPresetData>)Array.Empty<EnemyPresetData>();
-
-        public IReadOnlyList<TeamInstructionData> TeamInstructions => _teamInstructions ?? (IReadOnlyList<TeamInstructionData>)Array.Empty<TeamInstructionData>();
 
         public MatchRewardData GetMatchReward(string pvpMode, string outcome)
         {
@@ -275,27 +341,11 @@ namespace FantasyManager.Core
             return null;
         }
 
-        public IReadOnlyList<SeasonRewardData> SeasonRewards => _seasonRewards ?? (IReadOnlyList<SeasonRewardData>)Array.Empty<SeasonRewardData>();
-
-        public GachaBannerData GetGachaBanner(int bannerId)
-        {
-            if (_gachaBannersById != null && _gachaBannersById.TryGetValue(bannerId, out var row)) return row;
-            Log.Warn($"BundledJsonProvider: gacha banner missing: bannerId={bannerId}");
-            return null;
-        }
-
         public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId)
         {
             if (_gachaBannerCharsByBannerId != null && _gachaBannerCharsByBannerId.TryGetValue(bannerId, out var rows)) return rows;
             Log.Warn($"BundledJsonProvider: gacha banner chars missing: bannerId={bannerId}");
             return Array.Empty<GachaBannerCharData>();
         }
-
-        public IReadOnlyList<RecruitPoolData> RecruitPool => _recruitPool ?? (IReadOnlyList<RecruitPoolData>)Array.Empty<RecruitPoolData>();
-        public IReadOnlyList<RecruitTagData> RecruitTags => _recruitTags ?? (IReadOnlyList<RecruitTagData>)Array.Empty<RecruitTagData>();
-        public IReadOnlyList<RecruitTimeData> RecruitTimes => _recruitTimes ?? (IReadOnlyList<RecruitTimeData>)Array.Empty<RecruitTimeData>();
-
-        public IReadOnlyList<PersonalityAlleleData> PersonalityAlleles => _personalityAlleles ?? (IReadOnlyList<PersonalityAlleleData>)Array.Empty<PersonalityAlleleData>();
-        public IReadOnlyList<SkillBasicAlleleData> SkillBasicAlleles => _skillBasicAlleles ?? (IReadOnlyList<SkillBasicAlleleData>)Array.Empty<SkillBasicAlleleData>();
     }
 }

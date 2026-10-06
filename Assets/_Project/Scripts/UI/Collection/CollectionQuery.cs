@@ -61,7 +61,7 @@ namespace FantasyManager.UI
                 HeroInfo hero = all[i];
                 if (hero == null) continue;
 
-                CharacterData character = data?.GetCharacter(hero.Genetic.CharacterId);
+                CharacterData character = data?.GetById<CharacterData>(hero.Genetic.CharacterId);
 
                 if (filterClass &&
                     (character == null || !string.Equals(character.ClassId, classFilter, StringComparison.OrdinalIgnoreCase)))

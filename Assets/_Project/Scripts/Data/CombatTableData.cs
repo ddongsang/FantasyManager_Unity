@@ -12,8 +12,10 @@ namespace FantasyManager.Data
     /// consuming domain parses them.
     /// </summary>
     [Serializable]
-    public class HeroClassData
+    public class HeroClassData : IStringKeyedRow
     {
+        string IStringKeyedRow.RowKey => ClassId;   // looked up by ClassId (case-sensitive), not Id
+
         public int Id;
         public string ClassId;
         public string DisplayName;
@@ -34,8 +36,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class TacticConditionData
+    public class TacticConditionData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string Category;
         public string Comparator;
@@ -49,8 +53,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class TacticActionData
+    public class TacticActionData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string Category;
         public string TargetSelector;
@@ -65,8 +71,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class DefaultTacticData
+    public class DefaultTacticData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;   // per-class lists stay on GetDefaultTactics(classId)
+
         public int Id;
         public string ClassId;
         public int SlotIndex;
@@ -86,8 +94,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class DefaultHeroRoleData
+    public class DefaultHeroRoleData : IStringKeyedRow
     {
+        string IStringKeyedRow.RowKey => ClassId;   // one row per class, looked up by ClassId
+
         public int Id;
         public string ClassId;
         public string Position;
@@ -107,8 +117,10 @@ namespace FantasyManager.Data
     // rows + effect columns). Enum-like columns stay string (Data cannot
     // reference Combat's CombatStance — layering rule).
     [Serializable]
-    public class TeamInstructionData
+    public class TeamInstructionData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;   // stance lookup iterates GetRows (Category/Value match)
+
         public int Id;
         public string Category;
         public string Value;
@@ -127,8 +139,10 @@ namespace FantasyManager.Data
     // nested-array workaround. EnemyStance is appended LAST (combat-ai §4.2);
     // existing JSON without it parses to null -> Balanced fallback (graceful).
     [Serializable]
-    public class EnemyPresetData
+    public class EnemyPresetData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
 
         public int Slot0_CharId; public float Slot0_PosX; public float Slot0_PosY;
@@ -156,8 +170,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class MatchRewardData
+    public class MatchRewardData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;   // gameplay lookup = GetMatchReward(mode, outcome)
+
         public int Id;
         public string PvPMode;
         public string MatchOutcome;
@@ -174,8 +190,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class SeasonRewardData
+    public class SeasonRewardData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public int RankAbsoluteMax;
         public int RankPercentTopMax;

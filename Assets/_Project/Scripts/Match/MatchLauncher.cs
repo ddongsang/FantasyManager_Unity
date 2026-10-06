@@ -77,7 +77,7 @@ namespace FantasyManager.Match
 
             hpBar.SetTeamColor(teamColor);
 
-            HeroClassData cls = GameServices.Data.GetHeroClass(combatant.ClassId);
+            HeroClassData cls = GameServices.Data.GetByKey<HeroClassData>(combatant.ClassId);
             if (cls != null && !string.IsNullOrEmpty(cls.ClassColorHex) &&
                 ColorUtility.TryParseHtmlString(cls.ClassColorHex, out Color classColor))
             {

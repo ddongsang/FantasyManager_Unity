@@ -34,7 +34,7 @@ namespace FantasyManager.Tests.EditMode
         [TestCase(MetaUiTestSupport.NoClassCharId, "Unlisted")]
         public void CreateDefault_ResolvesIdenticallyTo_LoadAiData(int charId, string classId)
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
             HeroInfo hero = MetaUiTestSupport.MakeHero("h1", charId);
 
             LineupEntryData entry = LineupDefaults.CreateDefault(data, hero, -300f, 50f);
@@ -48,7 +48,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void CreateDefault_CopiesRowsAsStrings_SortedBySlotIndex()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
             LineupEntryData entry = LineupDefaults.CreateDefault(data,
                 MetaUiTestSupport.MakeHero("h1", MetaUiTestSupport.WarriorCharId), 0f, 0f);
 
@@ -66,10 +66,10 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void CreateDefault_CapsAtEightSlots()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
             for (int i = 2; i < 12; i++)
             {
-                data.AddDefaultTactic(new DefaultTacticData
+                data.Add(new DefaultTacticData
                 {
                     Id = 100 + i, ClassId = "Warrior", SlotIndex = i, ActionId = 1, bEnabled = true, UtilityScore = 1f,
                 });
@@ -85,7 +85,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void AutoFill_FirstFiveSorted_CodePlacementCoordinates()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
             var collection = MetaUiTestSupport.Collection(
                 ("a", MetaUiTestSupport.WarriorCharId), ("b", MetaUiTestSupport.ArcherCharId),
                 ("c", MetaUiTestSupport.WarriorCharId), ("d", MetaUiTestSupport.ArcherCharId),
@@ -107,7 +107,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void AutoFill_SingleHero_Centered()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
             var collection = MetaUiTestSupport.Collection(("a", MetaUiTestSupport.WarriorCharId));
 
             List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, collection);

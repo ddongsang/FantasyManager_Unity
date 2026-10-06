@@ -54,7 +54,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Stance_HoldMul_ResolvedFromTable()
         {
-            var provider = new StanceOnlyProvider(
+            var provider = new FakeGameData().Add(
                 new Data.TeamInstructionData { Id = 1, Category = "CombatStance", Value = "Balanced", HoldMul = 0.85f },
                 new Data.TeamInstructionData { Id = 2, Category = "CombatStance", Value = "Aggressive", HoldMul = 0.5f },
                 new Data.TeamInstructionData { Id = 3, Category = "CombatStance", Value = "Defensive", HoldMul = 1.0f });
@@ -63,7 +63,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0.5f, TeamStanceEvaluator.ResolveHoldMul(provider, CombatStance.Aggressive));
             Assert.AreEqual(1.0f, TeamStanceEvaluator.ResolveHoldMul(provider, CombatStance.Defensive));
 
-            var empty = new StanceOnlyProvider();
+            var empty = new FakeGameData();
             Assert.AreEqual(1.0f, TeamStanceEvaluator.ResolveHoldMul(empty, CombatStance.Aggressive)); // missing -> Balanced
         }
 

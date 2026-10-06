@@ -10,12 +10,15 @@ namespace FantasyManager.Data
     /// authored constants by FName key, not row index.
     /// </summary>
     [Serializable]
-    public class ConstantData
+    public class ConstantData : IStringKeyedRow
     {
         public string Key;                // csv ---
         public long IntValue;             // long (safety headroom, UE inherited); GetConstant<int> downcasts
         public float FloatValue;
         public string StringValue;
+
+        // Keyed for registry completeness; GetConstant<T> stays the API for constants.
+        string IStringKeyedRow.RowKey => Key;
     }
 
     [Serializable]

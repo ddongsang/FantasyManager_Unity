@@ -9,7 +9,7 @@ namespace FantasyManager.Tests.EditMode
     /// Group C (combat-sim-core spec §9) — CombatantFactory tests. BuildStats is
     /// tested directly with inline CharacterData/HeroClassData POCOs; Create() is
     /// covered for both the missing-CharacterId graceful path (StubGameDataProvider)
-    /// and the IGameDataProvider round trip (a seeded fake).
+    /// and the IGameDataProvider round trip (seeded FakeGameData).
     /// </summary>
     public class CombatantFactoryTests
     {
@@ -64,7 +64,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Factory_Create_MissingCharacter_GracefulNoThrow()
         {
-            var provider = new StubGameDataProvider(); // GetCharacter → null, GetConstant → fallback
+            var provider = new StubGameDataProvider(); // GetById<CharacterData> → null, GetConstant → fallback
             var hero = new HeroInfo { HeroId = "hero-1", DisplayName = string.Empty };
             hero.Genetic.CharacterId = 999; // unresolvable
 
@@ -96,7 +96,7 @@ namespace FantasyManager.Tests.EditMode
                 BaseAttackRange = 700f, BaseEvadeChance = 5f, BaseCritChance = 10f, BaseCritMultiplier = 1.5f,
                 BaseClassId = "Archer", TierLevel = 1,
             };
-            var provider = new FakeGameDataProvider(character, heroClass, cooldown: 1.25f);
+            var provider = SeededProvider(character, heroClass, cooldown: 1.25f);
             var hero = new HeroInfo { HeroId = "hero-2", DisplayName = "리나" };
             hero.Genetic.CharacterId = 7;
 
@@ -130,7 +130,7 @@ namespace FantasyManager.Tests.EditMode
                 BaseAttackRange = 120f, BaseEvadeChance = 8f, BaseCritChance = 15f, BaseCritMultiplier = 1.75f,
                 BaseClassId = "Rogue", TierLevel = 1,
             };
-            var provider = new FakeGameDataProvider(character, heroClass, cooldown: 0.9f);
+            var provider = SeededProvider(character, heroClass, cooldown: 0.9f);
 
             HeroCombatant c = CombatantFactory.CreateFromCharacter(provider, characterId: 11, combatantId: "E1_0",
                 teamId: 1, pos: new SimVec2(150f, -300f));
@@ -156,7 +156,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void CreateFromCharacter_MissingCharacter_GracefulNoThrow()
         {
-            var provider = new StubGameDataProvider(); // GetCharacter -> null always
+            var provider = new StubGameDataProvider(); // GetById<CharacterData> -> null always
 
             HeroCombatant c = null;
             Assert.DoesNotThrow(() =>
@@ -173,48 +173,11 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(c.Stats.MaxHp, c.CurrentHp);
         }
 
-        // Minimal seeded IGameDataProvider — only the members Create() touches
-        // return real data; the rest mirror StubGameDataProvider (null/empty).
-        private sealed class FakeGameDataProvider : IGameDataProvider
-        {
-            private readonly CharacterData _character;
-            private readonly HeroClassData _class;
-            private readonly float _cooldown;
-
-            public FakeGameDataProvider(CharacterData character, HeroClassData heroClass, float cooldown)
-            {
-                _character = character; _class = heroClass; _cooldown = cooldown;
-            }
-
-            public bool IsLoaded => true;
-
-            public T GetConstant<T>(string key, T fallback)
-            {
-                if (key == "Combat_BasicAttack_Cooldown_Seconds" && typeof(T) == typeof(float))
-                    return (T)(object)_cooldown;
-                return fallback;
-            }
-
-            public CharacterData GetCharacter(int id) => id == _character.Id ? _character : null;
-            public HeroClassData GetHeroClass(string classId) => classId == _class.ClassId ? _class : null;
-
-            public IReadOnlyList<CharacterData> Characters => new[] { _character };
-            public TacticActionData GetTacticAction(int id) => null;
-            public TacticConditionData GetTacticCondition(int id) => null;
-            public DefaultTacticData[] GetDefaultTactics(string classId) => System.Array.Empty<DefaultTacticData>();
-            public DefaultHeroRoleData GetDefaultHeroRole(string classId) => null;
-            public EnemyPresetData GetEnemyPreset(int presetId) => null;
-            public IReadOnlyList<EnemyPresetData> EnemyPresets => System.Array.Empty<EnemyPresetData>();
-            public IReadOnlyList<TeamInstructionData> TeamInstructions => System.Array.Empty<TeamInstructionData>();
-            public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
-            public IReadOnlyList<SeasonRewardData> SeasonRewards => System.Array.Empty<SeasonRewardData>();
-            public GachaBannerData GetGachaBanner(int bannerId) => null;
-            public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => System.Array.Empty<GachaBannerCharData>();
-            public IReadOnlyList<RecruitPoolData> RecruitPool => System.Array.Empty<RecruitPoolData>();
-            public IReadOnlyList<RecruitTagData> RecruitTags => System.Array.Empty<RecruitTagData>();
-            public IReadOnlyList<RecruitTimeData> RecruitTimes => System.Array.Empty<RecruitTimeData>();
-            public IReadOnlyList<PersonalityAlleleData> PersonalityAlleles => System.Array.Empty<PersonalityAlleleData>();
-            public IReadOnlyList<SkillBasicAlleleData> SkillBasicAlleles => System.Array.Empty<SkillBasicAlleleData>();
-        }
+        // Seeded provider — only the rows/constant Create() touches; the rest is empty.
+        private static FakeGameData SeededProvider(CharacterData character, HeroClassData heroClass, float cooldown) =>
+            new FakeGameData()
+                .Add(character)
+                .Add(heroClass)
+                .SetConstant("Combat_BasicAttack_Cooldown_Seconds", cooldown);
     }
 }

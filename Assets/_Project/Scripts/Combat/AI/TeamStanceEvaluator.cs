@@ -17,7 +17,7 @@ namespace FantasyManager.Combat
         public static float ResolveHoldMul(IGameDataProvider data, CombatStance stance)
         {
             string stanceName = stance.ToString();
-            System.Collections.Generic.IReadOnlyList<TeamInstructionData> rows = data.TeamInstructions;
+            System.Collections.Generic.IReadOnlyList<TeamInstructionData> rows = data.GetRows<TeamInstructionData>(); // file order
             for (int i = 0; i < rows.Count; i++)
             {
                 TeamInstructionData row = rows[i];

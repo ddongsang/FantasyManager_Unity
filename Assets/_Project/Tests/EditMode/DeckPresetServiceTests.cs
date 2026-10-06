@@ -54,7 +54,7 @@ namespace FantasyManager.Tests.EditMode
         public void Ctor_NormalizesEmptyListToMaxPresets_Fallback3()
         {
             SaveService save = LoadedSave(); // fresh slot -> 0 presets
-            var service = new DeckPresetService(new FakeLineupDataProvider(), save); // no Deck_MaxPresets -> 3
+            var service = new DeckPresetService(new FakeGameData(), save); // no Deck_MaxPresets -> 3
 
             Assert.AreEqual(3, service.MaxPresets);
             Assert.AreEqual(3, save.Data.DeckPresets.Count);
@@ -69,7 +69,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Ctor_UsesConstantTableMax()
         {
-            var data = new FakeLineupDataProvider();
+            var data = new FakeGameData();
             data.SetConstant("Deck_MaxPresets", 5);
 
             var service = new DeckPresetService(data, LoadedSave());
@@ -81,7 +81,7 @@ namespace FantasyManager.Tests.EditMode
         public void Save_StoresDeepCopy_DraftEditsDoNotLeak()
         {
             SaveService save = LoadedSave();
-            var service = new DeckPresetService(new FakeLineupDataProvider(), save);
+            var service = new DeckPresetService(new FakeGameData(), save);
             DeckPresetData draft = MakePreset("h1");
 
             service.Save(1, draft);
@@ -102,7 +102,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Get_ReturnsDeepCopy_EditsDoNotLeak()
         {
-            var service = new DeckPresetService(new FakeLineupDataProvider(), LoadedSave());
+            var service = new DeckPresetService(new FakeGameData(), LoadedSave());
             service.Save(0, MakePreset("h1"));
 
             DeckPresetData copy = service.Get(0);
@@ -119,7 +119,7 @@ namespace FantasyManager.Tests.EditMode
         public void OutOfRange_Rejected_NoEvent()
         {
             SaveService save = LoadedSave();
-            var service = new DeckPresetService(new FakeLineupDataProvider(), save);
+            var service = new DeckPresetService(new FakeGameData(), save);
             int fired = 0;
             service.Changed += () => fired++;
 
@@ -139,7 +139,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Changed_FiresOnSaveAndSetLastUsed()
         {
-            var service = new DeckPresetService(new FakeLineupDataProvider(), LoadedSave());
+            var service = new DeckPresetService(new FakeGameData(), LoadedSave());
             int fired = 0;
             service.Changed += () => fired++;
 
@@ -155,13 +155,13 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Save_PersistsAndRoundTripsThroughJson()
         {
-            var service = new DeckPresetService(new FakeLineupDataProvider(), LoadedSave());
+            var service = new DeckPresetService(new FakeGameData(), LoadedSave());
             service.Save(1, MakePreset("h1", x: -444f));
 
             Assert.IsTrue(File.Exists(_path));
 
             SaveService reloaded = LoadedSave();
-            var service2 = new DeckPresetService(new FakeLineupDataProvider(), reloaded);
+            var service2 = new DeckPresetService(new FakeGameData(), reloaded);
 
             Assert.AreEqual(1, service2.LastUsedIndex);
             Assert.IsTrue(service2.IsValid(1));
@@ -181,7 +181,7 @@ namespace FantasyManager.Tests.EditMode
             File.WriteAllText(_path, "{\"SchemaVersion\":1,\"UserId\":\"u1\",\"Heroes\":[]}");
             SaveService save = LoadedSave();
 
-            var service = new DeckPresetService(new FakeLineupDataProvider(), save);
+            var service = new DeckPresetService(new FakeGameData(), save);
 
             Assert.AreEqual(1, save.Data.SchemaVersion);
             Assert.AreEqual(3, save.Data.DeckPresets.Count);

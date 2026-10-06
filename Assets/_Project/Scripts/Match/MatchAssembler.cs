@@ -72,7 +72,7 @@ namespace FantasyManager.Match
         /// </summary>
         public static EnemyPresetData PickEnemyPreset(IGameDataProvider data, int matchSeed)
         {
-            IReadOnlyList<EnemyPresetData> presets = data.EnemyPresets;
+            IReadOnlyList<EnemyPresetData> presets = data.GetRows<EnemyPresetData>();
             if (presets == null || presets.Count == 0) return null;
 
             var sorted = new List<EnemyPresetData>(presets);
@@ -182,7 +182,7 @@ namespace FantasyManager.Match
             team1.Add(combatant);
         }
 
-        // Safety net when EnemyPresets is empty/unloaded — mirrors Team0's
+        // Safety net when the EnemyPresetTable rows are empty/unloaded — mirrors Team0's
         // CharacterIds onto the opposite side (X sign flipped, "우측 배치")
         // so a match can still be assembled (enemy-preset.md §0).
         private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes)

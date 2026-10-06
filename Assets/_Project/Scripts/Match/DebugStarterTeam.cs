@@ -28,7 +28,7 @@ namespace FantasyManager.Match
         {
             if (heroes == null || heroes.Count > 0) return; // idempotent — already populated
 
-            IReadOnlyList<CharacterData> characters = data.Characters;
+            IReadOnlyList<CharacterData> characters = data.GetRows<CharacterData>(); // file order
             int grantCount = Math.Min(count, characters.Count);
             string ownerId = save?.Data?.UserId ?? string.Empty;
 

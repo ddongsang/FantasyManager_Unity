@@ -106,8 +106,8 @@ namespace FantasyManager.Genetics
 
             // 6. Tuning + dominance dictionaries from the provider.
             var tuning = new GeneticsTuning(data);
-            Dictionary<int, AlleleDominance> personalityDom = BuildDominance(data.PersonalityAlleles);
-            Dictionary<int, AlleleDominance> skillDom = BuildDominance(data.SkillBasicAlleles);
+            Dictionary<int, AlleleDominance> personalityDom = BuildDominance(data.GetRows<PersonalityAlleleData>());
+            Dictionary<int, AlleleDominance> skillDom = BuildDominance(data.GetRows<SkillBasicAlleleData>());
 
             // 7. Expression draws — order fixed: personality then basic skill.
             int expressedPersonality =

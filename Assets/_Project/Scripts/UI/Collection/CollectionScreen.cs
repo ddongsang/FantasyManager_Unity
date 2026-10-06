@@ -27,8 +27,6 @@ namespace FantasyManager.UI
         private const string AllLabel = "전체";
         private const string CardClassName = "collection-card";
 
-        // IGameDataProvider exposes no class list getter — the 5 v1 classes (CLAUDE.md Release Stages).
-        private static readonly string[] ClassIds = UiStyleClasses.V1ClassIds;
         private static readonly string[] GradeIds = { "N", "R", "SR", "SSR" };
         private static readonly string[] SortLabels = { "획득순", "등급", "세대" };
 
@@ -37,6 +35,9 @@ namespace FantasyManager.UI
         private readonly IGameDataProvider _data;
         private readonly Action<string> _openHero;
         private readonly Action _requestBack;
+
+        // Class filter options = HeroClassTable rows in file order (S4-0 — data-driven; index 0 = 전체).
+        private readonly List<string> _classIds = new();
 
         private readonly ListView _list;
         private readonly Label _countLabel;
@@ -95,11 +96,16 @@ namespace FantasyManager.UI
         {
             if (_classDropdown != null)
             {
-                var labels = new List<string>(ClassIds.Length + 1) { AllLabel };
-                for (int i = 0; i < ClassIds.Length; i++)
+                IReadOnlyList<HeroClassData> classes = _data != null
+                    ? _data.GetRows<HeroClassData>()
+                    : Array.Empty<HeroClassData>();
+                var labels = new List<string>(classes.Count + 1) { AllLabel };
+                for (int i = 0; i < classes.Count; i++)
                 {
-                    HeroClassData cls = _data?.GetHeroClass(ClassIds[i]);
-                    labels.Add(cls != null && !string.IsNullOrEmpty(cls.DisplayName) ? cls.DisplayName : ClassIds[i]);
+                    HeroClassData cls = classes[i];
+                    if (cls == null || string.IsNullOrEmpty(cls.ClassId)) continue;
+                    _classIds.Add(cls.ClassId);
+                    labels.Add(!string.IsNullOrEmpty(cls.DisplayName) ? cls.DisplayName : cls.ClassId);
                 }
                 _classDropdown.choices = labels;
                 _classDropdown.index = 0;
@@ -183,7 +189,7 @@ namespace FantasyManager.UI
         {
             card.userData = hero.HeroId; // read at click time by OnListClicked
 
-            CharacterData character = _data?.GetCharacter(hero.Genetic.CharacterId);
+            CharacterData character = _data?.GetById<CharacterData>(hero.Genetic.CharacterId);
             string name = !string.IsNullOrEmpty(hero.DisplayName) ? hero.DisplayName : character?.DisplayName;
 
             SetText(card, "card-name", string.IsNullOrEmpty(name) ? hero.HeroId : name);
@@ -261,7 +267,7 @@ namespace FantasyManager.UI
         private void OnClassChanged(ChangeEvent<string> evt)
         {
             int i = _classDropdown.index;
-            _classFilter = i > 0 && i <= ClassIds.Length ? ClassIds[i - 1] : null;
+            _classFilter = i > 0 && i <= _classIds.Count ? _classIds[i - 1] : null;
             Rebuild();
         }
 

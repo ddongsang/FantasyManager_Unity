@@ -26,7 +26,7 @@ namespace FantasyManager.Combat
         /// </summary>
         public static (TacticSlot[] slots, HeroRoleAssignment role) LoadAiData(IGameDataProvider data, string classId)
         {
-            DefaultHeroRoleData roleRow = !string.IsNullOrEmpty(classId) ? data.GetDefaultHeroRole(classId) : null;
+            DefaultHeroRoleData roleRow = !string.IsNullOrEmpty(classId) ? data.GetByKey<DefaultHeroRoleData>(classId) : null;
             HeroRoleAssignment role = roleRow != null
                 ? ResolveRole(roleRow.Position, roleRow.Target, roleRow.Reaction, FallbackRole)
                 : FallbackRole;
@@ -118,8 +118,8 @@ namespace FantasyManager.Combat
         private static TacticSlot ResolveSlot(IGameDataProvider data, int slotIndex, int conditionId,
             string conditionTarget, int conditionParam, int actionId, bool enabled, float utilityScore)
         {
-            TacticConditionData cond = conditionId != 0 ? data.GetTacticCondition(conditionId) : null;
-            TacticActionData act = data.GetTacticAction(actionId);
+            TacticConditionData cond = conditionId != 0 ? data.GetById<TacticConditionData>(conditionId) : null;
+            TacticActionData act = data.GetById<TacticActionData>(actionId);
 
             return new TacticSlot
             {
@@ -156,8 +156,8 @@ namespace FantasyManager.Combat
 
         public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position)
         {
-            CharacterData ch = data.GetCharacter(hero.Genetic.CharacterId);
-            HeroClassData cls = ch != null ? data.GetHeroClass(ch.ClassId) : null;
+            CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId);
+            HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
             float attackCooldown = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
 
             CombatStats stats;
@@ -215,8 +215,8 @@ namespace FantasyManager.Combat
         /// </summary>
         public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos)
         {
-            CharacterData ch = data.GetCharacter(characterId);
-            HeroClassData cls = ch != null ? data.GetHeroClass(ch.ClassId) : null;
+            CharacterData ch = data.GetById<CharacterData>(characterId);
+            HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
             float attackCooldown = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
 
             CombatStats stats;

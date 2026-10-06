@@ -11,8 +11,10 @@ namespace FantasyManager.Data
     /// because JsonUtility cannot deserialize a top-level JSON array.
     /// </summary>
     [Serializable]
-    public class CharacterData
+    public class CharacterData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;   // not serialized (property)
+
         public int Id;                    // csv ---
         public string DisplayName;
         public string SpawnClassKey;      // UE BP path -> leaf prefab key (reshape, spec Q1)
@@ -33,8 +35,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class PersonalityAlleleData
+    public class PersonalityAlleleData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string AlleleName;
         public string Dominance;          // "Dominant"/"Recessive" (Genetics enum) kept as string — Data can't ref Genetics
@@ -47,8 +51,10 @@ namespace FantasyManager.Data
     }
 
     [Serializable]
-    public class SkillBasicAlleleData
+    public class SkillBasicAlleleData : IIntKeyedRow
     {
+        int IIntKeyedRow.RowKey => Id;
+
         public int Id;
         public string AlleleName;
         public string Dominance;

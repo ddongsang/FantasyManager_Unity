@@ -25,11 +25,11 @@ namespace FantasyManager.Tests.EditMode
             EnemyStance = "Aggressive",
         };
 
-        private static FakeLineupDataProvider ProviderWithPresets()
+        private static FakeGameData ProviderWithPresets()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider();
-            data.AddPreset(Preset(1, MetaUiTestSupport.WarriorCharId));
-            data.AddPreset(Preset(2, MetaUiTestSupport.ArcherCharId));
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            data.Add(Preset(1, MetaUiTestSupport.WarriorCharId));
+            data.Add(Preset(2, MetaUiTestSupport.ArcherCharId));
             return data;
         }
 
@@ -43,7 +43,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_FollowsLineupOrderAndCoordinates()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             var lineup = new List<LineupEntryData> { Entry("arc", -500f, 100f), Entry("war", -300f, -200f) };
 
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 7, Cfg(), CombatStance.Balanced);
@@ -61,7 +61,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_ClampsToPlayerZone()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             var lineup = new List<LineupEntryData> { Entry("war", 100f, 900f), Entry("arc", -5000f, -5000f) };
 
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg());
@@ -75,7 +75,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_SkipsMissingAndDuplicateHeroes()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             var lineup = new List<LineupEntryData>
             {
                 Entry("ghost", -300f, 0f), null, Entry("war", -300f, 0f), Entry("war", -400f, 0f), Entry("arc", -300f, 100f),
@@ -91,7 +91,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_OverridesTacticsAndRole()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             LineupEntryData entry = Entry("war", -300f, 0f);
             entry.RolePosition = "Retreat";
             entry.RoleTarget = "HighestHP";
@@ -126,7 +126,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_BadOrEmptyRole_FallsBackToClassDefault_EmptySlotsKeepClassDefault()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             LineupEntryData entry = Entry("war", -300f, 0f);
             entry.RolePosition = "Bogus";        // unknown -> class default axis (+ warn)
             entry.RoleTarget = string.Empty;     // empty -> class default axis
@@ -145,7 +145,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_SameInput_SameSetup()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             HeroCollection heroes = Heroes();
             List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, heroes);
 
@@ -158,7 +158,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void BuildLineup_CapsAtFiveHeroes()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             HeroCollection heroes = MetaUiTestSupport.Collection(
                 ("h0", 1), ("h1", 1), ("h2", 1), ("h3", 1), ("h4", 1), ("h5", 1));
             var lineup = new List<LineupEntryData>();
@@ -172,7 +172,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void PickEnemyPreset_MatchesAssembledEnemyTeam()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
 
             for (int seed = 0; seed < 4; seed++)
             {
@@ -194,7 +194,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void EnemyRole_PresetOverride_Unchanged()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
 
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
 
@@ -205,7 +205,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void MirrorFallback_UsesOnlyAssembledLineupHeroes()
         {
-            FakeLineupDataProvider data = MetaUiTestSupport.StandardProvider(); // no presets
+            FakeGameData data = MetaUiTestSupport.StandardProvider(); // no presets
             var lineup = new List<LineupEntryData> { Entry("ghost", -300f, 0f), Entry("arc", -300f, 0f) };
 
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg());
@@ -220,7 +220,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Build_Collection_MatchesPre8CodePlacementAndClassDefaults()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             HeroCollection heroes = Heroes(); // war, arc, war2 (acquisition order)
 
             MatchSetup setup = MatchAssembler.Build(data, heroes, 1, Cfg());
@@ -245,7 +245,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Build_Collection_EqualsBuildWithAutoFill()
         {
-            FakeLineupDataProvider data = ProviderWithPresets();
+            FakeGameData data = ProviderWithPresets();
             HeroCollection heroes = Heroes();
 
             MatchSetup viaCollection = MatchAssembler.Build(data, heroes, 99, Cfg(), CombatStance.Aggressive);

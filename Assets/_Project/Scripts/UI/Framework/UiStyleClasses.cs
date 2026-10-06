@@ -9,12 +9,9 @@ namespace FantasyManager.UI
     /// </summary>
     public static class UiStyleClasses
     {
-        /// <summary>
-        /// v1 class ids (single UI source: collection class filter + hero-detail class-stat max).
-        /// IGameDataProvider exposes no class-list getter yet — replace with it when one exists (spec §6.1 ⏸).
-        /// </summary>
-        public static readonly string[] V1ClassIds = { "Warrior", "Rogue", "Archer", "Mage", "Healer" };
-
+        // Class lists come from data (IGameDataProvider.GetRows<HeroClassData>(), S4-0); the
+        // former hard-coded V1ClassIds list was removed. The USS tint classes below stay
+        // fixed because Theme.uss/Components.uss declare exactly these.
         public static readonly string[] AllClassClasses =
             { "cls-warrior", "cls-rogue", "cls-archer", "cls-mage", "cls-healer" };
 

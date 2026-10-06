@@ -143,39 +143,4 @@ namespace FantasyManager.Tests.EditMode
             return best;
         }
     }
-
-    /// <summary>
-    /// Minimal IGameDataProvider that only serves TeamInstructions — for
-    /// TeamStanceEvaluator tests (combat-ai §14 F3). Everything else is
-    /// null/empty (mirrors StubGameDataProvider, which is sealed so it can't be
-    /// derived).
-    /// </summary>
-    internal sealed class StanceOnlyProvider : IGameDataProvider
-    {
-        private readonly List<TeamInstructionData> _rows;
-
-        public StanceOnlyProvider(params TeamInstructionData[] rows) => _rows = new List<TeamInstructionData>(rows);
-
-        public bool IsLoaded => true;
-        public T GetConstant<T>(string key, T fallback) => fallback;
-        public CharacterData GetCharacter(int id) => null;
-        public IReadOnlyList<CharacterData> Characters => Array.Empty<CharacterData>();
-        public HeroClassData GetHeroClass(string classId) => null;
-        public TacticActionData GetTacticAction(int id) => null;
-        public TacticConditionData GetTacticCondition(int id) => null;
-        public DefaultTacticData[] GetDefaultTactics(string classId) => Array.Empty<DefaultTacticData>();
-        public DefaultHeroRoleData GetDefaultHeroRole(string classId) => null;
-        public EnemyPresetData GetEnemyPreset(int presetId) => null;
-        public IReadOnlyList<EnemyPresetData> EnemyPresets => Array.Empty<EnemyPresetData>();
-        public IReadOnlyList<TeamInstructionData> TeamInstructions => _rows;
-        public MatchRewardData GetMatchReward(string pvpMode, string outcome) => null;
-        public IReadOnlyList<SeasonRewardData> SeasonRewards => Array.Empty<SeasonRewardData>();
-        public GachaBannerData GetGachaBanner(int bannerId) => null;
-        public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => Array.Empty<GachaBannerCharData>();
-        public IReadOnlyList<RecruitPoolData> RecruitPool => Array.Empty<RecruitPoolData>();
-        public IReadOnlyList<RecruitTagData> RecruitTags => Array.Empty<RecruitTagData>();
-        public IReadOnlyList<RecruitTimeData> RecruitTimes => Array.Empty<RecruitTimeData>();
-        public IReadOnlyList<PersonalityAlleleData> PersonalityAlleles => Array.Empty<PersonalityAlleleData>();
-        public IReadOnlyList<SkillBasicAlleleData> SkillBasicAlleles => Array.Empty<SkillBasicAlleleData>();
-    }
 }
