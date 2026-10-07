@@ -43,6 +43,7 @@
 - **매치 매니저**: `MatchController` (Match 씬, **권한자**, 자체 시뮬 루프) — 매치 상태 머신 / 라운드 / 시뮬 호출 / 강제 종료. UE `AMatchGameMode` 대응
 - **매치 상태**: `MatchState` (POCO/직렬화, `MatchController` 보유) — MatchPhase / CurrentRound / MatchElapsedTime / TacticEditElapsed / SpeedMultiplier / TeamA·B AccumulatedHP / Outcome. UE `AMatchGameState` 대응(단 v1은 로컬, 복제는 v2 Netcode)
 - **편성 필드**: `FormationField`/`FormationPawn`/`FormationStage` (Match asmdef `Formation/`) — 3D 드래그 배치 컴포넌트 1벌을 **로비 임시 평지 무대**(덱 편집, 로딩 0)와 **Match 실제 맵**(전투 준비·TacticEdit)이 공유(상속 대신 구성). 배치는 sim 2D 저장, 높이는 `IGroundHeightSampler`로 배치 시 보정(v1 `FlatGround`). ADR 2026-09-30 · spec `meta-ui.md` §7
+  - **상호작용(S4, ADR 2026-10-07)**: 포메이션 화면 = 3D 필드 + **하단 가로 보유 리스트**(위로 드래그 → 실제 폰 미리보기 → 놓은 자리 배치) + 폰 클릭 시 **컨텍스트 팝업**(역할·작전). 구역 밖/리스트 위 드롭 = 제외, 겹침은 놓을 때 가장 가까운 빈 자리(`Formation_MinSpacing`), 재배치 Esc = 원위치. 머리 위 이름 라벨 = 화면 좌표 UITK 레이어. 순수 로직 분리: `FormationMath`(레이·좌표·구역·비겹침) / `PressTracker`(필드 클릭 vs 드래그) / `ListDragGesture`(리스트 드래그 판정) / `PopupPlacement`(팝업 뒤집기·clamp) / `FormationDraft`(편집 데이터)
 - **관전 카메라**: `SpectatorCamera` (Cinemachine) — 자동전투 관전. UE `AMatchSpectatorPawn` 대응
 - **영웅 표현**: `HeroView` (GameObject 프리팹 + MonoBehaviour) — 매치 중 시각. 시뮬 상태(`HeroCombatant`, POCO)와 **분리**. UE `AHeroPawn` 대응
 - **입력**: 씬별 입력 핸들러 + Input System `InputActionAsset`. UE `PlayerController` + Enhanced Input 대응
@@ -227,3 +228,5 @@
 - **2026-10-01**: **8단계 "메타 UI" S1/6 구현·검증**(spec `meta-ui.md`) — 프리셋(`DeckPresetService`@Meta)/`SceneFlow`(Core)/`AcquiredAtTicks` 결정적 순서/`MatchAssembler.Build(lineup)`+`PickEnemyPreset`/`CombatantFactory.ResolveTacticSlots·ResolveRole`/`SimWorld` 역변환+높이 seam. EditMode CLI 전건 통과. **다음 = S2 UITK 기반 + 로비**.
 - **2026-10-02**: **8단계 S2/6 구현·검증** — UITK 기반(Theme/Components USS, `ScreenController`/`ScreenStack`/`ModalLayer`/`ConfirmPopup`, `UiScreenCatalog` SO, `UiRoot` sealed 컴포넌트) + 로비(`LobbyEntry`/`LobbyScreen`) + Lobby 씬(Build index 0). CLI + Play Mode 스모크 통과. **다음 = S3 컬렉션 + 영웅 상세**.
 - **2026-10-02**: **8단계 S3/6** — 컬렉션(행 단위 가상화 카드 그리드 + 필터/정렬 `CollectionQuery`) + 영웅 상세(오버레이 팝업). Play Mode 스모크 통과. **다음 = S4 3D 편성 필드 + 덱 편집**.
+- **2026-10-06**: **S4-0** — 정적 데이터 조회 제네릭 3종(`GetRows<T>/GetById<T>/GetByKey<T>`) 일괄 이전(ADR).
+- **2026-10-07**: **8단계 S4/6** — 3D 편성 필드(로비 무대) + 포메이션 화면 DeckEdit(하단 리스트 드래그 배치·컨텍스트 팝업·프리셋 탭·저장). UE 확정 결정 복원(ADR 2026-10-07). Play Mode 스모크 통과. **다음 = S5 전투 준비 + 핸드오프**.
