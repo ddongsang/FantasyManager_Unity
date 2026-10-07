@@ -84,13 +84,18 @@ namespace FantasyManager.UI
 
         // ── Binding helpers (ctor-time; Dispose reverses them) ───────────
 
-        protected void RegisterCallback<TEvent>(VisualElement target, EventCallback<TEvent> callback)
+        /// <summary>
+        /// useTrickleDown = TrickleDown.TrickleDown runs the callback on the way DOWN,
+        /// before children (e.g. ListView's inner ScrollView) can stop propagation.
+        /// </summary>
+        protected void RegisterCallback<TEvent>(VisualElement target, EventCallback<TEvent> callback,
+            TrickleDown useTrickleDown = TrickleDown.NoTrickleDown)
             where TEvent : EventBase<TEvent>, new()
         {
             if (target == null || callback == null) return;
-            target.UnregisterCallback(callback); // -= then +=
-            target.RegisterCallback(callback);
-            _unbinders.Add(() => target.UnregisterCallback(callback));
+            target.UnregisterCallback(callback, useTrickleDown); // -= then +=
+            target.RegisterCallback(callback, useTrickleDown);
+            _unbinders.Add(() => target.UnregisterCallback(callback, useTrickleDown));
         }
 
         protected void RegisterClick(Button button, Action handler)

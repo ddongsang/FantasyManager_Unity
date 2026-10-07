@@ -1,0 +1,271 @@
+using System.Collections.Generic;
+using FantasyManager.Combat;
+using FantasyManager.Core;
+using FantasyManager.Data;
+using FantasyManager.Meta;
+using Unity.Cinemachine;
+using UnityEngine;
+
+namespace FantasyManager.Match
+{
+    /// <summary>
+    /// Formation stage root (meta-ui spec §7.3) — the Lobby's temporary flat
+    /// stage (and, from S5, the Match map's pawn manager). Owns the pawns and
+    /// configures its FormationField to work in THIS transform's local space.
+    /// Activate/Deactivate swap the stage camera priority (Cinemachine blend,
+    /// spec §5.1) and toggle the stage visuals; Deactivate also despawns every
+    /// pawn and clears the field.
+    /// </summary>
+    public sealed class FormationStage : MonoBehaviour
+    {
+        private static readonly Color FallbackClassColor = Color.grey;
+
+        [SerializeField] private FormationField _field;
+        [SerializeField] private CinemachineCamera _stageCam;
+        [SerializeField] private FormationPawn _pawnPrefab;
+        [SerializeField] private Transform _pawnRoot;
+        [SerializeField] private GameObject _stageVisuals;   // ground + zone indicator root; hidden while inactive
+        [SerializeField] private float _simToWorldScale = 0.01f; // same as MatchController (spec §7.1)
+        [SerializeField] private int _activePriority = 20;
+        [SerializeField] private int _inactivePriority = 0;
+
+        private readonly Dictionary<string, FormationPawn> _pawns = new();
+        private bool _destroyed;
+
+        public FormationField Field => _field;
+        public bool IsActive { get; private set; }
+
+        private void Awake()
+        {
+            if (_field == null)
+            {
+                Log.Error($"{name}: FormationStage has no FormationField assigned.");
+            }
+            else
+            {
+                _field.Configure(transform, _simToWorldScale, new FlatGround()); // v1 flat (spec §7.5)
+            }
+            ApplyActive(false);
+        }
+
+        // Scene teardown: a screen disposed AFTER this (UiRoot.OnDestroy → DisposeAll →
+        // FormationScreen.OnDispose → Deactivate) must not touch destroyed objects.
+        private void OnDestroy()
+        {
+            _destroyed = true;
+            IsActive = false;
+            _pawns.Clear(); // pawn GameObjects are children — destroyed with the scene
+            _preview = null;
+            _previewHeroId = null;
+        }
+
+        public void Activate()
+        {
+            if (_destroyed) return;
+            ApplyActive(true);
+        }
+
+        /// <summary>No-op after OnDestroy (scene teardown safety).</summary>
+        public void Deactivate()
+        {
+            if (_destroyed) return;
+            DespawnAll();
+            if (_field != null) _field.Clear();
+            ApplyActive(false);
+        }
+
+        public void SetZone(PlayerZone zone)
+        {
+            if (_field != null) _field.SetZone(zone);
+        }
+
+        /// <summary>
+        /// Spawns a pawn for a lineup entry and registers it as a field token.
+        /// Hero missing from the collection (deleted after the preset was saved)
+        /// = skip + Warn (spec §3.2). Re-spawning an existing heroId replaces it.
+        /// </summary>
+        public FormationPawn SpawnPawn(LineupEntryData entry, IGameDataProvider data, IHeroCollection heroes,
+            bool draggable = true, bool selectable = true)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.HeroId)) return null;
+            if (_pawnPrefab == null || _field == null)
+            {
+                Log.Error($"{name}: FormationStage pawn prefab / field not assigned.");
+                return null;
+            }
+
+            HeroInfo hero = heroes?.Get(entry.HeroId);
+            if (hero == null)
+            {
+                Log.Warn($"FormationStage: hero '{entry.HeroId}' not in collection; pawn skipped.");
+                return null;
+            }
+
+            DespawnPawn(entry.HeroId);
+
+            Transform parent = _pawnRoot != null ? _pawnRoot : transform;
+            FormationPawn pawn = Instantiate(_pawnPrefab, parent);
+            pawn.Init(entry.HeroId, ClassColorOf(data, hero));
+            _pawns[entry.HeroId] = pawn;
+
+            _field.AddToken(entry.HeroId, pawn.transform, draggable, selectable);
+            _field.PlaceToken(entry.HeroId, entry.PosX, entry.PosY);
+            return pawn;
+        }
+
+        public void SpawnPawns(IReadOnlyList<LineupEntryData> entries, IGameDataProvider data, IHeroCollection heroes)
+        {
+            if (entries == null) return;
+            for (int i = 0; i < entries.Count; i++) SpawnPawn(entries[i], data, heroes);
+        }
+
+        public void DespawnPawn(string heroId)
+        {
+            if (heroId == null || !_pawns.TryGetValue(heroId, out FormationPawn pawn)) return;
+            _pawns.Remove(heroId);
+            if (_field != null) _field.RemoveToken(heroId);
+            if (pawn != null) Destroy(pawn.gameObject);
+        }
+
+        public void MovePawn(string heroId, float x, float y)
+        {
+            if (_field != null) _field.PlaceToken(heroId, x, y);
+        }
+
+        public void DespawnAll()
+        {
+            CancelPreview();
+            foreach (KeyValuePair<string, FormationPawn> pair in _pawns)
+            {
+                if (_field != null) _field.RemoveToken(pair.Key);
+                if (pair.Value != null) Destroy(pair.Value.gameObject);
+            }
+            _pawns.Clear();
+        }
+
+        // ── List → field drag preview (match-ui §13.14: the real pawn, no ghost) ──
+        // One preview at a time. It is NOT a field token while previewing, so field
+        // picking can never grab it mid-drag. Commit turns the same GameObject into
+        // the lineup pawn (no despawn/respawn pop); every other end path = CancelPreview.
+
+        private FormationPawn _preview;
+        private string _previewHeroId;
+
+        public bool HasPreview(string heroId) => _preview != null && _previewHeroId == heroId;
+
+        /// <summary>Hero id of the current drag preview pawn (null = none).</summary>
+        public string PreviewHeroId => _preview != null ? _previewHeroId : null;
+
+        /// <summary>
+        /// World position of a hero's visible pawn — lineup pawn or the drag preview
+        /// (head name labels, context-popup anchor). false = no pawn / hidden preview.
+        /// </summary>
+        public bool TryGetPawnWorld(string heroId, out Vector3 world)
+        {
+            world = default;
+            if (heroId == null) return false;
+
+            if (_preview != null && _previewHeroId == heroId)
+            {
+                if (!_preview.gameObject.activeSelf) return false;
+                world = _preview.transform.position;
+                return true;
+            }
+            if (_pawns.TryGetValue(heroId, out FormationPawn pawn) && pawn != null && pawn.gameObject.activeSelf)
+            {
+                world = pawn.transform.position;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Spawns the preview pawn (hidden until the first valid MovePreview). Replaces any previous preview.</summary>
+        public bool SpawnPreviewPawn(string heroId, IGameDataProvider data, IHeroCollection heroes)
+        {
+            CancelPreview();
+            if (_destroyed || string.IsNullOrEmpty(heroId) || _pawnPrefab == null || _field == null) return false;
+
+            HeroInfo hero = heroes?.Get(heroId);
+            if (hero == null) return false;
+
+            Transform parent = _pawnRoot != null ? _pawnRoot : transform;
+            _preview = Instantiate(_pawnPrefab, parent);
+            _preview.Init(heroId, ClassColorOf(data, hero));
+            _preview.gameObject.SetActive(false);
+            _previewHeroId = heroId;
+            return true;
+        }
+
+        /// <summary>
+        /// Places the preview at sim (x, y) and shows it; dropInvalid = outside the zone
+        /// (semi-transparent + red ring, meta-ui §8.3). Per-move; allocation-free.
+        /// </summary>
+        public void MovePreview(float x, float y, bool dropInvalid = false)
+        {
+            if (_preview == null || _field == null) return;
+            _preview.transform.position = _field.SimToWorld(new SimVec2(x, y));
+            _preview.SetDropInvalid(dropInvalid);
+            if (!_preview.gameObject.activeSelf) _preview.gameObject.SetActive(true);
+        }
+
+        /// <summary>Hide while the pointer is over UI / off the ground; MovePreview shows it again.</summary>
+        public void SetPreviewVisible(bool visible)
+        {
+            if (_preview != null && _preview.gameObject.activeSelf != visible) _preview.gameObject.SetActive(visible);
+        }
+
+        /// <summary>
+        /// Drop committed (entry already in the draft): the preview GameObject becomes
+        /// the lineup pawn — registered as a draggable/selectable token at the entry's
+        /// position. null = no matching preview (caller spawns normally).
+        /// </summary>
+        public FormationPawn CommitPreview(LineupEntryData entry)
+        {
+            if (entry == null || !HasPreview(entry.HeroId)) return null;
+
+            FormationPawn pawn = _preview;
+            _preview = null;
+            _previewHeroId = null;
+
+            DespawnPawn(entry.HeroId); // defensive: never two pawns for one hero
+            _pawns[entry.HeroId] = pawn;
+            pawn.SetDropInvalid(false);
+            pawn.gameObject.SetActive(true);
+            _field.AddToken(entry.HeroId, pawn.transform, draggable: true, selectable: true);
+            _field.PlaceToken(entry.HeroId, entry.PosX, entry.PosY);
+            return pawn;
+        }
+
+        /// <summary>Destroys the preview (drop elsewhere / Esc / cancel / dispose). Idempotent.</summary>
+        public void CancelPreview()
+        {
+            FormationPawn preview = _preview;
+            _preview = null;
+            _previewHeroId = null;
+            if (preview != null) Destroy(preview.gameObject);
+        }
+
+        private void ApplyActive(bool active)
+        {
+            IsActive = active;
+            if (_stageCam != null) _stageCam.Priority = active ? _activePriority : _inactivePriority; // CM3 PrioritySettings (implicit int)
+            if (_stageVisuals != null) _stageVisuals.SetActive(active);
+            if (_field != null) _field.enabled = active; // no pointer polling while the stage is off
+        }
+
+        // 3D exception to the "no hex in C#" UI rule (spec §2.3): HeroClassData.ClassColorHex.
+        private static Color ClassColorOf(IGameDataProvider data, HeroInfo hero)
+        {
+            CharacterData ch = data?.GetById<CharacterData>(hero.Genetic.CharacterId);
+            HeroClassData cls = ch != null && !string.IsNullOrEmpty(ch.ClassId)
+                ? data.GetByKey<HeroClassData>(ch.ClassId)
+                : null;
+            if (cls != null && !string.IsNullOrEmpty(cls.ClassColorHex) &&
+                ColorUtility.TryParseHtmlString(cls.ClassColorHex, out Color color))
+            {
+                return color;
+            }
+            return FallbackClassColor;
+        }
+    }
+}

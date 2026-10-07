@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- One tactic slot row (meta-ui spec §8.4): [enabled][condition][target][param][action].
+         FormationScreen instantiates one per class-default slot and handles every ChangeEvent with
+         ONE callback per event type on #tactic-list (bubbling) — no per-row handlers to leak.
+         Field names below are matched by the controller. -->
+    <ui:VisualElement name="tactic-row" class="tactic-row">
+        <ui:Toggle name="slot-enabled" class="tactic-col-toggle" />
+        <ui:DropdownField name="slot-condition" class="tactic-cell tactic-col-cond" />
+        <ui:DropdownField name="slot-target" class="tactic-cell tactic-col-target" />
+        <ui:IntegerField name="slot-param" class="tactic-cell tactic-col-param" />
+        <ui:DropdownField name="slot-action" class="tactic-cell tactic-col-action" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,622 @@
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
+using FantasyManager.Core;
+using FantasyManager.Data;
+using FantasyManager.Hero;
+using FantasyManager.Meta;
+using FantasyManager.UI;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace FantasyManager.Tests.EditMode
+{
+    /// <summary>
+    /// meta-ui S4 — FormationScreen (DeckEdit) without a panel or stage. The real
+    /// UXML trees are instantiated (so name drift fails here), the confirm popup
+    /// is a hand-built plain VisualElement tree. EditMode has no panel = no UITK
+    /// event dispatch, so the tests drive the internal seams (OnTabClicked,
+    /// ApplyTactic*, ModalLayer.Current) that the event callbacks forward to.
+    /// </summary>
+    public class FormationScreenTests
+    {
+        private const string FormationPath = "Assets/_Project/UI/Screens/Formation.uxml";
+        private const string ItemPath = "Assets/_Project/UI/Components/LineupListItem.uxml";
+        private const string RowPath = "Assets/_Project/UI/Components/TacticSlotRow.uxml";
+
+        private string _savePath;
+        private FormationScreen _screen;
+        private ModalLayer _modal;
+        private int _closeCount;
+
+        [TearDown]
+        public void TearDown()
+        {
+            _modal?.DisposeAll();
+            _screen?.Dispose();
+            if (_savePath != null && File.Exists(_savePath)) File.Delete(_savePath);
+            _savePath = null;
+        }
+
+        // ── Fixture ──────────────────────────────────────────────────────
+
+        private static VisualElement ConfirmRoot()
+        {
+            var root = new VisualElement { name = "confirm-root" };
+            root.Add(new Label { name = "confirm-title" });
+            root.Add(new Label { name = "confirm-body" });
+            root.Add(new Button { name = "confirm-cancel" });
+            root.Add(new Button { name = "confirm-ok" });
+            return root;
+        }
+
+        private static VisualTreeAsset Load(string path)
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(path);
+            Assert.IsNotNull(tree, $"UXML not found/imported: {path}");
+            return tree;
+        }
+
+        private static DeckPresetData Preset(FakeGameData data, HeroInfo hero) => new()
+        {
+            InUse = true,
+            Heroes = { LineupDefaults.CreateDefault(data, hero, -300f, 0f) },
+        };
+
+        /// <summary>Preset 0 = [w1], preset 1 = [a1], preset 2 = empty; LastUsed = 0.</summary>
+        private (FormationScreen screen, IDeckPresets presets) Build(IDeckPresets presetsOverride = null,
+            FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0)
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            var ids = new (string, int)[2 + extraWarriors];
+            ids[0] = ("w1", MetaUiTestSupport.WarriorCharId);
+            ids[1] = ("a1", MetaUiTestSupport.ArcherCharId);
+            for (int i = 0; i < extraWarriors; i++) ids[2 + i] = ("x" + i, MetaUiTestSupport.WarriorCharId);
+            HeroCollection heroes = MetaUiTestSupport.Collection(ids);
+
+            IDeckPresets presets = presetsOverride;
+            if (presets == null)
+            {
+                _savePath = MetaUiTestSupport.TempSavePath("formation_screen");
+                var save = new SaveService(_savePath);
+                save.Load();
+                var service = new DeckPresetService(data, save);
+                service.Save(0, Preset(data, heroes.Get("w1")));
+                service.Save(1, Preset(data, heroes.Get("a1")));
+                service.SetLastUsed(0);
+                presets = service;
+            }
+
+            _modal = new ModalLayer(new VisualElement(), ConfirmRoot);
+            _closeCount = 0;
+
+            LogAssert.Expect(LogType.Warning, new Regex("no FormationStage")); // stage-less by design here
+            _screen = new FormationScreen(new FormationScreenArgs
+            {
+                Mode = mode,
+                Tree = Load(FormationPath),
+                LineupItemTree = Load(ItemPath),
+                TacticRowTree = Load(RowPath),
+                Data = data,
+                Heroes = heroes,
+                Presets = presets,
+                Stage = null,
+                Modal = _modal,
+                Close = () => _closeCount++,
+            });
+            return (_screen, presets);
+        }
+
+        private static T RowField<T>(FormationScreen screen, int row, string name) where T : VisualElement
+        {
+            VisualElement r = screen.TacticList[row];
+            T field = r.Q<T>(name);
+            Assert.IsNotNull(field, $"{name} in row {row}");
+            return field;
+        }
+
+        // ── Tabs ─────────────────────────────────────────────────────────
+
+        [Test]
+        public void LoadsLastUsedPreset_Clean()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.AreEqual(0, s.PresetIndex);
+            Assert.IsTrue(s.Draft.Contains("w1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+            Assert.IsNull(s.SelectedHeroId, "no auto-select on load (spec §8.3)");
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.AreEqual(1, s.NameLabelCount, "one head label per lineup pawn");
+        }
+
+        [Test]
+        public void CleanTabSwitch_IsImmediate()
+        {
+            (FormationScreen s, _) = Build();
+            s.OnTabClicked(1);
+            Assert.IsFalse(_modal.HasModal);
+            Assert.AreEqual(1, s.PresetIndex);
+            Assert.IsTrue(s.Draft.Contains("a1"));
+        }
+
+        [Test]
+        public void DirtyTabSwitch_Cancel_KeepsPreset()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f); // list → field drop → dirty
+            Assert.IsTrue(s.Draft.IsDirty);
+
+            s.OnTabClicked(1);
+            Assert.IsTrue(_modal.HasModal, "confirm shown");
+            _modal.Current.Cancel();
+
+            Assert.AreEqual(0, s.PresetIndex);
+            Assert.IsTrue(s.Draft.Contains("a1"));
+            Assert.IsTrue(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void DirtyTabSwitch_Ok_Switches()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+
+            s.OnTabClicked(1);
+            _modal.Current.Confirm();
+
+            Assert.IsFalse(_modal.HasModal);
+            Assert.AreEqual(1, s.PresetIndex);
+            Assert.IsFalse(s.Draft.Contains("w1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        // ── Owned list: tap selects, drag-drop adds ──────────────────────
+
+        [Test]
+        public void Tap_NotInLineup_DoesNothing()
+        {
+            (FormationScreen s, _) = Build();
+            s.OnOwnedHeroTapped("a1");
+            Assert.IsFalse(s.Draft.Contains("a1"), "tap no longer adds (2026-10-07)");
+            Assert.IsFalse(s.Draft.IsDirty);
+            Assert.IsNull(s.SelectedHeroId);
+            Assert.IsFalse(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void Tap_InLineup_Selects()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.SelectHero(null);
+            Assert.IsNull(s.SelectedHeroId);
+
+            s.OnOwnedHeroTapped("w1");
+            Assert.AreEqual("w1", s.SelectedHeroId);
+            Assert.IsTrue(s.IsPopupOpen);
+            Assert.AreEqual(2, s.TacticList.childCount, "popup content rebuilt for w1");
+        }
+
+        [Test]
+        public void ListDrop_AddsAtPosition_Dirty_NoAutoSelect()
+        {
+            (FormationScreen s, _) = Build();
+
+            Assert.IsTrue(s.CompleteListDrop("a1", -640f, 310f));
+            LineupEntryData a1 = s.Draft.Find("a1");
+            Assert.AreEqual(-640f, a1.PosX);
+            Assert.AreEqual(310f, a1.PosY);
+            Assert.IsNull(s.SelectedHeroId, "placement and edit entry are separate (UE 2026-07-06)");
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.AreEqual(2, s.NameLabelCount);
+        }
+
+        [Test]
+        public void ListDrop_OutsideZone_NoChange()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsFalse(s.CompleteListDrop("a1", 900f, 2000f)); // §8.3: outside = rejected (no clamp)
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+            Assert.IsNull(s.SelectedHeroId);
+        }
+
+        // ── Context popup (spec §8.4) ────────────────────────────────────
+
+        [Test]
+        public void PawnClick_OpensPopup_EmptyClickCloses()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1"); // what FormationField.TokenSelected (short click) does
+            Assert.IsTrue(s.IsPopupOpen);
+            Assert.AreEqual("w1", s.SelectedHeroId);
+
+            s.ClosePopup();     // what EmptyFieldClicked / ✕ / drag start do
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.IsNull(s.SelectedHeroId);
+        }
+
+        [Test]
+        public void Esc_ClosesPopup_BeforeBackHandling()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -640f, 310f); // dirty
+            s.SelectHero("a1");
+
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.IsFalse(_modal.HasModal, "first Esc only closes the popup");
+        }
+
+        [Test]
+        public void PopupRemove_RemovesAndCloses()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -640f, 310f);
+            s.SelectHero("a1");
+            s.Draft.MarkClean();
+
+            s.OnRemoveClicked(); // the popup's 제외 button
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.IsNull(s.SelectedHeroId);
+            Assert.AreEqual(1, s.NameLabelCount);
+        }
+
+        [Test]
+        public void StripSidewaysScroll_ThenClick_DoesNotOpenPopup()
+        {
+            (FormationScreen s, _) = Build();
+            s.ApplyStripDown(1, "w1", new Vector2(100f, 900f));
+            Assert.IsFalse(s.ApplyStripMove(1, new Vector2(130f, 898f), true), "sideways = strip scroll");
+            Assert.AreEqual(ListDragPhase.Idle, s.ListDragPhase);
+
+            s.HandleStripClick("w1"); // the ClickEvent that follows the scroll's release
+            Assert.IsFalse(s.IsPopupOpen, "a scroll is not a tap");
+
+            // The next real tap works again.
+            s.ApplyStripDown(1, "w1", new Vector2(100f, 900f));
+            s.HandleStripClick("w1");
+            Assert.IsTrue(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void StripTap_WithoutMovement_OpensPopupForLineupHero()
+        {
+            (FormationScreen s, _) = Build();
+            s.ApplyStripDown(1, "w1", new Vector2(100f, 900f));
+            Assert.IsFalse(s.ApplyStripMove(1, new Vector2(102f, 899f), true), "below threshold");
+            s.HandleStripClick("w1");
+            Assert.IsTrue(s.IsPopupOpen);
+            Assert.AreEqual("w1", s.SelectedHeroId);
+        }
+
+        [Test]
+        public void ListDrag_Start_ClosesPopup()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            Assert.IsTrue(s.StartListDragForTest("a1"));
+            Assert.IsFalse(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void ListDrop_Overlapping_StoresResolvedPosition()
+        {
+            (FormationScreen s, _) = Build();
+            LineupEntryData w1 = s.Draft.Find("w1"); // preset pos (-300, 0)
+
+            Assert.IsTrue(s.CompleteListDrop("a1", w1.PosX + 10f, w1.PosY));
+            LineupEntryData a1 = s.Draft.Find("a1");
+            float d = Vector2.Distance(new Vector2(a1.PosX, a1.PosY), new Vector2(w1.PosX, w1.PosY));
+            Assert.GreaterOrEqual(d, 80f - 1e-3f, "Formation_MinSpacing fallback 80 kept");
+            Assert.LessOrEqual(a1.PosX, -200f, "still inside the zone");
+        }
+
+        [Test]
+        public void Relocate_OutsideZone_RemovesHero_Dirty()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -640f, 310f);
+            s.SelectHero("a1"); // popup open for a1 before the relocation
+            Assert.AreEqual("a1", s.SelectedHeroId);
+            s.Draft.MarkClean();
+
+            s.HandleRelocationDrop("a1", 150f, 0f, droppedOnOwnedList: false); // dragged onto the enemy side
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.IsNull(s.SelectedHeroId, "removed hero's selection cleared");
+            Assert.IsFalse(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void Relocate_DropOnOwnedList_RemovesHero()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -640f, 310f);
+            s.Draft.MarkClean();
+
+            // Released over the bottom strip: removed even though the ground point is inside the zone.
+            s.HandleRelocationDrop("a1", -640f, 300f, droppedOnOwnedList: true);
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsTrue(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void Relocate_NoAutoSelect()
+        {
+            (FormationScreen s, _) = Build();
+            s.HandleRelocationDrop("w1", -700f, -500f, droppedOnOwnedList: false);
+            Assert.AreEqual(-700f, s.Draft.Find("w1").PosX);
+            Assert.IsNull(s.SelectedHeroId);
+            Assert.IsFalse(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void EscDuringRelocation_WithoutField_FallsThroughToBack()
+        {
+            // The screen here has no stage/field, so a live relocation can't be driven through it. The
+            // Esc path is FormationField.IsRelocating → CancelDrag(restorePosition: true) — no RemoveHero,
+            // no draft change, not dirty (user 2026-10-07). The restore itself is unit-tested in
+            // FormationMathTests.Field_CancelDrag_RestoresPreDragPosition; end-to-end = Play Mode check.
+            (FormationScreen s, _) = Build();
+            Assert.IsFalse(s.OnBackRequested(), "clean + no drag + no popup → stack pops");
+        }
+
+        [Test]
+        public void Relocate_InsideZone_Overlapping_Resolved()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -640f, 310f);
+            LineupEntryData w1 = s.Draft.Find("w1");
+
+            s.HandleRelocationDrop("a1", w1.PosX - 5f, w1.PosY + 5f, droppedOnOwnedList: false);
+            LineupEntryData a1 = s.Draft.Find("a1");
+            float d = Vector2.Distance(new Vector2(a1.PosX, a1.PosY), new Vector2(w1.PosX, w1.PosY));
+            Assert.GreaterOrEqual(d, 80f - 1e-3f);
+
+            s.HandleRelocationDrop("a1", -700f, -500f, droppedOnOwnedList: false); // free spot: kept exactly
+            Assert.AreEqual(-700f, s.Draft.Find("a1").PosX);
+            Assert.AreEqual(-500f, s.Draft.Find("a1").PosY);
+        }
+
+        [Test]
+        public void ListDrag_Commit_AddsHero()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsTrue(s.StartListDragForTest("a1"));
+            Assert.AreEqual(ListDragPhase.Dragging, s.ListDragPhase);
+
+            Assert.IsTrue(s.CompleteListDrop("a1", -450f, -150f)); // what a valid PointerUp does
+            Assert.IsTrue(s.Draft.Contains("a1"));
+            Assert.IsNull(s.SelectedHeroId, "no auto-select after a drop");
+        }
+
+        [Test]
+        public void ListDrag_EscCancels_NoDraftChange()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsTrue(s.StartListDragForTest("a1"));
+
+            Assert.IsTrue(s.OnBackRequested(), "Esc consumed by the drag");
+            Assert.AreEqual(ListDragPhase.Idle, s.ListDragPhase);
+            Assert.IsFalse(_modal.HasModal, "no leave-confirm on the drag-cancel Esc");
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void ListDrag_HideCancels_NoDraftChange()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsTrue(s.StartListDragForTest("a1"));
+            s.OnHide();
+            Assert.AreEqual(ListDragPhase.Idle, s.ListDragPhase);
+            Assert.IsFalse(s.Draft.Contains("a1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void ListDrag_Refused_ForLineupHero_AndWhenFull()
+        {
+            (FormationScreen s, _) = Build(extraWarriors: 4);
+            Assert.IsFalse(s.StartListDragForTest("w1"), "already in the lineup");
+            Assert.AreEqual(ListDragPhase.Idle, s.ListDragPhase);
+
+            s.CompleteListDrop("a1", -500f, 0f);
+            for (int i = 0; i < 3; i++) s.CompleteListDrop("x" + i, -500f, i * 100f);
+            Assert.IsFalse(s.StartListDragForTest("x3"), "lineup full");
+            StringAssert.Contains("최대", s.StatusText);
+        }
+
+        [Test]
+        public void ListDrop_LineupFull_ShowsStatus_NoAdd()
+        {
+            (FormationScreen s, _) = Build(extraWarriors: 4);
+            // w1 is preloaded; fill to 5 with a1 + x0..x2.
+            Assert.IsTrue(s.CompleteListDrop("a1", -500f, 0f));
+            for (int i = 0; i < 3; i++) Assert.IsTrue(s.CompleteListDrop("x" + i, -500f, i * 100f));
+            Assert.AreEqual(5, s.Draft.Count);
+
+            Assert.IsFalse(s.CompleteListDrop("x3", -500f, 400f));
+            Assert.IsFalse(s.Draft.Contains("x3"));
+            Assert.AreEqual(5, s.Draft.Count);
+            StringAssert.Contains("최대", s.StatusText);
+        }
+
+        [Test]
+        public void ListDrop_InTacticEdit_ReturnsFalse()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit);
+            Assert.IsFalse(s.CompleteListDrop("a1", -500f, 0f));
+            Assert.IsFalse(s.Draft.Contains("a1"));
+        }
+
+        [Test]
+        public void ListDrop_HeroAlreadyInLineup_Ignored()
+        {
+            (FormationScreen s, _) = Build();
+            float x = s.Draft.Find("w1").PosX;
+
+            Assert.IsFalse(s.CompleteListDrop("w1", -900f, 0f));
+            Assert.AreEqual(x, s.Draft.Find("w1").PosX, "lineup heroes move on the field, not via the list");
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        // ── Back ─────────────────────────────────────────────────────────
+
+        [Test]
+        public void Back_Clean_NotHandled_StackPops()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsFalse(s.OnBackRequested()); // false → UiRoot pops the screen
+            Assert.IsFalse(_modal.HasModal);
+            Assert.AreEqual(0, _closeCount);
+        }
+
+        [Test]
+        public void Back_Dirty_Confirm_ThenClose()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsTrue(_modal.HasModal);
+            Assert.AreEqual(0, _closeCount);
+
+            _modal.Current.Confirm();
+            Assert.AreEqual(1, _closeCount);
+        }
+
+        [Test]
+        public void Back_Dirty_Cancel_Stays()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.OnBackRequested();
+            _modal.Current.Cancel();
+            Assert.AreEqual(0, _closeCount);
+            Assert.IsTrue(s.Draft.IsDirty);
+        }
+
+        // ── Tactic rows ──────────────────────────────────────────────────
+
+        [Test]
+        public void TacticEdits_TargetTheRightSlot_AndSurviveRowRebuild()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1"); // pawn click → popup
+            Assert.AreEqual(2, s.TacticList.childCount); // Warrior: 2 class-default slots
+
+            // Row 1 action -> "HighestHP" (id 3).
+            DropdownField action = RowField<DropdownField>(s, 1, "slot-action");
+            action.SetValueWithoutNotify("HighestHP");
+            s.ApplyTacticDropdown(action, "HighestHP");
+            Assert.AreEqual(3, s.Draft.Find("w1").TacticSlots[1].ActionId);
+            Assert.AreEqual(1, s.Draft.Find("w1").TacticSlots[0].ActionId, "row 0 untouched");
+            Assert.IsTrue(s.Draft.IsDirty);
+
+            // Selection change rebuilds the rows (add a1, click it), then back to w1.
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.SelectHero("a1");
+            Assert.AreEqual("a1", s.SelectedHeroId);
+            s.SelectHero("w1");
+
+            IntegerField param = RowField<IntegerField>(s, 0, "slot-param");
+            s.ApplyTacticInt(param, 40);
+            Toggle toggle = RowField<Toggle>(s, 0, "slot-enabled");
+            s.ApplyTacticToggle(toggle, false);
+
+            LineupEntryData w1 = s.Draft.Find("w1");
+            Assert.AreEqual(40, w1.TacticSlots[0].ConditionParam);
+            Assert.IsFalse(w1.TacticSlots[0].Enabled);
+            Assert.AreEqual(3, w1.TacticSlots[1].ActionId, "earlier edit kept");
+
+            LineupEntryData a1 = s.Draft.Find("a1");
+            Assert.AreNotEqual(40, a1.TacticSlots[0].ConditionParam, "other hero untouched");
+        }
+
+        [Test]
+        public void TacticCondition_HpClampsParam()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            IntegerField param = RowField<IntegerField>(s, 1, "slot-param"); // row 1 = HP condition (id 1)
+            s.ApplyTacticInt(param, 500);
+            Assert.AreEqual(100, s.Draft.Find("w1").TacticSlots[1].ConditionParam);
+
+            DropdownField cond = RowField<DropdownField>(s, 1, "slot-condition");
+            cond.SetValueWithoutNotify("Dist <=");
+            s.ApplyTacticDropdown(cond, "Dist <=");
+            Assert.AreEqual(2, s.Draft.Find("w1").TacticSlots[1].ConditionId);
+        }
+
+        // ── Save ─────────────────────────────────────────────────────────
+
+        [Test]
+        public void Save_ZeroHeroes_Rejected()
+        {
+            (FormationScreen s, IDeckPresets presets) = Build();
+            s.OnTabClicked(2); // empty preset, clean switch
+            Assert.AreEqual(0, s.Draft.Count);
+
+            s.OnPrimaryClicked();
+
+            Assert.IsFalse(presets.IsValid(2));
+            StringAssert.Contains("1명 이상", s.StatusText);
+        }
+
+        [Test]
+        public void Save_Success_MarksClean_AndStores()
+        {
+            (FormationScreen s, IDeckPresets presets) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+            Assert.IsTrue(s.Draft.IsDirty);
+
+            s.OnPrimaryClicked();
+
+            Assert.IsFalse(s.Draft.IsDirty);
+            Assert.AreEqual("저장했습니다.", s.StatusText);
+            Assert.AreEqual(2, presets.Get(0).Heroes.Count);
+        }
+
+        [Test]
+        public void Save_RejectedByStore_StaysDirty_ShowsError()
+        {
+            (FormationScreen s, _) = Build(new RejectingPresets(PresetSeed()));
+            s.CompleteListDrop("a1", -500f, 200f);
+
+            LogAssert.Expect(LogType.Error, new Regex("saving preset 0 failed"));
+            s.OnPrimaryClicked();
+
+            Assert.IsTrue(s.Draft.IsDirty);
+            StringAssert.Contains("실패", s.StatusText);
+        }
+
+        private static DeckPresetData PresetSeed()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            return Preset(data, MetaUiTestSupport.MakeHero("w1", MetaUiTestSupport.WarriorCharId));
+        }
+
+        /// <summary>IDeckPresets whose Save silently rejects (like an out-of-range index).</summary>
+        private sealed class RejectingPresets : IDeckPresets
+        {
+            private readonly DeckPresetData _seed;
+            public RejectingPresets(DeckPresetData seed) => _seed = seed;
+
+            public int MaxPresets => 3;
+            public int LastUsedIndex => 0;
+            public DeckPresetData Get(int index) => index == 0 ? _seed.DeepCopy() : new DeckPresetData();
+            public bool IsValid(int index) => false;
+            public void Save(int index, DeckPresetData preset) { }
+            public void SetLastUsed(int index) { }
+            public event Action Changed { add { } remove { } }
+        }
+    }
+}

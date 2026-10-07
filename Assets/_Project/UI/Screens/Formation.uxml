@@ -1,0 +1,66 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Formation screen (meta-ui spec 8.1, 8.3, 8.4, 8.5; style-guide 8). One layout, 3 modes.
+         Layout (UE match-ui 12 to 14 restored): top bar / full-width 3D field / bottom owned-hero strip / bar.
+         formation-root, field-area and name-layer are transparent with picking-mode Ignore so pointer
+         input reaches FormationField (spec 2.2). Bars, the owned strip and the context popup are opaque
+         and pickable, so UiRoot.IsPointerOverUi blocks the field under them.
+         NOTE: never write a double hyphen inside an XML comment (the template then imports EMPTY). -->
+    <ui:VisualElement name="formation-root" class="formation-root" picking-mode="Ignore">
+        <ui:VisualElement name="formation-top" class="header-strip formation-top">
+            <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
+            <ui:Label name="formation-title" class="screen-title" text="덱 편집" />
+            <ui:VisualElement name="preset-tabs" class="preset-tabs" />
+            <ui:VisualElement class="grow" picking-mode="Ignore" />
+            <ui:Label name="countdown-label" class="chip formation-countdown" text="" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="field-area" class="field-area" picking-mode="Ignore">
+            <ui:VisualElement name="name-layer" class="name-layer" picking-mode="Ignore" />
+            <ui:Label name="field-hint" class="field-hint" text="보유 영웅을 필드로 드래그해 배치하세요" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="owned-panel" class="formation-owned">
+            <ui:Label class="header-strip" text="보유 영웅" />
+            <ui:ScrollView name="owned-scroll" class="owned-scroll" mode="Horizontal" />
+            <ui:Label name="owned-empty" class="formation-empty" text="보유한 영웅이 없습니다" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="formation-bar" class="formation-bar">
+            <ui:DropdownField name="stance" label="팀 자세" class="formation-field formation-bar-field" />
+            <ui:DropdownField name="instr-placeholder-1" label="지침" class="formation-field formation-bar-field" enabled="false" />
+            <ui:DropdownField name="instr-placeholder-2" label="지침" class="formation-field formation-bar-field" enabled="false" />
+            <ui:DropdownField name="instr-placeholder-3" label="지침" class="formation-field formation-bar-field" enabled="false" />
+            <ui:VisualElement class="grow" picking-mode="Ignore" />
+            <ui:Label name="status-label" class="formation-status" text="" picking-mode="Ignore" />
+            <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장" />
+        </ui:VisualElement>
+
+        <!-- Per-hero context popup (spec 8.4): hidden until a pawn is clicked; positioned from C#. -->
+        <ui:VisualElement name="hero-popup" class="hero-popup">
+            <ui:VisualElement class="header-strip">
+                <ui:Label name="hp-name" class="text-heading" text="-" />
+                <ui:Label name="hp-class" class="badge hp-class" text="-" />
+                <ui:VisualElement class="grow" picking-mode="Ignore" />
+                <ui:Button name="btn-popup-close" class="btn btn--ghost popup-close" text="×" />
+            </ui:VisualElement>
+            <ui:ScrollView name="hero-panel-content" class="hero-panel-content">
+                <ui:Label class="section-title formation-section" text="역할" />
+                <ui:DropdownField name="role-position" label="위치" class="formation-field" />
+                <ui:DropdownField name="role-target" label="대상" class="formation-field" />
+                <ui:DropdownField name="role-reaction" label="반응" class="formation-field" />
+
+                <ui:Label class="section-title formation-section" text="작전 슬롯" />
+                <ui:VisualElement class="tactic-head">
+                    <ui:Label class="tactic-head-cell tactic-col-toggle" text="사용" />
+                    <ui:Label class="tactic-head-cell tactic-col-cond" text="조건" />
+                    <ui:Label class="tactic-head-cell tactic-col-target" text="대상" />
+                    <ui:Label class="tactic-head-cell tactic-col-param" text="값" />
+                    <ui:Label class="tactic-head-cell tactic-col-action" text="행동" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tactic-list" class="tactic-list" />
+
+                <ui:Button name="btn-remove" class="btn btn--danger formation-remove" text="제외" />
+            </ui:ScrollView>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

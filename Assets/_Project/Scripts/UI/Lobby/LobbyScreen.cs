@@ -21,6 +21,7 @@ namespace FantasyManager.UI
         private readonly IHeroCollection _heroes;
         private readonly IGameDataProvider _data;
         private readonly Action _openCollection;
+        private readonly Action _openDeckEdit;
 
         private readonly VisualElement _heroBox;
         private readonly Label _heroName;
@@ -28,10 +29,12 @@ namespace FantasyManager.UI
         private string _appliedClassClass; // currently toggled .cls-* class (USS holds the colors)
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
-            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, Action openCollection)
+            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, Action openCollection,
+            Action openDeckEdit)
             : base(tree)
         {
             _openCollection = openCollection;
+            _openDeckEdit = openDeckEdit;
             _sceneFlow = sceneFlow;
             _deckPresets = deckPresets;
             _heroes = heroes;
@@ -109,8 +112,13 @@ namespace FantasyManager.UI
 
         private void OnDeckClicked()
         {
-            // TODO S4: Push FormationScreen(DeckEdit) + stage activate.
-            Log.Info("Lobby: 덱 편집 — not implemented yet (S4).");
+            // FormationScreen(DeckEdit) on the lobby stage — no scene load (spec §5.3).
+            if (_openDeckEdit == null)
+            {
+                Log.Error("LobbyScreen: openDeckEdit delegate missing — cannot open deck edit.");
+                return;
+            }
+            _openDeckEdit();
         }
 
         private void OnCollectionClicked()

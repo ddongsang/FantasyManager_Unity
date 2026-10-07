@@ -363,3 +363,188 @@
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
 }
+
+/* ---- Formation (meta-ui spec §8, style-guide §8) ----
+   The center stays TRANSPARENT (no background) and picking-mode Ignore (UXML) so the 3D stage
+   shows through and receives pointer input; side panels and both bars are opaque. Longhand only. */
+.formation-root { flex-grow: 1; }
+.formation-top { flex-direction: row; align-items: center; flex-shrink: 0; }
+.preset-tabs { flex-direction: row; margin-left: 16px; }
+.preset-tab { min-height: 36px; margin-right: 8px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
+.preset-tab--empty { color: var(--color-ink-faint); -unity-font-style: normal; }
+.preset-tab--active,
+.preset-tab--active:hover {
+    background-color: var(--color-primary);
+    border-top-color: var(--color-primary);
+    border-right-color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+    color: var(--color-primary-ink);
+}
+.formation-countdown { font-size: 16px; -unity-font-style: bold; }
+
+/* Layout (2026-10-07, UE match-ui §12–§14): top bar / full-width field / bottom owned strip / bar.
+   No side panels — per-hero tactics live in the context popup. */
+.field-area { flex-grow: 1; align-items: center; justify-content: flex-end; overflow: hidden; }
+.name-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.field-hint {
+    margin-bottom: 12px;
+    padding-left: 10px; padding-right: 10px; padding-top: 4px; padding-bottom: 4px;
+    font-size: 13px;
+    color: var(--color-primary-ink);
+    background-color: var(--color-dim);
+    border-top-left-radius: var(--radius-small);
+    border-top-right-radius: var(--radius-small);
+    border-bottom-left-radius: var(--radius-small);
+    border-bottom-right-radius: var(--radius-small);
+}
+
+/* Bottom owned-hero strip (horizontal ScrollView of pooled .owned-row wrappers). */
+.formation-owned {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 76px;
+    background-color: var(--color-panel);
+    border-top-width: 1px;
+    border-top-color: var(--color-border);
+}
+.formation-owned > .header-strip { width: 96px; height: 76px; -unity-text-align: middle-center; white-space: normal; }
+.owned-scroll { flex-grow: 1; height: 76px; }
+.owned-scroll > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    flex-direction: row;
+    align-items: center;
+}
+.owned-row { width: 200px; flex-shrink: 0; }
+.formation-empty {
+    margin-left: 16px;
+    -unity-text-align: middle-left;
+    white-space: normal;
+    font-size: 14px;
+    color: var(--color-ink-faint);
+}
+
+/* Context popup (spec §8.4): absolute, positioned from C# next to the clicked pawn. Opaque + pickable. */
+.hero-popup {
+    position: absolute;
+    width: 520px;
+    max-height: 70%;
+    background-color: var(--color-panel);
+    overflow: hidden;
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+}
+.hero-popup > .header-strip { flex-direction: row; align-items: center; flex-shrink: 0; }
+.popup-close { min-width: 36px; min-height: 32px; padding-left: 6px; padding-right: 6px; }
+
+/* Pawn head name labels (screen-space, follow the pawns; picking-mode Ignore). */
+.pawn-label {
+    position: absolute;
+    translate: -50% -100%;
+    padding-left: 8px; padding-right: 8px; padding-top: 2px; padding-bottom: 2px;
+    background-color: var(--color-panel);
+    border-bottom-width: 3px;
+    border-bottom-color: var(--color-accent);   /* ally team accent */
+    border-top-left-radius: var(--radius-small);
+    border-top-right-radius: var(--radius-small);
+    border-bottom-left-radius: var(--radius-small);
+    border-bottom-right-radius: var(--radius-small);
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--color-ink);
+    opacity: 0.92;
+}
+.pawn-label.name-cls-warrior { color: var(--color-cls-warrior); }
+.pawn-label.name-cls-rogue   { color: var(--color-cls-rogue); }
+.pawn-label.name-cls-archer  { color: var(--color-cls-archer); }
+.pawn-label.name-cls-mage    { color: var(--color-cls-mage); }
+.pawn-label.name-cls-healer  { color: var(--color-cls-healer); }
+.lineup-item {
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    margin-left: 8px; margin-right: 8px; margin-top: 4px; margin-bottom: 4px;
+    padding-right: 8px;
+    background-color: var(--color-panel-2);
+    overflow: hidden;
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-border);
+    border-right-color: var(--color-border);
+    border-bottom-color: var(--color-border);
+    border-left-color: var(--color-border);
+}
+.lineup-item:hover { background-color: var(--color-panel); }
+.lineup-item--in-lineup { background-color: var(--color-panel-3); }
+.lineup-item--selected {
+    border-top-color: var(--color-primary);
+    border-right-color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+}
+.lineup-item--disabled { opacity: 0.45; }
+.item-band { width: 6px; height: 48px; margin-right: 8px; background-color: var(--color-ink-faint); }
+.item-band.cls-warrior { background-color: var(--color-cls-warrior); }
+.item-band.cls-rogue   { background-color: var(--color-cls-rogue); }
+.item-band.cls-archer  { background-color: var(--color-cls-archer); }
+.item-band.cls-mage    { background-color: var(--color-cls-mage); }
+.item-band.cls-healer  { background-color: var(--color-cls-healer); }
+.item-text { flex-grow: 1; }
+.item-name { font-size: 14px; -unity-font-style: bold; color: var(--color-ink); }
+.item-class { font-size: 12px; color: var(--color-ink-soft); }
+.item-check { font-size: 11px; color: var(--color-ink-soft); }
+
+/* Per-hero popup content */
+.hero-panel-content { flex-grow: 1; flex-shrink: 1; }
+.hero-panel-content > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 12px;
+}
+.hero-panel-header { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.hp-class { margin-left: 10px; font-size: 12px; }
+.formation-section { margin-top: 10px; margin-bottom: 4px; }
+.formation-field { margin-left: 0; margin-right: 0; margin-top: 2px; margin-bottom: 2px; }
+.formation-field > Label { min-width: 72px; color: var(--color-ink-soft); }
+
+.tactic-head { flex-direction: row; margin-bottom: 2px; }
+.tactic-head-cell { font-size: 11px; color: var(--color-ink-faint); }
+.tactic-list { flex-direction: column; }
+.tactic-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+    padding-top: 2px; padding-bottom: 2px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-border);
+}
+.tactic-cell { margin-left: 2px; margin-right: 2px; margin-top: 0; margin-bottom: 0; }
+.tactic-col-toggle { width: 40px; margin-left: 0; margin-right: 2px; }
+.tactic-col-cond { width: 128px; }
+.tactic-col-target { width: 84px; }
+.tactic-col-param { width: 64px; }
+.tactic-col-action { flex-grow: 1; min-width: 100px; }
+.formation-remove { margin-top: 12px; align-self: flex-end; min-width: 120px; }
+
+/* Bottom bar */
+.formation-bar {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px;
+    background-color: var(--color-panel-2);
+    border-top-width: 1px;
+    border-top-color: var(--color-border);
+}
+.formation-bar-field { width: 220px; margin-right: 12px; }
+.formation-status { margin-right: 12px; font-size: 14px; color: var(--color-ink-soft); }
+.formation-primary { min-width: 180px; min-height: 52px; font-size: 18px; }
+/* List → field drag shows the real 3D preview pawn (match-ui §13.14) — no UI ghost element. */

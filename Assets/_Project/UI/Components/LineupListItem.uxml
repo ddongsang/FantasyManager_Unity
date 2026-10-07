@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Owned-hero strip item (meta-ui spec §8.3, bottom horizontal strip). FormationScreen binds it;
+         children ignore picking so the strip ClickEvent target walks up to .lineup-item (userData = heroId).
+         Toggled modifier classes (in-lineup / selected / disabled) and the class tint on item-band are
+         listed in Components.uss. NOTE: never write a double hyphen inside an XML comment, the
+         UXML then fails to parse and imports as an EMPTY template. -->
+    <ui:VisualElement name="lineup-item" class="lineup-item">
+        <ui:VisualElement name="item-band" class="item-band" picking-mode="Ignore" />
+        <ui:VisualElement class="item-text" picking-mode="Ignore">
+            <ui:Label name="item-name" class="item-name" text="-" picking-mode="Ignore" />
+            <ui:Label name="item-class" class="item-class" text="-" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="item-check" class="chip item-check" text="배치됨" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -211,6 +211,12 @@
             "StringValue": ""
         },
         {
+            "Key": "Formation_MinSpacing",
+            "IntValue": 0,
+            "FloatValue": 80.0,
+            "StringValue": ""
+        },
+        {
             "Key": "Breeding_SpeedUp_Gem_Per_Hour",
             "IntValue": 10,
             "FloatValue": 0.0,

@@ -14,7 +14,16 @@ namespace FantasyManager.UI
     {
         private const int PlayerLabelLength = 8;
 
+        [SerializeField] private FormationStage _stage; // lobby formation stage (spec §5.1) — DeckEdit host
+
         private UiRoot _ui;
+
+        // Plain delegate assignment (not an event) — cleared so the stage never
+        // calls into a destroyed UiRoot if it outlives this component.
+        private void OnDestroy()
+        {
+            if (_stage != null && _stage.Field != null) _stage.Field.IsPointerOverUi = null;
+        }
 
         private void Start()
         {
@@ -66,8 +75,43 @@ namespace FantasyManager.UI
                     OpenHeroDetail, ui.HandleBack));
             }
 
+            IDeckPresets presets = GameServices.DeckPresets;
+            FormationStage stage = _stage;
+            if (stage != null && stage.Field != null)
+            {
+                stage.Field.IsPointerOverUi = ui.IsPointerOverUi; // spec §2.2 — field ignores presses over UI
+            }
+
+            void OpenDeckEdit()
+            {
+                if (stage == null)
+                {
+                    Log.Error("LobbyEntry: FormationStage (_stage) is not assigned — cannot open deck edit.");
+                    return;
+                }
+                if (catalog.Formation == null)
+                {
+                    Log.Error("LobbyEntry: Formation UXML not assigned in UiScreenCatalog.");
+                    return;
+                }
+                ui.Stack.Push(new FormationScreen(new FormationScreenArgs
+                {
+                    Mode = FormationMode.DeckEdit,
+                    Tree = catalog.Formation,
+                    LineupItemTree = catalog.LineupListItem,
+                    TacticRowTree = catalog.TacticSlotRow,
+                    Data = data,
+                    Heroes = heroes,
+                    Presets = presets,
+                    Stage = stage,
+                    Modal = ui.Modal,
+                    RequestBack = ui.HandleBack,
+                    Close = () => ui.Stack.Pop(),
+                }));
+            }
+
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                GameServices.DeckPresets, heroes, data, OpenCollection));
+                presets, heroes, data, OpenCollection, OpenDeckEdit));
         }
     }
 }

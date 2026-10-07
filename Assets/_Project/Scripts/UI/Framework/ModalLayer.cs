@@ -24,6 +24,9 @@ namespace FantasyManager.UI
 
         public bool HasModal => _current != null;
 
+        /// <summary>Test seam: the open popup (Confirm()/Cancel() without a panel to click on).</summary>
+        internal ConfirmPopup Current => _current;
+
         /// <summary>Shows a confirm popup. Returns false (and warns) if one is already open.</summary>
         public bool ShowConfirm(string title, string body, string okLabel, string cancelLabel,
             Action onOk, Action onCancel = null)

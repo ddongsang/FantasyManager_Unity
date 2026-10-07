@@ -6,7 +6,8 @@
         "FantasyManager.Combat",
         "FantasyManager.Meta",
         "Unity.Cinemachine",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

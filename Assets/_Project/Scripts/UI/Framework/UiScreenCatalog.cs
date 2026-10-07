@@ -29,7 +29,10 @@ namespace FantasyManager.UI
         [SerializeField] private VisualTreeAsset _confirmPopup;
         [SerializeField] private VisualTreeAsset _collectionCard;
 
-        // TODO S4: Formation, TacticSlotRow, LineupListItem
+        [Header("Formation (S4)")]
+        [SerializeField] private VisualTreeAsset _formation;
+        [SerializeField] private VisualTreeAsset _lineupListItem;
+        [SerializeField] private VisualTreeAsset _tacticSlotRow;
 
         public StyleSheet Theme => _theme;
         public StyleSheet Components => _components;
@@ -39,5 +42,8 @@ namespace FantasyManager.UI
         public VisualTreeAsset HeroDetail => _heroDetail;
         public VisualTreeAsset ConfirmPopup => _confirmPopup;
         public VisualTreeAsset CollectionCard => _collectionCard;
+        public VisualTreeAsset Formation => _formation;
+        public VisualTreeAsset LineupListItem => _lineupListItem;
+        public VisualTreeAsset TacticSlotRow => _tacticSlotRow;
     }
 }
