@@ -20,3 +20,6 @@ MonoBehaviour:
   _heroDetail: {fileID: 9197481963319205126, guid: bc8f975d735645f44860ecf3fffca73c, type: 3}
   _confirmPopup: {fileID: 9197481963319205126, guid: b5f09cd0366333a4d9c74eb19dbe96c6, type: 3}
   _collectionCard: {fileID: 9197481963319205126, guid: c8862113c73471c4bbf8e8a376914fb2, type: 3}
+  _formation: {fileID: 9197481963319205126, guid: 8a6c34a0444c12243a797e364af3b2e5, type: 3}
+  _lineupListItem: {fileID: 9197481963319205126, guid: b1cd23562f090cd4087ae9f47f719411, type: 3}
+  _tacticSlotRow: {fileID: 9197481963319205126, guid: 516bb7eb6c212f648a648459d226b19f, type: 3}
