@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using FantasyManager.Core;
@@ -68,9 +69,19 @@ namespace FantasyManager.Tests.EditMode
 
         /// <summary>Preset 0 = [w1], preset 1 = [a1], preset 2 = empty; LastUsed = 0.</summary>
         private (FormationScreen screen, IDeckPresets presets) Build(IDeckPresets presetsOverride = null,
-            FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0)
+            FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0,
+            System.Action<DeckPresetData> onPrimary = null, int initialPresetIndex = -1, bool withEnemyPreset = false)
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
+            if (withEnemyPreset)
+            {
+                data.Add(new EnemyPresetData
+                {
+                    Id = 4,
+                    Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
+                    Slot2_CharId = MetaUiTestSupport.ArcherCharId, Slot2_PosX = 600f, Slot2_PosY = 200f,
+                });
+            }
             var ids = new (string, int)[2 + extraWarriors];
             ids[0] = ("w1", MetaUiTestSupport.WarriorCharId);
             ids[1] = ("a1", MetaUiTestSupport.ArcherCharId);
@@ -106,6 +117,9 @@ namespace FantasyManager.Tests.EditMode
                 Stage = null,
                 Modal = _modal,
                 Close = () => _closeCount++,
+                OnPrimary = onPrimary,
+                InitialPresetIndex = initialPresetIndex,
+                MatchSeed = 0,
             });
             return (_screen, presets);
         }
@@ -197,7 +211,7 @@ namespace FantasyManager.Tests.EditMode
             s.OnOwnedHeroTapped("w1");
             Assert.AreEqual("w1", s.SelectedHeroId);
             Assert.IsTrue(s.IsPopupOpen);
-            Assert.AreEqual(2, s.TacticList.childCount, "popup content rebuilt for w1");
+            Assert.AreEqual(8, s.TacticList.childCount, "popup content rebuilt for w1 (8 rows, S5)");
         }
 
         [Test]
@@ -273,7 +287,12 @@ namespace FantasyManager.Tests.EditMode
         {
             (FormationScreen s, _) = Build();
             s.ApplyStripDown(1, "w1", new Vector2(100f, 900f));
-            Assert.IsFalse(s.ApplyStripMove(1, new Vector2(130f, 898f), true), "sideways = strip scroll");
+            Assert.IsTrue(s.ApplyStripMove(1, new Vector2(130f, 898f), true), "sideways = WE scroll the strip");
+            Assert.AreEqual(ListDragPhase.Scrolling, s.ListDragPhase);
+            Assert.IsTrue(s.ApplyStripMove(1, new Vector2(90f, 899f), true), "keeps scrolling while held");
+            Assert.AreEqual(ListDragPhase.Scrolling, s.ListDragPhase);
+
+            Assert.IsTrue(s.ApplyStripUp(1, new Vector2(90f, 899f)), "scroll release handled");
             Assert.AreEqual(ListDragPhase.Idle, s.ListDragPhase);
 
             s.HandleStripClick("w1"); // the ClickEvent that follows the scroll's release
@@ -511,7 +530,7 @@ namespace FantasyManager.Tests.EditMode
         {
             (FormationScreen s, _) = Build();
             s.SelectHero("w1"); // pawn click → popup
-            Assert.AreEqual(2, s.TacticList.childCount); // Warrior: 2 class-default slots
+            Assert.AreEqual(8, s.TacticList.childCount); // Warrior: 2 class-default slots + 6 empty (S5)
 
             // Row 1 action -> "HighestHP" (id 3).
             DropdownField action = RowField<DropdownField>(s, 1, "slot-action");
@@ -554,6 +573,207 @@ namespace FantasyManager.Tests.EditMode
             cond.SetValueWithoutNotify("Dist <=");
             s.ApplyTacticDropdown(cond, "Dist <=");
             Assert.AreEqual(2, s.Draft.Find("w1").TacticSlots[1].ConditionId);
+        }
+
+        // ── ▲▼ + 8-row padding (S5, spec §8.4) ──────────────────────────
+
+        [Test]
+        public void SlotMove_SwapsRenumbers_EdgeButtonsDisabled()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            Assert.AreEqual(8, s.TacticList.childCount);
+            Assert.IsFalse(RowField<Button>(s, 0, "slot-up").enabledSelf, "first ▲ disabled");
+            Assert.IsTrue(RowField<Button>(s, 0, "slot-down").enabledSelf);
+            Assert.IsFalse(RowField<Button>(s, 7, "slot-down").enabledSelf, "last ▼ disabled");
+            Assert.IsTrue(RowField<Button>(s, 7, "slot-up").enabledSelf);
+
+            int actionRow1 = s.Draft.Find("w1").TacticSlots[1].ActionId;
+            Assert.IsTrue(s.ApplySlotMove(1, -1)); // ▲ on row 1
+            LineupEntryData w1 = s.Draft.Find("w1");
+            Assert.AreEqual(actionRow1, w1.TacticSlots[0].ActionId, "content swapped");
+            for (int i = 0; i < 8; i++) Assert.AreEqual(i, w1.TacticSlots[i].SlotIndex);
+            Assert.IsTrue(s.Draft.IsDirty, "DeckEdit: dirty");
+            Assert.AreEqual(8, s.TacticList.childCount, "rows rebuilt");
+
+            Assert.IsFalse(s.ApplySlotMove(0, -1), "edge rejected");
+        }
+
+        [Test]
+        public void StripVerticalUp_StillStartsPlacementDrag()
+        {
+            (FormationScreen s, _) = Build();
+            s.ApplyStripDown(1, "a1", new Vector2(100f, 900f));
+            Assert.IsTrue(s.ApplyStripMove(1, new Vector2(102f, 870f), true));
+            Assert.AreEqual(ListDragPhase.Dragging, s.ListDragPhase, "up = list → field placement");
+        }
+
+        [Test]
+        public void EmptySlot_PickAction_AutoEnables_BackToNone_AutoDisables()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            TacticSlotData slot5 = s.Draft.Find("w1").TacticSlots[5];
+            Assert.IsFalse(slot5.Enabled, "empty slot starts disabled (2026-10-08)");
+            Assert.IsFalse(RowField<Toggle>(s, 5, "slot-enabled").value);
+
+            DropdownField action = RowField<DropdownField>(s, 5, "slot-action");
+            action.SetValueWithoutNotify("Nearest");
+            s.ApplyTacticDropdown(action, "Nearest");
+            Assert.AreEqual(1, slot5.ActionId);
+            Assert.IsTrue(slot5.Enabled, "picking an action enables the slot");
+            Assert.IsTrue(RowField<Toggle>(s, 5, "slot-enabled").value, "toggle reflects it");
+
+            // Manual toggle stays free: keep the action but disable it.
+            s.ApplyTacticToggle(RowField<Toggle>(s, 5, "slot-enabled"), false);
+            Assert.IsFalse(slot5.Enabled);
+            action.SetValueWithoutNotify("LowestHP"); // action → action: no auto change
+            s.ApplyTacticDropdown(action, "LowestHP");
+            Assert.IsFalse(slot5.Enabled);
+
+            action.SetValueWithoutNotify("없음");
+            s.ApplyTacticDropdown(action, "없음");
+            Assert.AreEqual(0, slot5.ActionId);
+            Assert.IsFalse(slot5.Enabled, "back to 없음 disables");
+
+            s.ApplyTacticToggle(RowField<Toggle>(s, 5, "slot-enabled"), true);
+            action.SetValueWithoutNotify("없음");
+            s.ApplyTacticDropdown(action, "Nearest"); // 0 → action again
+            action.SetValueWithoutNotify("없음");
+            s.ApplyTacticDropdown(action, "없음");     // action → 0 disables even after a manual enable
+            Assert.IsFalse(slot5.Enabled);
+        }
+
+        [Test]
+        public void ActionDropdown_HasNone_ForEmptySlot()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            DropdownField action = RowField<DropdownField>(s, 5, "slot-action"); // padded empty slot
+            Assert.AreEqual("없음", action.value);
+            Assert.AreEqual("없음", action.choices[0]);
+        }
+
+        // ── Setup mode (S5, spec §8.5/§8.6) ──────────────────────────────
+
+        [Test]
+        public void Setup_OpensInitialPresetIndex_EmptyPresetAutoFills()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.Setup, initialPresetIndex: 2); // preset 2 = empty
+            Assert.AreEqual(2, s.PresetIndex);
+            Assert.AreEqual(2, s.Draft.Count, "AutoFill = collection's first heroes (w1, a1)");
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void Setup_TabSwitch_ImmediateReload_NoConfirm_NotDirty()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.Setup);
+            s.CompleteListDrop("a1", -640f, 310f); // transient edit
+            s.OnTabClicked(1);
+            Assert.IsFalse(_modal.HasModal, "Setup never confirms a tab switch");
+            Assert.AreEqual(1, s.PresetIndex);
+            Assert.IsTrue(s.Draft.Contains("a1"));
+            Assert.IsFalse(s.Draft.Contains("w1"));
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void Setup_TabReload_KeepsEnemyPreview()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.Setup, withEnemyPreset: true);
+            Assert.AreEqual(2, s.EnemyPreviewCount, "preset 4: slots 0 and 2");
+            Assert.AreEqual(1 + 2, s.NameLabelCount, "w1 + 2 enemy labels");
+
+            s.OnTabClicked(1);
+            Assert.AreEqual(2, s.EnemyPreviewCount, "enemy preview survives the ally reload");
+            Assert.AreEqual(1 + 2, s.NameLabelCount, "a1 + 2 enemy labels");
+        }
+
+        [Test]
+        public void Setup_StartBattle_ZeroHeroes_Refused()
+        {
+            DeckPresetData received = null;
+            (FormationScreen s, _) = Build(mode: FormationMode.Setup, onPrimary: d => received = d);
+            s.Draft.Remove("w1");
+            s.OnPrimaryClicked();
+            Assert.IsNull(received);
+            StringAssert.Contains("1명 이상", s.StatusText);
+        }
+
+        [Test]
+        public void Setup_StartBattle_PassesDraftCopy_AndRemembersTab()
+        {
+            DeckPresetData received = null;
+            (FormationScreen s, IDeckPresets presets) = Build(mode: FormationMode.Setup, onPrimary: d => received = d,
+                initialPresetIndex: 1);
+            s.CompleteListDrop("w1", -640f, 310f); // transient edit is part of the battle draft
+
+            s.OnPrimaryClicked();
+
+            Assert.IsNotNull(received);
+            Assert.AreEqual(2, received.Heroes.Count);
+            Assert.AreNotSame(s.Draft.Heroes[0], received.Heroes[0], "a deep copy");
+            Assert.AreEqual(1, presets.LastUsedIndex, "SetLastUsed(current tab)");
+            Assert.AreEqual(1, presets.Get(1).Heroes.Count, "the preset itself is NOT saved");
+        }
+
+        [Test]
+        public void Setup_StartBattle_OnAutoFillTab_DoesNotSetLastUsed()
+        {
+            DeckPresetData received = null;
+            (FormationScreen s, IDeckPresets presets) = Build(mode: FormationMode.Setup, onPrimary: d => received = d,
+                initialPresetIndex: 2); // empty preset → AutoFill
+            Assert.AreEqual(0, presets.LastUsedIndex);
+
+            s.OnPrimaryClicked();
+
+            Assert.IsNotNull(received, "battle still starts with the AutoFill draft");
+            Assert.AreEqual(0, presets.LastUsedIndex, "an empty/AutoFill tab is never remembered");
+            Assert.IsFalse(presets.IsValid(2), "and nothing is saved");
+        }
+
+        [Test]
+        public void Setup_ZeroSlotPresetEntry_LoadsClassDefaults()
+        {
+            // A stored entry with an EMPTY slot list (= class default, §8.7) must open with the
+            // class rows + padding, exactly what MatchAssembler would have used for that entry.
+            var preset = new DeckPresetData { InUse = true };
+            preset.Heroes.Add(new LineupEntryData { HeroId = "w1", PosX = -300f, PosY = 0f });
+            var presets = new FixedPresets(preset);
+
+            (FormationScreen s, _) = Build(presets, mode: FormationMode.Setup, initialPresetIndex: 0);
+
+            List<TacticSlotData> slots = s.Draft.Find("w1").TacticSlots;
+            Assert.AreEqual(8, slots.Count);
+            Assert.IsFalse(LineupDefaults.IsEmptySlot(slots[0]));
+            Assert.IsFalse(LineupDefaults.IsEmptySlot(slots[1]));
+            Assert.IsTrue(LineupDefaults.IsEmptySlot(slots[2]));
+        }
+
+        /// <summary>IDeckPresets serving one fixed valid preset at index 0.</summary>
+        private sealed class FixedPresets : IDeckPresets
+        {
+            private readonly DeckPresetData _preset;
+            public FixedPresets(DeckPresetData preset) => _preset = preset;
+
+            public int MaxPresets => 3;
+            public int LastUsedIndex => 0;
+            public DeckPresetData Get(int index) => index == 0 ? _preset.DeepCopy() : new DeckPresetData();
+            public bool IsValid(int index) => index == 0;
+            public void Save(int index, DeckPresetData preset) { }
+            public void SetLastUsed(int index) { }
+            public event Action Changed { add { } remove { } }
+        }
+
+        [Test]
+        public void Setup_Back_Confirm_ThenClose()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.Setup);
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsTrue(_modal.HasModal);
+            _modal.Current.Confirm();
+            Assert.AreEqual(1, _closeCount, "Close = SceneFlow.LoadLobby in the Match scene");
         }
 
         // ── Save ─────────────────────────────────────────────────────────

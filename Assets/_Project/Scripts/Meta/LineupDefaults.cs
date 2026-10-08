@@ -19,12 +19,105 @@ namespace FantasyManager.Meta
         public const int MaxTacticSlots = 8;  // spec §3.1
 
         /// <summary>
+        /// UtilityScore of a padded EMPTY slot. The slot is inert in the sim
+        /// regardless of this value — ActionId 0 resolves to ActionCategory.None,
+        /// so ActionExecutor yields no target and BehaviorEvaluator never adds a
+        /// candidate (no weight, no RNG draw). It only matters once the player
+        /// assigns an action: 1.0 = a neutral utility (the CSV's common default).
+        /// </summary>
+        public const float EmptySlotUtility = 1f;
+
+        /// <summary>
         /// Class-default entry for a hero at (x, y): DefaultTacticTable rows
         /// (SlotIndex ascending, max 8) + DefaultHeroRoleTable axes, copied as
-        /// strings. Unresolvable character/class -> empty slots + empty role
-        /// strings (Combat then applies its fallback role, same as LoadAiData).
+        /// strings, then PADDED to 8 slots with inert empty slots (meta-ui §8.4,
+        /// UE match-ui §12.7). Unresolvable character/class -> 8 empty slots +
+        /// empty role strings (Combat then applies its fallback role, same as
+        /// LoadAiData). The non-empty prefix resolves identically to LoadAiData.
         /// </summary>
         public static LineupEntryData CreateDefault(IGameDataProvider data, HeroInfo hero, float x, float y)
+        {
+            LineupEntryData entry = CreateClassRows(data, hero, x, y);
+            if (hero != null) PadTacticSlots(entry);
+            return entry;
+        }
+
+        /// <summary>
+        /// Pads an entry's tactic slots to MaxTacticSlots with inert empty slots
+        /// (ConditionId 0 / ActionId 0 / Enabled FALSE / ConditionTarget Self /
+        /// UtilityScore EmptySlotUtility). New slots continue after the highest
+        /// existing SlotIndex. Used at creation and when loading a pre-padding
+        /// preset (FormationDraft.Load). Returns true if anything was added.
+        /// </summary>
+        public static bool PadTacticSlots(LineupEntryData entry)
+        {
+            if (entry == null) return false;
+            entry.TacticSlots ??= new List<TacticSlotData>();
+            if (entry.TacticSlots.Count >= MaxTacticSlots) return false;
+
+            int next = 0;
+            for (int i = 0; i < entry.TacticSlots.Count; i++)
+            {
+                TacticSlotData s = entry.TacticSlots[i];
+                if (s != null && s.SlotIndex + 1 > next) next = s.SlotIndex + 1;
+            }
+            while (entry.TacticSlots.Count < MaxTacticSlots)
+            {
+                entry.TacticSlots.Add(CreateEmptySlot(next++));
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// An empty slot is DISABLED (user decision 2026-10-08, overrides the UE "empty slot
+        /// bEnabled true" detail): the toggle shows it is off. The popup auto-enables it when
+        /// an action is picked and auto-disables it when the action goes back to 없음; manual
+        /// toggling stays free. Sim-neutral either way (disabled and action-less slots are both
+        /// skipped by BehaviorEvaluator, no RNG draw).
+        /// </summary>
+        public static TacticSlotData CreateEmptySlot(int slotIndex) => new TacticSlotData
+        {
+            SlotIndex = slotIndex,
+            ConditionId = 0,
+            ConditionTarget = "Self",
+            ConditionParam = 0,
+            ActionId = 0,
+            Enabled = false,
+            UtilityScore = EmptySlotUtility,
+        };
+
+        /// <summary>
+        /// Stored-preset normalisation: an action-less slot must not be enabled (older saves were
+        /// padded with Enabled true). Returns how many slots changed. Not an edit (no dirty).
+        /// </summary>
+        public static int NormalizeEmptySlots(LineupEntryData entry)
+        {
+            if (entry?.TacticSlots == null) return 0;
+            int changed = 0;
+            foreach (TacticSlotData s in entry.TacticSlots)
+            {
+                if (s == null || s.ActionId != 0 || !s.Enabled) continue;
+                s.Enabled = false;
+                changed++;
+            }
+            return changed;
+        }
+
+        /// <summary>
+        /// The hero's class-default tactic rows (sorted, max 8) WITHOUT padding — the same rows
+        /// CreateDefault copies. Used to seed a loaded entry whose slot list is empty (spec §8.7:
+        /// an empty list means "class default"). Unknown hero/class → empty list.
+        /// </summary>
+        public static List<TacticSlotData> ClassDefaultSlots(IGameDataProvider data, HeroInfo hero)
+        {
+            if (data == null || hero == null) return new List<TacticSlotData>();
+            return CreateClassRows(data, hero, 0f, 0f).TacticSlots;
+        }
+
+        /// <summary>An empty (inert) slot: no condition, no action.</summary>
+        public static bool IsEmptySlot(TacticSlotData s) => s != null && s.ConditionId == 0 && s.ActionId == 0;
+
+        private static LineupEntryData CreateClassRows(IGameDataProvider data, HeroInfo hero, float x, float y)
         {
             var entry = new LineupEntryData
             {

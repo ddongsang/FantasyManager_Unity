@@ -427,7 +427,7 @@
 /* Context popup (spec §8.4): absolute, positioned from C# next to the clicked pawn. Opaque + pickable. */
 .hero-popup {
     position: absolute;
-    width: 520px;
+    width: 600px;   /* fits the 8-row tactic grid incl. ▲▼ (S5) */
     max-height: 70%;
     background-color: var(--color-panel);
     overflow: hidden;
@@ -451,7 +451,7 @@
     padding-left: 8px; padding-right: 8px; padding-top: 2px; padding-bottom: 2px;
     background-color: var(--color-panel);
     border-bottom-width: 3px;
-    border-bottom-color: var(--color-accent);   /* ally team accent */
+    border-bottom-color: var(--color-accent);   /* ally team accent (enemy: .pawn-label--enemy) */
     border-top-left-radius: var(--radius-small);
     border-top-right-radius: var(--radius-small);
     border-bottom-left-radius: var(--radius-small);
@@ -466,6 +466,7 @@
 .pawn-label.name-cls-archer  { color: var(--color-cls-archer); }
 .pawn-label.name-cls-mage    { color: var(--color-cls-mage); }
 .pawn-label.name-cls-healer  { color: var(--color-cls-healer); }
+.pawn-label--enemy { border-bottom-color: var(--color-lose); }   /* Setup enemy preview (spec 8.6) */
 .lineup-item {
     flex-direction: row;
     align-items: center;
@@ -528,6 +529,14 @@
 }
 .tactic-cell { margin-left: 2px; margin-right: 2px; margin-top: 0; margin-bottom: 0; }
 .tactic-col-toggle { width: 40px; margin-left: 0; margin-right: 2px; }
+/* ▲▼ priority buttons (spec 8.4): two compact ghost buttons; header cell spans both. */
+.tactic-move {
+    min-width: 26px; min-height: 26px; width: 26px;
+    margin-left: 0; margin-right: 2px; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    font-size: 11px;
+}
+.tactic-col-move-head { width: 56px; }
 .tactic-col-cond { width: 128px; }
 .tactic-col-target { width: 84px; }
 .tactic-col-param { width: 64px; }

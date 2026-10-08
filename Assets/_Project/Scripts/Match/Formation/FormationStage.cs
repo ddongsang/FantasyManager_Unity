@@ -10,7 +10,8 @@ namespace FantasyManager.Match
 {
     /// <summary>
     /// Formation stage root (meta-ui spec §7.3) — the Lobby's temporary flat
-    /// stage (and, from S5, the Match map's pawn manager). Owns the pawns and
+    /// stage and the Match map's pawn manager (S5: ally lineup pawns + Setup
+    /// enemy-preview pawns, ownership tracked by PawnRoster). Owns the pawns and
     /// configures its FormationField to work in THIS transform's local space.
     /// Activate/Deactivate swap the stage camera priority (Cinemachine blend,
     /// spec §5.1) and toggle the stage visuals; Deactivate also despawns every
@@ -28,8 +29,12 @@ namespace FantasyManager.Match
         [SerializeField] private float _simToWorldScale = 0.01f; // same as MatchController (spec §7.1)
         [SerializeField] private int _activePriority = 20;
         [SerializeField] private int _inactivePriority = 0;
+        [SerializeField] private Color _enemyPreviewColor = new Color(1f, 0.3f, 0.3f); // = MatchLauncher Team1Color
 
         private readonly Dictionary<string, FormationPawn> _pawns = new();
+        private readonly PawnRoster _roster = new();                // ally lineup pawns vs enemy previews (S5)
+        private readonly List<string> _idsBuffer = new();
+        private readonly List<EnemyPreviewSlot> _enemySlots = new();
         private bool _destroyed;
 
         public FormationField Field => _field;
@@ -55,6 +60,7 @@ namespace FantasyManager.Match
             _destroyed = true;
             IsActive = false;
             _pawns.Clear(); // pawn GameObjects are children — destroyed with the scene
+            _roster.Clear();
             _preview = null;
             _previewHeroId = null;
         }
@@ -107,10 +113,60 @@ namespace FantasyManager.Match
             FormationPawn pawn = Instantiate(_pawnPrefab, parent);
             pawn.Init(entry.HeroId, ClassColorOf(data, hero));
             _pawns[entry.HeroId] = pawn;
+            _roster.Set(entry.HeroId, PawnRoster.AllyTeam);
 
             _field.AddToken(entry.HeroId, pawn.transform, draggable, selectable);
             _field.PlaceToken(entry.HeroId, entry.PosX, entry.PosY);
             return pawn;
+        }
+
+        /// <summary>
+        /// Setup enemy preview (meta-ui spec §8.6 step 4): one pawn per non-empty slot of the
+        /// picked preset, at the preset position, in the enemy team colour. Registered as a
+        /// field token that is NEITHER selectable NOR draggable (picking ignores it). Ids =
+        /// the assembled combatant ids (EnemyPreviewSlot.Collect), so preview = actual.
+        /// Replaces any previous enemy preview. Returns the spawned slots.
+        /// </summary>
+        public IReadOnlyList<EnemyPreviewSlot> SpawnEnemyPreviews(EnemyPresetData preset)
+        {
+            DespawnTeam(PawnRoster.EnemyTeam);
+            EnemyPreviewSlot.Collect(preset, _enemySlots);
+            if (_enemySlots.Count == 0) return _enemySlots;
+            if (_pawnPrefab == null || _field == null)
+            {
+                Log.Error($"{name}: FormationStage pawn prefab / field not assigned.");
+                _enemySlots.Clear();
+                return _enemySlots;
+            }
+
+            Transform parent = _pawnRoot != null ? _pawnRoot : transform;
+            for (int i = 0; i < _enemySlots.Count; i++)
+            {
+                EnemyPreviewSlot s = _enemySlots[i];
+                FormationPawn pawn = Instantiate(_pawnPrefab, parent);
+                pawn.Init(s.Id, _enemyPreviewColor);
+                _pawns[s.Id] = pawn;
+                _roster.Set(s.Id, PawnRoster.EnemyTeam);
+                _field.AddToken(s.Id, pawn.transform, draggable: false, selectable: false);
+                _field.PlaceToken(s.Id, s.PosX, s.PosY);
+            }
+            return _enemySlots;
+        }
+
+        public bool IsEnemyPreview(string heroId) =>
+            _roster.TryGetTeam(heroId, out int team) && team == PawnRoster.EnemyTeam;
+
+        /// <summary>Ally lineup pawns only (preset tab reload keeps the enemy preview, spec §8.6).</summary>
+        public void DespawnAllies()
+        {
+            CancelPreview();
+            DespawnTeam(PawnRoster.AllyTeam);
+        }
+
+        private void DespawnTeam(int team)
+        {
+            _roster.IdsOfTeam(team, _idsBuffer);
+            for (int i = 0; i < _idsBuffer.Count; i++) DespawnPawn(_idsBuffer[i]);
         }
 
         public void SpawnPawns(IReadOnlyList<LineupEntryData> entries, IGameDataProvider data, IHeroCollection heroes)
@@ -123,6 +179,7 @@ namespace FantasyManager.Match
         {
             if (heroId == null || !_pawns.TryGetValue(heroId, out FormationPawn pawn)) return;
             _pawns.Remove(heroId);
+            _roster.Remove(heroId);
             if (_field != null) _field.RemoveToken(heroId);
             if (pawn != null) Destroy(pawn.gameObject);
         }
@@ -141,6 +198,7 @@ namespace FantasyManager.Match
                 if (pair.Value != null) Destroy(pair.Value.gameObject);
             }
             _pawns.Clear();
+            _roster.Clear(); // allies + enemy previews
         }
 
         // ── List → field drag preview (match-ui §13.14: the real pawn, no ghost) ──
@@ -229,6 +287,7 @@ namespace FantasyManager.Match
 
             DespawnPawn(entry.HeroId); // defensive: never two pawns for one hero
             _pawns[entry.HeroId] = pawn;
+            _roster.Set(entry.HeroId, PawnRoster.AllyTeam);
             pawn.SetDropInvalid(false);
             pawn.gameObject.SetActive(true);
             _field.AddToken(entry.HeroId, pawn.transform, draggable: true, selectable: true);

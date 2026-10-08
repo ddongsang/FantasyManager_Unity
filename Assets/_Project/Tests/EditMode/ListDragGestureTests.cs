@@ -46,22 +46,55 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void HorizontalMove_Cancels_StripScrolls()
+        public void HorizontalMove_PastThreshold_StartsScrolling_WithPerMoveDelta()
         {
             ListDragGesture g = Armed();
-            Assert.AreEqual(ListDragMove.Cancelled, g.Move(P, Origin + new Vector2(20f, -5f), true));
+            Assert.AreEqual(ListDragMove.Waiting, g.Move(P, Origin + new Vector2(8f, 0f), true));
+            Assert.AreEqual(ListDragMove.StartScroll, g.Move(P, Origin + new Vector2(20f, -5f), true));
+            Assert.AreEqual(ListDragPhase.Scrolling, g.Phase);
+            Assert.AreEqual(20f, g.ScrollDelta, 1e-4f, "first delta = whole displacement since the press");
+
+            Assert.AreEqual(ListDragMove.Scrolling, g.Move(P, Origin + new Vector2(35f, 40f), true));
+            Assert.AreEqual(15f, g.ScrollDelta, 1e-4f, "then dx since the previous move (y ignored)");
+            Assert.AreEqual(ListDragMove.Scrolling, g.Move(P, Origin + new Vector2(5f, 0f), true));
+            Assert.AreEqual(-30f, g.ScrollDelta, 1e-4f);
+
+            Assert.AreEqual(ListDragMove.Ignored, g.Leave(P, Origin + new Vector2(5f, -200f), true), "captured");
+            Assert.IsFalse(g.Up(P, out _), "a scroll release is not a drop");
             Assert.AreEqual(ListDragPhase.Idle, g.Phase);
 
             g = Armed();
-            Assert.AreEqual(ListDragMove.Cancelled, g.Move(P, Origin + new Vector2(-20f, 0f), true));
+            Assert.AreEqual(ListDragMove.StartScroll, g.Move(P, Origin + new Vector2(-20f, 0f), true), "left too");
+            Assert.AreEqual(-20f, g.ScrollDelta, 1e-4f);
         }
 
         [Test]
-        public void ExactDiagonal_IsNotUpward_Cancels()
+        public void Scrolling_ButtonReleasedMove_Ends()
         {
-            // |dy| == |dx| is the boundary: "mostly upward" requires |dy| > |dx| strictly.
             ListDragGesture g = Armed();
-            Assert.AreEqual(ListDragMove.Cancelled, g.Move(P, Origin + new Vector2(15f, -15f), true));
+            g.Move(P, Origin + new Vector2(30f, 0f), true);
+            Assert.AreEqual(ListDragMove.Cancelled, g.Move(P, Origin + new Vector2(40f, 0f), false));
+            Assert.AreEqual(ListDragPhase.Idle, g.Phase);
+        }
+
+        [Test]
+        public void ClampScroll_FollowsPointer_WithinContent()
+        {
+            // content 1000 wide in a 400 viewport → offset range [0, 600]; content follows the pointer.
+            Assert.AreEqual(150f, ListDragGesture.ClampScroll(200f, 50f, 1000f, 400f), 1e-4f);
+            Assert.AreEqual(0f, ListDragGesture.ClampScroll(20f, 50f, 1000f, 400f), 1e-4f, "left edge");
+            Assert.AreEqual(600f, ListDragGesture.ClampScroll(580f, -50f, 1000f, 400f), 1e-4f, "right edge");
+            Assert.AreEqual(0f, ListDragGesture.ClampScroll(0f, -50f, 300f, 400f), "content fits → no scroll");
+            Assert.AreEqual(0f, ListDragGesture.ClampScroll(0f, -50f, float.NaN, 400f), "no layout yet");
+        }
+
+        [Test]
+        public void ExactDiagonal_IsNotUpward_Scrolls()
+        {
+            // |dy| == |dx| is the boundary: "mostly upward" requires |dy| > |dx| strictly; a tie reads as
+            // horizontal (scrolling — the harmless interpretation).
+            ListDragGesture g = Armed();
+            Assert.AreEqual(ListDragMove.StartScroll, g.Move(P, Origin + new Vector2(15f, -15f), true));
 
             g = Armed();
             Assert.AreEqual(ListDragMove.StartDrag, g.Move(P, Origin + new Vector2(15f, -15.01f), true));

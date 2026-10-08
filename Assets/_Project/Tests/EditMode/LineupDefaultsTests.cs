@@ -22,11 +22,26 @@ namespace FantasyManager.Tests.EditMode
                 entry.RoleReaction, CombatantFactory.FallbackRole);
 
             Assert.AreEqual(expectedRole, role);
-            Assert.AreEqual(expectedSlots.Length, slots.Length);
-            for (int i = 0; i < slots.Length; i++)
+
+            // S5: entries are padded to 8 — the non-empty PREFIX resolves identically to
+            // LoadAiData, the trailing padded slots are inert (no condition, no action).
+            Assert.AreEqual(LineupDefaults.MaxTacticSlots, slots.Length, "padded to 8");
+            for (int i = 0; i < expectedSlots.Length; i++)
             {
                 Assert.AreEqual(expectedSlots[i], slots[i], $"slot {i}");
             }
+            for (int i = expectedSlots.Length; i < slots.Length; i++)
+            {
+                AssertInert(slots[i], i);
+            }
+        }
+
+        internal static void AssertInert(TacticSlot s, int i)
+        {
+            Assert.AreEqual(0, s.ConditionId, $"slot {i} condition");
+            Assert.AreEqual(0, s.ActionId, $"slot {i} action");
+            Assert.AreEqual(ActionCategory.None, s.ActionCategory, $"slot {i} → never a candidate");
+            Assert.AreEqual(TargetSelector.None, s.ActionSelector);
         }
 
         [TestCase(MetaUiTestSupport.WarriorCharId, "Warrior")]
@@ -55,12 +70,41 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual("Advance", entry.RolePosition);
             Assert.AreEqual("Nearest", entry.RoleTarget);
             Assert.AreEqual("Protector", entry.RoleReaction);
-            Assert.AreEqual(2, entry.TacticSlots.Count);
+            Assert.AreEqual(8, entry.TacticSlots.Count, "2 class rows + 6 empty (spec §8.4)");
             Assert.AreEqual(0, entry.TacticSlots[0].SlotIndex);
             Assert.AreEqual(1, entry.TacticSlots[1].SlotIndex);
             Assert.AreEqual("Enemy", entry.TacticSlots[1].ConditionTarget);
             Assert.AreEqual(30, entry.TacticSlots[1].ConditionParam);
             Assert.AreEqual(1.2f, entry.TacticSlots[1].UtilityScore);
+            for (int i = 2; i < 8; i++)
+            {
+                TacticSlotData s = entry.TacticSlots[i];
+                Assert.AreEqual(i, s.SlotIndex, "padding continues the SlotIndex sequence");
+                Assert.IsTrue(LineupDefaults.IsEmptySlot(s));
+                Assert.IsFalse(s.Enabled, "empty slot = disabled (2026-10-08)");
+                Assert.AreEqual(LineupDefaults.EmptySlotUtility, s.UtilityScore);
+            }
+        }
+
+        [Test]
+        public void PadTacticSlots_PadsShortList_LeavesFullAlone()
+        {
+            var entry = new LineupEntryData();
+            entry.TacticSlots.Add(new TacticSlotData { SlotIndex = 3, ConditionId = 1, ActionId = 2 });
+            Assert.IsTrue(LineupDefaults.PadTacticSlots(entry));
+            Assert.AreEqual(8, entry.TacticSlots.Count);
+            Assert.AreEqual(4, entry.TacticSlots[1].SlotIndex, "continues after the highest index");
+            Assert.IsFalse(LineupDefaults.PadTacticSlots(entry), "already 8");
+        }
+
+        [Test]
+        public void CreateDefault_UnlistedClass_EightEmptySlots()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            LineupEntryData entry = LineupDefaults.CreateDefault(data,
+                MetaUiTestSupport.MakeHero("h1", MetaUiTestSupport.NoClassCharId), 0f, 0f);
+            Assert.AreEqual(8, entry.TacticSlots.Count);
+            foreach (TacticSlotData s in entry.TacticSlots) Assert.IsTrue(LineupDefaults.IsEmptySlot(s));
         }
 
         [Test]

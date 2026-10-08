@@ -82,17 +82,25 @@ namespace FantasyManager.Combat
                 return System.Array.Empty<TacticSlot>();
             }
 
-            var resolved = new List<TacticSlot>(slots.Count);
+            // Stable order: (SlotIndex, then list position) — Array.Sort alone is unstable, so a
+            // duplicate SlotIndex would otherwise order nondeterministically across runtimes (same
+            // tie-break philosophy as LoadAiData's (SlotIndex, Id)). Assembly-time allocation only.
+            var resolved = new List<(TacticSlot slot, int order)>(slots.Count);
             for (int i = 0; i < slots.Count; i++)
             {
                 TacticSlotData s = slots[i];
                 if (s == null) continue;
-                resolved.Add(ResolveSlot(data, s.SlotIndex, s.ConditionId, s.ConditionTarget, s.ConditionParam,
-                    s.ActionId, s.Enabled, s.UtilityScore));
+                resolved.Add((ResolveSlot(data, s.SlotIndex, s.ConditionId, s.ConditionTarget, s.ConditionParam,
+                    s.ActionId, s.Enabled, s.UtilityScore), i));
             }
+            resolved.Sort((a, b) =>
+            {
+                int bySlot = a.slot.SlotIndex.CompareTo(b.slot.SlotIndex);
+                return bySlot != 0 ? bySlot : a.order.CompareTo(b.order);
+            });
 
-            TacticSlot[] result = resolved.ToArray();
-            SortBySlotIndex(result);
+            var result = new TacticSlot[resolved.Count];
+            for (int i = 0; i < result.Length; i++) result[i] = resolved[i].slot;
             return result;
         }
 
@@ -115,11 +123,14 @@ namespace FantasyManager.Combat
         // Single per-slot resolution (improvement I3 — enums baked once at
         // assembly). ConditionId 0 = "always" — no condition row to resolve
         // (skip the lookup so it doesn't warn on the common default slot).
+        // ActionId 0 = "none" (padded empty slot, meta-ui §8.4) — likewise no
+        // lookup: ActionCategory stays None, so ActionExecutor returns no target
+        // and BehaviorEvaluator never adds a candidate (no weight, no RNG draw).
         private static TacticSlot ResolveSlot(IGameDataProvider data, int slotIndex, int conditionId,
             string conditionTarget, int conditionParam, int actionId, bool enabled, float utilityScore)
         {
             TacticConditionData cond = conditionId != 0 ? data.GetById<TacticConditionData>(conditionId) : null;
-            TacticActionData act = data.GetById<TacticActionData>(actionId);
+            TacticActionData act = actionId != 0 ? data.GetById<TacticActionData>(actionId) : null;
 
             return new TacticSlot
             {
@@ -137,8 +148,6 @@ namespace FantasyManager.Combat
             };
         }
 
-        private static void SortBySlotIndex(TacticSlot[] slots) =>
-            System.Array.Sort(slots, (a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
 
         public static CombatStats BuildStats(CharacterData ch, HeroClassData cls, float attackCooldown)
         {

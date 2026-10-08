@@ -1,11 +1,11 @@
 namespace FantasyManager.Match
 {
     /// <summary>
-    /// Match Scene state machine states (match-flow spec §2.1). TacticEdit
-    /// exists as a placeholder — v1 passes through it as an automatic stub
-    /// (spec §2.3, no editing UI yet); 6단계 AI + 8단계 UI fill it with the
-    /// real 30s tactic-edit flow. Keeping the state now means a later step
-    /// only has to fill it in, not restructure the state machine.
+    /// Match Scene state machine states (match-flow spec §2.1, meta-ui spec §8.6).
+    /// Booting → Formation (Setup screen, S5) → RoundInProgress → RoundEnd →
+    /// TacticEdit → … → MatchEnd. TacticEdit is still the automatic stub until S6.
+    /// Formation is appended LAST so existing int values never shift (no
+    /// serialized MatchState exists today; kept defensive).
     /// </summary>
     public enum MatchState
     {
@@ -14,5 +14,6 @@ namespace FantasyManager.Match
         RoundEnd,
         TacticEdit,
         MatchEnd,
+        Formation,  // pre-battle Setup (meta-ui §8.6): MatchEntry pushes FormationScreen(Setup)
     }
 }

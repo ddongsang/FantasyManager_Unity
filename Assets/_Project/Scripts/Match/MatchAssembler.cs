@@ -65,6 +65,14 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
+        /// Battle-draft stance (DeckPresetData.TeamStance, a CombatStance NAME) → enum.
+        /// Empty = Balanced silently; unknown name = Warn + Balanced (AiEnums.ParseEnum).
+        /// Assembly-time only (meta-ui §8.6, S1 memo).
+        /// </summary>
+        public static CombatStance ParseStance(string teamStance) =>
+            AiEnums.ParseEnum(teamStance, CombatStance.Balanced);
+
+        /// <summary>
         /// Deterministic enemy preset pick (match-flow §3.3): matchSeed %
         /// count over presets sorted by Id. Public so the Setup preview and the
         /// real assembly use the SAME function — preview = actual (meta-ui

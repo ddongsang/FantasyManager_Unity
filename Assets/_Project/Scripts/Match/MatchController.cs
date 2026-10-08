@@ -19,13 +19,11 @@ namespace FantasyManager.Match
         [SerializeField] private float _simToWorldScale = 0.01f;
         [SerializeField] private int _maxTicksPerFrame = 120; // ~4s worth at 30Hz — frame-drop death-spiral guard
         [SerializeField] private float _roundEndSettleSeconds = 1.5f;
-        [SerializeField] private float _tacticEditStubSeconds = 2f; // v1 stub; real 30s edit window is 8단계
+        [SerializeField] private float _tacticEditStubSeconds = 2f; // v1 stub; real 30s edit window = S6
 
-        // Player combat stance (combat-ai spec §6.3, decision B-1) — debug field
-        // until the 8단계 tactic-edit UI wires it. Read by MatchLauncher and
-        // passed to MatchAssembler.Build so Team0's attack multiplier is resolved
-        // at assembly (the enemy stance comes from EnemyPresetTable).
-        [SerializeField] private CombatStance _playerStance = CombatStance.Balanced;
+        // (S5) The player stance debug field was removed: the stance now comes from the
+        // battle draft (DeckPresetData.TeamStance, parsed by MatchAssembler.ParseStance in
+        // MatchLauncher.StartBattle — meta-ui §8.6).
 
         private MatchSetup _setup;
         private ISimObserver _observer;
@@ -43,13 +41,28 @@ namespace FantasyManager.Match
         public int MaxRounds => _setup?.Config.MaxRounds ?? 0;
         public float SimToWorldScale => _simToWorldScale;
         public int Speed => _speed;
-        public CombatStance PlayerStance => _playerStance; // MatchLauncher reads this before Build (spec §6.3)
 
         public float RoundTimeRemaining =>
             _sim != null ? Mathf.Max(0f, _setup.Config.RoundLengthSeconds - _sim.Elapsed) : 0f;
 
         public float Team0SurvivingHp => SumHp(0);
         public float Team1SurvivingHp => SumHp(1);
+
+        /// <summary>
+        /// Booting → Formation (meta-ui §8.6): the pre-battle Setup phase. MatchEntry polls
+        /// State and pushes FormationScreen(Setup); nothing is pumped while in Formation.
+        /// Only valid from Booting (returns false otherwise — e.g. a second call).
+        /// </summary>
+        public bool EnterFormation()
+        {
+            if (State != MatchState.Booting)
+            {
+                Log.Warn($"MatchController.EnterFormation ignored in state {State}.");
+                return false;
+            }
+            SetState(MatchState.Formation);
+            return true;
+        }
 
         // Called once by MatchLauncher after Team0/Team1 + views are spawned
         // (spec §14.1). observer is forwarded into every round's
@@ -84,7 +97,7 @@ namespace FantasyManager.Match
                     _stateTimer -= Time.deltaTime;
                     if (_stateTimer <= 0f) AdvanceToNextRound();
                     break;
-                // Booting / MatchEnd: nothing to pump.
+                // Booting / Formation / MatchEnd: nothing to pump.
             }
         }
 

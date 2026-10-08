@@ -238,8 +238,83 @@ namespace FantasyManager.Tests.EditMode
 
                 (TacticSlot[] expectedSlots, HeroRoleAssignment expectedRole) = CombatantFactory.LoadAiData(data, classes[i]);
                 Assert.AreEqual(expectedRole, c.Role);
-                CollectionAssert.AreEqual(expectedSlots, c.TacticSlots);
+                // S5: AutoFill entries are padded to 8 — class prefix identical, the rest inert.
+                Assert.AreEqual(8, c.TacticSlots.Length);
+                for (int s = 0; s < expectedSlots.Length; s++) Assert.AreEqual(expectedSlots[s], c.TacticSlots[s]);
+                for (int s = expectedSlots.Length; s < 8; s++) LineupDefaultsTests.AssertInert(c.TacticSlots[s], s);
             }
+        }
+
+        // S5 behavioural proof: padding with inert slots changes nothing in the sim. Same seed,
+        // class-default 2-slot setup (empty lineup slot lists = keep class default) vs the padded
+        // 8-slot setup → identical round results AND final positions/HP for every combatant.
+        [TestCase(1)]
+        [TestCase(77)]
+        [TestCase(20261007)]
+        public void PaddedSlots_SimulateIdentically_ToClassDefault(int seed)
+        {
+            FakeGameData data = ProviderWithPresets();
+            HeroCollection heroes = Heroes();
+
+            List<LineupEntryData> padded = LineupDefaults.AutoFill(data, heroes);
+            var unpadded = new List<LineupEntryData>();
+            foreach (LineupEntryData e in padded)
+            {
+                LineupEntryData copy = e.DeepCopy();
+                copy.TacticSlots.Clear(); // empty list → MatchAssembler keeps the class default (2 slots)
+                unpadded.Add(copy);
+            }
+
+            MatchSetup a = MatchAssembler.Build(data, heroes, unpadded, seed, Cfg(), CombatStance.Balanced);
+            MatchSetup b = MatchAssembler.Build(data, heroes, padded, seed, Cfg(), CombatStance.Balanced);
+            Assert.AreEqual(2, a.Team0[0].TacticSlots.Length);
+            Assert.AreEqual(8, b.Team0[0].TacticSlots.Length);
+            for (int i = 2; i < 8; i++)
+            {
+                Assert.IsFalse(b.Team0[0].TacticSlots[i].Enabled, "padding is disabled (2026-10-08) — still sim-neutral");
+            }
+
+            RoundResult ra = RunRound(a, seed);
+            RoundResult rb = RunRound(b, seed);
+
+            Assert.AreEqual(ra.Reason, rb.Reason);
+            Assert.AreEqual(ra.TickCount, rb.TickCount);
+            Assert.AreEqual(ra.Team0SurvivingHp, rb.Team0SurvivingHp);
+            Assert.AreEqual(ra.Team1SurvivingHp, rb.Team1SurvivingHp);
+            Assert.AreEqual(ra.WinningTeam, rb.WinningTeam);
+            AssertSameState(a.Team0, b.Team0);
+            AssertSameState(a.Team1, b.Team1);
+        }
+
+        private static RoundResult RunRound(MatchSetup s, int seed)
+        {
+            var all = new List<HeroCombatant>(s.Team0);
+            all.AddRange(s.Team1);
+            var sim = new CombatSimulation(all, CombatRng.ForRound(seed, 0), s.Config.TickInterval,
+                s.Config.RoundLengthSeconds, null, s.Team0HoldMul, s.Team1HoldMul, s.Tuning);
+            return sim.RunToEnd();
+        }
+
+        private static void AssertSameState(List<HeroCombatant> a, List<HeroCombatant> b)
+        {
+            Assert.AreEqual(a.Count, b.Count);
+            for (int i = 0; i < a.Count; i++)
+            {
+                Assert.AreEqual(a[i].CurrentHp, b[i].CurrentHp, $"{a[i].HeroId} hp");
+                Assert.AreEqual(a[i].Position.X, b[i].Position.X, $"{a[i].HeroId} x");
+                Assert.AreEqual(a[i].Position.Y, b[i].Position.Y, $"{a[i].HeroId} y");
+            }
+        }
+
+        [Test]
+        public void ParseStance_FallsBackToBalanced()
+        {
+            Assert.AreEqual(CombatStance.Aggressive, MatchAssembler.ParseStance("Aggressive"));
+            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance(null));
+            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance(string.Empty));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning,
+                new System.Text.RegularExpressions.Regex("Bogus"));
+            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance("Bogus"));
         }
 
         [Test]

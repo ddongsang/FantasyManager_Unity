@@ -32,8 +32,10 @@ namespace FantasyManager.UI
         public Action Close;                    // unconditional close after a confirmed leave (DeckEdit = Stack.Pop)
 
         // S5/S6 seams — unused in DeckEdit.
-        public Action<DeckPresetData> OnPrimary; // Setup = 전투 시작, TacticEdit = 준비 완료
-        public DeckPresetData InitialDraft;      // Setup/TacticEdit start draft (DeckEdit loads from Presets)
+        public Action<DeckPresetData> OnPrimary; // Setup = 전투 시작 (MatchLauncher.StartBattle), TacticEdit = 준비 완료
+        public DeckPresetData InitialDraft;      // TacticEdit start draft (S6); DeckEdit/Setup load from Presets
+        public int InitialPresetIndex = -1;      // DeckEdit/Setup opening tab; -1 = Presets.LastUsedIndex (S5)
+        public int MatchSeed;                    // Setup: enemy preview = MatchAssembler.PickEnemyPreset(seed) (S5)
     }
 
     /// <summary>
@@ -59,6 +61,7 @@ namespace FantasyManager.UI
         private const float PopupAnchorHeightM = 0.9f;   // popup anchor = capsule body centre (1.8 m capsule)
         private static readonly UnityEngine.Vector2 FallbackPopupSize = new(520f, 480f); // before first layout
         private const string AlwaysLabel = "항상";       // ConditionId 0
+        private const string NoActionLabel = "없음";     // ActionId 0 (empty slot)
         private const string UnsetLabel = "-";
         private const string StanceCategory = "CombatStance";
         private const int ParamMax = 100000;
@@ -66,6 +69,7 @@ namespace FantasyManager.UI
         private const string HpCategory = "HP";
 
         private const float DefaultMinSpacing = 80f;
+        private const float WheelStepPx = 40f;            // strip scroll per wheel delta unit (TODO tuning)
         private const string ItemClass = "lineup-item";
         private const string RowClass = "tactic-row";
 
@@ -86,6 +90,7 @@ namespace FantasyManager.UI
         private readonly Action _requestBack;
         private readonly Action _close;
         private readonly Action<DeckPresetData> _onPrimary;
+        private readonly List<EnemyPreviewSlot> _enemyPreview = new(5); // Setup enemy preview pawns (ids/chars)
 
         private readonly FormationDraft _draft = new();
         private readonly PlayerZone _zone;
@@ -206,6 +211,7 @@ namespace FantasyManager.UI
             RegisterCallback<ChangeEvent<string>>(_tacticList, OnTacticDropdownChanged);
             RegisterCallback<ChangeEvent<bool>>(_tacticList, OnTacticToggleChanged);
             RegisterCallback<ChangeEvent<int>>(_tacticList, OnTacticIntChanged);
+            RegisterCallback<ClickEvent>(_tacticList, OnTacticListClicked); // ▲▼ (one delegated handler)
             if (_ownedStrip != null) RegisterCallback<ClickEvent>(_ownedStrip, OnOwnedListClicked);
             if (_ownedStrip != null && _mode != FormationMode.TacticEdit)
             {
@@ -216,6 +222,7 @@ namespace FantasyManager.UI
                 RegisterCallback<PointerCancelEvent>(_ownedStrip, OnListPointerCancel, TrickleDown.TrickleDown);
                 RegisterCallback<PointerCaptureOutEvent>(_ownedStrip, OnListPointerCaptureOut);
                 RegisterCallback<PointerLeaveEvent>(_ownedStrip, OnListPointerLeave);
+                RegisterCallback<WheelEvent>(_ownedStrip, OnStripWheel, TrickleDown.TrickleDown);
             }
 
             if (_heroes != null)
@@ -244,12 +251,46 @@ namespace FantasyManager.UI
                 _stage.SetZone(_zone);
                 if (_field != null) _field.SetEditable(_mode != FormationMode.TacticEdit);
                 // DeckEdit owns the Lobby stage lifetime (activate here, deactivate in OnDispose).
-                // TODO S5/S6: Setup/TacticEdit stage activation is driven by the Match side.
+                // Setup: MatchLauncher activates the Match-map stage and deactivates it in StartBattle.
+                // TODO S6: TacticEdit registers HeroView tokens instead of pawns.
                 if (_mode == FormationMode.DeckEdit) _stage.Activate();
             }
 
-            if (_mode == FormationMode.DeckEdit) LoadPreset(_presets != null ? _presets.LastUsedIndex : 0);
-            else LoadDraft(args.InitialDraft);
+            // Setup enemy preview (§8.6 step 4): the SAME PickEnemyPreset(seed) the battle assembly
+            // uses (preview = actual). Spawned once; tab reloads respawn ally pawns only.
+            if (_mode == FormationMode.Setup) SpawnEnemyPreview(args.MatchSeed);
+
+            if (_mode == FormationMode.TacticEdit)
+            {
+                LoadDraft(args.InitialDraft);
+            }
+            else
+            {
+                int index = args.InitialPresetIndex >= 0 ? args.InitialPresetIndex
+                    : _presets != null ? _presets.LastUsedIndex : 0;
+                LoadPreset(index);
+            }
+        }
+
+        private void SpawnEnemyPreview(int matchSeed)
+        {
+            _enemyPreview.Clear();
+            if (_data == null) return;
+            EnemyPresetData preset = MatchAssembler.PickEnemyPreset(_data, matchSeed);
+            // No EnemyPresetTable rows → NO enemy preview here, while the battle assembly spawns the
+            // mirror-fallback enemies (MatchAssembler.BuildMirrorFallback: the player's own characters
+            // mirrored to X = -XMax). Known gap, kept as-is (safety net only; spec note pending).
+            if (preset == null) return;
+
+            if (_stage != null)
+            {
+                IReadOnlyList<EnemyPreviewSlot> spawned = _stage.SpawnEnemyPreviews(preset);
+                for (int i = 0; i < spawned.Count; i++) _enemyPreview.Add(spawned[i]);
+            }
+            else
+            {
+                EnemyPreviewSlot.Collect(preset, _enemyPreview); // stage-less (tests): labels/ids only
+            }
         }
 
         // ── Lifecycle ────────────────────────────────────────────────────
@@ -348,13 +389,15 @@ namespace FantasyManager.UI
                 _conditionCategories[c.Id] = c.Category;
             }
 
+            _actionLabels.Add(NoActionLabel); // ActionId 0 = 없음 (padded empty slot, spec §8.4)
+            _actionIds.Add(0);
             IReadOnlyList<TacticActionData> actions = _data != null
                 ? _data.GetRows<TacticActionData>()
                 : Array.Empty<TacticActionData>();
             for (int i = 0; i < actions.Count; i++)
             {
                 TacticActionData a = actions[i];
-                if (a == null) continue;
+                if (a == null || a.Id == 0) continue; // 0 = 없음, already first
                 _actionIds.Add(a.Id);
                 _actionLabels.Add(UniqueLabel(_actionLabels,
                     string.IsNullOrEmpty(a.DisplayName) ? "행동 #" + a.Id : a.DisplayName, a.Id));
@@ -418,6 +461,11 @@ namespace FantasyManager.UI
         {
             if (_ownedStrip == null) return;
             _ownedStrip.mode = ScrollViewMode.Horizontal;
+            // Drag-to-scroll is OURS (ListDragGesture Scrolling, mouse + touch, 2026-10-08). The native
+            // touch scroller is neutralised: Clamped = no elastic overshoot to fight ours, and the strip's
+            // trickle-down PointerMove handler stops propagation while a gesture is live, so the
+            // ScrollView's own touch-drag handling never sees the moves (Play Mode / Device Simulator check).
+            _ownedStrip.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped;
         }
 
         private void BuildTabs()
@@ -467,16 +515,24 @@ namespace FantasyManager.UI
 
         // ── Load / refresh ───────────────────────────────────────────────
 
+        // DeckEdit: the stored preset (empty slot = empty draft to fill). Setup (§8.5/§8.6): the
+        // stored preset when valid, else AutoFill (collection's first 5 + defaults) — transient,
+        // never saved; a tab switch is an immediate reload (no confirm, never dirty).
         private void LoadPreset(int index)
         {
             _presetIndex = index;
-            LoadDraft(_presets?.Get(index));
+            LoadDraft(_mode == FormationMode.Setup
+                ? MatchLauncher.DraftFor(_data, _heroes, _presets, index)
+                : _presets?.Get(index));
         }
 
         private void LoadDraft(DeckPresetData source)
         {
             IHeroCollection heroes = _heroes;
-            _draft.Load(source, id => heroes != null && heroes.Get(id) != null);
+            IGameDataProvider data = _data;
+            _draft.Load(source,
+                id => heroes != null && heroes.Get(id) != null,
+                id => LineupDefaults.ClassDefaultSlots(data, heroes?.Get(id))); // 0-slot entry = class default (§8.7)
 
             RespawnPawns();
             SelectHero(null); // no auto-select: the popup opens only on a pawn click (spec §8.3)
@@ -492,9 +548,8 @@ namespace FantasyManager.UI
         private void RespawnPawns()
         {
             if (_stage == null || _mode == FormationMode.TacticEdit) return; // TacticEdit tokens = HeroViews (S6)
-            // TODO S5: DespawnAll also removes the Setup enemy-preview pawns — respawn them (or despawn
-            // player pawns only) once Setup spawns enemy previews through this stage.
-            _stage.DespawnAll();
+            // Ally lineup pawns only — the Setup enemy preview stays across tab reloads (§8.6, S5).
+            _stage.DespawnAllies();
             _stage.SpawnPawns(_draft.Heroes, _data, _heroes);
         }
 
@@ -716,7 +771,10 @@ namespace FantasyManager.UI
         private void OnListPointerMove(PointerMoveEvent evt)
         {
             bool primaryHeld = (evt.pressedButtons & 1) != 0; // mouse left / touch contact / pen tip
-            if (ApplyStripMove(evt.pointerId, evt.position, primaryHeld)) evt.StopPropagation();
+            bool armedBefore = _drag.Phase != ListDragPhase.Idle && evt.pointerId == _drag.PointerId;
+            // Stop while OUR gesture is live (pending / scrolling / dragging): the native touch scroller
+            // must never also act on these moves (double scroll / fight).
+            if (ApplyStripMove(evt.pointerId, evt.position, primaryHeld) || armedBefore) evt.StopPropagation();
         }
 
         /// <summary>
@@ -731,10 +789,22 @@ namespace FantasyManager.UI
                 case ListDragMove.Waiting:
                     return false;
 
-                case ListDragMove.Cancelled: // horizontal (= scroll) / downward intent, or the up was missed
+                case ListDragMove.Cancelled: // downward intent, or the up was missed
                     _suppressStripClick = primaryHeld; // moved while held → the release is not a tap
                     EndListDrag();
                     return false;
+
+                case ListDragMove.StartScroll:
+                    // We scroll the strip ourselves (mouse never drag-scrolls a UITK ScrollView; 2026-10-08).
+                    // Capture so the scroll keeps tracking outside the strip; the release is never a tap.
+                    _suppressStripClick = true;
+                    CaptureStripPointer();
+                    ScrollStrip(_drag.ScrollDelta);
+                    return true;
+
+                case ListDragMove.Scrolling:
+                    ScrollStrip(_drag.ScrollDelta);
+                    return true;
 
                 case ListDragMove.StartDrag:
                     if (!TryConfirmListDrag()) return false;
@@ -743,6 +813,33 @@ namespace FantasyManager.UI
 
             UpdateDragPreview(pos);
             return true;
+        }
+
+        private void CaptureStripPointer()
+        {
+            if (_ownedStrip == null || _ownedStrip.panel == null || _drag.PointerId < 0) return; // no panel in EditMode
+            _capturedPointerId = _drag.PointerId;
+            _ownedStrip.CapturePointer(_capturedPointerId);
+        }
+
+        // Content follows the pointer, clamped to the content bounds. Allocation-free (struct copy).
+        private void ScrollStrip(float pointerDx)
+        {
+            if (_ownedStrip == null || pointerDx == 0f) return;
+            UnityEngine.Vector2 offset = _ownedStrip.scrollOffset;
+            offset.x = ListDragGesture.ClampScroll(offset.x, pointerDx,
+                _ownedStrip.contentContainer.layout.width, _ownedStrip.contentViewport.layout.width);
+            _ownedStrip.scrollOffset = offset;
+        }
+
+        // Mouse wheel → horizontal strip scroll (vertical wheel notches mapped to x). Trickle-down +
+        // StopImmediatePropagation so the ScrollView's own wheel handling can't double-scroll.
+        private void OnStripWheel(WheelEvent evt)
+        {
+            float dy = evt.delta.y != 0f ? evt.delta.y : evt.delta.x;
+            if (dy == 0f) return;
+            ScrollStrip(-dy * WheelStepPx); // wheel down (dy > 0) → content moves left (offset grows)
+            evt.StopImmediatePropagation();
         }
 
         private bool TryConfirmListDrag()
@@ -758,13 +855,28 @@ namespace FantasyManager.UI
 
         private void OnListPointerUp(PointerUpEvent evt)
         {
-            if (_drag.Phase == ListDragPhase.Idle || evt.pointerId != _drag.PointerId) return;
+            if (ApplyStripUp(evt.pointerId, evt.position)) evt.StopPropagation();
+        }
 
-            UnityEngine.Vector2 panelPos = evt.position;
-            bool wasDragging = _drag.Up(evt.pointerId, out string heroId); // gesture → Idle
+        /// <summary>
+        /// Strip pointer-up core (test seam). true = it ended a placement drag or a scroll (the
+        /// caller stops propagation; the following click is suppressed). A plain tap returns false
+        /// and its ClickEvent opens the popup as usual.
+        /// </summary>
+        internal bool ApplyStripUp(int pointerId, UnityEngine.Vector2 panelPos)
+        {
+            if (_drag.Phase == ListDragPhase.Idle || pointerId != _drag.PointerId) return false;
+
+            bool wasScrolling = _drag.Phase == ListDragPhase.Scrolling;
+            bool wasDragging = _drag.Up(pointerId, out string heroId); // gesture → Idle
+            if (wasScrolling)
+            {
+                _suppressStripClick = true; // a scroll's release is never a tap (already set at StartScroll)
+                EndListDrag();              // releases the scroll capture
+                return true;
+            }
             if (wasDragging)
             {
-                evt.StopPropagation();
                 _suppressStripClick = true; // a drag's release is never a tap
                 // Commit BEFORE EndListDrag: CompleteListDrop turns the preview into the lineup pawn.
                 if (TryDragSim(panelPos, out SimVec2 sim, out bool overFieldArea))
@@ -777,6 +889,7 @@ namespace FantasyManager.UI
                 }
             }
             EndListDrag(); // releases capture + despawns any uncommitted preview (a plain tap → ClickEvent)
+            return wasDragging;
         }
 
         private void OnListPointerCancel(PointerCancelEvent evt) => EndListDrag();
@@ -972,10 +1085,20 @@ namespace FantasyManager.UI
 
             for (int i = 0; i < _draft.Heroes.Count; i++) EnsureLabel(_draft.Heroes[i]?.HeroId);
             if (_stage != null) EnsureLabel(_stage.PreviewHeroId);
+            for (int i = 0; i < _enemyPreview.Count; i++) EnsureEnemyLabel(_enemyPreview[i]);
         }
 
         private bool WantsLabel(string heroId) =>
-            _draft.Contains(heroId) || (_stage != null && _stage.PreviewHeroId == heroId);
+            _draft.Contains(heroId) || (_stage != null && _stage.PreviewHeroId == heroId) || IsEnemyPreviewId(heroId);
+
+        private bool IsEnemyPreviewId(string id)
+        {
+            for (int i = 0; i < _enemyPreview.Count; i++)
+            {
+                if (_enemyPreview[i].Id == id) return true;
+            }
+            return false;
+        }
 
         private void EnsureLabel(string heroId)
         {
@@ -983,8 +1106,24 @@ namespace FantasyManager.UI
 
             HeroInfo hero = _heroes?.Get(heroId);
             (string name, string classId, _) = hero != null ? Describe(hero) : (heroId, null, null);
-            var label = new Label(name) { name = "pawn-label-" + heroId, pickingMode = PickingMode.Ignore };
+            AddLabel(heroId, name, classId, enemy: false);
+        }
+
+        // Enemy preview label: character name, class-coloured, ENEMY accent (spec §8.6 step 4).
+        private void EnsureEnemyLabel(EnemyPreviewSlot slot)
+        {
+            if (string.IsNullOrEmpty(slot.Id) || _nameLabels.ContainsKey(slot.Id)) return;
+            CharacterData ch = _data?.GetById<CharacterData>(slot.CharacterId);
+            string name = !string.IsNullOrEmpty(ch?.DisplayName) ? ch.DisplayName : slot.Id;
+            AddLabel(slot.Id, name, ch?.ClassId, enemy: true);
+        }
+
+        private void AddLabel(string id, string name, string classId, bool enemy)
+        {
+            var label = new Label(name) { name = "pawn-label-" + id, pickingMode = PickingMode.Ignore };
             label.AddToClassList("pawn-label");
+            if (enemy) label.AddToClassList("pawn-label--enemy");
+            string heroId = id;
             string cls = UiStyleClasses.ClassClass(classId);           // "cls-warrior" → "name-cls-warrior"
             if (cls != null) label.AddToClassList("name-" + cls);
             label.style.display = DisplayStyle.None;                  // shown by the first update tick
@@ -1043,8 +1182,32 @@ namespace FantasyManager.UI
                 VisualElement row = MakeTacticRow();
                 row.userData = pos;
                 BindTacticRow(row, slot);
+                row.Q("slot-up")?.SetEnabled(pos > 0);                               // first ▲ disabled
+                row.Q("slot-down")?.SetEnabled(pos < entry.TacticSlots.Count - 1);   // last ▼ disabled
                 _tacticList.Add(row);
             }
+        }
+
+        // ▲▼ (spec §8.4): ONE ClickEvent callback on #tactic-list, walks up to the row.
+        private void OnTacticListClicked(ClickEvent evt)
+        {
+            if (evt.target is not Button button) return;
+            int direction = button.name == "slot-up" ? -1 : button.name == "slot-down" ? 1 : 0;
+            if (direction == 0 || !button.enabledInHierarchy) return;
+            ApplySlotMove(RowPosition(button, out _), direction);
+        }
+
+        /// <summary>
+        /// Swap slot <paramref name="slotPosition"/> with its neighbour + renumber SlotIndex
+        /// 0..7 (FormationDraft.MoveSlot), then rebuild the rows. DeckEdit = dirty; Setup =
+        /// transient (the dirty flag is never shown / saved there). Internal = test seam.
+        /// </summary>
+        internal bool ApplySlotMove(int slotPosition, int direction)
+        {
+            if (slotPosition < 0 || !_draft.MoveSlot(_selectedHeroId, slotPosition, direction)) return false;
+            RefreshHeroPanel();
+            OnDraftChanged();
+            return true;
         }
 
         private VisualElement MakeTacticRow()
@@ -1231,7 +1394,19 @@ namespace FantasyManager.UI
                 {
                     int i = _actionLabels.IndexOf(newValue);
                     if (i < 0) return;
-                    changed = _draft.SetSlotAction(_selectedHeroId, pos, _actionIds[i]);
+                    int newId = _actionIds[i];
+                    LineupEntryData entry = _draft.Find(_selectedHeroId);
+                    int oldId = entry != null && pos < entry.TacticSlots.Count ? entry.TacticSlots[pos].ActionId : 0;
+                    changed = _draft.SetSlotAction(_selectedHeroId, pos, newId);
+
+                    // Empty slot ↔ action (2026-10-08): picking an action on an action-less slot
+                    // enables it; going back to 없음 disables it. Manual toggling stays free otherwise.
+                    bool? autoEnabled = oldId == 0 && newId != 0 ? true : newId == 0 && oldId != 0 ? false : (bool?)null;
+                    if (changed && autoEnabled.HasValue)
+                    {
+                        _draft.SetSlotEnabled(_selectedHeroId, pos, autoEnabled.Value);
+                        row.Q<Toggle>("slot-enabled")?.SetValueWithoutNotify(autoEnabled.Value);
+                    }
                     break;
                 }
             }
@@ -1303,7 +1478,8 @@ namespace FantasyManager.UI
                 ConfirmThen("프리셋 전환", "저장 안 한 변경이 있습니다. 저장 없이 전환할까요?", "전환", () => LoadPreset(index));
                 return;
             }
-            // Setup: tabs reload immediately (transient edits, spec §8.5). TODO S5: empty preset → AutoFill.
+            // Setup: tabs reload immediately (transient edits, no confirm, spec §8.5); an empty
+            // preset loads AutoFill (LoadPreset → MatchLauncher.DraftFor).
             LoadPreset(index);
         }
 
@@ -1314,9 +1490,33 @@ namespace FantasyManager.UI
                 SaveDraft();
                 return;
             }
+            if (_mode == FormationMode.Setup) StartBattle();
+            else InvokePrimary(); // TODO S6: TacticEdit 준비 완료
+        }
+
+        // 전투 시작 (§8.5/§8.6): ≥ 1 hero, SetLastUsed(current tab) when that preset is in use
+        // (a remember-the-tab, not a save), then the launcher's StartBattle(draft copy).
+        private void StartBattle()
+        {
+            if (_draft.Count == 0)
+            {
+                SetStatus("영웅을 1명 이상 배치해야 전투를 시작할 수 있습니다.");
+                return;
+            }
             if (_onPrimary == null)
             {
-                Log.Warn($"FormationScreen: no primary action wired for mode {_mode} (S5/S6).");
+                Log.Error("FormationScreen: Setup has no OnPrimary (MatchLauncher.StartBattle) wired.");
+                return;
+            }
+            if (_presets != null && _presets.IsValid(_presetIndex)) _presets.SetLastUsed(_presetIndex);
+            _onPrimary(_draft.ToPreset());
+        }
+
+        private void InvokePrimary()
+        {
+            if (_onPrimary == null)
+            {
+                Log.Warn($"FormationScreen: no primary action wired for mode {_mode} (S6).");
                 return;
             }
             _onPrimary(_draft.ToPreset());
@@ -1363,6 +1563,7 @@ namespace FantasyManager.UI
         internal ListDragPhase ListDragPhase => _drag.Phase;
 
         internal int NameLabelCount => _nameLabels.Count;
+        internal int EnemyPreviewCount => _enemyPreview.Count;
 
         /// <summary>Test seam: down on <paramref name="heroId"/> + a confirmed upward drag (no panel in EditMode).</summary>
         internal bool StartListDragForTest(string heroId, int pointerId = 1)

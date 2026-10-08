@@ -51,6 +51,7 @@
 
                 <ui:Label class="section-title formation-section" text="작전 슬롯" />
                 <ui:VisualElement class="tactic-head">
+                    <ui:Label class="tactic-head-cell tactic-col-move-head" text="순서" />
                     <ui:Label class="tactic-head-cell tactic-col-toggle" text="사용" />
                     <ui:Label class="tactic-head-cell tactic-col-cond" text="조건" />
                     <ui:Label class="tactic-head-cell tactic-col-target" text="대상" />

@@ -33,8 +33,13 @@ namespace FantasyManager.UI
         /// Deep-copies <paramref name="source"/> (null = empty preset). Entries
         /// whose hero no longer exists (<paramref name="heroExists"/> false) or
         /// duplicate/blank ids are skipped with a Warn (spec §3.2). Clears dirty.
+        /// Slot lists are padded to 8 (spec §8.4); an entry with NO slots means "class
+        /// default" (§8.7), so it is first seeded with <paramref name="classDefaultSlots"/>
+        /// (heroId → the class rows, unpadded) — otherwise the hero would silently lose its
+        /// class tactics to 8 inert slots. Null delegate = pad only.
         /// </summary>
-        public void Load(DeckPresetData source, Func<string, bool> heroExists = null)
+        public void Load(DeckPresetData source, Func<string, bool> heroExists = null,
+            Func<string, IReadOnlyList<TacticSlotData>> classDefaultSlots = null)
         {
             DeckPresetData copy = source != null ? source.DeepCopy() : new DeckPresetData();
             copy.Heroes ??= new List<LineupEntryData>();
@@ -58,6 +63,9 @@ namespace FantasyManager.UI
                     Log.Warn($"FormationDraft.Load: more than {MaxHeroes} heroes; '{e.HeroId}' skipped.");
                     continue;
                 }
+                SeedClassDefaults(e, classDefaultSlots);
+                LineupDefaults.PadTacticSlots(e); // pre-padding presets (2 rows) → 8 rows (spec §8.4); not dirty
+                LineupDefaults.NormalizeEmptySlots(e); // ActionId 0 + Enabled true → Enabled false (2026-10-08); not dirty
                 kept.Add(e);
             }
             copy.Heroes = kept;
@@ -65,6 +73,19 @@ namespace FantasyManager.UI
 
             _preset = copy;
             IsDirty = false;
+        }
+
+        private static void SeedClassDefaults(LineupEntryData e, Func<string, IReadOnlyList<TacticSlotData>> classDefaultSlots)
+        {
+            e.TacticSlots ??= new List<TacticSlotData>();
+            if (e.TacticSlots.Count > 0 || classDefaultSlots == null) return;
+
+            IReadOnlyList<TacticSlotData> rows = classDefaultSlots(e.HeroId);
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count && e.TacticSlots.Count < LineupDefaults.MaxTacticSlots; i++)
+            {
+                if (rows[i] != null) e.TacticSlots.Add(rows[i].DeepCopy()); // never share the provider's rows
+            }
         }
 
         /// <summary>Deep copy for IDeckPresets.Save / StartBattle / ApplyPlayerTactics (draft stays private).</summary>
@@ -150,6 +171,31 @@ namespace FantasyManager.UI
 
         public bool SetSlotAction(string heroId, int slotPosition, int actionId) =>
             EditSlot(heroId, slotPosition, s => s.ActionId = actionId);
+
+        /// <summary>
+        /// ▲▼ priority change (spec §8.4): swap the slot at <paramref name="slotPosition"/>
+        /// with its neighbour (direction -1 = up, +1 = down), then renumber SlotIndex
+        /// 0..n-1 in list order (slot weight depends on SlotIndex — the intended effect).
+        /// Out of range / edge = false, no change.
+        /// </summary>
+        public bool MoveSlot(string heroId, int slotPosition, int direction)
+        {
+            LineupEntryData e = Find(heroId);
+            if (e?.TacticSlots == null || (direction != -1 && direction != 1)) return false;
+            int other = slotPosition + direction;
+            if (slotPosition < 0 || slotPosition >= e.TacticSlots.Count || other < 0 || other >= e.TacticSlots.Count)
+            {
+                return false;
+            }
+
+            (e.TacticSlots[slotPosition], e.TacticSlots[other]) = (e.TacticSlots[other], e.TacticSlots[slotPosition]);
+            for (int i = 0; i < e.TacticSlots.Count; i++)
+            {
+                if (e.TacticSlots[i] != null) e.TacticSlots[i].SlotIndex = i;
+            }
+            IsDirty = true;
+            return true;
+        }
 
         /// <summary>value = CombatStance enum NAME (TeamInstructionTable Value).</summary>
         public bool SetStance(string stance)

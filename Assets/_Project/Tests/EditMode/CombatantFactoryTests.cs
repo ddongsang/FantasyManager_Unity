@@ -173,6 +173,53 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(c.Stats.MaxHp, c.CurrentHp);
         }
 
+        // S5 — padded empty slots (ConditionId 0 / ActionId 0) resolve WITHOUT any data lookup
+        // (no "missing" warning spam) and are inert: ActionCategory None.
+        [Test]
+        public void ResolveTacticSlots_EmptySlot_SkipsActionLookup_AndIsInert()
+        {
+            var provider = new LookupCountingProvider(MetaUiTestSupport.StandardProvider());
+            var slots = new List<TacticSlotData>
+            {
+                new TacticSlotData { SlotIndex = 0, ConditionId = 0, ActionId = 1, Enabled = true, UtilityScore = 1f },
+                new TacticSlotData { SlotIndex = 1, ConditionId = 0, ActionId = 0, Enabled = true, UtilityScore = 1f },
+            };
+
+            TacticSlot[] resolved = CombatantFactory.ResolveTacticSlots(provider, slots);
+
+            Assert.AreEqual(1, provider.ActionLookups, "only the real action was looked up");
+            Assert.AreEqual(0, provider.ConditionLookups, "ConditionId 0 never looked up");
+            Assert.AreEqual(ActionCategory.Attack, resolved[0].ActionCategory);
+            Assert.AreEqual(ActionCategory.None, resolved[1].ActionCategory);
+            Assert.AreEqual(TargetSelector.None, resolved[1].ActionSelector);
+        }
+
+        /// <summary>Wraps a provider and counts tactic condition/action id lookups.</summary>
+        private sealed class LookupCountingProvider : IGameDataProvider
+        {
+            private readonly IGameDataProvider _inner;
+            public int ActionLookups;
+            public int ConditionLookups;
+
+            public LookupCountingProvider(IGameDataProvider inner) => _inner = inner;
+
+            public bool IsLoaded => _inner.IsLoaded;
+            public T GetConstant<T>(string key, T fallback) => _inner.GetConstant(key, fallback);
+            public IReadOnlyList<T> GetRows<T>() where T : class, ITableRow => _inner.GetRows<T>();
+
+            public T GetById<T>(int id) where T : class, IIntKeyedRow
+            {
+                if (typeof(T) == typeof(TacticActionData)) ActionLookups++;
+                if (typeof(T) == typeof(TacticConditionData)) ConditionLookups++;
+                return _inner.GetById<T>(id);
+            }
+
+            public T GetByKey<T>(string key) where T : class, IStringKeyedRow => _inner.GetByKey<T>(key);
+            public DefaultTacticData[] GetDefaultTactics(string classId) => _inner.GetDefaultTactics(classId);
+            public MatchRewardData GetMatchReward(string pvpMode, string outcome) => _inner.GetMatchReward(pvpMode, outcome);
+            public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => _inner.GetGachaBannerChars(bannerId);
+        }
+
         // Seeded provider — only the rows/constant Create() touches; the rest is empty.
         private static FakeGameData SeededProvider(CharacterData character, HeroClassData heroClass, float cooldown) =>
             new FakeGameData()

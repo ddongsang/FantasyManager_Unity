@@ -3,20 +3,25 @@ using System.Collections.Generic;
 using FantasyManager.Combat;
 using FantasyManager.Core;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 using UnityEngine;
 
 namespace FantasyManager.Match
 {
     /// <summary>
-    /// In-Scene debug match entry point (match-flow spec §11) — stands in
-    /// for the Lobby -> Match handoff that lands in 8단계. This is the only
-    /// call site in the Match asmdef that touches GameServices directly; the
-    /// sim/assembler/view types stay locator-free (spec §14.3).
+    /// Match Scene entry (match-flow spec §11, meta-ui spec §8.6). Consumes the
+    /// Lobby → Match handoff (SceneFlow.PendingMatch; a direct Play of the Match
+    /// scene synthesizes a debug request), then enters the Formation (Setup)
+    /// phase — MatchEntry (UI) shows FormationScreen(Setup) and calls StartBattle
+    /// with the final draft. One of the few Match-asmdef call sites that touches
+    /// GameServices; the sim/assembler/view types stay locator-free (spec §14.3).
     /// </summary>
     public class MatchLauncher : MonoBehaviour
     {
         [SerializeField] private int _debugSeed = 12345;
         [SerializeField] private bool _randomizeSeed; // seed SOURCE only — sim stays deterministic given the seed
+        [Tooltip("Skip the Setup screen and start the battle with the debug request's draft (automated checks).")]
+        [SerializeField] private bool _debugAutoStart;
 
         [SerializeField] private MatchController _controller;
         [SerializeField] private SpectatorCameraRig _cameraRig;
@@ -24,9 +29,24 @@ namespace FantasyManager.Match
         [SerializeField] private HpBarView _hpBarPrefab;
         [SerializeField] private Transform _heroViewParent;
         [SerializeField] private Transform _hpBarParent;
+        [SerializeField] private FormationStage _stage; // Match-map formation stage (meta-ui §8.6 / §15-4)
 
         private static readonly Color Team0Color = new Color(0.25f, 0.55f, 1f);
         private static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
+
+        private MatchConfig _cfg;
+        private readonly BattleStartGate _gate = new();
+
+        /// <summary>Seed of this match (request or debug) — the Setup enemy preview uses it too.</summary>
+        public int MatchSeed { get; private set; }
+
+        /// <summary>Preset index the Setup screen opens with (request or LastUsed).</summary>
+        public int PresetIndex { get; private set; }
+
+        public bool BattleStarted => _gate.Started;
+
+        /// <summary>The Match-map formation stage — single wiring point (MatchEntry reads it from here).</summary>
+        public FormationStage Stage => _stage;
 
         private void Start()
         {
@@ -36,19 +56,101 @@ namespace FantasyManager.Match
                 return;
             }
 
-            DebugStarterTeam.EnsureTeam(); // spec §3.2 B — first-run-only grant so an empty save can still match
+            // §8.6 step 1: handoff request, or a synthesized debug request (direct Play of Match).
+            MatchRequest req = GameServices.SceneFlow?.ConsumePendingMatch();
+            if (req == null)
+            {
+                req = new MatchRequest
+                {
+                    PresetIndex = GameServices.DeckPresets != null ? GameServices.DeckPresets.LastUsedIndex : 0,
+                    MatchSeed = _randomizeSeed ? Environment.TickCount : _debugSeed,
+                };
+                Log.Info($"MatchLauncher: no pending match request — debug request (preset {req.PresetIndex}, seed {req.MatchSeed}).");
+            }
+            MatchSeed = req.MatchSeed;
+            PresetIndex = req.PresetIndex;
 
-            int seed = _randomizeSeed ? Environment.TickCount : _debugSeed;
-            MatchConfig cfg = LoadConfig(GameServices.Data);
-            // Player stance is a MatchController debug field (spec §6.3, B-1);
-            // read it here since Build resolves Team0's attack multiplier.
-            MatchSetup setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, seed, cfg, _controller.PlayerStance);
+            DebugStarterTeam.EnsureTeam(); // first-run-only grant so an empty save can still match (match-flow §3.2)
+            _cfg = LoadConfig(GameServices.Data);
 
-            var viewObserver = new MatchViewObserver();
-            SpawnTeam(setup.Team0, viewObserver);
-            SpawnTeam(setup.Team1, viewObserver);
+            if (_debugAutoStart)
+            {
+                // Pre-S5 debug flow preserved: no Setup screen, battle with the request's draft.
+                StartBattle(DraftFor(GameServices.Data, GameServices.Heroes, GameServices.DeckPresets, PresetIndex));
+                return;
+            }
 
-            _controller.Begin(setup, viewObserver);
+            // §8.6 step 2: Formation phase. MatchEntry sees State == Formation and pushes the Setup screen
+            // (which loads the draft, spawns ally pawns and the enemy preview on this stage).
+            _controller.EnterFormation();
+            if (_stage != null) _stage.Activate();
+            else Log.Warn("MatchLauncher: no FormationStage assigned — Setup has no 3D field (check the Match scene).");
+        }
+
+        /// <summary>
+        /// Setup start draft (§8.6 step 3): the stored preset when valid, else AutoFill (the
+        /// collection's first 5 + class defaults). Pure; also used by the auto-start path.
+        /// </summary>
+        public static DeckPresetData DraftFor(IGameDataProvider data, IHeroCollection heroes, IDeckPresets presets,
+            int presetIndex)
+        {
+            if (presets != null && presets.IsValid(presetIndex)) return presets.Get(presetIndex);
+            return new DeckPresetData { InUse = false, Heroes = LineupDefaults.AutoFill(data, heroes) };
+        }
+
+        /// <summary>
+        /// 전투 시작 (meta-ui §8.6): formation stage off (ally + enemy preview pawns gone,
+        /// formation camera → spectator), stance parsed from the draft, lineup-driven assembly,
+        /// HeroView/HP-bar spawn, round 0. Idempotent (a second call is ignored).
+        /// SetLastUsed is done by the Setup screen before calling this (it knows the tab index).
+        /// Determinism: MatchSetup = f(draft, seed) — the preview pawns never touch the sim.
+        /// </summary>
+        public void StartBattle(DeckPresetData draft)
+        {
+            if (!_gate.CanStart(_controller != null ? _controller.State : MatchState.MatchEnd, _debugAutoStart))
+            {
+                Log.Warn($"MatchLauncher.StartBattle ignored (started={_gate.Started}, " +
+                    $"state={(_controller != null ? _controller.State.ToString() : "no controller")}).");
+                return;
+            }
+            if (draft == null)
+            {
+                Log.Error("MatchLauncher.StartBattle: null draft.");
+                return;
+            }
+            _cfg ??= LoadConfig(GameServices.Data);
+
+            // 1) Assemble FIRST (pure). A failure here changes nothing: the Setup screen and its
+            //    pawns stay, the gate stays open, 전투 시작 can be pressed again.
+            MatchSetup setup;
+            CombatStance stance = MatchAssembler.ParseStance(draft.TeamStance);
+            try
+            {
+                setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, draft.Heroes, MatchSeed, _cfg, stance);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"MatchLauncher.StartBattle: assembly failed — staying in Setup. {e}");
+                return;
+            }
+
+            // 2) Point of no return: views are spawned into the scene, so a retry would duplicate them.
+            //    A spawn/Begin failure is logged and the battle stays closed (no second attempt).
+            _gate.MarkStarted();
+            if (_stage != null) _stage.Deactivate();
+            Log.Match($"MatchLauncher: battle start — {setup.Team0.Count} vs {setup.Team1.Count}, stance {stance}, seed {MatchSeed}.");
+
+            try
+            {
+                var viewObserver = new MatchViewObserver();
+                SpawnTeam(setup.Team0, viewObserver);
+                SpawnTeam(setup.Team1, viewObserver);
+                _controller.Begin(setup, viewObserver);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"MatchLauncher.StartBattle: spawning the battle failed. {e}");
+            }
         }
 
         private void SpawnTeam(List<HeroCombatant> team, MatchViewObserver viewObserver)
