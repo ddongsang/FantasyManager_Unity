@@ -590,7 +590,7 @@ MonoBehaviour:
     LookAtTarget: {fileID: 0}
     CustomLookAtTarget: 0
   Lens:
-    FieldOfView: 40
+    FieldOfView: 45
     OrthographicSize: 5
     NearClipPlane: 0.3
     FarClipPlane: 1000
@@ -753,6 +753,7 @@ MonoBehaviour:
   _simToWorldScale: 0.01
   _activePriority: 20
   _inactivePriority: 0
+  _enemyPreviewColor: {r: 1, g: 0.3, b: 0.3, a: 1}
 --- !u!4 &1844469734
 Transform:
   m_ObjectHideFlags: 0
