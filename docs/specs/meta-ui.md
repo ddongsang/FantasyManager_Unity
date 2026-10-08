@@ -307,7 +307,7 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 
 ### 8.3 화면 ↔ 필드 동기화
 - draft 로드 → `stage.SpawnPawns(draft.Heroes)` (폰 생성 + 토큰 등록, 좌표 = `SimWorld.ToWorld(pos, scale, ground)`).
-- **리스트 → 필드 드래그로 추가**(사용자 결정 2026-10-07 — design `match-ui.md` "보유 영웅 리스트 + 5명 드래그" 준수. 초안의 "탭 추가 / 드래그 = v2"는 **폐기**: 탭 추가 위치가 카메라 밖 슬롯에 생겨 불편). 리스트 항목을 누른 채 **필드 쪽(위쪽)으로** 임계값 이상 이동 → 드래그 시작(**좌우 이동 = 하단 가로 리스트 스크롤** 유지, 아래쪽 = 취소, 드래그 확정 전엔 포인터 캡처 안 함; 하단 리스트가 낮아(≈76px) **버튼을 누른 채 리스트 위쪽 경계로 벗어나면 임계값 전이라도 드래그 시작**, 그 외 방향 이탈 = 종료; 이동으로 취소된 누름의 뒤따르는 클릭은 무시 — 스크롤하다 팝업이 뜨지 않게) → **드래그 시작 즉시 실제 캐릭터(미리보기 폰)를 spawn해 포인터 아래 바닥을 따라 이동**(구역 clamp; **이름표 고스트 없음** — design `match-ui.md` §13.14 "고스트 폐기 + 신규·재배치 원본 pawn 통일", 사용자 2026-10-07 재확인). 포인터가 UI 위이거나 레이가 바닥을 못 맞히면 미리보기 폰 숨김, 필드로 돌아오면 다시 표시 → 필드 위에서 놓으면 그 위치(`FormationField.TryScreenToSim`, 이벤트 좌표 → `PanelCoords.PanelToScreen`)에 `LineupDefaults.CreateDefault` 엔트리 추가 + 미리보기 폰을 정식 라인업 폰으로 확정 → dirty (**자동 선택·팝업 없음** — UE 결정 2026-07-06 "배치와 편집 진입 분리"). UI 위에서 놓기/Esc/포인터 취소/화면 종료 = 미리보기 폰 제거, 변경 없음. 드래그 판정은 순수 클래스 `ListDragGesture`(Pending 중 버튼 해제·리스트 이탈 = 종료).
+- **리스트 → 필드 드래그로 추가**(사용자 결정 2026-10-07 — design `match-ui.md` "보유 영웅 리스트 + 5명 드래그" 준수. 초안의 "탭 추가 / 드래그 = v2"는 **폐기**: 탭 추가 위치가 카메라 밖 슬롯에 생겨 불편). 리스트 항목을 누른 채 **필드 쪽(위쪽)으로** 임계값 이상 이동 → 드래그 시작(**좌우 이동 = 하단 가로 리스트 드래그 스크롤** — `ListDragGesture`의 Scrolling 상태가 이동량만큼 `scrollOffset.x`를 직접 움직임: UITK ScrollView는 마우스 끌기 스크롤을 지원하지 않고 터치 스크롤도 우리 포인터 처리와 충돌하므로 마우스·터치 공통으로 직접 구현, 사용자 스모크 2026-10-08; 휠 스크롤 유지, 아래쪽 = 취소, 드래그 확정 전엔 포인터 캡처 안 함; 하단 리스트가 낮아(≈76px) **버튼을 누른 채 리스트 위쪽 경계로 벗어나면 임계값 전이라도 드래그 시작**, 그 외 방향 이탈 = 종료; 이동으로 취소된 누름의 뒤따르는 클릭은 무시 — 스크롤하다 팝업이 뜨지 않게) → **드래그 시작 즉시 실제 캐릭터(미리보기 폰)를 spawn해 포인터 아래 바닥을 따라 이동**(구역 clamp; **이름표 고스트 없음** — design `match-ui.md` §13.14 "고스트 폐기 + 신규·재배치 원본 pawn 통일", 사용자 2026-10-07 재확인). 포인터가 UI 위이거나 레이가 바닥을 못 맞히면 미리보기 폰 숨김, 필드로 돌아오면 다시 표시 → 필드 위에서 놓으면 그 위치(`FormationField.TryScreenToSim`, 이벤트 좌표 → `PanelCoords.PanelToScreen`)에 `LineupDefaults.CreateDefault` 엔트리 추가 + 미리보기 폰을 정식 라인업 폰으로 확정 → dirty (**자동 선택·팝업 없음** — UE 결정 2026-07-06 "배치와 편집 진입 분리"). UI 위에서 놓기/Esc/포인터 취소/화면 종료 = 미리보기 폰 제거, 변경 없음. 드래그 판정은 순수 클래스 `ListDragGesture`(Pending 중 버튼 해제·리스트 이탈 = 종료).
 - **구역 밖 드롭 = 제거**(사용자 2026-10-07, design/spec `match-ui` §13.14 "배치 불가 지역 드롭 = 삭제" 준수 — 초안의 구역 clamp **폐기**): 드래그 중 폰은 구역 밖까지 포인터를 따라감(clamp 없음). 리스트 신규 드롭이 구역 밖 → 미리보기 폰 제거, 변경 없음. **배치된 폰을 구역 밖으로 드래그해 놓으면 라인업에서 제외**(폰 삭제 + dirty — 오토배틀러식 "필드 밖으로 빼기"; 패널 "제외" 버튼도 유지).
 - **구역 밖 표시**(사용자 2026-10-07, UE에 없던 개선): 드래그 중 포인터 위치가 구역 밖이면 폰을 **반투명 + 붉은 링**으로 표시 → "놓으면 빠짐"을 미리 알림. 구역 안으로 돌아오면 원래 모습.
 - **겹침 방지 = 놓을 때 가장 가까운 빈 자리로**(사용자 2026-10-07): 구역 안 드롭 지점이 다른 폰과 `Formation_MinSpacing`(ConstantTable, 잠정 80 sim ≈ 0.8m, `TODO` 튜닝)보다 가까우면, 드롭 지점에서 **가장 가까운 비겹침 지점(구역 안)**으로 옮겨 확정. 빈 자리가 없으면 드롭 지점 그대로(5명이라 사실상 없음). 신규 드롭·재배치 모두 적용. 해석 로직은 순수 함수(`FormationMath`)로 테스트. 라인업 5명이면 드래그 시작 안 함(안내). **탭으로 추가는 없음** — 라인업에 있는 영웅 탭 = 선택만.
@@ -324,8 +324,8 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 - **배치 규칙**: 패널 크기 측정 후 — 가로 = 폰 오른쪽(간격 `ScreenOffset.x`, 기본 60px) → 오른쪽이 화면 밖이면 **왼쪽으로 반전** → 그래도 넘치면 clamp. 세로 = 폰 중심 기준 → 위/아래가 화면 밖이면 안쪽으로 clamp. 상단 바·하단 리스트/바와 겹치지 않게 그 사이 영역 안에서 clamp. 폰을 끌어 옮기면 닫히고, 놓은 뒤 다시 클릭해야 열림.
 - 팝업 내용(아래)은 기존 패널 내용 그대로 + 닫기(✕) + "제외". Esc = 팝업 닫기(드래그 중이 아닐 때, 뒤로가기보다 우선).
 - 역할 3축 = `DropdownField` ×3(옵션 = `PositionBehavior`/`TargetPriority`/`ReactionPattern` enum 이름 — 한글 표시명은 ⏸).
-- 작전 8슬롯 = `TacticSlotRow` ×N: [사용 토글] [조건(TacticConditionTable DisplayName, 0=항상)] [대상(Self/Ally/Enemy)] [파라미터 IntegerField(HP%=0~100, 거리=m)] [행동(TacticActionTable DisplayName)]. CSV 전체 노출.
-- 슬롯 순서 변경/추가/삭제 = ⏸. v1은 클래스 기본 슬롯 수 고정, 내용만 편집.
+- 작전 슬롯 = **항상 8행**(UE `match-ui` §12.7 "8슬롯 패딩" 복원, 2026-10-07): 클래스 기본 행 뒤를 **빈 슬롯**(ConditionId 0 / ActionId 0 / **Enabled false** — 사용자 결정 2026-10-08, UE의 "빈 슬롯 bEnabled true" 대신: 켜진 체크가 사용 중처럼 보여 혼란)으로 8개까지 채움 → 빈 슬롯은 꺼져 있고 행동도 없어 sim에서 skip. **행동을 "없음"→실제 행동으로 고르면 사용 자동 켜짐, "없음"으로 되돌리면 자동 꺼짐**(수동 토글은 자유). 저장된 프리셋의 "행동 없음 + 켜짐" 슬롯은 로드 시 꺼짐으로 정규화(dirty 아님). 패딩은 `LineupDefaults.CreateDefault`(드래프트 생성 시점)에서 — 프리셋/요청에 8행이 그대로 저장·전달. 기존 2행 프리셋은 로드 시 8행으로 패딩. 행 구성 = [▲][▼] [사용 토글] [조건(TacticConditionTable DisplayName, 0=항상)] [대상(Self/Ally/Enemy)] [파라미터 IntegerField(HP%=0~100, 거리=m)] [행동(TacticActionTable DisplayName, 0=없음)]. CSV 전체 노출.
+- **▲▼ 우선순위 변경**(UE design §2.3 2026-06-30 복원): 인접 슬롯과 **내용 교환 + SlotIndex 재부여**(0~7 연속), dirty. 첫 행 ▲·마지막 행 ▼ 비활성. 슬롯 추가/삭제는 없음(8 고정). ⚠️ sim 영향: 슬롯 가중치가 SlotIndex 의존(`SlotWeight(SlotIndex)`, combat-ai §5) → 순서 변경이 실제 전투 우선순위를 바꿈(의도된 효과).
 - 팀 자세 = 하단 바 `DropdownField`(TeamInstructionTable Category=="CombatStance" DisplayName). 나머지 3카테고리 = 자리만(비활성).
 
 ### 8.5 프리셋 탭 (✅Q3 상단 탭 3개)
@@ -339,12 +339,19 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 ```
 - `MatchLauncher.Start`:
   1. `req = SceneFlow.ConsumePendingMatch()`. **null(Match 씬 직접 Play) → 디버그 요청** 합성: `PresetIndex = LastUsed`, `MatchSeed = _debugSeed/_randomize`. `DebugStarterTeam.EnsureTeam()`.
-  2. draft = `IsValid(PresetIndex) ? Get(PresetIndex) : AutoFill`.
-  3. 적 미리보기 = `MatchAssembler.PickEnemyPreset(data, seed)` → 적 폰(draggable false). 플레이어 draft → 폰.
-  4. `controller.EnterFormation()` → `MatchEntry`가 감지 → `FormationScreen(Setup)` push.
-  - `[SerializeField] bool _debugAutoStart` — 켜면 3~4 건너뛰고 바로 전투(기존 디버그 흐름 보존, 자동 검증용).
-- **전투 시작**(`MatchLauncher.StartBattle(DeckPresetData draft)`): 폰 전부 제거 → `MatchAssembler.Build(data, heroes, draft.Heroes, seed, cfg, stance)` → 기존 `SpawnTeam`(HeroView + HP바) → `controller.Begin(setup, observer, draft)`.
-  - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관.
+  2. `controller.EnterFormation()` + `stage.Activate()`(Match 씬 `FormationStage` — 무대 바닥 없음, 실제 맵 위; 배치 구역 표시만) → `MatchEntry`가 상태 폴링으로 감지 → `FormationScreen(Setup, InitialPresetIndex = req.PresetIndex, MatchSeed = req.MatchSeed)` push.
+  3. 화면이 draft 로드: `IsValid(PresetIndex) ? Get(PresetIndex) : AutoFill`(빈 프리셋 = 컬렉션 앞 5명 자동 + 기본 작전) → 아군 폰 spawn.
+  4. **적 미리보기**(사용자 2026-10-07 유지 — 스타일가이드 §8): `MatchAssembler.PickEnemyPreset(data, seed)` → 적 폰 spawn(**selectable·draggable false**, 팀색 = 적, 이름 라벨 = 적 강조색). 탭 전환(아군 재로드) 시 **적 폰은 유지** — `RespawnPawns`는 아군 폰만 지우고 다시 만듦(S4 `TODO S5` 해소: 무대에 폰 소유 팀 구분 추가).
+  - `[SerializeField] bool _debugAutoStart` — 켜면 2~4 건너뛰고 디버그 요청 draft로 바로 전투(기존 디버그 흐름 보존, 자동 검증용).
+- Setup 화면 동작(§8.1·§8.5): 하단 리스트 드래그·재배치·팝업·탭·자세 = DeckEdit와 동일. 주 액션 **"전투 시작"**(라인업 0명 = 인라인 안내·거부). 편집은 **이번 매치 한정**(프리셋에 저장 안 함, dirty 표시 없음). 뒤로/Esc(팝업·드래그 없을 때) → 확인 "전투 준비를 취소하고 로비로 돌아갈까요?" → `SceneFlow.LoadLobby()`.
+- **전투 시작**(화면 → `MatchLauncher.StartBattle(DeckPresetData draft)`):
+  1. 화면이 프리셋 유효 시에만 `IDeckPresets.SetLastUsed(tab)`(저장 아님; AutoFill 탭이면 갱신 안 함) → `OnPrimary(draft 깊은 복사)`.
+  2. Launcher: `BattleStartGate`(1회만, Formation에서만 — `_debugAutoStart`면 Booting 허용) → `stance = MatchAssembler.ParseStance(draft.TeamStance)`(Balanced fallback) → `Build(lineup…)`를 **먼저** 시도(실패 = Error 로그 + 아무것도 바꾸지 않음 → 다시 누를 수 있음) → 성공 후 게이트 닫기 + `stage.Deactivate()`(아군·적 미리보기 제거, 편성 카메라 → 관전) → `SpawnTeam` ×2 → `controller.Begin`. 화면 Pop은 다음 프레임 `MatchEntry` 폴링이 처리. TacticEdit용 draft 보관은 S6.
+- **적 프리셋 데이터가 없을 때**: 미리보기 없음(빈 리스트) — 전투는 기존 미러 fallback(아군 캐릭터를 X = −XMax에 복제)으로 진행(`SpawnEnemyPreview` 조기 반환 주석). v1 데이터에선 발생 안 함.
+- **작전 0개 엔트리**: `FormationDraft.Load`가 클래스 기본 작전을 먼저 채운 뒤 8행 패딩(`LineupDefaults.ClassDefaultSlots`) — §8.7 "빈 리스트 = 클래스 기본"과 일치.
+  - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관. 적 미리보기와 실제 적 = 같은 `PickEnemyPreset(seed)`.
+- **카메라**: Match 씬 `CM_FormationView`(배치 구역 프레이밍, Formation 중 Priority↑) ↔ 기존 관전 카메라(Cinemachine Group Framing). 전투 시작 시 블렌드로 관전 카메라 복귀. (TacticEdit = 관전 카메라 그대로 — S6, UE 2026-07-14.)
+- **HUD**: Formation 동안 uGUI `MatchHud`의 라운드/타이머/배속 숨김(`State == Formation`이면 비표시; `_speedButton` 선택 연결). UITK 패널 ↔ HUD Canvas 겹침 순서는 Formation 중엔 HUD가 숨어 확인 불가 → **S6(TacticEdit, HUD 보임)에서 확인**.
 
 ### 8.7 조립 — `MatchAssembler.Build(data, heroes, IReadOnlyList<LineupEntryData> lineup, int seed, MatchConfig cfg, CombatStance stance)`
 - lineup 순서대로: `heroes.Get(HeroId)` 없으면 skip + Warn · **중복 HeroId skip + Warn · 최대 5명** → `CombatantFactory.Create(data, hero, 0, (PosX,PosY) clamp PlayerZone)` → `TacticSlots = ResolveTacticSlots(...)`(**빈 리스트 = 클래스 기본 유지**), `Role = ResolveRole(..., fallback = 클래스 기본 역할)`(**축별 fallback**: 빈 축 = 조용히 기본, 알 수 없는 이름 = Warn + 기본). `stance` 기본값 Balanced.
@@ -363,7 +370,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 - ⚠️ combat-ai §11.4 "역할 라운드 간 불변" → "라운드 **내** 불변, TacticEdit에서만 교체"로 정정(§16).
 
 ### 8.9 `MatchEntry` (UI asmdef, `sealed` MonoBehaviour, `[RequireComponent(UiRoot)]`, Match 씬)
-- `[SerializeField] MatchController _controller; MatchLauncher _launcher; FormationStage _stage;`
+- `[SerializeField] MatchController _controller; MatchLauncher _launcher;` — 무대는 `_launcher.Stage`(연결 1곳). `Start`에서 투명한 빈 루트 화면을 먼저 push(ScreenStack 루트는 Pop 불가라 Setup 화면을 pop하려면 필요) + `IsPointerOverUi` 연결(OnDestroy 해제).
 - `Update()`에서 `_controller.State` **폴링** → 전이 감지: Formation 진입 → `Push(FormationScreen(Setup))` / TacticEdit 진입 → `Push(FormationScreen(TacticEdit))` / 이탈 → Pop. (이벤트 구독 없음 — match-flow HUD 선례.)
 - uGUI HUD(`MatchHud`)와의 겹침: TacticEdit/Formation 동안 UITK 패널이 위에 와야 함 → PanelSettings `Sort Order` vs HUD Canvas 관계 S5 스모크에서 확인(`TODO`).
 
@@ -468,7 +475,27 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 1. **PanelSettings ×2**(S2/S5): `Create > UI Toolkit > Panel Settings Asset` → `UI/LobbyPanelSettings`, `UI/MatchPanelSettings`. Scale With Screen Size, 1920×1080, Match 0.5.
 2. **UiScreenCatalog**(S2): `Create > FantasyManager > UI Screen Catalog` → `UI/UiScreenCatalog.asset`, 슬롯마다 UXML/USS 드래그.
 3. **Lobby Scene**(S2 기본, S4 무대 추가): §5.1 트리. `FormationStage`: Plane(아레나 크기 = ConstantTable 좌표 × 0.01), 구역 표시(반투명 Quad), `CM_StageView`(구역 프레이밍), `FormationPawn` 프리팹 드래그.
-4. **Match Scene**(S5/S6): `MatchUI`(UIDocument + `UiRoot` + `MatchEntry`), `FormationStage`(폰 루트 + 필드, 무대 평면 없이 실제 맵 사용), `CM_FormationView`. MatchEnd 패널에 "로비로" 버튼 → `MatchHud.ReturnToLobby`.
+4. **Match Scene**(S5, S6은 "로비로" 버튼만 추가):
+```
+[GameObject] MatchUI                 (UIDocument: Panel Settings = LobbyPanelSettings 재사용 가능 — 해상도 설정 동일)
+   (UiRoot)       Catalog = UiScreenCatalog
+   (MatchEntry)   Controller = MatchController / Launcher = MatchLauncher   (무대는 Launcher.Stage에서 가져옴 — 연결 1곳)
+[GameObject] FormationStage          Position (0,0,0) — Match 아레나 원점 (로비와 달리 이동 없음)
+   (FormationStage)  Field = 이 오브젝트 / Stage Cam = CM_FormationView / Pawn Prefab = FormationPawn
+                     Pawn Root = PawnRoot / Stage Visuals = StageVisuals / Scale 0.01 / Active 20 / Inactive 0
+   (FormationField)  Camera = Main Camera / Scale 0.01 / Pick Radius 60 / Drag Threshold 8
+   [GameObject] StageVisuals         (ZoneIndicator만 — Ground 없음: 실제 맵 바닥 사용)
+      [GameObject] ZoneIndicator     Quad, Position (-6, 0.01, 0) Rotation (90,0,0) Scale (8,14,1), M_ZoneIndicator, Mesh Collider 삭제
+   [GameObject] PawnRoot
+[GameObject] CM_FormationView        Cinemachine Camera  Position (0.5, 24, -15)  Rotation (60, 0, 0)
+   (CinemachineCamera) Priority Enabled ✓ 0 / Lens Vertical FOV 45 / Position·Rotation Control 없음 — 스모크로 확정(2026-10-08; 초안 (0.5,17.2,-12.05)/55°/40은 구역이 잘림)
+                       (좌 = 배치 구역 world X −10..−2, 우 = 적 프리셋 world X 8..11; 맵 바닥은 world Y = 0 이어야 함 — FlatGround)
+(기존) Main Camera 에 (CinemachineBrain) 있는지 확인 — 관전 카메라가 이미 Cinemachine이므로 보통 있음
+(기존) EventSystem 없으면 추가 (Input System UI Input Module)
+(기존) MatchLauncher  새 필드: Stage = FormationStage (필수 — 없으면 편성 입력 불가) / Debug Auto Start = 끔
+(기존) MatchHud       새 필드(선택): Speed Button = 배속 버튼 GameObject (편성 중 숨김; 없으면 라벨만 숨김)
+(기존) 관전 카메라     Cinemachine Priority > 0 (예: 10) 이어야 편성 카메라(0)와 전환됨
+```
 5. **FormationPawn 프리팹**(S4): 캡슐 + 선택 링(평면 원) + `FormationPawn` 컴포넌트.
 6. **폰트**(S2): Noto Sans KR TTF(Google Fonts) 임포트 → TTF 우클릭 **`Create > Text Core > Font Asset > SDF`**(TMP Font Asset 아님, Atlas = Dynamic) → 카탈로그 `Body Font` 슬롯.
 7. **Build Settings**(⚠️ `EditorBuildSettings.asset` — 승인 후): Lobby(0), Match(1).
@@ -522,5 +549,5 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 
 ## 구현 상태
 - **명세**: v2(3D 편성 필드) 확정. 
-- **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). **S2 구현 완료**(2026-10-02, Sonnet — 리뷰 HIGH(UiRoot 상속) → sealed 분리 반영, CLI + Play Mode 스모크 통과). **S3 구현 완료**(2026-10-02). **S4-0 완료**(2026-10-06, 제네릭 데이터 조회). **S4 구현 완료**(2026-10-07, Opus 구현 / Sonnet 리뷰 4회 — 스모크 피드백으로 UE `match-ui` §12~§14 확정 결정 복원: 하단 가로 리스트·드래그 배치·실제 폰 미리보기·구역 밖 제거·컨텍스트 팝업·자동 선택 없음·머리 위 이름 라벨 / 신규: 겹침 방지·구역 밖 표시 / 번복: 재배치 Esc = 원위치. Play Mode 스모크 통과). 다음 = S5(전투 준비 + 핸드오프) — **착수 전 UE `match-ui` §12~§14 대조표 먼저**. S5 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
+- **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). **S2 구현 완료**(2026-10-02, Sonnet — 리뷰 HIGH(UiRoot 상속) → sealed 분리 반영, CLI + Play Mode 스모크 통과). **S3 구현 완료**(2026-10-02). **S4-0 완료**(2026-10-06, 제네릭 데이터 조회). **S4 구현 완료**(2026-10-07, Opus 구현 / Sonnet 리뷰 4회 — 스모크 피드백으로 UE `match-ui` §12~§14 확정 결정 복원: 하단 가로 리스트·드래그 배치·실제 폰 미리보기·구역 밖 제거·컨텍스트 팝업·자동 선택 없음·머리 위 이름 라벨 / 신규: 겹침 방지·구역 밖 표시 / 번복: 재배치 Esc = 원위치. Play Mode 스모크 통과). **S5 구현 완료**(2026-10-08, UE 대조표 선행 → Opus 구현/리뷰(결정성 유지) — 전투 준비(Match 실제 맵·적 미리보기·탭 transient·전투 시작 게이트) + 작전 8행·▲▼ 복원 + 빈 슬롯 비활성(자동 켜짐/꺼짐) + 하단 리스트 직접 드래그 스크롤(마우스·터치) + `MatchEntry`/`MatchState.Formation`. Play Mode 스모크 통과). 다음 = S6(TacticEdit 30초 + `MatchHud` 이관 + 로비로 버튼) — 착수 전 UE `match-ui` §14 대조표 먼저(관전 카메라 그대로·카운트다운 = HUD 시간 칸·HUD↔UITK 겹침 확인). 이전 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
 - **마지막 업데이트**: 2026-10-01

@@ -96,7 +96,7 @@
   - **고정 dt 틱펌프**(§전투 시뮬): `_accumulator += Time.deltaTime × _speed`, `while(≥ tickInterval) Tick()`. **배속(1x/2x/4x)은 프레임당 Tick 수만 변경 — dt 불변 → 1x·4x 결과 동일**(UE 2026-07-06 배속 결정성 버그 회피, Play Mode 검증). `_maxTicksPerFrame` death-spiral 가드
   - **다중 라운드**: 같은 `HeroCombatant` 재사용, 라운드마다 `CombatRng.ForRound(seed, i)` + 새 `CombatSimulation`. **HP·사망·위치 이어서 누적**(위치 리셋 없음, spec §5.2). 전멸 or 마지막 라운드 → MatchEnd
   - `SetSpeed(int)` — HUD 배속 순환버튼(1→2→4→1). `RoundEnd`/`TacticEdit`는 실시간 딜레이(view-only `[SerializeField]`)
-- **매치 진입 (v1 디버그)**: `MatchLauncher`(in-scene)가 `GameServices`에서 data/heroes pull → 어셈블 → HeroView/HP바 spawn → `MatchController.Begin`. `DebugStarterTeam`이 컬렉션 빈 경우 스타터 지급(가챠=9단계 전 임시). **Lobby↔Match 정식 핸드오프(씬-크로싱 `MatchService`)는 8단계 목표**
+- **매치 진입 (8단계 S5)**: 로비 → `SceneFlow.LoadMatch({PresetIndex, MatchSeed})` → `MatchLauncher`가 요청 소비(없으면 디버그 합성) → `MatchState.Formation` + 편성 무대 → `MatchEntry`가 전투 준비 화면 push → "전투 시작" → `StartBattle`(게이트 + 조립 선시도) → HeroView/HP바 spawn → `MatchController.Begin`. `DebugStarterTeam`이 컬렉션 빈 경우 스타터 지급(가챠=9단계 전 임시). `_debugAutoStart` = 편성 생략 디버그 경로
 - **팀 어셈블**: `MatchAssembler`(순수 static, locator-free) — TeamA = **라인업 draft 기반 `Build(lineup)`**(8단계 S1 — 위치/작전/역할 override, PlayerZone clamp) 또는 기존 `Build` = `LineupDefaults.AutoFill`(획득순 앞 5명, 결과 동일), TeamB=`EnemyPreset` `seed%count` 선택(빈 슬롯 skip / 미로드 시 미러 fallback). 적 선택 = 공개 `PickEnemyPreset(seed)`(미리보기와 실제가 같은 함수)
 - **시각 결합 = `ISimObserver` 콜백**(ADR 2026-09-18): sim이 `OnAttackResolved`/`OnHeroDied` 발행 → `MatchViewObserver` → `HeroView.ShowHit`/`PlayDeath`. 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 참조에서 매 프레임 폴링 렌더. **C# 이벤트/폴링 결합 배제**(라이프사이클 버그 회피)
 - **시각 노드**: `HeroView`(캡슐 플레이스홀더 + Facing 보간 + 사망 hide) / `HpBarView`(월드스페이스 uGUI 빌보드) / `SpectatorCameraRig`(Cinemachine Group Framing, 영웅 전원 TargetGroup 자동 프레이밍) / `MatchHud`(라운드/타이머/상태 + 배속버튼)
@@ -230,3 +230,4 @@
 - **2026-10-02**: **8단계 S3/6** — 컬렉션(행 단위 가상화 카드 그리드 + 필터/정렬 `CollectionQuery`) + 영웅 상세(오버레이 팝업). Play Mode 스모크 통과. **다음 = S4 3D 편성 필드 + 덱 편집**.
 - **2026-10-06**: **S4-0** — 정적 데이터 조회 제네릭 3종(`GetRows<T>/GetById<T>/GetByKey<T>`) 일괄 이전(ADR).
 - **2026-10-07**: **8단계 S4/6** — 3D 편성 필드(로비 무대) + 포메이션 화면 DeckEdit(하단 리스트 드래그 배치·컨텍스트 팝업·프리셋 탭·저장). UE 확정 결정 복원(ADR 2026-10-07). Play Mode 스모크 통과. **다음 = S5 전투 준비 + 핸드오프**.
+- **2026-10-08**: **8단계 S5/6** — 로비→매치 핸드오프 완성: `MatchState.Formation` → 전투 준비(Match 실제 맵·적 미리보기·탭 transient) → `MatchLauncher.StartBattle`(`BattleStartGate`, 조립 선시도) → 전투. `MatchEntry`(UI)가 상태 폴링으로 화면 push/pop. 작전 슬롯 8행·▲▼, 빈 슬롯 비활성, 하단 리스트 직접 드래그 스크롤(ADR 2026-10-08). **다음 = S6 TacticEdit + HUD**.
