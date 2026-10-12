@@ -92,6 +92,74 @@ namespace FantasyManager.Match
             return sorted[index];
         }
 
+        /// <summary>
+        /// TacticEdit apply (meta-ui spec §8.8, S6): re-resolves Team0's AI from an edited
+        /// draft. Each draft entry is matched to a Team0 combatant by HeroId → TacticSlots /
+        /// Role through the SAME resolution as Build (ApplyEntryAi: empty slot list = class
+        /// default, per-axis role fallback = class default role — NOT the current, possibly
+        /// edited, role), then Team0HoldMul from the draft stance. Positions and lineup
+        /// composition are ignored (placement is locked mid-match); an unmatched HeroId is
+        /// skipped silently; a duplicated HeroId applies only its first entry (Build parity).
+        /// Team1 untouched. Called between rounds only — the next round's CombatSimulation
+        /// reads the new values (in-round invariance). false = missing input, nothing changed.
+        /// </summary>
+        public static bool ApplyTactics(IGameDataProvider data, MatchSetup setup, DeckPresetData draft)
+        {
+            if (data == null || setup == null || draft == null) return false;
+
+            List<LineupEntryData> entries = draft.Heroes;
+            if (entries != null && setup.Team0 != null)
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    LineupEntryData entry = entries[i];
+                    if (entry == null || string.IsNullOrEmpty(entry.HeroId) || IsDuplicateBefore(entries, i)) continue;
+
+                    HeroCombatant combatant = FindById(setup.Team0, entry.HeroId);
+                    if (combatant == null) continue; // not in this battle (screen-made draft: not on the normal path)
+
+                    // Class defaults exactly as CombatantFactory.Create resolved them at assembly.
+                    (TacticSlot[] classSlots, HeroRoleAssignment classRole) =
+                        CombatantFactory.LoadAiData(data, combatant.ClassId);
+                    ApplyEntryAi(data, combatant, entry, classSlots, classRole);
+                }
+            }
+
+            setup.Team0HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, ParseStance(draft.TeamStance));
+            return true;
+        }
+
+        // Single lineup → combatant AI resolution shared by Build and ApplyTactics, so an
+        // edit applied between rounds resolves exactly like the same draft assembled at start.
+        private static void ApplyEntryAi(IGameDataProvider data, HeroCombatant combatant, LineupEntryData entry,
+            TacticSlot[] defaultSlots, HeroRoleAssignment defaultRole)
+        {
+            combatant.TacticSlots = entry.TacticSlots != null && entry.TacticSlots.Count > 0
+                ? CombatantFactory.ResolveTacticSlots(data, entry.TacticSlots)
+                : defaultSlots;
+            combatant.Role = CombatantFactory.ResolveRole(entry.RolePosition, entry.RoleTarget, entry.RoleReaction,
+                defaultRole);
+        }
+
+        private static bool IsDuplicateBefore(List<LineupEntryData> entries, int index)
+        {
+            string id = entries[index].HeroId;
+            for (int j = 0; j < index; j++)
+            {
+                if (entries[j] != null && entries[j].HeroId == id) return true;
+            }
+            return false;
+        }
+
+        private static HeroCombatant FindById(List<HeroCombatant> team, string heroId)
+        {
+            for (int i = 0; i < team.Count; i++)
+            {
+                if (team[i] != null && team[i].HeroId == heroId) return team[i];
+            }
+            return null;
+        }
+
         private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected)
         {
@@ -128,13 +196,8 @@ namespace FantasyManager.Match
                 HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos);
 
                 // Override the class default (already resolved by Create) with the
-                // lineup's edited AI. Same resolver code as the class-default path.
-                if (entry.TacticSlots != null && entry.TacticSlots.Count > 0)
-                {
-                    combatant.TacticSlots = CombatantFactory.ResolveTacticSlots(data, entry.TacticSlots);
-                }
-                combatant.Role = CombatantFactory.ResolveRole(entry.RolePosition, entry.RoleTarget, entry.RoleReaction,
-                    combatant.Role);
+                // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
+                ApplyEntryAi(data, combatant, entry, combatant.TacticSlots, combatant.Role);
 
                 selected.Add(hero);
                 team0.Add(combatant);

@@ -80,6 +80,37 @@ namespace FantasyManager.Match
             ApplyActive(false);
         }
 
+        /// <summary>
+        /// TacticEdit (meta-ui §8.8, S6): the live battle HeroViews become the field's tokens —
+        /// select only (draggable false), no pawns. Field input is switched on WITHOUT
+        /// activating the stage: camera priority, stage visuals and IsActive are untouched
+        /// (the spectator camera stays). Pair with DetachLiveTokens. No-op after OnDestroy.
+        /// </summary>
+        public void AttachLiveTokens(IReadOnlyList<(string heroId, Transform t)> tokens)
+        {
+            if (_destroyed || _field == null) return;
+            _field.Clear();
+            if (tokens != null)
+            {
+                for (int i = 0; i < tokens.Count; i++)
+                {
+                    (string heroId, Transform t) = tokens[i];
+                    if (string.IsNullOrEmpty(heroId) || t == null) continue; // Unity null: destroyed view
+                    _field.AddToken(heroId, t, draggable: false, selectable: true);
+                }
+            }
+            _field.SetEditable(false);
+            _field.enabled = true;
+        }
+
+        /// <summary>Ends TacticEdit token mode: tokens cleared + field input off. No-op after OnDestroy.</summary>
+        public void DetachLiveTokens()
+        {
+            if (_destroyed || _field == null) return;
+            _field.Clear();
+            _field.enabled = false;
+        }
+
         public void SetZone(PlayerZone zone)
         {
             if (_field != null) _field.SetZone(zone);

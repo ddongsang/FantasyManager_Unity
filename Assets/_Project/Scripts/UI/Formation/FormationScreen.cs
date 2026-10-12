@@ -36,6 +36,10 @@ namespace FantasyManager.UI
         public DeckPresetData InitialDraft;      // TacticEdit start draft (S6); DeckEdit/Setup load from Presets
         public int InitialPresetIndex = -1;      // DeckEdit/Setup opening tab; -1 = Presets.LastUsedIndex (S5)
         public int MatchSeed;                    // Setup: enemy preview = MatchAssembler.PickEnemyPreset(seed) (S5)
+
+        // S6 TacticEdit only (null in the other modes).
+        public IReadOnlyList<(string heroId, UnityEngine.Transform t)> LiveTokens; // living ally HeroViews (select-only tokens)
+        public Action<DeckPresetData> OnDraftChanged; // after EVERY draft edit (copy) → MatchController.ApplyPlayerTactics
     }
 
     /// <summary>
@@ -68,6 +72,9 @@ namespace FantasyManager.UI
         private const int HpParamMax = 100;              // HP = percent (combat-ai §7.3)
         private const string HpCategory = "HP";
 
+        // TacticEdit: the popup stays below the uGUI HUD header (round / countdown / speed), spec §8.8/§8.9.
+        private const float TacticEditTopInsetPx = 120f; // TODO 스모크 튜닝 (HUD 헤더 높이, panel px)
+
         private const float DefaultMinSpacing = 80f;
         private const float WheelStepPx = 40f;            // strip scroll per wheel delta unit (TODO tuning)
         private const string ItemClass = "lineup-item";
@@ -90,7 +97,10 @@ namespace FantasyManager.UI
         private readonly Action _requestBack;
         private readonly Action _close;
         private readonly Action<DeckPresetData> _onPrimary;
+        private readonly Action<DeckPresetData> _draftChangedCallback; // TacticEdit live apply (S6)
         private readonly List<EnemyPreviewSlot> _enemyPreview = new(5); // Setup enemy preview pawns (ids/chars)
+        private bool _primaryLocked;            // TacticEdit 준비 완료 pressed once (double-click guard)
+        private bool _liveTokensAttached;       // TacticEdit: stage.AttachLiveTokens done → Detach on Dispose
 
         private readonly FormationDraft _draft = new();
         private readonly PlayerZone _zone;
@@ -162,6 +172,7 @@ namespace FantasyManager.UI
             _requestBack = args.RequestBack;
             _close = args.Close;
             _onPrimary = args.OnPrimary;
+            _draftChangedCallback = _mode == FormationMode.TacticEdit ? args.OnDraftChanged : null;
             _zone = _data != null
                 ? PlayerZone.FromData(_data)
                 : new PlayerZone(PlayerZone.DefaultXMin, PlayerZone.DefaultXMax, PlayerZone.DefaultYMin, PlayerZone.DefaultYMax);
@@ -252,8 +263,14 @@ namespace FantasyManager.UI
                 if (_field != null) _field.SetEditable(_mode != FormationMode.TacticEdit);
                 // DeckEdit owns the Lobby stage lifetime (activate here, deactivate in OnDispose).
                 // Setup: MatchLauncher activates the Match-map stage and deactivates it in StartBattle.
-                // TODO S6: TacticEdit registers HeroView tokens instead of pawns.
+                // TacticEdit (§8.8): NO Activate (spectator camera stays) — the living ally HeroViews
+                // become select-only tokens; DetachLiveTokens in OnDispose.
                 if (_mode == FormationMode.DeckEdit) _stage.Activate();
+                else if (_mode == FormationMode.TacticEdit)
+                {
+                    _stage.AttachLiveTokens(args.LiveTokens);
+                    _liveTokensAttached = true;
+                }
             }
 
             // Setup enemy preview (§8.6 step 4): the SAME PickEnemyPreset(seed) the battle assembly
@@ -368,6 +385,10 @@ namespace FantasyManager.UI
             _labelUpdater?.Pause();
             if (_field != null) _field.SetSelected(null);
             if (_mode == FormationMode.DeckEdit && _stage != null) _stage.Deactivate(); // pawns despawned, camera back
+            // TacticEdit: edits were already applied live (OnDraftChanged) — only the tokens go.
+            // No-op after the stage's OnDestroy (scene teardown order).
+            if (_liveTokensAttached && _stage != null) _stage.DetachLiveTokens();
+            _liveTokensAttached = false;
         }
 
         // ── Setup ────────────────────────────────────────────────────────
@@ -426,11 +447,14 @@ namespace FantasyManager.UI
 
         private void ApplyModeLayout()
         {
-            bool showList = _mode != FormationMode.TacticEdit;
-            SetDisplay(_ownedPanel, showList);
-            SetDisplay(_tabsContainer, showList);
-            SetDisplay(_btnRemove, _mode != FormationMode.TacticEdit);
-            SetDisplay(Root.Q("countdown-label"), _mode == FormationMode.TacticEdit); // text set by S6
+            bool tacticEdit = _mode == FormationMode.TacticEdit;
+            SetDisplay(_ownedPanel, !tacticEdit);
+            SetDisplay(_tabsContainer, !tacticEdit);
+            SetDisplay(_btnRemove, !tacticEdit); // lineup locked mid-match
+            // TacticEdit (§8.8/§8.9): the whole top bar (← · title · tabs) is hidden so the uGUI HUD
+            // header (round / countdown / speed) shows through — the countdown lives in MatchHud.
+            SetDisplay(Root.Q("formation-top"), !tacticEdit);
+            SetDisplay(Root.Q("countdown-label"), false); // unused since S6 (HUD time cell)
             SetDisplay(_popup, false); // context popup: hidden until a pawn is clicked (spec §8.4)
 
             if (_btnPrimary != null)
@@ -1043,9 +1067,21 @@ namespace FantasyManager.UI
                 float.IsNaN(w) || w <= 0f ? FallbackPopupSize.x : w,
                 float.IsNaN(h) || h <= 0f ? FallbackPopupSize.y : h);
 
-            UnityEngine.Vector2 pos = PopupPlacement.Place(anchor, size, _fieldArea.layout);
+            UnityEngine.Vector2 pos = PopupPlacement.Place(anchor, size, PopupArea());
             _popup.style.left = pos.x;
             _popup.style.top = pos.y;
+        }
+
+        // Popup clamp area = the field area; in TacticEdit (top bar hidden) minus a top band kept
+        // free for the uGUI HUD header (spec §8.8 — TacticEditTopInsetPx, smoke-tuned).
+        private UnityEngine.Rect PopupArea()
+        {
+            UnityEngine.Rect area = _fieldArea.layout;
+            if (_mode == FormationMode.TacticEdit && area.height > 0f) // false for NaN (before layout)
+            {
+                area.yMin += UnityEngine.Mathf.Min(TacticEditTopInsetPx, area.height); // yMax kept
+            }
+            return area;
         }
 
         // Hero's pawn (lineup pawn, drag preview, or a non-pawn token) + heightM → panel position.
@@ -1083,13 +1119,17 @@ namespace FantasyManager.UI
                 _nameLabels.Remove(_labelIdsBuffer[i]);
             }
 
+            if (_mode == FormationMode.TacticEdit) return; // no labels in TacticEdit (WantsLabel)
             for (int i = 0; i < _draft.Heroes.Count; i++) EnsureLabel(_draft.Heroes[i]?.HeroId);
             if (_stage != null) EnsureLabel(_stage.PreviewHeroId);
             for (int i = 0; i < _enemyPreview.Count; i++) EnsureEnemyLabel(_enemyPreview[i]);
         }
 
+        // TacticEdit: no name labels — the battle HeroViews carry HP bars there (overlap, spec §8.8);
+        // the selection is shown by the popup header instead.
         private bool WantsLabel(string heroId) =>
-            _draft.Contains(heroId) || (_stage != null && _stage.PreviewHeroId == heroId) || IsEnemyPreviewId(heroId);
+            _mode != FormationMode.TacticEdit &&
+            (_draft.Contains(heroId) || (_stage != null && _stage.PreviewHeroId == heroId) || IsEnemyPreviewId(heroId));
 
         private bool IsEnemyPreviewId(string id)
         {
@@ -1173,7 +1213,8 @@ namespace FantasyManager.UI
             _roleTarget?.SetValueWithoutNotify(OrUnset(entry.RoleTarget));
             _roleReaction?.SetValueWithoutNotify(OrUnset(entry.RoleReaction));
 
-            // Tactics stay editable in every mode (spec §8.1). TODO S6: disable rows for dead heroes.
+            // Tactics stay editable in every mode (spec §8.1). TacticEdit: dead heroes have no token
+            // (MatchLauncher.CollectLiveAllies), so they can never be selected here (spec §8.8).
             if (entry.TacticSlots == null || _tacticList == null) return;
             for (int pos = 0; pos < entry.TacticSlots.Count; pos++)
             {
@@ -1296,6 +1337,7 @@ namespace FantasyManager.UI
         /// </summary>
         internal void HandleRelocationDrop(string heroId, float x, float y, bool droppedOnOwnedList)
         {
+            if (_mode == FormationMode.TacticEdit) return; // placement locked (§8.8) — tokens are non-draggable anyway
             if (!_draft.Contains(heroId)) return;
 
             var drop = new SimVec2(x, y);
@@ -1460,11 +1502,15 @@ namespace FantasyManager.UI
             OnDraftChanged();
         }
 
+        // Every draft mutation path ends here (role / tactic rows / ▲▼ / stance; add / remove / move
+        // are blocked in TacticEdit). TacticEdit: hand a deep copy to the match right away (live
+        // apply, spec §8.8) — so expiry has nothing left to flush.
         private void OnDraftChanged()
         {
             SetStatus(string.Empty);
             RefreshTitle();
             RebindOwned(); // in-lineup / full state
+            _draftChangedCallback?.Invoke(_draft.ToPreset());
         }
 
         // ── Tabs / primary / back ────────────────────────────────────────
@@ -1491,8 +1537,21 @@ namespace FantasyManager.UI
                 return;
             }
             if (_mode == FormationMode.Setup) StartBattle();
-            else InvokePrimary(); // TODO S6: TacticEdit 준비 완료
+            else ConfirmReady();
         }
+
+        // TacticEdit 준비 완료 (§8.8): disable at once (double-click guard; the controller's
+        // EndTacticEdit is state-guarded too), then OnPrimary → MatchEntry → EndTacticEdit.
+        // The screen is popped by MatchEntry's next-frame poll (state left TacticEdit).
+        private void ConfirmReady()
+        {
+            if (_primaryLocked) return;
+            _primaryLocked = true;
+            _btnPrimary?.SetEnabled(false);
+            InvokePrimary();
+        }
+
+        internal bool IsPrimaryEnabled => _btnPrimary == null || _btnPrimary.enabledSelf;
 
         // 전투 시작 (§8.5/§8.6): ≥ 1 hero, SetLastUsed(current tab) when that preset is in use
         // (a remember-the-tab, not a save), then the launcher's StartBattle(draft copy).
@@ -1516,7 +1575,7 @@ namespace FantasyManager.UI
         {
             if (_onPrimary == null)
             {
-                Log.Warn($"FormationScreen: no primary action wired for mode {_mode} (S6).");
+                Log.Warn($"FormationScreen: no primary action wired for mode {_mode}.");
                 return;
             }
             _onPrimary(_draft.ToPreset());

@@ -36,6 +36,8 @@ namespace FantasyManager.Match
 
         private MatchConfig _cfg;
         private readonly BattleStartGate _gate = new();
+        // Team0 combatant ↔ its HeroView (SpawnTeam) — TacticEdit live tokens (meta-ui §8.8, S6).
+        private readonly List<(HeroCombatant combatant, HeroView view)> _team0Views = new(5);
 
         /// <summary>Seed of this match (request or debug) — the Setup enemy preview uses it too.</summary>
         public int MatchSeed { get; private set; }
@@ -145,7 +147,8 @@ namespace FantasyManager.Match
                 var viewObserver = new MatchViewObserver();
                 SpawnTeam(setup.Team0, viewObserver);
                 SpawnTeam(setup.Team1, viewObserver);
-                _controller.Begin(setup, viewObserver);
+                // S6: data + the battle draft (deep copy) are kept by the controller for TacticEdit (§8.8).
+                _controller.Begin(setup, viewObserver, GameServices.Data, draft.DeepCopy());
             }
             catch (Exception e)
             {
@@ -168,6 +171,24 @@ namespace FantasyManager.Match
 
                 viewObserver.Register(combatant, view);
                 if (_cameraRig != null) _cameraRig.AddTarget(view.transform);
+                if (combatant.TeamId == 0) _team0Views.Add((combatant, view));
+            }
+        }
+
+        /// <summary>
+        /// TacticEdit tokens (meta-ui §8.8): (heroId, HeroView transform) of every LIVING Team0
+        /// hero — dead heroes get no token, so they can't be selected (UE §14.1). Fills
+        /// <paramref name="into"/> (cleared first; caller-owned buffer, no allocation here).
+        /// </summary>
+        public void CollectLiveAllies(List<(string heroId, Transform t)> into)
+        {
+            if (into == null) return;
+            into.Clear();
+            for (int i = 0; i < _team0Views.Count; i++)
+            {
+                (HeroCombatant combatant, HeroView view) = _team0Views[i];
+                if (combatant == null || !combatant.IsAlive || view == null) continue; // Unity null: destroyed view
+                into.Add((combatant.HeroId, view.transform));
             }
         }
 
@@ -194,6 +215,7 @@ namespace FantasyManager.Match
                 MaxRounds = data.GetConstant("Match_MaxRounds", 3),
                 RoundLengthSeconds = data.GetConstant("Match_RoundLength_Seconds", 60f),
                 TickRateHz = data.GetConstant("Combat_SimTickRate_Hz", 30f),
+                TacticEditSeconds = data.GetConstant("Match_TacticEdit_Seconds", MatchConfig.DefaultTacticEditSeconds),
             };
         }
     }

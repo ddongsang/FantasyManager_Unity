@@ -70,7 +70,9 @@ namespace FantasyManager.Tests.EditMode
         /// <summary>Preset 0 = [w1], preset 1 = [a1], preset 2 = empty; LastUsed = 0.</summary>
         private (FormationScreen screen, IDeckPresets presets) Build(IDeckPresets presetsOverride = null,
             FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0,
-            System.Action<DeckPresetData> onPrimary = null, int initialPresetIndex = -1, bool withEnemyPreset = false)
+            System.Action<DeckPresetData> onPrimary = null, int initialPresetIndex = -1, bool withEnemyPreset = false,
+            System.Func<FakeGameData, HeroCollection, DeckPresetData> initialDraft = null,
+            System.Action<DeckPresetData> onDraftChanged = null)
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             if (withEnemyPreset)
@@ -120,6 +122,8 @@ namespace FantasyManager.Tests.EditMode
                 OnPrimary = onPrimary,
                 InitialPresetIndex = initialPresetIndex,
                 MatchSeed = 0,
+                InitialDraft = initialDraft?.Invoke(data, heroes),
+                OnDraftChanged = onDraftChanged,
             });
             return (_screen, presets);
         }
@@ -474,6 +478,85 @@ namespace FantasyManager.Tests.EditMode
             (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit);
             Assert.IsFalse(s.CompleteListDrop("a1", -500f, 0f));
             Assert.IsFalse(s.Draft.Contains("a1"));
+        }
+
+        // ── TacticEdit (S6, spec §8.8) ───────────────────────────────────
+
+        private static DeckPresetData TacticDraft(FakeGameData data, HeroCollection heroes) =>
+            Preset(data, heroes.Get("w1"));
+
+        [Test]
+        public void TacticEdit_EveryEdit_ForwardsDraftCopy()
+        {
+            var received = new List<DeckPresetData>();
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TacticDraft,
+                onDraftChanged: received.Add);
+            Assert.AreEqual(0, received.Count, "loading the draft is not an edit");
+            Assert.IsTrue(s.Draft.Contains("w1"));
+
+            s.SelectHero("w1");
+            Assert.IsTrue(s.IsPopupOpen);
+            s.ApplyTacticToggle(RowField<Toggle>(s, 0, "slot-enabled"), false);
+            Assert.AreEqual(1, received.Count, "tactic row edit forwarded");
+            Assert.IsFalse(received[0].Heroes[0].TacticSlots[0].Enabled);
+
+            Assert.IsTrue(s.ApplySlotMove(0, 1));
+            Assert.AreEqual(2, received.Count, "▲▼ forwarded");
+
+            // Each callback gets its OWN deep copy (the screen keeps editing its draft).
+            Assert.AreNotSame(received[0], received[1]);
+            received[1].Heroes[0].TacticSlots[0].ActionId = 999;
+            Assert.AreNotEqual(999, s.Draft.Find("w1").TacticSlots[0].ActionId);
+        }
+
+        [Test]
+        public void TacticEdit_Ready_DisablesAndFiresOnce_RemoveBlocked_BackOnlyClosesPopup()
+        {
+            int primary = 0;
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TacticDraft,
+                onPrimary: _ => primary++);
+
+            // 제외 is hidden + refused (lineup locked mid-match).
+            s.SelectHero("w1");
+            s.OnRemoveClicked();
+            Assert.IsTrue(s.Draft.Contains("w1"));
+
+            // Esc: popup open → close; then nothing (back is not allowed), never a confirm/close.
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsFalse(_modal.HasModal);
+            Assert.AreEqual(0, _closeCount);
+
+            // 준비 완료: disabled immediately, a second click is a no-op.
+            s.OnPrimaryClicked();
+            Assert.IsFalse(s.IsPrimaryEnabled);
+            s.OnPrimaryClicked();
+            Assert.AreEqual(1, primary);
+        }
+
+        [Test]
+        public void TacticEdit_HidesTopBarAndOwnedStrip_NoNameLabels()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TacticDraft);
+
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("formation-top").style.display.value);
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("owned-panel").style.display.value);
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("btn-remove").style.display.value);
+            Assert.AreEqual(0, s.NameLabelCount, "battle HeroViews have HP bars — no name labels");
+        }
+
+        [Test]
+        public void DeckEdit_KeepsTopBar_AndDoesNotForwardEdits()
+        {
+            var received = new List<DeckPresetData>();
+            (FormationScreen s, _) = Build(onDraftChanged: received.Add); // ignored outside TacticEdit
+            Assert.AreNotEqual(DisplayStyle.None, s.Root.Q("formation-top").style.display.value);
+
+            s.SelectHero("w1");
+            s.ApplyTacticToggle(RowField<Toggle>(s, 0, "slot-enabled"), false);
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.AreEqual(0, received.Count);
         }
 
         [Test]
