@@ -118,7 +118,7 @@ static T ParseEnum<T>(string s, T fallback) where T : struct, Enum:
 class HeroCombatant:
     // (기존) HeroId, TeamId, ClassId, DisplayName, Stats, CurrentHp, Position, AttackCooldownRemaining, IsAlive, ApplyDamage, TickCooldown
 
-    // AI 조립 데이터 (조립 시 세팅, v1 라운드 사이 불변)
+    // AI 조립 데이터 (조립 시 세팅, 라운드 내 불변 — TacticEdit에서만 교체, §11.4)
     TacticSlot[] TacticSlots            // SlotIndex 오름차순. 빈 배열 가능
     HeroRoleAssignment Role             // 기본 HoldLine/Nearest/Independent
 
@@ -553,6 +553,7 @@ Attack(c, target):
 `CombatSimulation` 생성자가 넘겨받은 각 개체의 **AI 런타임 상태만** 리셋(`HeroCombatant.ResetRoundAiState()`):
 - **리셋함**: `CurrentTarget=null`, `RedecideBehavior=true`, `ReactionLockedTarget=null`, `ReactionLockRemaining=0`, `LastAttackedBy=null`, `AttackedRecency=0`, `LastKilledBy=null`, `KilledRecency=0`, `AttackCooldownRemaining=0`(라운드 시작 전원 행동가능).
 - **리셋 안 함(라운드 간 누적, match-flow 계약)**: `CurrentHp`, `Position`, `Stats`, `TacticSlots`, `Role`, 식별자.
+  - `TacticSlots`/`Role`(+ 팀 HoldMul)은 **라운드 내 불변**이고, **라운드 사이 TacticEdit에서만** 교체될 수 있음(`MatchController.ApplyPlayerTactics` → `MatchAssembler.ApplyTactics`, meta-ui §8.8, 2026-10-08 정정 — 기존 "라운드 간 불변"). sim은 라운드마다 새로 생성되며 생성 시점 값을 읽으므로 sim 코드 변경 없음.
 - **왜 리셋하나(결정 D)**: `CurrentTarget`은 새 라운드에 다시 결정해야 하고(신선한 타게팅), 전원 행동가능 상태로 시작하려 쿨다운도 0. 최근성 타이머는 지난 라운드 값이 남으면 라운드 시작 몇 초 stale → 깔끔히 0으로.
 - **개선 I4의 핵심**: 최근성이 **카운트다운**이라, 설령 이 리셋을 누락해도 최악은 "라운드 시작 몇 초 stale"(양성) — 지난 spec의 `Elapsed(0)−44=−44` 같은 **파국적 오발동은 구조적으로 불가**. 리셋은 안전망이 아니라 위생. (사용자 지적 반영.)
 - **5단계 match-flow 코드 무변경**(생성자가 처리). 첫 라운드(0)도 리셋(무해).
@@ -675,7 +676,7 @@ Attack(c, target):
 - [x] **E**: `LastAttackedBy`를 **회피 포함** 갱신(§11.3). (E2)
 - [x] **F**: Reaction = 타겟 override만, 이동은 Position이 지배(§11.2). (F1)
 
-**v2+ 백로그:** 스킬/후퇴 액션 · EnemyCount/EnemyClass 조건 · `PriorityTargetClass`/`InRange` 셀렉터 · 팀 지침 3축 + `TeamInstructionTable` 확장 · 30초 전술편집 UI + 매니저 override + SaveGame · UtilityScore 인자 강도(design §8.2) · HighestThreat 위협도 점수화 · HoldLine 후방 보호(지형/차단) · Data-driven AI 그래프(Unity Behavior vs 커스텀) · NavMesh + 크로스플랫폼 bit-identical 하드닝.
+**v2+ 백로그:** 스킬/후퇴 액션 · EnemyCount/EnemyClass 조건 · `PriorityTargetClass`/`InRange` 셀렉터 · 팀 지침 3축 + `TeamInstructionTable` 확장 · ~~30초 전술편집 UI~~(8단계 S6 구현, meta-ui §8.8) · 매니저 override + SaveGame · UtilityScore 인자 강도(design §8.2) · HighestThreat 위협도 점수화 · HoldLine 후방 보호(지형/차단) · Data-driven AI 그래프(Unity Behavior vs 커스텀) · NavMesh + 크로스플랫폼 bit-identical 하드닝.
 
 ---
 

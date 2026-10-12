@@ -2344,4 +2344,14 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 
 ---
 
+## 2026-10-12: TacticEdit 편집 즉시 반영 + MatchEnd 판정 선도입
+**Context**: 8단계 S6. 초안은 "준비 완료/만료 두 경로 모두 Apply → End" 일괄 적용. UE 대조(match-ui §14, design §4.3)에서 UE는 편집 즉시 write.
+**Decision**: (1) TacticEdit 화면이 draft 변경마다 `ApplyPlayerTactics` 호출(즉시 반영) — 종료 경로(준비 완료/만료)는 `EndTacticEdit`만, 상태 가드로 이중 호출 무해. (2) 카메라 = 관전 카메라 그대로, 카운트다운 = `MatchHud` 시간 칸(UE 2026-07-14/15 계승). (3) HUD↔UITK = UITK 위(PanelSettings Sort Order 10), TacticEdit 화면은 상단 띠 비움. (4) MatchEnd 승패 판정(정규화 HP %, ±0.001 Draw)을 지금 도입, 보상은 10단계.
+**Alternatives considered**: 확정 시 일괄 Apply(두 경로가 순서를 지켜야 하는 약속 — 한쪽 누락 시 편집 유실) / 판정을 10단계 보상과 함께(결과 화면이 HP 숫자뿐이라 승패 식별 불가).
+**Why this**: 만료 시 유실 홀이 구조적으로 없음 · UE 확정 결정 일치 · 판정 로직은 작은 순수 함수라 지금 비용이 낮음.
+**Trade-offs accepted**: 편집마다 해석 비용(사람 입력 속도라 무시) · v2 서버 재시뮬은 라운드별 적용 draft 기록 필요(meta-ui §18 백로그 기존 항목).
+
+**관련**: `docs/specs/meta-ui.md` §8.8~§8.10 / `docs/specs/combat-ai.md` §11.4 / ADR 2026-10-08
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
