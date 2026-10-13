@@ -468,5 +468,5 @@ BreedChild_FourthGenParent_ReturnsGenerationLimit: p1.Generation=4 → Generatio
 
 ## 14. v2 / 9단계 백로그
 
-- **9단계(획득 시스템)**: 브리딩 슬롯(시간 진행, 세대별 시간 합산) · `CanBreed`(자원/슬롯 포함 사유) · `RequestBreed` · `ClaimChild` · `PlayerInfo`(골드/혈통 에센스) · SaveData 자원/슬롯 섹션 · 양친 쿨다운 착수 · **seed 발급**(로컬 random; 서버 권한도 서버가 결과 직접 계산 — 재검증 핸드셰이크 아님) · 가챠/영입이 `HeroFactory.CreateFirstGen` 호출. (UE §5 = 이 단계의 이식 원천.)
+- ✅ **9단계(획득 시스템) — 완료 2026-10-13** (`docs/specs/acquisition.md` §8 `BreedingSlotService` · §6·§7 가챠/영입이 `HeroFactory.CreateFirstGen` 호출): 브리딩 슬롯(시간 진행, 세대별 시간 합산) · `CanBreed`(자원/슬롯 포함 사유) · `RequestBreed` · `ClaimChild` · `PlayerInfo`(골드/혈통 에센스) · SaveData 자원/슬롯 섹션 · 양친 쿨다운 착수 · **seed 발급**(로컬 random; 서버 권한도 서버가 결과 직접 계산 — 재검증 핸드셰이크 아님) · 가챠/영입이 `HeroFactory.CreateFirstGen` 호출. (UE §5 = 이 단계의 이식 원천.)
 - **v2**: 돌연변이 활성 + `EnhancedSkillTable` · 인자 강도 → 전술 가중치 · 발현 형질 전투 연동 · (B) Dominance Rank · 부모 풀에 없는 형질 등장(진짜 돌연변이) · 유료 인자 재추첨(BM).

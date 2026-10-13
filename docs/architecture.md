@@ -72,7 +72,7 @@
   - **세이브 미러(2026-10-13, 9단계 A2 수정)**: `Add/Remove` 성공 시 `SaveData.Heroes`를 즉시 갱신 → 어느 서비스가 `SaveService.Save()`를 부르든 영웅 포함(이전엔 `Save()`만 동기화해 획득 영웅 누락, ADR 2026-10-13)
   - **배지(2026-10-13, 9단계 A3)**: `HeroInfo.Badges` 비트 플래그(`HeroBadge`) — `ClearBadge(badge)` / `ClearBadge(heroId, badge)` / `CountWithBadge(badge)`, 배지마다 해제 기준 별도. NEW = 획득 시 부여, 상세 열면 해제(ADR 2026-10-13)
 > **9단계 획득 서비스 공통 (spec `acquisition.md`, A2~A4 예정)**: 영입·브리딩 슬롯은 공용 `TimedSlotData`(Data) + `SlotTimer`(Meta) 위에 구현. 스킵 통일 = `ceil(남은 h) × 시간당 젬` → 즉시 완료 **+ 바로 수령**. 추첨 = Meta 소유 `MetaRng` + 정수 `WeightedPick`, 시드·시계 주입. 모든 연산 = 검증 → 계산 → 커밋 → `Save()` 1회. 시작 버튼 = 첫 빈 슬롯 자동 배정. 아래 UE 설명은 원천 참조용 — 세부는 spec 우선.
-- **`BreedingSlotService`** — 시간 진행 교배 슬롯. UE `UBreedingSlotSubsystem`
+- **`BreedingSlotService`** (`Meta`, `IBreedingSlots`@Data 구현) — 시간 진행 교배 슬롯. UE `UBreedingSlotSubsystem`. **2026-10-13 구현**(A4): `Start(slot, p1, p2)` → `BreedChild`(순수) 오케스트레이션(자원·양친 쿨다운·슬롯·저장 1회, 커밋 예외 안전) · `BreedingDataValidator` · 화면 = `BreedingSlotCard`(공용 `TimedSlotRowView` 동작 + 전용 템플릿) + 교배 편성 팝업 + 컬렉션 pick 모드 + `BreedingResultScreen`(가계도 전면, ADR 2026-10-13)
   - `BreedingSlot[]` (크기 Constant `Breeding_Slot_Count`, 잠정 3). `StartBreedingInSlot/ClaimChild/SpeedUpSlot`
   - 진행 시간 = 양친 세대별 시간 합산(1G=1h, 2G=2h, 3G=4h, 2h~8h). JSON 저장(재시작 후 진행 유지 — 저장된 종료 시각 vs 현재 시각 비교)
 - **`GachaService`** (`Meta`, `IGachaService`@Data 구현) — 가챠 + 천장. UE `UGachaSubsystem`. **2026-10-13 구현**(A2): 천장 대상 없으면 폴백 + 보장 소모 + 매번 Error, 부팅 시 `GachaDataValidator`(Data) 실행. 데이터 검증은 임포트·배포 게이트 테스트와 공유
@@ -241,3 +241,4 @@
 - **2026-10-13**: **9단계 A1/4(기반) 구현·검증**(spec `acquisition.md`) — `PlayerWallet`(Meta, 에센스 다종) + `IClock`/`OffsetClock`(Core) + `MetaRng`/`WeightedPick`/`SlotTimer`/`AcquisitionTuning` + 세이브 섹션 4개 + `CurrencyBar`/로비 재화 칩 + `DebugAcquisition`. asmdef Meta += Hero·Genetics. 등급 단일 출처 = `CharacterTable.Grade`. CLI 전건 + Play Mode 스모크 통과. **다음 = A2 가챠**.
 - **2026-10-13**: **9단계 A2/4(가챠) 구현·검증** — `GachaService` + 소환/결과 화면(`AcquireResultScreen` 영입 공용, `CollectionCardBinder` 분리) + `GachaDataValidator`. `HeroCollection` 세이브 즉시 미러로 획득 영웅 누락 수정. CLI 전건 + Play Mode 스모크 통과. **다음 = A3 영입**.
 - **2026-10-13**: **9단계 A3/4(영입) 구현·검증** — `RecruitService` + `RecruitDataValidator` + 영입 화면(슬롯 카드 + 모집 팝업, 스모크 피드백 2회 개정) + 영웅 NEW 배지(`HeroBadge`). 수령·뽑기 커밋 예외 안전. CLI 전건 + Play Mode 스모크 통과. **다음 = A4 브리딩**.
+- **2026-10-13**: **9단계 A4/4(브리딩) 구현·검증 — 9단계 완료** — `BreedingSlotService` + `BreedingDataValidator` + 브리딩 화면/편성 팝업/컬렉션 pick 모드/`BreedingResultScreen` + `HeroDetailSections` 추출. 슬롯 카드 = 공용 동작 + 화면별 템플릿. CLI 전건 + Play Mode 스모크 통과. **다음 = 10단계 보상/시즌**.

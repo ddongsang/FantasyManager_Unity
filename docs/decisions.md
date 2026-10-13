@@ -2416,4 +2416,18 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **관련**: `docs/specs/acquisition.md` §10.5·§10.6·§10.12 / 교훈 메모리 "UI spec에 목업 레이아웃 명시"
 
 ---
+
+## 2026-10-13: 슬롯 카드 = 공용 동작 + 화면별 템플릿 / 교배 결과 = 가계도 전면 전용 화면
+
+**맥락**: 9단계 A4 spec 검토에서 사용자 지적 — 슬롯 카드 UXML까지 공용이면 브리딩만 캡슐 모양(목업 06)·넓은 카드(부모 이름 2줄)를 입힐 수 없음. 교배 결과를 "영웅 상세 + 배너"로 하면 가계도가 상세 하단 작은 섹션에 묻힘.
+
+**결정**(사용자 2026-10-13): (1) `TimedSlotRowView`는 이름 계약(필수 `slot-status`/`slot-time`/`btn-skip`/`btn-claim`, 선택 `slot-sub`/`slot-empty-action`/`slot-index`)과 상태 클래스(`slot-row--empty/running/ready`) 토글만 담당, 카드 모양은 화면별 템플릿(`RecruitSlotCard` / `BreedingSlotCard`). (2) 교배 결과 = `BreedingResultScreen`(목업 07b: 좌 자식 리빌 / 우 큰 "부모 → 자식" 가계도 + 상속 태그 + 능력치), 영웅 상세의 막대·인자 이름 로직은 `HeroDetailSections`로 추출해 공유. 결과 화면은 상세 열기가 아니므로 NEW 유지.
+
+**고려한 대안**: 공용 UXML + USS 변형 클래스(구조가 다른 장식 요소 불가) / 영웅 상세 + 배너 옵션(가계도 묻힘, 초판 ✅#17).
+
+**수용한 트레이드오프**: 카드 템플릿이 화면 수만큼 늘어남(이름 계약으로 코드는 하나). 결과 화면 코드 추가.
+
+**관련**: `docs/specs/acquisition.md` §10.6·§10.8 / ADR 2026-10-13(영입 화면 틀)
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

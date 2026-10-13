@@ -52,7 +52,7 @@
 | 14 | 가챠 풀 ∩ 영입 풀 = ∅ | 🔄 v1 데이터는 5명이 양쪽에 → **겹침 허용 + TODO**, 코드 강제 없음 | §3.1 |
 | 15 | RNG = `FRandomStream`(시간 시드) | 🔄 Meta 소유 `MetaRng` + 시드 공급자 주입 + `IClock` 주입(테스트 결정성) | §5.1~§5.3 |
 | 16 | 부모 선택 = 컬렉션 셀렉터 모드, 불가 영웅 회색+사유("최종 세대" > "쿨다운 중"), 다른 부모 제외, 시작 시 선택 초기화, 시작 직전 재검증 | ✅ | §10.7 |
-| 17 | 교배 결과 = 영웅 상세 상속 + "새로운 후계자 탄생!" 헤더 + 부모 표시(가챠 카드 폐기) | ✅ `HeroDetailScreen` + 배너 옵션 | §10.8 |
+| 17 | 교배 결과 = 영웅 상세 상속 + "새로운 후계자 탄생!" 헤더 + 부모 표시(가챠 카드 폐기) | 🔄 **A4 개정(사용자 2026-10-13)**: 가계도가 더 드러나야 함 → 전용 `BreedingResultScreen`(목업 07b 좌우 2단 + 큰 "부모 → 자식" 가계도 + 상속 강조) | §10.8 |
 | 18 | 진행 중 슬롯 = 결과 비노출(서프라이즈), 0.5s 폴링 갱신 | ✅ (목업 06 "예상 SR+·G3"은 v2 미리보기로 이관) | §10.6 |
 | 19 | 교배 쿨다운 8h 코드 하드코딩 | 🔄 `Breeding_Cooldown_Seconds` CSV 키 | §3.4 |
 | 20 | 치트 = CheatManager 콘솔 | 🔄 `DebugAcquisition`(ContextMenu) + **시계 오프셋**(타이머 대기 없이 검증) | §11 |
@@ -380,10 +380,11 @@ public interface IBreedingSlots
 {
     int SlotCount { get; }
     BreedingCostView GetCost();                       // Gold, EssenceKey, EssenceAmount
-    BreedingSlotView GetSlot(int index);              // State, Remaining, SkipGemCost  (자식 비노출)
+    int ConfiguredSlotCount { get; }                  // A4: 설정 개수(보존 초과 슬롯은 수령 전용 — 영입과 동일)
+    BreedingSlotView GetSlot(int index);              // State, Remaining, SkipGemCost, Parent1Id, Parent2Id  (자식 비노출)
     int FindEmptySlot();
     ParentEligibility EvaluateParent(HeroInfo hero);
-    BreedStartOutcome Start(string parent1Id, string parent2Id);   // 첫 빈 슬롯 (§18 Q1과 동일 규칙)
+    BreedStartOutcome Start(int slotIndex, string parent1Id, string parent2Id);   // A4: 슬롯 지정(영입 A3.2와 동일)
     AcquireOutcome Claim(int slot);
     AcquireOutcome SkipAndClaim(int slot);
 }
@@ -391,7 +392,7 @@ public interface IBreedingSlots
 
 ### 8.3 `Start` 흐름 (UE §5.8 RequestBreed 이식)
 ```
-검증: 빈 슬롯 (NoEmptySlot) · 두 부모 heroes.Get 존재 (InvalidParent) · 같은 HeroId (SameParent)
+검증: 슬롯 범위·설정 개수 안 (InvalidSlot) · 빈 슬롯 (SlotBusy) · 두 부모 heroes.Get 존재 (InvalidParent) · 같은 HeroId (SameParent)
       · EvaluateParent 각각 (ParentGenerationLimit / ParentOnCooldown)
       · TrySpend 가능? Gold=Breeding_Gold_Cost + Essence(Breeding_Essence_Type)=Breeding_Essence_Cost
         (InsufficientGold / InsufficientEssence — 부족한 것 중 Gold 먼저 보고)
@@ -400,14 +401,20 @@ public interface IBreedingSlots
       r 실패 → 사유 매핑(OnCooldown→ParentOnCooldown, GenerationLimit→ParentGenerationLimit, 그 외→InvalidParent)
       duration = Time(p1.Generation) + Time(p2.Generation)      (Time(1/2/3) = Breeding_Time_{n}G_Seconds)
 커밋: TrySpend(Gold, Essence) → p1/p2.StartBreedCooldown(now, Breeding_Cooldown_Seconds)
-      → 슬롯.PendingChild = r.Child, SlotTimer.Start(now, duration) → Save()
+      → 슬롯.PendingChild = r.Child, 슬롯.Parent1Id/Parent2Id = 입력, SlotTimer.Start(now, duration) → Save()
 ```
 - 부모 쿨다운은 컬렉션이 소유한 `HeroInfo` 객체를 직접 변경 → `SaveData.Heroes`와 같은 인스턴스라 `Save()`로 영속. `IHeroCollection.Changed`는 발생하지 않음(Add/Remove 아님) — 셀렉터는 열릴 때마다 새로 평가하므로 무해(§12).
-- **Claim**: `heroes.Add(PendingChild)`(AcquiredAt 스탬프) → 슬롯 Clear + `PendingChild = new HeroInfo()` → `Save()` → `AcquiredHero`(UI가 HeroId로 결과 상세를 연다).
+- **Claim**(A3 커밋 패턴 동일): 자식에 NEW 배지 부여(§10.12) → **슬롯 Clear + `PendingChild = new HeroInfo()` + 부모 Id 비움을 먼저** → `try { heroes.Add(child) } finally { Save() }` → `AcquiredHero`(UI가 HeroId로 `BreedingResultScreen`을 연다 — 상세 열기가 아니므로 NEW 유지).
 - **SkipAndClaim**: §7.2와 동일 패턴(브리딩 젬 단가).
 
 ### 8.4 세이브
-`SaveData.BreedingSlots = List<BreedingSlotData { TimedSlotData Timer; HeroInfo PendingChild; }>`. JsonUtility는 null 클래스를 빈 객체로 직렬화 → **`Timer.InUse`가 권위**, 빈 슬롯의 `PendingChild`는 무시. 로드 시 `InUse && !PendingChild.IsValid()` → 슬롯 비움 + Error(손상 세이브 방어).
+`SaveData.BreedingSlots = List<BreedingSlotData { TimedSlotData Timer; HeroInfo PendingChild; string Parent1Id; string Parent2Id; }>`(A4: 부모 Id = 진행 카드 표시용 입력, 기존 필드 추가 — 이전 세이브는 null). JsonUtility는 null 클래스를 빈 객체로 직렬화 → **`Timer.InUse`가 권위**, 빈 슬롯의 `PendingChild`는 무시. 로드 시 `InUse && !PendingChild.IsValid()` → 슬롯 비움 + Error(손상 세이브 방어).
+
+### 8.5 브리딩 데이터 검증기 — `BreedingDataValidator` (Data, §6.4·§7.4와 같은 패턴, A4)
+- `Validate(constants, essenceTypes) → List<DataIssue>`:
+  - **Error**: `Breeding_Essence_Type`이 `EssenceTypeTable.Key`에 없음(교배 비용 지불 불가) · `Breeding_Time_1G/2G/3G_Seconds` ≤ 0 · `Breeding_Cooldown_Seconds` < 0 · `Breeding_Slot_Count` ≤ 0.
+  - **Warn**: `Breeding_Gold_Cost`/`Breeding_Essence_Cost` < 0 · `Breeding_SpeedUp_Gem_Per_Hour` ≤ 0(스킵 무료).
+- 사용처 3곳 동일(임포트 로그 · `BreedingSlotService` 부팅 로그 · 배포 데이터 게이트 테스트 Error 0개).
 
 ---
 
@@ -469,23 +476,45 @@ GameBootstrap.InitializeServices:
 - 수령/스킵 결과 → `AcquireResultScreen`(1명).
 - 서비스 API(A3.1 그대로): `Start(int slotIndex, IReadOnlyList<string> tagTokens)` · `RecruitSlotView.TagTokens` · `ConfiguredSlotCount`.
 
-### 10.6 `TimedSlotRowView` (영입·브리딩 공용 슬롯 카드, `TimedSlotRow.uxml`) — *A3.2 개정*
-- 카드 = 세로로 긴 고정 폭 카드(목업 06). 상태 3종: **Empty** = 진한 테두리 + "＋" + 빈 슬롯 행동 문구(소유 화면 지정: 영입 "모집 시작 ▸", 브리딩 "교배 시작 ▸") / **Running** = "● {진행 라벨}" + `HH:MM:SS` + 보조 문구(소유 화면 지정: 영입 = 고른 태그) + "보석 {cost} 즉시 완료" / **Ready** = "완료" + 보조 문구 + "수령". 진행 중 결과(캐릭터·자식) 비노출. 이모지 대신 텍스트(글리프 누락 방지).
-- **빈 카드 클릭 → `onEmptyClicked(i)`**(소유 화면이 팝업을 띄움). 진행/완료 카드 본문 클릭은 아무 동작 없음(버튼만 동작). 선택 상태(`SetSelected`, `.slot-row--selected`)는 **제거**.
-- 구현 메모: UITK엔 점선 테두리가 없어 빈 카드 = 투명 배경 + 진한 테두리색. `Instantiate()` 래퍼(`TemplateContainer`) 크기 처리는 카드 레이아웃에 맞게(가로 배치 = 고정 폭).
-- **갱신 = 0.5s 폴링**: 소유 화면이 `Root.schedule.Execute(RefreshSlots).Every(500)` — `OnShow`에서 Resume, `OnHide`에서 Pause, `OnDispose`에서 Pause. 팝업이 위에 뜨면 OnHide로 일시정지, 닫히면 OnShow로 재개. 슬롯 상태 변경 이벤트는 만들지 않음(시간 흐름은 이벤트가 아님).
+### 10.6 `TimedSlotRowView` — 공용 **동작** + 화면별 **카드 템플릿** — *A4 개정 2026-10-13*
+> 개정 이유(사용자 지적): UXML까지 공용이면 브리딩만 캡슐 그림(목업 06)·넓은 카드(부모 이름 2줄)를 입힐 수 없음 → **로직과 모양 분리**.
+- **`TimedSlotRowView`(공용 C#)** = 상태 판정 결과를 카드에 반영 + 버튼 바인딩만 담당. 템플릿에서 **이름으로 찾는 요소 계약**: 필수 `slot-status`(상태 라벨) · `slot-time` · `btn-skip` · `btn-claim` / 선택 `slot-sub`(보조 줄 — 없으면 무시) · `slot-empty-action`(빈 카드 행동 문구) · `slot-index`. 템플릿에만 있는 장식 요소(캡슐 그림 등)는 코드가 모름. 상태별 클래스 `slot-row--empty/running/ready`를 카드 루트에 토글 → 장식의 상태별 모양은 각 템플릿 USS가 담당.
+- **화면별 템플릿**(카탈로그 슬롯 각각):
+  - 영입 `RecruitSlotCard.uxml`(= A3.2 `TimedSlotRow.uxml` 이름 변경·내용 동일, 폭 200px). 이름 변경은 메인 세션이 **`git mv`로 .uxml + .meta 함께**(GUID 보존 → 카탈로그 참조 유지, 8단계 `MatchHud` 이관 선례).
+  - 브리딩 `BreedingSlotCard.uxml`(목업 06): **넓은 카드(폭 ~240px)** + 캡슐 그림 영역(v1 = 단색 캡슐 모양 placeholder 요소, 상태별 색 — 실제 아트는 v2) + `slot-sub` 2줄(부모1·부모2 이름).
+- 상태 3종 의미·문구 규칙은 A3.2 그대로: **Empty** = "＋" + 행동 문구(영입 "모집 시작 ▸" / 브리딩 "교배 시작 ▸") / **Running** = "● {진행 라벨}" + `HH:MM:SS` + 보조 줄 + "보석 {cost} 즉시 완료" / **Ready** = "완료" + 보조 줄 + "수령". 결과(캐릭터·자식) 비노출. 이모지 대신 텍스트.
+- **빈 카드 클릭 → `onEmptyClicked(i)`**. 진행/완료 카드 본문 클릭은 무동작(버튼만). 카드 폭은 템플릿 USS가 결정(`TemplateContainer` 래퍼는 grow/shrink 0).
+- **갱신 = 0.5s 폴링**(A3.2 그대로): `OnShow` Resume / `OnHide`·`OnDispose` Pause. 팝업이 위에 뜨면 일시정지.
 
-### 10.7 `BreedingScreen` (목업 06+07 통합, 전체 화면)
-> ⚠️ A4 착수 전 개정 예정(2026-10-13): 영입(A3.2)과 같은 틀 — **슬롯 카드 3장 + 빈 슬롯 클릭 시 교배 편성 팝업**(부모 2칸 → 컬렉션 pick → 비용·교배 시작). 진행 중 카드 = 남은 시간 + 부모 2명 이름(자식 비노출) + 즉시 완료 / 완료 = 수령. 목업 07(교배 편성)을 팝업 내용으로. A4 spec 검토 때 확정. 아래는 초판 서술.
-- 상단: ◂ · "브리딩" · `CurrencyBar{Gold, Essence:General, Gem}`.
-- **부모 2칸**: 버튼(이름·클래스·세대, 미선택 = "부모 선택") → `CollectionScreen` **SelectParent 모드** push(§10.9). 선택 결과는 콜백으로 받아 칸 갱신.
-- **"🧬 교배 시작 · Gold 1,000 · 에센스 3"**: 부모 2명 + 빈 슬롯 + 자원 충분일 때 활성. 클릭 → `Start(p1, p2)` → 성공 시 **부모 선택 초기화**(UE §15.3 소비) / 실패 시 사유 라벨(클릭-확정 사이 상태 변화 이중 방어).
-- **슬롯 목록** = `TimedSlotRowView` × `SlotCount`(진행 라벨 "배양 중").
-- 수령/스킵 → `HeroDetailScreen` overlay + **교배 결과 배너**(§10.8).
+### 10.7 `BreedingScreen` (목업 06 + 07 + 07b) — *A4 개정 2026-10-13, A3.2 틀*
+> **목업 레이아웃 요약**(교훈 메모리: 레이아웃 명시) — **06** 슬롯: 헤더(◂ · "브리딩 챔버" · "캡슐 n / 3 사용" · 재화) + 본문 = **고정 폭(~200px) 세로 카드 3장 가로 가운데 정렬**(진행: "● 배양 중" + 캡슐 그림 + 큰 시간 + 보조 줄 + "즉시 완료" / 빈: 점선 + "＋ 빈 슬롯" + "교배 시작 ▸"). **07** 교배 편성: **가로 3분할 가운데 정렬** = [부모1 컬렉션 카드] · [캡슐 + (예상 결과 = v2) + "🧬 교배 시작 · Gold 1,000"] · [부모2 컬렉션 카드]. **07b** 결과: 좌 40% 자식 리빌 / 우 상세 + "부모 → 자식" 약식 가계도 + 하단 확인 버튼.
+- **화면 = 영입(§10.5)과 같은 틀**: 상단 ◂ · "브리딩" · "슬롯 {사용 중} / {설정} 사용" · `CurrencyBar{Gold, Essence:Breeding_Essence_Type, Gem}`. 본문 = `TimedSlotRowView`(공용 동작) + **`BreedingSlotCard.uxml`(브리딩 전용 넓은 캡슐 카드, §10.6)** × 표시 슬롯(설정 개수 + 사용 중 보존 슬롯).
+  - **빈 카드**: "＋" + "교배 시작 ▸" → 클릭 시 **교배 편성 팝업**.
+  - **진행 중 카드**: "● 배양 중" + 큰 `HH:MM:SS` + 보조 2줄 = **부모 2명 이름**(✅Q-A4-1, 넓은 카드로 수용) + "보석 {cost} 즉시 완료". 자식 비노출.
+  - **완료 카드**: "배양 완료"(소유 화면이 지정하는 완료 라벨 — 영입은 "모집 완료") + 부모 이름 + "수령".
+- **교배 편성 팝업 `BreedingStartPopup`**(overlay, 영입 팝업과 같은 프레임, ✕/배경/Esc = 취소) — 목업 07 내용:
+  - 가로 3분할: **[부모1 칸]** · **[가운데: 비용 "Gold 1,000 · 에센스 3" + 상태/사유 라벨 + "교배 시작"]** · **[부모2 칸]**. 부모 칸 = 선택 시 컬렉션 카드 모양(`CollectionCardBinder` 재사용), 미선택 시 "＋ 부모 선택".
+  - 부모 칸 클릭 → `CollectionScreen` **pick 모드** push(§10.9, 팝업 위) → 카드 탭 → `OnPicked(heroId)` → pop → 팝업으로 복귀해 칸 갱신. 다른 부모는 `ExcludeHeroId`로 목록에서 제외.
+  - "교배 시작": 부모 2명 + 자원 충분일 때 활성(부족 시 사유). 클릭 → `Start(slot, p1, p2)` → 성공 = 팝업 닫힘 + 그 카드 진행 중 + **부모 선택 초기화**(UE §15.3 소비) / 실패 = 팝업 유지 + 사유(클릭-확정 사이 상태 변화 이중 방어).
+  - 부모 선택은 **화면 수명 동안 기억**(팝업 취소 후 다시 열면 유지 — 영입 태그 기억과 동일), 시작 성공 시 비움. 다시 열 때 기억된 부모가 그새 자격을 잃었으면(쿨다운 등) 칸은 유지하되 사유 표시 + 시작 비활성.
+  - 예상 결과("SSR 15% · G3")는 **v2**(§19 교배 미리보기).
+- 수령/스킵 → **전용 교배 결과 화면 `BreedingResultScreen`**(§10.8, 목업 07b — 사용자 2026-10-13: 영입 결과와 달리 **가계도가 크게 보여야 함**).
+- 서비스 API(§8.2 개정): `Start(int slotIndex, string parent1Id, string parent2Id)`(영입과 같이 슬롯 지정 — 빈 슬롯 아니면 `SlotBusy`, 설정 개수 밖 `InvalidSlot`) · `BreedingSlotView` += `Parent1Id`/`Parent2Id`(입력 — 결과 아님, ✅Q-A4-1 노출) · `ConfiguredSlotCount`.
+- 컬렉션 pick 모드에서는 NEW가 해제되지 않음(상세를 열지 않으므로 §10.12 규칙과 자연히 일관).
 
-### 10.8 `HeroDetailScreen` 배너 옵션 (목업 07b)
-- ctor 선택 인자 `string resultBanner = null` 추가. 값이 있으면 상단 `hd-banner`(UXML 신규, 기본 `display:none`)에 "새로운 후계자 탄생!" + "교배 완료 · 컬렉션 등록" 표시. 부모 표시는 **기존 가계도 섹션**(`BuildLineage` — 부모 스냅샷)이 이미 담당 → 추가 없음.
-- 상속(UE `UBreedingResultWidget` 서브클래스) 대신 옵션 1개 — sealed 유지, 변경 최소.
+### 10.8 `BreedingResultScreen` — 교배 결과 (목업 07b) — *A4 개정 2026-10-13*
+> 개정: 초판 "영웅 상세 + 배너 옵션"(✅#17)은 가계도가 상세 하단의 작은 섹션에 묻힘 → 사용자 요구로 **가계도를 전면에** 둔 전용 화면. 영입·가챠 결과(`AcquireResultScreen`, 카드 그리드)와는 별개.
+- overlay(영웅 상세와 같은 딤 + 다이얼로그 프레임, 폭 넓게 ~80%), 헤더: "새로운 후계자 탄생!" + NEW + 보조 "교배 완료 · 컬렉션 등록".
+- **레이아웃 = 목업 07b 좌우 2단**:
+  - **좌(약 40%) 자식 리빌**: 등급 배지 · 큰 이름 · 클래스 띠 · `G{n}` · 캐릭터 아트 자리(v1 = 클래스색 placeholder 박스 — 실제 아트 v2).
+  - **우 상세 + 가계도**:
+    - 상단 요약 줄: 인자 풀 크기("인자 풀 {n}개 · {세대}세대").
+    - **"부모 → 자식" 가계도(가장 큰 영역)**: 부모1·부모2 노드(위, 좌우) → 자식 노드(아래 가운데, 강조 테두리) + 연결선. 부모 노드 = 부모 스냅샷(§genetics `ParentSnapshot`: `CharacterId` → 이름·클래스색 / `Generation` / 발현 성격·기본 스킬 / 풀 크기). 자식 노드 = 이름 · `G{n}` · "(신규)".
+    - **상속 강조**: 자식의 발현 성격·기본 스킬을 태그로 표시하고, 각 태그에 **같은 인자를 발현했던 부모 쪽 색 띠**(부모1 = 왼쪽 노드 색, 부모2 = 오른쪽, 둘 다면 둘, 어느 쪽도 아니면 "풀에서 발현" 표기). 정밀 출처(풀 엔트리별)는 v2(§19).
+    - 능력치 요약(HP/공격/방어/속도 막대 — 영웅 상세의 막대 빌드 로직 재사용, 별도 행렬 없이 같은 계산).
+  - 하단: **"확인"** 버튼(= 닫기, 이미 컬렉션 등록됨) + "상세 보기"(일반 영웅 상세 overlay로 — 상세 열기 단일 지점 경유).
+- NEW: 결과 화면은 **상세 열기가 아님** → NEW 유지(컬렉션에서 확인 전까지). "상세 보기"를 누르면 해제(§10.12 규칙 그대로). ※ 이전 초안의 "결과 상세가 열리는 순간 NEW 해제"는 폐기.
+- 구현: 영웅 상세의 섹션 빌드 로직(능력치 막대·인자 이름 조회)을 공용 헬퍼로 추출해 두 화면이 공유(코드 중복 금지). `HeroDetailScreen`의 `resultBanner` 옵션은 **만들지 않음**(초판 폐기).
 
 ### 10.9 `CollectionScreen` 부모 선택 모드 (UE §15.2a)
 - ctor 선택 인자 `CollectionPickArgs pick = null`(null = 기존 Browse):
@@ -501,7 +530,7 @@ GameBootstrap.InitializeServices:
 - 필터/정렬 로직(`CollectionQuery`) 그대로 + `ExcludeHeroId` 제외.
 - 카드 바인딩 시 `DisabledReason(hero)` 평가 → `.pick-disabled`(흐림) + 사유 라벨("최종 세대" / "쿨다운 중"). 가상화 행 재사용 시에도 바인딩마다 재평가(UE 구현 정정 계승).
 - 카드 탭: 선택 가능 → `OnPicked(heroId)` → `requestBack()`(pop) / 회색 → 무시.
-- 브리딩 화면이 `DisabledReason = h => AcquisitionText.Of(breeding.EvaluateParent(h))`를 넘긴다(시간 판정은 서비스 시계).
+- 교배 편성 팝업(`BreedingStartPopup`)이 `DisabledReason = h => AcquisitionText.Of(breeding.EvaluateParent(h))`를 넘긴다(시간 판정은 서비스 시계).
 
 ### 10.10 `AcquisitionText` (UI, static)
 `AcquisitionFailReason` / `ParentEligibility` / `HeroGrade` → 한국어 문구. 예: `InsufficientTicket` → "티켓이 부족합니다", `NoEmptySlot` → "빈 슬롯이 없습니다", `ParentOnCooldown` → "쿨다운 중", `ParentGenerationLimit` → "최종 세대".
@@ -522,7 +551,7 @@ GameBootstrap.InitializeServices:
   - 구현: A3.1의 `clearNewOnClose`/`OnDispose` 일괄 해제 제거. `CollectionScreen`은 "모두 확인"용 `Action save`만 유지. 획득 결과 화면 카드는 영웅 NEW 알약을 숨김(자체 "처음 보는 캐릭터" NEW와 중복 방지 — `CollectionCardBinder.Bind(showHeroBadges)`).
 
 ### 10.11 `UiScreenCatalog` += 5 슬롯
-`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `TimedSlotRow`(VisualTreeAsset) + **`RecruitStartPopup`**(A3.2). 사용자가 Inspector에서 드래그(§16).
+`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `RecruitStartPopup`(A3.2) · **A4: `TimedSlotRow` → `RecruitSlotCard`로 의미 변경(같은 슬롯·파일 이름 변경) + `BreedingSlotCard` · `BreedingStartPopup` · `BreedingResult`**. 사용자가 Inspector에서 드래그(§16).
 
 ---
 
@@ -548,10 +577,10 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 [Lobby 씬]
   LobbyEntry.Start → LobbyScreen push (CurrencyBar 생성 ↔ Dispose)
    ├─ 가챠 → GachaScreen push ── Pull → AcquireResultScreen overlay push ── 카드 → HeroDetail overlay
-   ├─ 영입 → RecruitScreen push (0.5s 폴링 Resume/Pause) ── Start / Skip·Claim → AcquireResultScreen
+   ├─ 영입 → RecruitScreen push (0.5s 폴링 Resume/Pause) ── 빈 카드 → RecruitStartPopup overlay → Start → pop / Skip·Claim → AcquireResultScreen
    └─ 브리딩 → BreedingScreen push (0.5s 폴링)
-          ├─ 부모 칸 → CollectionScreen(pick) push → 탭 → OnPicked → pop
-          └─ Start / Skip·Claim → HeroDetailScreen(resultBanner) overlay
+          ├─ 빈 카드 → BreedingStartPopup overlay ── 부모 칸 → CollectionScreen(pick) push → 탭 → OnPicked → pop(팝업 복귀) ── Start → pop
+          └─ Skip·Claim → BreedingResultScreen overlay ── "상세 보기" → HeroDetail overlay(OpenHeroDetail = NEW 해제)
   매치 시작 → SceneFlow.LoadMatch → 로비 화면 전부 DisposeAll (구독·폴링 해제)
   매치 종료 "로비로" → Lobby 재진입 → 새 화면 인스턴스 (슬롯 상태는 서비스·세이브에서 재구성)
 
@@ -568,7 +597,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | `IHeroCollection.Changed` | 가챠 커밋(뽑은 수만큼) · 영입/브리딩 Claim(1회) — 기존 Add 경로 | `LobbyScreen`(대표 영웅) · `CollectionScreen`(목록) — 기존 |
 | (없음) 슬롯 상태 | — | 0.5s 폴링(§10.6) |
 | (없음) 천장 카운터 | — | `GachaScreen.OnShow` + Pull 직후 재조회 |
-| `CollectionPickArgs.OnPicked` | pick 모드 카드 탭(선택 가능만) | `BreedingScreen` 람다 — 화면 수명 내 1회성 콜백(구독 아님) |
+| `CollectionPickArgs.OnPicked` | pick 모드 카드 탭(선택 가능만) | `BreedingStartPopup` 람다 — 화면 수명 내 1회성 콜백(구독 아님) |
 
 - 가챠 10연 = `Heroes.Changed` 10회 → 로비 `RefreshHero` 10회(가벼움, 로비는 가려진 상태). ⏸ 배치 Add API는 필요 시(§18).
 - 초기 지급(`EnsureInitialized`)은 구독자가 생기기 전(부트스트랩)이라 이벤트가 있어도 무해.
@@ -601,10 +630,10 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 4. *wait, 앱을 모집 중에 끄면?* → FinishTicks 저장, 재시작 후 남은 시간 이어짐 ✔︎.
 
 **C. 브리딩**
-1. 브리딩 → 부모1 칸 → 컬렉션(pick, Exclude 없음): 4세대는 "최종 세대", 방금 교배한 영웅은 "쿨다운 중" 회색. A 탭 → pop → 칸 "A". 부모2 칸 → Exclude=A → B 탭.
+1. 브리딩 → 빈 카드 → 편성 팝업 → 부모1 칸 → 컬렉션(pick, Exclude 없음): 4세대는 "최종 세대", 방금 교배한 영웅은 "쿨다운 중" 회색. A 탭 → pop → 칸 "A". 부모2 칸 → Exclude=A → B 탭.
 2. 교배 시작 활성(Gold 1000·에센스 3 충분) → `Start(A,B)`: BreedChild(seed) → 시간 = Time(1G)+Time(1G) = 2h → Gold/Essence 차감(`Changed` ×2) → A,B 쿨다운 8h → 슬롯0 PendingChild → Save. 부모 칸 초기화.
 3. 바로 다시 부모 칸 → A, B가 "쿨다운 중" 회색 ✔︎ (서비스 시계 평가).
-4. Debug +1h → 아직 Running(1h 남음, 💎 10) / +24h → Ready → "수령" → Claim → Add(자식) → HeroDetail(배너 "새로운 후계자 탄생!", 가계도에 A/B). 닫기 → 브리딩 화면, 슬롯0 빈 슬롯.
+4. Debug +1h → 아직 Running(1h 남음, 💎 10) / +24h → Ready → "수령" → Claim → Add(자식) → BreedingResultScreen("새로운 후계자 탄생!", 큰 가계도에 A/B → 자식, 상속 태그 색 띠; NEW는 "상세 보기"를 열 때 해제). 닫기 → 브리딩 화면, 슬롯0 빈 슬롯.
 5. *wait, 교배 시작~수령 사이 부모 A를 다른 경로로 잃으면?* → v1에 영웅 삭제 경로 없음; 자식은 이미 PendingChild에 스냅샷 보유 → 무관 ✔︎.
 6. *wait, +24h 후 부모 쿨다운도 풀림?* → 같은 OffsetClock → 풀림 ✔︎ (일관성 의도).
 
@@ -638,13 +667,13 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | **A3 영입** | `RecruitService` · `TimedSlotRow` · `RecruitScreen` · 로비 영입 버튼 | 태그 → 모집 → 타이머 → +24h → 수령 / 스킵 즉시 수령 · 재시작 후 타이머 유지 | Sonnet / Sonnet |
 | **A3.1 영입 UI 개정 + NEW 배지** (A3 스모크 피드백) | 영입 화면 좌우 2단(목업 10) · 슬롯 선택 + 우 상세 패널 · `Start(slot, tags)` · `RecruitSlotView.TagTokens` · `HeroBadge`/`ClearBadge`/`CountWithBadge` · 가챠·영입 커밋 NEW 부여 · 컬렉션 카드 NEW + 나갈 때 해제 · 로비 컬렉션 버튼 개수 배지 | 슬롯 클릭 선택·상태별 우 패널 · 선택 슬롯에 시작 · 가챠/영입 후 컬렉션 NEW 표시 → 나갔다 오면 해제 · 로비 배지 숫자 · 재시작 후 NEW 유지 | Sonnet / Sonnet |
 | **A3.2 영입 팝업 + NEW 해제 개정** (A3.1 스모크 피드백) | 영입 화면 = 슬롯 카드 3장(목업 06 틀) + `RecruitStartPopup`(overlay) · 슬롯 선택 제거 · `TimedSlotRowView` onEmptyClicked · `ClearBadge(heroId, badge)` · 상세 열기 시 NEW 해제(`LobbyEntry.OpenHeroDetail`) · 컬렉션 "NEW 모두 확인" · 나갈 때 일괄 해제 제거 · 카탈로그 += `RecruitStartPopup` | 빈 카드 → 팝업 → 시작 → 진행 카드 · 진행 카드에 고른 태그 · 상세 열면 그 영웅만 NEW 해제 · 모두 확인 · 컬렉션 닫아도 NEW 유지 | Sonnet / Sonnet |
-| **A4 브리딩** | `BreedingSlotService` · `BreedingScreen` · 컬렉션 pick 모드 · HeroDetail 배너 · 로비 브리딩 버튼 | 부모 선택(회색 사유) → 교배 → 쿨다운 회색 확인 → +24h → 수령 → 결과 상세 | Sonnet / **Opus 리뷰**(세이브 원자성·부모 객체 변경) |
+| **A4 브리딩** (§10.6~§10.8 A4 개정) | 카드 로직/템플릿 분리(`TimedSlotRow.uxml` → `RecruitSlotCard.uxml`, `BreedingSlotCard.uxml` 신규) · `BreedingResultScreen`(07b, 가계도 전면·상속 강조, 상세 섹션 빌드 헬퍼 추출) · `IBreedingSlots`/`BreedingSlotService`(`Start(slot, p1, p2)`, 부모 Id 저장, 커밋 예외 안전, 자식 NEW) · `BreedingDataValidator`(교배 상수·세대 시간·에센스 키 검증, §6.4 패턴) · `BreedingScreen`(슬롯 카드 — `TimedSlotRowView` 공용) + `BreedingStartPopup`(목업 07 가로 3분할) · `CollectionScreen` pick 모드(§10.9) · 로비 브리딩 버튼 · 카탈로그 += Breeding·BreedingSlotCard·BreedingStartPopup·BreedingResult (TimedSlotRow → RecruitSlotCard) | 빈 카드 → 편성 팝업 → 부모 칸 → 컬렉션 pick(회색 사유·다른 부모 제외) → 교배 시작 → 진행 카드(부모 이름) → 쿨다운 회색 확인 → +24h → 수령 → 교배 결과 화면(가계도·상속 태그) → 상세 보기 · 즉시 완료 · 재시작 유지 | Sonnet 구현 / **Opus 리뷰**(세이브 원자성·부모 객체 변경·교배 결정성 경로) |
 
 > 각 슬라이스 GO 시 모델 재확인. A1 착수 시 asmdef 변경(§2.2) 승인 필요.
 
 ## 18. Open Questions (Checklist §5)
 
-**차단 항목: 없음** (검토 완료 2026-10-12). 아래 ⏸는 decide-by 조건부 유예.
+**차단 항목: 없음** (A4 검토 2026-10-13 — Q-A4-1·2 확정). 아래 ⏸는 decide-by 조건부 유예.
 
 - ✅ **Q1 영입·브리딩 "시작" 버튼 위치**(사용자 2026-10-12): 목업대로 하단 단일 버튼 + 첫 빈 슬롯 자동 배정 → **개정(사용자 2026-10-13, A3 스모크)**: 모든 슬롯 선택 가능 + 우 패널이 선택 슬롯 상세(빈=태그·시작 / 진행=고른 태그·남은 시간·즉시 완료 / 완료=수령), 시작은 **선택된** 빈 슬롯에(§10.5). → **재개정(사용자 2026-10-13, A3.1 스모크 → A3.2)**: 반으로 나눌 의미가 약함 → 슬롯 카드 3장(목업 06 틀) + 빈 슬롯 클릭 시 모집 팝업, 슬롯 선택 개념 폐기(§10.5).
 - ✅ **Q11 컬렉션 NEW**(사용자 2026-10-13): 획득 시 부여, **컬렉션 화면을 나갈 때 일괄 해제**, 로비 컬렉션 버튼에 개수 배지. 향후 다른 배지는 **각자 별도 해제 기준**(§10.12).  → **해제 규칙 개정(사용자 2026-10-13, A3.2)**: 일괄 해제는 당황스러움 → 상세를 열면 그 영웅만 해제 + 컬렉션 "NEW 모두 확인" 버튼, 닫아도 유지(§10.12).
@@ -655,6 +684,8 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - ⏸ **Q6 `DebugStarterTeam` 제거** — 가챠가 생겼지만 매치 테스트 편의로 유지 → **decide-by**: 10단계(보상) 또는 신규 유저 온보딩 설계 시.
 - ⏸ **Q7 `UserId` → PlayerInfo 승격**(hero-data-model §5 예고): 지갑은 UserId를 다루지 않으므로 `SaveData.UserId` 유지 → **decide-by**: v2 계정/백엔드.
 - ⏸ **Q8 컬렉션 Add 배치 API**(10연 = Changed 10회) → **decide-by**: 결과 연출에서 프레임 스파이크가 관측되면.
+- ✅ **Q-A4-1 진행 중 브리딩 카드에 부모 이름 표시**(사용자 2026-10-13) — **표시**, 카드가 넓어져야 하므로 브리딩 전용 카드 템플릿(§10.6)(부모는 입력이지 결과가 아님 — 영입 카드가 고른 태그를 보여주는 것과 같은 기준. 자식은 계속 비노출). UE §15.4는 부모·자식 모두 비노출.
+- ✅ **Q-A4-2 교배 팝업 부모 기억**(사용자 2026-10-13) — **기억**(화면 수명 동안, 시작 성공 시 비움 — 영입 태그 기억과 동일). 기억된 부모가 그새 자격을 잃으면 칸 유지 + 사유 + 시작 비활성.
 - ⏸ **Q10 영입 슬롯 저장된 CharacterId가 데이터에서 사라진 경우**(A3 리뷰 2026-10-13): 현재 = Claim/Skip이 `DataError`로 거부(상태 무변경) → 슬롯이 영구 점유되고 지불한 Gold 손실. 복구안 후보: 환불+슬롯 비우기 / 개발용 강제 비우기 → **decide-by**: 캐릭터 데이터 삭제·교체가 실제로 생기는 시점(v2 라이브 데이터 운영 전). 브리딩 슬롯의 손상 PendingChild(§8.4 = 슬롯 비움 + Error)와 정책 통일 검토.
 - ⏸ **Q9 에센스 종류별 색/아이콘** → **decide-by**: 두 번째 에센스 종류 추가 시(ADR 2026-10-12).
 - ✅ 슬라이스 = 기능 단위 4개(1A) · 스킵 통일 + 즉시 수령(2A) · 등급 단일 출처 = CharacterTable(3A) · 에센스 다종 데이터 정의(design 개정) — 사용자 2026-10-12.
@@ -681,3 +712,4 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - 2026-10-13: **A3 구현** — Sonnet implementer/reviewer(BLOCKER/HIGH 0). `RecruitDataValidator`(§7.4) 추가. 리뷰 MED 반영: 수령/뽑기 커밋 예외 안전(상태 변경 → Add → `finally` Save, 가챠 동일), 저장 횟수·Id 순서·스킵 DataError·행 클릭 테스트, `SaveService.Save()` virtual(테스트 seam). MED-2(저장 캐릭 소실 슬롯) → ⏸Q10. **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**. 스모크 피드백 3건(슬롯 선택 불가 · 목업과 다른 레이아웃 · 컬렉션 NEW 없음) → A3.1.
 - 2026-10-13: **A3.1 구현** — 영입 화면 좌우 2단(목업 10) + 슬롯 선택·우 상세 패널 + `Start(slot, tags)` + `HeroBadge`/컬렉션 NEW(나갈 때 해제)·로비 개수 배지. Sonnet implementer/reviewer → 리뷰 HIGH(카드가 높이를 안 채움)·MED 2 직접 반영. CLI 통과 → Play Mode 스모크 통과. 스모크 피드백 2건(반으로 나눈 화면 의미 약함 · NEW 일괄 해제 당황) → A3.2.
 - 2026-10-13: **A3.2 구현** — 영입 = 슬롯 카드 3장(목업 06 틀) + `RecruitStartPopup`(overlay, 태그 기억·prefill) · NEW = 상세 열면 그 영웅만 해제(`HeroBadgeActions`, `LobbyEntry.OpenHeroDetail` 단일 지점) + 컬렉션 "NEW 모두 확인" · 일괄 해제 제거. Sonnet implementer/reviewer(BLOCKER/HIGH 0, LOW 2 반영: 사용 수 표시는 설정 슬롯만 · 배지 해제 예외가 상세 열기를 막지 않음). CLI 통과 → Play Mode 스모크 통과.
+- 2026-10-13: **A4 구현** — 카드 로직/템플릿 분리(`RecruitSlotCard` git mv, `BreedingSlotCard` 넓은 캡슐 카드) · `BreedingSlotService`(+`BreedingDataValidator`) · 브리딩 화면 + 편성 팝업(목업 07) + 컬렉션 pick 모드 · `BreedingResultScreen`(07b, 큰 가계도·상속 태그, `HeroDetailSections` 추출) · 로비 브리딩 버튼. Sonnet 구현 / Opus 리뷰(BLOCKER/HIGH 0) → MED·LOW 반영(쿨다운 영속 테스트, 자식 Id 중복 사전검사, TrySpend 후 커밋 예외 안전 — 영입 포함, 완료 라벨 화면 지정) + spec §12·§13·§15·§17 정정. **CLI 컴파일·EditMode 전건 통과(exit 0)** → 스모크 피드백 4건 USS 반영(가계도 영역 확대·자식 노드 찌그러짐, 선택 불가 사유 선명하게, 편성 팝업 가운데 폭 축소, 브리딩 카드 고정 높이) → **Play Mode 스모크 통과. 9단계 완료.**
