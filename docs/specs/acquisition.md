@@ -37,7 +37,7 @@
 | # | UE 확정 결정 | 판정 | 이 spec |
 |---|---|---|---|
 | 1 | 가챠 = 캐릭터 직접 확률 1단 추첨(2단계 폐기), 1/10뽑, 공용 티켓만 | ✅ | §6.2 |
-| 2 | 천장 60 SSR / 120 rate-up, 카운터 배너 공유, 동시 도달 시 120 우선, 대상 행 없으면 SSR 폴백 | ✅ | §6.3 |
+| 2 | 천장 60 SSR / 120 rate-up, 카운터 배너 공유, 동시 도달 시 120 우선, 대상 행 없으면 SSR 폴백 | ✅ + 폴백 시 보장 소모(카운터 리셋) + 매번 Error 로그 + 데이터 검증기(사용자 2026-10-13) | §6.3·§6.4 |
 | 3 | 10연 SR+ 보장(마지막 1회 보정) + 보정 시 천장 카운터 재계산 | 🔄 **동치 단순화**: 10번째 뽑기를 처음부터 SR+ 행으로 제한해 추첨(분포 수학적 동일 — §6.3 증명) → 카운터 되돌리기 불필요 | §6.3 |
 | 4 | 배너 = 데이터 기반 목록(N개 대응, v1 데이터 1개) | ✅ | §6.1·§10.3 |
 | 5 | 영입 = 태그 편향 단일 추첨 → 등급 편향 랜덤 시간 → **결과는 시작 시점 확정**, 슬롯 3, Gold 시작 | ✅ | §7 |
@@ -82,7 +82,7 @@
 
 ### 2.2 asmdef 참조 변경 ⚠️ 승인 필요
 - `FantasyManager.Meta` += `FantasyManager.Hero`(HeroFactory) · `FantasyManager.Genetics`(BreedChild). 순환 없음: Hero/Genetics는 Data+Core만 참조.
-- `FantasyManager.Meta` `AssemblyInfo.cs` 신설 — `InternalsVisibleTo("FantasyManager.Tests.EditMode")`(테스트 주입 ctor).
+- `FantasyManager.Meta` `AssemblyInfo.cs` 신설 — `InternalsVisibleTo("FantasyManager.Tests.EditMode")`(테스트 주입 ctor) + **`InternalsVisibleTo("FantasyManager.App")`**(A2 — `DebugAcquisition`의 천장 리셋 `GachaService.ResetPity()` 전용. 공개 인터페이스는 조회·뽑기만 유지).
 - UI asmdef는 이미 Meta·Genetics 참조 — 변경 없음. App은 Meta 참조 — 변경 없음.
 
 ### 2.3 파일 레이아웃 (UXML/USS — 내가 작성)
@@ -266,6 +266,7 @@ public readonly struct AcquiredHero { string HeroId; int CharacterId; HeroGrade 
 1. **검증 전부 먼저**(슬롯·입력·자원·데이터) — 실패 시 상태 변경 0 + 실패 사유 반환.
 2. **순수 계산**(추첨·교배) — 아직 상태 변경 0.
 3. **커밋**: `TrySpend` → 상태 변경(카운터/슬롯/쿨다운/컬렉션 Add) → **`Save()` 1회**.
+- **영웅 영속 계약**: `HeroCollection.Add/Remove`가 `SaveData.Heroes`를 즉시 미러(hero-data-model §4 정정, A2 구현 중 발견 2026-10-13) → 커밋 끝의 `SaveService.Save()` 1회에 새 영웅이 포함된다. (이전엔 `HeroCollection.Save()`만 섹션을 갱신해 영웅이 누락됐음.)
 - 2→3 사이 `TrySpend` 실패는 1에서 검증했으므로 정상 흐름에선 불가 — 그래도 실패 시 커밋 중단 + Error + `DataError` 반환(이중 방어).
 - 실패 사유 = `AcquisitionFailReason`(Data enum): `None, InvalidSlot, SlotBusy, SlotEmpty, SlotNotReady, NoEmptySlot, InsufficientTicket, InsufficientGold, InsufficientEssence, InsufficientGem, InvalidBanner, InvalidCount, InvalidTags, InvalidParent, SameParent, ParentOnCooldown, ParentGenerationLimit, DataError`. 한국어 문구는 UI `AcquisitionText`(Meta는 문구 모름).
 
@@ -300,11 +301,14 @@ for i in 1..count:
       (p + 1 >= PityThreshold)                                 → SSR 행                    ② 60 천장
       (count == 10 && i == 10 && !hasSrPlus)                   → Grade >= MinGrade 행      ③ 10연 보장
       그 외                                                     → 전체 행
-    빈 pool → 다음 단계로 폴백(①→②→③→전체) + Error 1회 (데이터 오류)
+    빈 pool → 다음 단계로 폴백(①→②→③→전체) + **매 발생마다 Log.Error**(배너·단계·뽑기 순번, 중복 억제 없음 — 서버 이전 후에도 남길 것)
     row = WeightedPick(pool)
     grade = HeroGrades.Of(CharacterTable[row.CharacterId])
-    p = (grade == SSR) ? 0 : p + 1
-    r = (row.CharacterId == RateUpCharacterId) ? 0 : r + 1          ← ✅ §18 Q2: 가챠 뽑기 결과가 픽업 캐릭이면 리셋 (확률 당첨·120 확정 모두)
+    p = (grade == SSR || 시작 단계 == ②) ? 0 : p + 1
+    r = (row.CharacterId == RateUpCharacterId || 시작 단계 == ①) ? 0 : r + 1
+        ← ✅ §18 Q2: 가챠 결과가 픽업 캐릭이면 리셋 (확률 당첨·120 확정 모두)
+        ← ✅ 폴백 규칙(사용자 2026-10-13): 천장 단계(①/②)가 선택됐으면 실제로 대체 지급됐어도 **보장 소모 = 리셋**
+           (대상 행 없음 = 데이터 오류 시 매 뽑기 SSR 확정 폭주 방지, UE 동작과 일치)
     hasSrPlus |= grade >= MinGrade
     draws += row.CharacterId
 커밋: TrySpend(Ticket, cost) → 각 draw: HeroFactory.CreateFirstGen → heroes.Add → PityCount=p, RateUpCount=r → Save()
@@ -313,6 +317,13 @@ for i in 1..count:
 - **③ 10연 보장 동치 증명**(UE "뽑고 SR 미만이면 SR+로 재추첨" 대비): 마지막 뽑기에서 SR+ 행 `x`가 나올 최종 확률 = `P(x) + (1 − P(SR+)) · P(x)/P(SR+) = P(x)/P(SR+)` = SR+ 행으로 제한한 직접 추첨과 동일. → 분포 동일, 카운터를 되돌릴 필요가 없어 UE의 "보정 시 카운터 재계산" 버그 표면이 사라짐.
 - 천장 ①이 SSR을 보장(RateUp 캐릭 = SSR 전제, §3.1 검증) → ②와 동시 도달 시 ①만으로 둘 다 충족.
 - `CreateFirstGen` null(미지 CharacterId) → 커밋 **전에** 검증 단계에서 걸러야 하므로, 검증 단계에 "배너 행의 CharacterId 전부 존재" 포함(없으면 그 행 제외 + Error 1회).
+
+### 6.4 가챠 데이터 검증기 — `GachaDataValidator` (Data, 사용자 요청 2026-10-13)
+> 목적: 픽업·천장 대상 누락 같은 데이터 실수를 **서비스 전에** 잡는다. 순수 함수(엔진 무관) → Editor·런타임·v2 서버가 같은 규칙 공유.
+- `Validate(banners, bannerChars, characters, tenPullMinGrade) → List<DataIssue{IsError, Message}>`. 배너별:
+  - **Error**: 유효 행 0개 · 픽업 캐릭 지정됐는데(CharacterTable 없음 / 이 배너에 유효 행 없음 / 등급 ≠ SSR) · 유효 SSR 행 0개(60 천장 지급 불가) · 등급 ≥ MinGrade 유효 행 0개(10연 보장 불가) · 행 CharacterId가 CharacterTable에 없음.
+  - **Warn**: 확률 합 ≠ 100(±0.01) · 배너 내 CharacterId 중복 · CharacterTable.Grade 파싱 불가.
+- 사용처 3곳: ① Editor 임포트(`CsvTableValidator`가 위임 — 로그만, JSON 차단 안 함) ② **런타임 부팅**(`GachaService` 생성 시 1회 실행·이슈별 로그) ③ **배포 데이터 게이트 테스트**(EditMode: 실제 번들 JSON에 Error 0개 단언 — CLI 테스트가 실패하면 출시 데이터 불량).
 
 ---
 
@@ -491,7 +502,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - **Grant Currencies** — Gold +10000 · Gem +1000 · Ticket +10 · 모든 Essence 키 +30 → `Save()`.
 - **Advance Clock +1h / +24h** — `OffsetClock.Advance` → 영입·브리딩 슬롯 완료 + 부모 쿨다운 해제를 대기 없이 검증.
 - **Dump Gacha Pity** — `Log.Info` PityCount/RateUpCount.
-- **Reset Gacha Pity** — 0/0 → `Save()`.
+- **Reset Gacha Pity** — 0/0 → `Save()`. (`internal GachaService.ResetPity()`, App IVT §2.2)
 
 ---
 
@@ -628,3 +639,4 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 ## 구현 상태
 - 2026-10-12: 초안 → 검토 완료(Q1~Q3 확정). A1 GO(asmdef Meta += Hero·Genetics 승인, Sonnet 구현/리뷰).
 - 2026-10-12: **A1 구현** — Sonnet implementer/reviewer(BLOCKER 0, MED 1·LOW 1 반영: 초기 지급 전부-또는-전무 §4.4, CharacterTable.Grade 값 검증). CSV 재임포트 + **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**(2026-10-13: 재화 칩 4개 · Grant 즉시 갱신 · 재시작 유지 · 등급 필터). static-data-pipeline §3 동기화.
+- 2026-10-13: **A2 구현** — Opus implementer/reviewer. 구현 중 발견: `HeroCollection.Add`가 세이브 섹션을 갱신 안 해 획득 영웅 누락 → 근본 수정(Add/Remove 즉시 미러, hero-data-model §4.2). 리뷰 HIGH(천장 대상 행 없음 시 SSR 확정 폭주) → 사용자 결정: 폴백 = 보장 소모(리셋) + 매번 Error 로그 + `GachaDataValidator`(§6.4, 임포트·부팅·배포 데이터 게이트 테스트). CSV 재임포트 + **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**(소환 화면·10연 결과·NEW·컬렉션 반영·재시작 후 영웅/티켓/천장 유지·디버그 메뉴).

@@ -352,10 +352,16 @@ Load():
         else: Log.Warn(skip)
     // Changed는 부팅 로드에선 미발화(구독자 없음)
 
-Save():
-    _save.Data.Heroes = _heroes.Values.ToList()   // Dictionary → List 반영
-    _save.Save()                                    // JsonUtility 전체 파일 기록
+Add(h) / Remove(id):   // 성공 시
+    ... 인덱스 갱신
+    _save.Data.Heroes = GetAll 순서 리스트      // ← 9단계 A2 정정: 변경 즉시 세이브 섹션 미러
+    Changed?.Invoke()
+
+Save():                 // 편의 메서드 — 섹션 재동기화 후 전체 파일 기록
+    _save.Data.Heroes = GetAll 순서 리스트
+    _save.Save()
 ```
+- **⚠️ 정정 (2026-10-13, 9단계 A2)**: 원래는 `Save()`에서만 Dictionary→List를 반영해, "`Add` 후 `SaveService.Save()`" 경로(가챠 커밋·`DebugStarterTeam`)가 **새 영웅을 조용히 누락**했다(티켓·카운터만 저장). 이제 Add/Remove가 섹션을 즉시 미러 → **어느 서비스가 `SaveService.Save()`를 부르든 영웅 포함**. 획득 연산의 "저장 1회" 규칙(acquisition §5.7)이 이 계약에 의존.
 
 - **저장 시점(3단계)**: `InitializeFirstGen` 후 `Add` → 명시적 `Save()`(테스트/치트 경로). 후속엔 가챠/교배/수령이 트리거.
 - **JsonUtility 제약 준수 확인**: `List<HeroInfo>` → `HeroInfo`(public 필드) → `HeroGeneticInfo` → `AllelePool.Entries`(List) → `AlleleEntry`(struct). 전부 `[Serializable]` public 필드 → round-trip 가능. `Guid`/`DateTime`/`Dictionary` 없음.

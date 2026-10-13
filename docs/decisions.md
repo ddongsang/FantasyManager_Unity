@@ -2388,4 +2388,18 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **관련**: `docs/specs/acquisition.md` §1·§5·§17 / ADR 2026-09-30(9단계 범위) / ADR 2026-09-11(도메인 RNG 소유)
 
 ---
+
+## 2026-10-13: 영웅 세이브 섹션 즉시 미러 + 가챠 천장 폴백 = 보장 소모 + 데이터 검증기
+
+**맥락**: 9단계 A2 구현 중 `HeroCollection.Add`가 `SaveData.Heroes`를 갱신하지 않아 "Add 후 `SaveService.Save()`" 경로(가챠 커밋·`DebugStarterTeam`)에서 새 영웅이 세이브에서 누락됨을 발견. Opus 리뷰에서 천장 대상 행이 없는 데이터 오류 시 픽업 카운터가 리셋되지 않아 매 뽑기 SSR 확정으로 폭주하는 경로 발견.
+
+**결정**(사용자 2026-10-13): (1) `HeroCollection.Add/Remove`가 `SaveData.Heroes`를 즉시 미러 — 어느 서비스가 `Save()`를 부르든 영웅 포함. (2) 천장 단계(①120/②60)가 선택되면 대체 지급이어도 카운터 리셋(보장 소모) + 폴백마다 `Log.Error`(중복 억제 없음 — 서버 로직 이전 후에도 유지). (3) `GachaDataValidator`(Data, 순수 함수)를 CSV 임포트·런타임 부팅·**배포 데이터 게이트 테스트**에서 공유 — 서비스 전 데이터 검증.
+
+**고려한 대안**: `HeroSaveSync` 헬퍼로 호출부마다 동기화(함정이 남아 다음 호출자가 또 빠뜨림) / `IHeroCollection.Save()` 노출(저장 경로 이원화로 "저장 1회" 규칙이 흐려짐) / 대상 행 없으면 천장 미발동(카운터가 120을 넘어 누적).
+
+**수용한 트레이드오프**: Add마다 목록 재정렬(v1 규모 무시 가능, 배치 Add는 acquisition ⏸Q8). 검증기를 Data에 둠(로직이지만 엔진·asmdef 변경 없이 Editor·런타임·서버가 공유).
+
+**관련**: `docs/specs/acquisition.md` §5.7·§6.3·§6.4 / `docs/specs/hero-data-model.md` §4.2
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
