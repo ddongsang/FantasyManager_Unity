@@ -101,7 +101,7 @@ CLAUDE.md "단계마다 확인": **이 스펙 검토·승인(GO) 후 구현 착�
   public int BaseHP, BaseAttack, BaseDefense, BaseSpeed;
   public int InitialPersonalityId, InitialBasicSkillId;
   public string ClassId;            // "Warrior" 등 (HeroClassTable.ClassId 참조)
-  public string Grade;              // N/R/SR/SSR (v1 전부 "N" placeholder)
+  public string Grade;              // N/R/SR/SSR — 등급 단일 출처 (acquisition §3.1, 2026-10-12). 런타임 해석 = HeroGrades.Of
 }
 [Serializable] public class PersonalityAlleleData {  // PersonalityDominanceTable
   public int Id; public string AlleleName; public string Dominance;   // "Dominant"/"Recessive"
@@ -158,10 +158,10 @@ CLAUDE.md "단계마다 확인": **이 스펙 검토·승인(GO) 후 구현 착�
   public int Id; public int BannerId; public string DisplayName; public int RateUpCharacterId;
 }
 [Serializable] public class GachaBannerCharData {    // GachaBannerCharTable
-  public int Id; public int BannerId; public int CharacterId; public string Grade; public float Probability;
+  public int Id; public int BannerId; public int CharacterId; public float Probability;   // Grade 열 제거 (acquisition §3.1)
 }
 [Serializable] public class RecruitPoolData {        // RecruitPoolTable
-  public int Id; public int CharacterId; public string Grade; public int Weight;
+  public int Id; public int CharacterId; public int Weight;                               // Grade 열 제거 (acquisition §3.1)
   public string[] Tags;             // csv "Class_Warrior|Pers_Aggressive" → split('|') (JsonUtility string[] 지원)
 }
 [Serializable] public class RecruitTagData {         // RecruitTagTable
@@ -170,7 +170,11 @@ CLAUDE.md "단계마다 확인": **이 스펙 검토·승인(GO) 후 구현 착�
 [Serializable] public class RecruitTimeData {        // RecruitTimeTable
   public int Id; public string Grade; public int DurationSeconds; public int Weight;
 }
+[Serializable] public class EssenceTypeData : IStringKeyedRow {   // EssenceTypeTable (9단계 신설, RowKey = Key)
+  public int Id; public string Key; public string DisplayName;    // 에센스 다종 — 행 추가 = 종류 추가 (ADR 2026-10-12)
+}
 ```
+> 9단계 A1(2026-10-12): 테이블 **19종**(core 18 + TeamInstruction). 임포트 검증 `CsvTableValidator.ValidateBanners` 추가 — 배너/풀 CharacterId 누락 = **Error 로그**, RateUp 캐릭 비-SSR · 배너 확률 합 ≠ 100 · CharacterTable.Grade 값 오류 = Warn. 모두 **JSON 쓰기는 차단하지 않음**(Q11 "변환 중단 없음" 원칙 유지, 로그 등급만 Error로 강화).
 
 ### §3.4 Global 도메인
 ```csharp

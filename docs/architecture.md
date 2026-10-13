@@ -59,20 +59,23 @@
   - `BreedChild(p1, p2, seed, now)` — 시드 RNG 결정성
   - `ExpressPersonality` / `ExpressBasicSkill` — 가중 추첨 (Dominant=3 / Recessive=1)
   - 돌연변이 후처리 (TotalCount ≥ 8, MutationRate × count, cap 2%)
-  - `CanBreed` / `RequestBreed(slotIndex, ...)` / `ClaimChild(slotIndex)` — UX 검증 + 슬롯 시간 진행
-- **`PlayerInfoService`** — 사용자 정보 + 자원. UE `UPlayerInfoSubsystem`
-  - `UserId(Guid)`, `Nickname`, `Gold(long)`, `HeritageEssences(Dictionary)`, `Gem(long)`, `GachaTicket(int)`
-  - `CanAfford`, `DeductResources`, `AddGold/AddEssence/AddGem/AddTicket` + `OnGold/Gem/TicketChanged` C# 이벤트
-  - JSON 저장(`SaveService`). 첫 실행 시 Constant `Player_Initial_*`로 초기화
+  - **7단계 구현**: `BreedingService.BreedChild`는 Genetics의 **순수 static 함수**(부수효과 0, ADR 2026-09-29). 자원 차감·양친 쿨다운·슬롯·컬렉션 등록·저장 = `BreedingSlotService`(Meta, 9단계 A4) — UE `CanBreed/RequestBreed/ClaimChild` 오케스트레이션 이관
+- **`PlayerWallet`** (`Meta`, `IPlayerWallet`@Data 구현) — 재화 지갑. UE `UPlayerInfoSubsystem`의 재화 부분. **2026-10-13 구현** (9단계 A1, spec `acquisition.md` §4)
+  - Gold / Gem / Ticket / **Essence(다종 — `EssenceTypeTable` 키, ADR 2026-10-12)**. `CurrencyId(Type, EssenceKey)` 식별
+  - `TrySpend`(전부 성공 또는 전부 실패) / `Add` / `CanAfford` + `Changed(CurrencyId)` 이벤트(값이 바뀐 재화마다). **저장 안 함** — 오케스트레이션 연산이 끝에서 1회 `Save()`
+  - `SaveData.Wallet` 기여(에센스 = 키·값 리스트, 테이블에 없는 키 보존). 초기 지급 = Constant `Player_Initial_*`, 에센스 테이블 누락 시 전체 보류
+  - UserId/Nickname은 지갑 밖 — `SaveData.UserId` 유지(PlayerInfo 승격은 v2 계정 시점)
+- **`IClock`** (`Core`: `SystemClock` / `OffsetClock`) — 획득 서비스 공용 시간 주입. **2026-10-13 구현**. 부트스트랩이 `OffsetClock(SystemClock)` 등록 → `DebugAcquisition`(Editor)이 시계를 앞당겨 슬롯·쿨다운 대기 없이 검증. 오프셋 비영속
 - **`HeroCollection`** (`Hero` asmdef, `IHeroCollection`@Data 구현) — 영웅 인스턴스 컬렉션. UE `UHeroCollectionSubsystem`. **2026-09-16 구현** (spec `hero-data-model.md`)
   - 런타임 `Dictionary<string, HeroInfo>`(HeroId=string, 원시타입 직접 직렬화 ADR 2026-09-16). `Get/Add(중복 거부)/Remove/GetAll/GetByCharacterId` + `Changed` 이벤트. `SaveData.Heroes`(List) 기여, JSON 저장. 1세대 생성 헬퍼 `HeroFactory.CreateFirstGen`
   - **순서 계약(8단계)**: `GetAll`/`GetByCharacterId`/저장 = `AcquiredAtTicks`(Add 시 엄격 단조 스탬프) → `HeroId` 동률. Dictionary 나열 순서 비의존
+> **9단계 획득 서비스 공통 (spec `acquisition.md`, A2~A4 예정)**: 영입·브리딩 슬롯은 공용 `TimedSlotData`(Data) + `SlotTimer`(Meta) 위에 구현. 스킵 통일 = `ceil(남은 h) × 시간당 젬` → 즉시 완료 **+ 바로 수령**. 추첨 = Meta 소유 `MetaRng` + 정수 `WeightedPick`, 시드·시계 주입. 모든 연산 = 검증 → 계산 → 커밋 → `Save()` 1회. 시작 버튼 = 첫 빈 슬롯 자동 배정. 아래 UE 설명은 원천 참조용 — 세부는 spec 우선.
 - **`BreedingSlotService`** — 시간 진행 교배 슬롯. UE `UBreedingSlotSubsystem`
   - `BreedingSlot[]` (크기 Constant `Breeding_Slot_Count`, 잠정 3). `StartBreedingInSlot/ClaimChild/SpeedUpSlot`
   - 진행 시간 = 양친 세대별 시간 합산(1G=1h, 2G=2h, 3G=4h, 2h~8h). JSON 저장(재시작 후 진행 유지 — 저장된 종료 시각 vs 현재 시각 비교)
 - **`GachaService`** — 가챠 + 천장. UE `UGachaSubsystem`
   - `PullGacha(bannerId, count)` — 캐릭터별 직접 확률 1단 추첨 + 천장(60 SSR / 120 rate-up, 배너 공유 카운터) + 10뽑 SR 보장. 티켓 소모 + `HeroFactory.CreateFirstGen`(Hero asmdef) → 컬렉션. Pity/RateUp 카운터 저장
-- **`RecruitSlotService`** — 태그 기반 시간제 영입 (BreedingSlot 미러). UE `URecruitSlotSubsystem`
+- **`RecruitService`** — 태그 기반 시간제 영입 (공용 시간 슬롯). UE `URecruitSlotSubsystem`
   - `StartRecruit(slotIndex, tagIds)` — 태그 편향 단일 추첨 → 등급 편향 랜덤 대기시간(RecruitTimeTable). `ClaimRecruit`, `SpeedUpSlot`(Gem). 저장
 - **`DeckPresetService`** (`Meta`, `IDeckPresets`@Data 구현) — 덱 프리셋 슬롯. **2026-10-01 구현** (spec `meta-ui.md` §3)
   - 3슬롯(Constant `Deck_MaxPresets`) — 라인업(HeroId) + 2D 배치 + 역할 3축 + 작전 슬롯 + 팀 자세 통째. `Get/IsValid/Save/SetLastUsed` + `Changed`. **Get/Save 깊은 복사**(편집 draft ↔ 저장본 분리). `SaveData.DeckPresets` 기여
@@ -233,3 +236,4 @@
 - **2026-10-07**: **8단계 S4/6** — 3D 편성 필드(로비 무대) + 포메이션 화면 DeckEdit(하단 리스트 드래그 배치·컨텍스트 팝업·프리셋 탭·저장). UE 확정 결정 복원(ADR 2026-10-07). Play Mode 스모크 통과. **다음 = S5 전투 준비 + 핸드오프**.
 - **2026-10-08**: **8단계 S5/6** — 로비→매치 핸드오프 완성: `MatchState.Formation` → 전투 준비(Match 실제 맵·적 미리보기·탭 transient) → `MatchLauncher.StartBattle`(`BattleStartGate`, 조립 선시도) → 전투. `MatchEntry`(UI)가 상태 폴링으로 화면 push/pop. 작전 슬롯 8행·▲▼, 빈 슬롯 비활성, 하단 리스트 직접 드래그 스크롤(ADR 2026-10-08). **다음 = S6 TacticEdit + HUD**.
 - **2026-10-12**: **8단계 S6/6 — 8단계 완료** — TacticEdit 30초(편집 즉시 반영, 관전 카메라, HUD 카운트다운, `EndTacticEdit` 가드) + MatchEnd 판정·로비로 + `MatchHud` UI asmdef 이관. **다음 = 9단계 획득**.
+- **2026-10-13**: **9단계 A1/4(기반) 구현·검증**(spec `acquisition.md`) — `PlayerWallet`(Meta, 에센스 다종) + `IClock`/`OffsetClock`(Core) + `MetaRng`/`WeightedPick`/`SlotTimer`/`AcquisitionTuning` + 세이브 섹션 4개 + `CurrencyBar`/로비 재화 칩 + `DebugAcquisition`. asmdef Meta += Hero·Genetics. 등급 단일 출처 = `CharacterTable.Grade`. CLI 전건 + Play Mode 스모크 통과. **다음 = A2 가챠**.
