@@ -172,6 +172,31 @@
 /* ---- Screen layouts: Lobby (style-guide §7, meta-ui spec §5.3) ---- */
 .lobby-root { flex-grow: 1; }          /* transparent: 3D lobby backdrop shows through */
 .lobby-top { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 16px; }
+
+/* Currency bar (acquisition spec §10.1): one chip per shown currency, built in code by CurrencyBar. */
+.currency-bar { flex-direction: row; align-items: center; }
+.currency-chip {
+    flex-direction: row;
+    align-items: center;
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: var(--radius-small);
+    background-color: var(--color-panel-2);
+    border-width: 1px;
+    border-color: var(--color-border);
+}
+.currency-dot {
+    width: 10px; height: 10px;
+    margin-right: 6px;
+    border-radius: 5px;
+    background-color: var(--color-ink-faint);
+}
+.currency-dot--gold { background-color: var(--color-currency-gold); }
+.currency-dot--gem { background-color: var(--color-currency-gem); }
+.currency-dot--ticket { background-color: var(--color-currency-ticket); }
+.currency-dot--essence { background-color: var(--color-currency-essence); }
+.currency-value { font-size: 13px; color: var(--color-ink); -unity-font-style: bold; }
+
 .lobby-center { flex-grow: 1; align-items: center; justify-content: center; }
 .hero-box {
     width: 260px; height: 340px;

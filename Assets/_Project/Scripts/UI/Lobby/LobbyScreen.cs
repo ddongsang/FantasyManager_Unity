@@ -15,11 +15,13 @@ namespace FantasyManager.UI
     {
         private const string EmptyHeroText = "영웅 없음";
         private const string ClassClassPrefix = "cls-";
+        private const string EssenceFallbackKey = "General";
 
         private readonly SceneFlow _sceneFlow;
         private readonly IDeckPresets _deckPresets;
         private readonly IHeroCollection _heroes;
         private readonly IGameDataProvider _data;
+        private readonly CurrencyBar _currencyBar;
         private readonly Action _openCollection;
         private readonly Action _openDeckEdit;
 
@@ -29,8 +31,8 @@ namespace FantasyManager.UI
         private string _appliedClassClass; // currently toggled .cls-* class (USS holds the colors)
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
-            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, Action openCollection,
-            Action openDeckEdit)
+            IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, IPlayerWallet wallet,
+            Action openCollection, Action openDeckEdit)
             : base(tree)
         {
             _openCollection = openCollection;
@@ -47,6 +49,19 @@ namespace FantasyManager.UI
             _heroName = Require<Label>("hero-name");
             _heroClass = Require<Label>("hero-class");
 
+            // Currency chips (acquisition spec §10.1): Gold / Gem / Ticket / Essence(Breeding_Essence_Type).
+            VisualElement currencyContainer = Require<VisualElement>("currency-bar");
+            if (currencyContainer != null && wallet != null)
+            {
+                string essenceKey = data != null ? data.GetConstant("Breeding_Essence_Type", EssenceFallbackKey) : EssenceFallbackKey;
+                if (string.IsNullOrEmpty(essenceKey)) essenceKey = EssenceFallbackKey;
+
+                _currencyBar = new CurrencyBar(currencyContainer, wallet, data, new[]
+                {
+                    CurrencyId.Gold, CurrencyId.Gem, CurrencyId.Ticket, CurrencyId.Essence(essenceKey),
+                });
+            }
+
             RegisterClick(Require<Button>("btn-deck"), OnDeckClicked);
             RegisterClick(Require<Button>("btn-collection"), OnCollectionClicked);
             RegisterClick(Require<Button>("btn-match"), OnMatchClicked);
@@ -57,6 +72,8 @@ namespace FantasyManager.UI
                 Subscribe(() => _heroes.Changed += RefreshHero, () => _heroes.Changed -= RefreshHero);
             }
         }
+
+        protected override void OnDispose() => _currencyBar?.Dispose();
 
         public override void OnShow() => RefreshHero();
 

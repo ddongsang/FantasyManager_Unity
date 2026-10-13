@@ -5,7 +5,8 @@ namespace FantasyManager.Core
     /// <summary>
     /// Static service locator. Registered services: IGameDataProvider,
     /// SaveService, IHeroCollection (hero-data-model spec §1.4), IDeckPresets
-    /// + SceneFlow (meta-ui spec §3.2/§4). Remaining
+    /// + SceneFlow (meta-ui spec §3.2/§4), IClock + IPlayerWallet (acquisition
+    /// spec §9; gacha/recruit/breeding services join in later slices). Remaining
     /// services are added by each domain step. Kept deliberately thin
     /// (properties + Register/Reset only, no logic) so a future DI swap has
     /// minimal lock-in.
@@ -25,6 +26,8 @@ namespace FantasyManager.Core
         public static IHeroCollection Heroes { get; private set; }
         public static IDeckPresets DeckPresets { get; private set; } // meta-ui spec §3.2 (impl in Meta)
         public static SceneFlow SceneFlow { get; private set; }      // meta-ui spec §4 (Core infra)
+        public static IClock Clock { get; private set; }             // acquisition spec §5.1 (App registers an OffsetClock)
+        public static IPlayerWallet Wallet { get; private set; }     // acquisition spec §4 (impl in Meta)
 
         public static bool IsReady { get; private set; }
 
@@ -32,8 +35,10 @@ namespace FantasyManager.Core
         // swap; only FantasyManager.App and tests may call this, via
         // InternalsVisibleTo).
         internal static void Register(IGameDataProvider data, SaveService save, IHeroCollection heroes,
-            IDeckPresets deckPresets, SceneFlow sceneFlow)
+            IDeckPresets deckPresets, SceneFlow sceneFlow, IClock clock, IPlayerWallet wallet)
         {
+            Clock = clock;
+            Wallet = wallet;
             Data = data;
             Save = save;
             Heroes = heroes;
@@ -50,6 +55,8 @@ namespace FantasyManager.Core
             Heroes = null;
             DeckPresets = null;
             SceneFlow = null;
+            Clock = null;
+            Wallet = null;
             IsReady = false;
         }
     }

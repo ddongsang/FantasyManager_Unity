@@ -2,7 +2,9 @@
     "name": "FantasyManager.Meta",
     "references": [
         "FantasyManager.Data",
-        "FantasyManager.Core"
+        "FantasyManager.Core",
+        "FantasyManager.Hero",
+        "FantasyManager.Genetics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

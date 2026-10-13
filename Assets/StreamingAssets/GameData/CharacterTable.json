@@ -11,7 +11,7 @@
             "InitialPersonalityId": 1,
             "InitialBasicSkillId": 1,
             "ClassId": "Warrior",
-            "Grade": "N"
+            "Grade": "SSR"
         },
         {
             "Id": 2,
@@ -24,7 +24,7 @@
             "InitialPersonalityId": 3,
             "InitialBasicSkillId": 2,
             "ClassId": "Archer",
-            "Grade": "N"
+            "Grade": "SR"
         },
         {
             "Id": 3,
@@ -37,7 +37,7 @@
             "InitialPersonalityId": 2,
             "InitialBasicSkillId": 2,
             "ClassId": "Mage",
-            "Grade": "N"
+            "Grade": "SR"
         },
         {
             "Id": 4,
@@ -50,7 +50,7 @@
             "InitialPersonalityId": 6,
             "InitialBasicSkillId": 6,
             "ClassId": "Rogue",
-            "Grade": "N"
+            "Grade": "R"
         },
         {
             "Id": 5,
@@ -63,7 +63,7 @@
             "InitialPersonalityId": 5,
             "InitialBasicSkillId": 3,
             "ClassId": "Healer",
-            "Grade": "N"
+            "Grade": "R"
         }
     ]
 }

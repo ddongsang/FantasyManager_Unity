@@ -3,8 +3,7 @@
         {
             "Id": 1,
             "CharacterId": 1,
-            "Grade": "N",
-            "Weight": 50,
+            "Weight": 5,
             "Tags": [
                 "Class_Warrior",
                 "Pers_Aggressive"
@@ -13,8 +12,7 @@
         {
             "Id": 2,
             "CharacterId": 2,
-            "Grade": "R",
-            "Weight": 30,
+            "Weight": 15,
             "Tags": [
                 "Class_Archer",
                 "Pers_Calm"
@@ -23,8 +21,7 @@
         {
             "Id": 3,
             "CharacterId": 3,
-            "Grade": "R",
-            "Weight": 30,
+            "Weight": 15,
             "Tags": [
                 "Class_Mage",
                 "Pers_Curious"
@@ -33,8 +30,7 @@
         {
             "Id": 4,
             "CharacterId": 4,
-            "Grade": "SR",
-            "Weight": 15,
+            "Weight": 30,
             "Tags": [
                 "Class_Rogue",
                 "Pers_Sly"
@@ -43,8 +39,7 @@
         {
             "Id": 5,
             "CharacterId": 5,
-            "Grade": "SSR",
-            "Weight": 5,
+            "Weight": 30,
             "Tags": [
                 "Class_Healer",
                 "Pers_Kind"

@@ -305,6 +305,24 @@
             "IntValue": 0,
             "FloatValue": 2.0,
             "StringValue": ""
+        },
+        {
+            "Key": "Recruit_Max_Tags",
+            "IntValue": 3,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Recruit_SpeedUp_Gem_Per_Hour",
+            "IntValue": 10,
+            "FloatValue": 0.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Breeding_Cooldown_Seconds",
+            "IntValue": 28800,
+            "FloatValue": 0.0,
+            "StringValue": ""
         }
     ]
 }

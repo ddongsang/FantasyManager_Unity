@@ -14,7 +14,7 @@ namespace FantasyManager.Tests.EditMode
     /// Exercises BundledJsonProvider against a scratch fixture folder (test-only
     /// constructor seam — mirrors SaveService's overridePath) instead of the real
     /// StreamingAssets/GameData, which only exists after the CSV→JSON converter
-    /// has been run at least once. All 17 tables are seeded with an empty-rows
+    /// has been run at least once. All 18 core tables are seeded with an empty-rows
     /// fixture so LoadAll() reports IsLoaded=true with no spurious errors; each
     /// test then overwrites just the table(s) it needs.
     /// </summary>
@@ -45,6 +45,7 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("RecruitPoolTable", new RecruitPoolTable { rows = new List<RecruitPoolData>() });
             WriteTable("RecruitTagTable", new RecruitTagTable { rows = new List<RecruitTagData>() });
             WriteTable("RecruitTimeTable", new RecruitTimeTable { rows = new List<RecruitTimeData>() });
+            WriteTable("EssenceTypeTable", new EssenceTypeTable { rows = new List<EssenceTypeData>() });
         }
 
         [TearDown]
@@ -176,7 +177,7 @@ namespace FantasyManager.Tests.EditMode
             }
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
-            Assert.AreEqual(18, registered.Count, "18 tables (17 core + TeamInstructionTable)");
+            Assert.AreEqual(19, registered.Count, "19 tables (18 core + TeamInstructionTable)");
         }
 
         [Test]

@@ -141,6 +141,9 @@ namespace FantasyManager.Core
             var recruitTimeTable = LoadTableOrNull<RecruitTimeTable>("RecruitTimeTable", ref allOk);
             Register(recruitTimeTable?.rows, "recruit time", "id");
 
+            var essenceTypeTable = LoadTableOrNull<EssenceTypeTable>("EssenceTypeTable", ref allOk);
+            Register(essenceTypeTable?.rows, "essence type", "key");
+
             var personalityTable = LoadTableOrNull<PersonalityDominanceTable>("PersonalityDominanceTable", ref allOk);
             Register(personalityTable?.rows, "personality allele", "id");
 
@@ -149,7 +152,7 @@ namespace FantasyManager.Core
 
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 17 core tables loaded ({teamInstructionCount} team-instruction rows; 18 tables total).");
+            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows; 19 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 

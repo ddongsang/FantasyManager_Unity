@@ -1,5 +1,6 @@
 using System;
 using FantasyManager.Core;
+using FantasyManager.Data;
 using FantasyManager.Hero;
 using FantasyManager.Meta;
 using UnityEngine;
@@ -38,10 +39,17 @@ namespace FantasyManager.App
             var deckPresets = new DeckPresetService(data, save); // Meta asmdef — size-normalizes SaveData.DeckPresets (meta-ui spec §3.2)
             var sceneFlow = new SceneFlow(); // Core — Lobby<->Match transitions + PendingMatch handoff (meta-ui spec §4)
 
-            GameServices.Register(data, save, heroes, deckPresets, sceneFlow);
+            // 9단계 acquisition (spec §9). Gacha/recruit/breeding services + seed source join in A2~A4.
+            var clock = new OffsetClock(new SystemClock()); // debug offset wraps the real clock; exposed as IClock
+            var wallet = new PlayerWallet(data, save);      // Meta — operates on save.Data.Wallet, never saves itself
+            if (wallet.EnsureInitialized()) save.Save();    // new / pre-9단계 save: one-time initial grant, persisted once
+
+            GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet);
             Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
             Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
             Log.Info($"GameBootstrap: heroes loaded={heroes.Count}."); // hero-data-model spec §1.5 milestone
+            Log.Info($"GameBootstrap: wallet Gold={wallet.Get(CurrencyId.Gold)} Gem={wallet.Get(CurrencyId.Gem)} " +
+                     $"Ticket={wallet.Get(CurrencyId.Ticket)} Essence[General]={wallet.Get(CurrencyId.Essence("General"))}."); // acquisition spec §9 milestone
         }
 
         private static void EnsureLocalUserId(SaveService save)

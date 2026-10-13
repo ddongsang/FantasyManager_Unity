@@ -5,7 +5,7 @@
     <ui:VisualElement name="lobby-root" class="lobby-root" picking-mode="Ignore">
         <ui:VisualElement name="lobby-top" class="lobby-top" picking-mode="Ignore">
             <ui:Label name="player-label" class="chip" text="-" />
-            <!-- currency chips: 9단계 -->
+            <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <ui:VisualElement name="lobby-center" class="lobby-center" picking-mode="Ignore">

@@ -21,8 +21,15 @@ namespace FantasyManager.Data
         public List<DeckPresetData> DeckPresets = new();
         public int LastUsedPresetIndex;
 
-        // ▼ Each domain step adds its own section here, e.g.:
-        //   public PlayerSaveSection Player;
-        //   public BreedingSaveSection Breeding; ...
+        // 9단계 acquisition sections (acquisition spec §4.3/§6.1/§7.3/§8.4).
+        // SchemaVersion stays 1 — pre-9단계 saves load with defaults
+        // (Wallet.Initialized=false → one-time initial grant).
+        public WalletSaveData Wallet = new();
+        public GachaSaveData Gacha = new();
+        public List<RecruitSlotData> RecruitSlots = new();
+        public List<BreedingSlotData> BreedingSlots = new();
+
+        // ▼ Each later domain step adds its own section here, e.g.:
+        //   public SeasonSaveSection Season; ...
     }
 }

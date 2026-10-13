@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using FantasyManager.App;
 using FantasyManager.Core;
+using FantasyManager.Data;
 using NUnit.Framework;
 
 namespace FantasyManager.Tests.EditMode
@@ -46,6 +47,36 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
+        public void GameBootstrap_RegistersClockAndWallet_WithInitialGrant()
+        {
+            Init(); // fresh save (no Wallet section content) -> one-time initial grant
+
+            Assert.IsNotNull(GameServices.Clock);
+            Assert.IsInstanceOf<OffsetClock>(GameServices.Clock);
+            Assert.IsNotNull(GameServices.Wallet);
+            Assert.IsTrue(GameServices.Save.Data.Wallet.Initialized);
+            Assert.AreEqual(GameServices.Data.GetConstant("Player_Initial_Gold", -1), GameServices.Wallet.Get(CurrencyId.Gold));
+            Assert.AreEqual(GameServices.Data.GetConstant("Player_Initial_Ticket", -1), GameServices.Wallet.Get(CurrencyId.Ticket));
+            Assert.AreEqual(GameServices.Data.GetConstant("Player_Initial_Essence", -1), GameServices.Wallet.Get(CurrencyId.Essence("General")));
+        }
+
+        [Test]
+        public void GameBootstrap_ExistingSaveWithoutWallet_GrantsOnce()
+        {
+            // Pre-9단계 save: a file whose JSON has no Wallet section at all.
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\"}");
+
+            Init();
+            long goldAfterFirstBoot = GameServices.Wallet.Get(CurrencyId.Gold);
+            Assert.Greater(goldAfterFirstBoot, 0);
+            GameServices.Wallet.TrySpend(CurrencyId.Gold, 100);
+            GameServices.Save.Save();
+
+            Init(); // second boot must NOT re-grant
+            Assert.AreEqual(goldAfterFirstBoot - 100, GameServices.Wallet.Get(CurrencyId.Gold));
+        }
+
+        [Test]
         public void GameBootstrap_InitTwice_CleanState()
         {
             Init();
@@ -70,6 +101,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.Heroes);
             Assert.IsNull(GameServices.DeckPresets);
             Assert.IsNull(GameServices.SceneFlow);
+            Assert.IsNull(GameServices.Clock);
+            Assert.IsNull(GameServices.Wallet);
         }
     }
 }

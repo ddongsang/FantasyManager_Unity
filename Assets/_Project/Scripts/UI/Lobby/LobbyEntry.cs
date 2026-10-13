@@ -111,7 +111,7 @@ namespace FantasyManager.UI
             }
 
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                presets, heroes, data, OpenCollection, OpenDeckEdit));
+                presets, heroes, data, GameServices.Wallet, OpenCollection, OpenDeckEdit));
         }
     }
 }

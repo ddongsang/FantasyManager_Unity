@@ -34,8 +34,7 @@ namespace FantasyManager.Data
         public int Id;
         public int BannerId;
         public int CharacterId;
-        public string Grade;
-        public float Probability;
+        public float Probability;         // percent; grade comes from CharacterData.Grade (single source, acquisition spec §3.1)
     }
 
     [Serializable]
@@ -51,7 +50,6 @@ namespace FantasyManager.Data
 
         public int Id;
         public int CharacterId;
-        public string Grade;
         public int Weight;
         public string[] Tags;             // csv "Class_Warrior|Pers_Aggressive" -> Split('|')
     }
@@ -94,5 +92,25 @@ namespace FantasyManager.Data
     public class RecruitTimeTable
     {
         public List<RecruitTimeData> rows;
+    }
+
+    /// <summary>
+    /// Essence kinds (acquisition spec §3.3) — data-defined, so adding a kind is
+    /// a CSV row only. Keyed by <see cref="Key"/> (ordinal, case-sensitive).
+    /// </summary>
+    [Serializable]
+    public class EssenceTypeData : IStringKeyedRow
+    {
+        string IStringKeyedRow.RowKey => Key;
+
+        public int Id;
+        public string Key;
+        public string DisplayName;
+    }
+
+    [Serializable]
+    public class EssenceTypeTable
+    {
+        public List<EssenceTypeData> rows;
     }
 }

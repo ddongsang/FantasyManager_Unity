@@ -48,6 +48,7 @@ namespace FantasyManager.Editor
             bool okRecruitPool = TryConvertRecruitPoolTable(dataFolder, out var recruitPoolRows);
             bool okRecruitTag = TryConvertRecruitTagTable(dataFolder, out var recruitTagRows);
             bool okRecruitTime = TryConvertRecruitTimeTable(dataFolder, out var recruitTimeRows);
+            bool okEssenceType = TryConvertEssenceTypeTable(dataFolder, out var essenceTypeRows);
 
             // ── Phase 2: cross-table reference checks — warning only (spec §13 Q11) ──
             if (okCharacter && okHeroClass)
@@ -60,13 +61,23 @@ namespace FantasyManager.Editor
                 }
             }
 
-            if (okGachaBannerChar && okCharacter)
+            // Acquisition spec §3.1: grade consistency + probability sum + pool references.
+            if (okCharacter && okGachaBanner && okGachaBannerChar)
+            {
+                foreach (CsvTableValidator.Issue issue in CsvTableValidator.ValidateBanners(gachaBannerRows, gachaBannerCharRows, characterRows))
+                {
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
+                }
+            }
+
+            if (okRecruitPool && okCharacter)
             {
                 var charIds = new HashSet<int>(characterRows.Select(c => c.Id));
-                foreach (var g in gachaBannerCharRows)
+                foreach (var p in recruitPoolRows)
                 {
-                    if (!charIds.Contains(g.CharacterId))
-                        Log.Warn($"GachaBannerCharTable: Id={g.Id} CharacterId={g.CharacterId} not found in CharacterTable.");
+                    if (!charIds.Contains(p.CharacterId))
+                        Log.Error($"RecruitPoolTable: Id={p.Id} CharacterId={p.CharacterId} not found in CharacterTable.");
                 }
             }
 
@@ -90,8 +101,9 @@ namespace FantasyManager.Editor
             success += WriteIfOk(okRecruitPool, outputFolder, "RecruitPoolTable", new RecruitPoolTable { rows = recruitPoolRows });
             success += WriteIfOk(okRecruitTag, outputFolder, "RecruitTagTable", new RecruitTagTable { rows = recruitTagRows });
             success += WriteIfOk(okRecruitTime, outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
+            success += WriteIfOk(okEssenceType, outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
 
-            const int totalTables = 18;
+            const int totalTables = 19;
             Log.Info($"CsvToJsonImporter: converted {success}/{totalTables} tables (failed {totalTables - success}).");
 
             AssetDatabase.Refresh();
@@ -368,13 +380,12 @@ namespace FantasyManager.Editor
         private static bool TryConvertGachaBannerCharTable(string dataFolder, out List<GachaBannerCharData> rows) =>
             TryConvertTable(
                 "GachaBannerCharTable", dataFolder,
-                new[] { "---", "BannerId", "CharacterId", "Grade", "Probability" },
+                new[] { "---", "BannerId", "CharacterId", "Probability" },
                 (row, idx) => new GachaBannerCharData
                 {
                     Id = Int(row, idx, "---"),
                     BannerId = Int(row, idx, "BannerId"),
                     CharacterId = Int(row, idx, "CharacterId"),
-                    Grade = Str(row, idx, "Grade"),
                     Probability = Float(row, idx, "Probability"),
                 },
                 r => r.Id.ToString(),
@@ -383,7 +394,7 @@ namespace FantasyManager.Editor
         private static bool TryConvertRecruitPoolTable(string dataFolder, out List<RecruitPoolData> rows) =>
             TryConvertTable(
                 "RecruitPoolTable", dataFolder,
-                new[] { "---", "CharacterId", "Grade", "Weight", "Tags" },
+                new[] { "---", "CharacterId", "Weight", "Tags" },
                 (row, idx) =>
                 {
                     string[] tags = CsvFieldReshape.SplitTags(Str(row, idx, "Tags"));
@@ -396,7 +407,6 @@ namespace FantasyManager.Editor
                     {
                         Id = Int(row, idx, "---"),
                         CharacterId = Int(row, idx, "CharacterId"),
-                        Grade = Str(row, idx, "Grade"),
                         Weight = Int(row, idx, "Weight"),
                         Tags = tags,
                     };
@@ -435,6 +445,24 @@ namespace FantasyManager.Editor
                     Grade = Str(row, idx, "Grade"),
                     DurationSeconds = Int(row, idx, "DurationSeconds"),
                     Weight = Int(row, idx, "Weight"),
+                },
+                r => r.Id.ToString(),
+                out rows);
+
+        private static bool TryConvertEssenceTypeTable(string dataFolder, out List<EssenceTypeData> rows) =>
+            TryConvertTable(
+                "EssenceTypeTable", dataFolder,
+                new[] { "---", "Key", "DisplayName" },
+                (row, idx) =>
+                {
+                    string key = Str(row, idx, "Key");
+                    if (string.IsNullOrEmpty(key)) throw new FormatException("column 'Key' is empty");
+                    return new EssenceTypeData
+                    {
+                        Id = Int(row, idx, "---"),
+                        Key = key,
+                        DisplayName = Str(row, idx, "DisplayName"),
+                    };
                 },
                 r => r.Id.ToString(),
                 out rows);

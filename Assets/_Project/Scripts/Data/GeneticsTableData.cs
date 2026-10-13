@@ -25,7 +25,7 @@ namespace FantasyManager.Data
         public int InitialPersonalityId;
         public int InitialBasicSkillId;
         public string ClassId;            // HeroClassTable.ClassId reference (e.g. "Warrior")
-        public string Grade;              // N/R/SR/SSR (v1: all "N" placeholder)
+        public string Grade;              // N/R/SR/SSR — SINGLE SOURCE of hero grade (acquisition spec §3.1); parse via HeroGrades.Of
     }
 
     [Serializable]
