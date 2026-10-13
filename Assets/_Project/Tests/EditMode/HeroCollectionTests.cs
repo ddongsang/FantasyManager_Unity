@@ -41,6 +41,32 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(collection.Get("hero-1"));
         }
 
+        // 9단계 A2 fix (hero-data-model §4.2): Add/Remove mirror into SaveData.Heroes
+        // immediately, so a plain SaveService.Save() by any service persists them.
+        [Test]
+        public void HeroCollection_AddRemove_MirrorsSaveSection_WithoutExplicitSave()
+        {
+            SaveService save = NewSave();
+            save.Load(); // in-memory slot only (missing path) — no file IO
+            var collection = new HeroCollection(save);
+
+            collection.Add(MakeHero("hero-1"));
+            collection.Add(MakeHero("hero-2"));
+            CollectionAssert.AreEqual(new[] { "hero-1", "hero-2" }, Ids(save.Data.Heroes));
+
+            collection.Remove("hero-1");
+            CollectionAssert.AreEqual(new[] { "hero-2" }, Ids(save.Data.Heroes));
+
+            // Rejected adds leave the section untouched — not even re-synced: every successful
+            // mutation replaces the list instance, so the SAME reference proves no sync ran.
+            List<HeroInfo> before = save.Data.Heroes;
+            HeroInfo storedHero2 = before[0];
+            collection.Add(MakeHero("hero-2"));
+            Assert.AreSame(before, save.Data.Heroes);
+            Assert.AreEqual(1, save.Data.Heroes.Count);
+            Assert.AreSame(storedHero2, save.Data.Heroes[0]);
+        }
+
         [Test]
         public void HeroCollection_Add_DuplicateHeroId_Rejected()
         {

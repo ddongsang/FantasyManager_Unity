@@ -33,7 +33,7 @@ namespace FantasyManager.UI
                 return;
             }
 
-            // Stand-in until the 9단계 gacha grants heroes (match-flow spec §3.2).
+            // Kept for match testing even though the gacha now grants heroes (acquisition spec §18 Q6).
             DebugStarterTeam.EnsureTeam();
 
             if (_ui == null) _ui = GetComponent<UiRoot>();
@@ -110,8 +110,35 @@ namespace FantasyManager.UI
                 }));
             }
 
+            IPlayerWallet wallet = GameServices.Wallet;
+            IGachaService gacha = GameServices.Gacha;
+
+            void OpenGacha()
+            {
+                // Both required: pulling without a result screen would spend tickets with no feedback.
+                if (catalog.Gacha == null || catalog.AcquireResult == null)
+                {
+                    Log.Error("LobbyEntry: Gacha / AcquireResult UXML not assigned in UiScreenCatalog.");
+                    return;
+                }
+                ui.Stack.Push(new GachaScreen(new GachaScreenArgs
+                {
+                    Tree = catalog.Gacha,
+                    ResultTree = catalog.AcquireResult,
+                    CardTree = catalog.CollectionCard,
+                    Gacha = gacha,
+                    Wallet = wallet,
+                    Data = data,
+                    Heroes = heroes,
+                    PushOverlay = screen => ui.Stack.Push(screen, overlay: true),
+                    PopTop = () => ui.Stack.Pop(),
+                    RequestBack = ui.HandleBack,
+                    OpenHero = OpenHeroDetail,
+                }));
+            }
+
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                presets, heroes, data, GameServices.Wallet, OpenCollection, OpenDeckEdit));
+                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha));
         }
     }
 }

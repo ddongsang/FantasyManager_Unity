@@ -76,14 +76,30 @@ namespace FantasyManager.Hero
             }
             _lastStampTicks = Math.Max(_lastStampTicks, hero.AcquiredAtTicks);
             _heroes[hero.HeroId] = hero;
+            SyncSaveSection();
             Changed?.Invoke();
         }
 
         public bool Remove(string heroId)
         {
             bool removed = _heroes.Remove(heroId);
-            if (removed) Changed?.Invoke();
+            if (removed)
+            {
+                SyncSaveSection();
+                Changed?.Invoke();
+            }
             return removed;
+        }
+
+        // Keeps SaveData.Heroes mirroring the index on every mutation (9단계 A2
+        // fix, hero-data-model §4.2): any later SaveService.Save() — by whichever
+        // service — persists the current heroes. Previously only Save() synced,
+        // so "Add then SaveService.Save()" (DebugStarterTeam, acquisition
+        // commits) silently dropped the new heroes. GetAll order keeps the file stable.
+        private void SyncSaveSection()
+        {
+            if (_save?.Data == null) return;
+            _save.Data.Heroes = SortedList(_heroes.Values.ToList());
         }
 
         // Boot-time load: SaveData.Heroes (List) -> runtime Dictionary. Does
@@ -110,11 +126,11 @@ namespace FantasyManager.Hero
             }
         }
 
-        // Dictionary -> SaveData.Heroes (List, in GetAll order so the file is
-        // stable too), then full-file write via SaveService.
+        // Convenience full-file write. SaveData.Heroes is already in sync
+        // (SyncSaveSection on every Add/Remove); re-sync defensively, then write.
         public void Save()
         {
-            _save.Data.Heroes = SortedList(_heroes.Values.ToList());
+            SyncSaveSection();
             _save.Save();
         }
     }

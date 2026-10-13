@@ -582,3 +582,82 @@
 .formation-status { margin-right: 12px; font-size: 14px; color: var(--color-ink-soft); }
 .formation-primary { min-width: 180px; min-height: 52px; font-size: 18px; }
 /* List → field drag shows the real 3D preview pawn (match-ui §13.14) — no UI ghost element. */
+
+/* ---- Gacha (acquisition spec §10.3, mockup 05). Longhand only. ---- */
+.screen-header > .currency-bar { flex-shrink: 0; }
+.banner-tabs {
+    flex-direction: row;
+    flex-shrink: 0;
+    padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+    background-color: var(--color-panel-2);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-border);
+}
+.banner-tab { min-height: 36px; margin-right: 8px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
+.banner-tab--active,
+.banner-tab--active:hover {
+    background-color: var(--color-primary);
+    border-top-color: var(--color-primary);
+    border-right-color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+    color: var(--color-primary-ink);
+}
+.gacha-body { flex-grow: 1; align-items: center; justify-content: center; padding-left: 24px; padding-right: 24px; }
+.banner-panel {
+    width: 60%;
+    min-width: 480px;
+    align-items: center;
+    padding-left: 24px; padding-right: 24px; padding-top: 24px; padding-bottom: 24px;
+}
+.banner-name { margin-bottom: 8px; -unity-text-align: middle-center; }
+.banner-rateup { font-size: 18px; -unity-font-style: bold; color: var(--color-grade-ssr); margin-bottom: 6px; }
+.banner-line { margin-bottom: 12px; }
+.pity-row { flex-direction: row; justify-content: center; }
+.pity-chip { margin-left: 4px; margin-right: 4px; font-size: 13px; }
+.gacha-actions { flex-direction: row; justify-content: center; margin-top: 20px; }
+.gacha-pull { min-width: 200px; min-height: 56px; margin-left: 8px; margin-right: 8px; font-size: 18px; }
+.gacha-status { margin-top: 12px; font-size: 14px; color: var(--color-lose); -unity-text-align: middle-center; }
+
+/* ---- Acquire result overlay (spec §10.4, mockup 05b) — reuses .overlay-dim / .overlay-dialog. ---- */
+.result-dialog { width: 80%; max-width: 1080px; }
+.result-dialog > .header-strip { flex-shrink: 0; }
+.result-summary {
+    flex-shrink: 0;
+    padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 4px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: var(--color-ink);
+}
+.result-scroll { flex-grow: 0; flex-shrink: 1; }
+.result-grid { flex-direction: row; flex-wrap: wrap; justify-content: center; padding-left: 8px; padding-right: 8px; padding-top: 4px; padding-bottom: 8px; }
+.result-card { position: relative; }
+/* Grade tint on the card icon box. Higher specificity than .card-icon (declared later) so the tint wins. */
+.result-grid .card-icon.grade-n   { background-color: var(--color-grade-n); }
+.result-grid .card-icon.grade-r   { background-color: var(--color-grade-r); }
+.result-grid .card-icon.grade-sr  { background-color: var(--color-grade-sr); }
+.result-grid .card-icon.grade-ssr { background-color: var(--color-grade-ssr); }
+.new-badge {
+    position: absolute;
+    top: 14px; right: 6px;
+    padding-left: 6px; padding-right: 6px; padding-top: 1px; padding-bottom: 1px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: var(--color-on-tint);
+    background-color: var(--color-lose);
+    border-top-left-radius: var(--radius-small);
+    border-top-right-radius: var(--radius-small);
+    border-bottom-left-radius: var(--radius-small);
+    border-bottom-right-radius: var(--radius-small);
+}
+.result-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;   /* buttons stay right even when the footer label is hidden */
+    flex-shrink: 0;
+    padding-left: 16px; padding-right: 12px; padding-top: 8px; padding-bottom: 12px;
+    border-top-width: 1px;
+    border-top-color: var(--color-border);
+}
+.result-footer { flex-grow: 1; }
+.result-btn { min-width: 120px; margin-left: 8px; }

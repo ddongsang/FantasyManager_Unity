@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Acquisition result (acquisition spec 10.4, mockup 05b). Shared by gacha and recruit.
+         Shown as an OVERLAY popup like HeroDetail: the dim backdrop blocks input below and a click
+         that starts and ends on it closes. Cards are CollectionCard instances added by
+         AcquireResultScreen into result-grid. -->
+    <ui:VisualElement name="acquire-result-root" class="overlay-root">
+      <ui:VisualElement name="backdrop" class="overlay-dim">
+       <ui:VisualElement name="dialog" class="overlay-dialog result-dialog">
+        <ui:VisualElement name="header" class="header-strip screen-header">
+            <ui:Label name="result-title" class="screen-title grow" text="소환 결과" />
+        </ui:VisualElement>
+
+        <ui:Label name="result-summary" class="result-summary" text="" />
+
+        <ui:ScrollView name="result-scroll" class="result-scroll">
+            <ui:VisualElement name="result-grid" class="result-grid" />
+        </ui:ScrollView>
+
+        <ui:VisualElement name="result-actions" class="result-actions">
+            <ui:Label name="result-footer" class="text-soft result-footer" text="" />
+            <ui:Button name="btn-again" class="btn btn--secondary result-btn" text="다시" />
+            <ui:Button name="btn-confirm" class="btn btn--primary result-btn" text="확인" />
+        </ui:VisualElement>
+       </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

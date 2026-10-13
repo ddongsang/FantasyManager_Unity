@@ -17,8 +17,7 @@
 
         <ui:VisualElement name="lobby-bar" class="lobby-bar">
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-gacha" class="btn btn--secondary" text="가챠" enabled="false" />
-                <ui:Label class="menu-hint" text="준비 중" />
+                <ui:Button name="btn-gacha" class="btn btn--secondary" text="가챠" />
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
                 <ui:Button name="btn-recruit" class="btn btn--secondary" text="영입" enabled="false" />

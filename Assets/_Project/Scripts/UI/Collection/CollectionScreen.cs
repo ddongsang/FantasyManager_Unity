@@ -25,7 +25,7 @@ namespace FantasyManager.UI
         private const float ScrollbarAllowance = 16f;
         private const int DefaultColumns = 4;
         private const string AllLabel = "전체";
-        private const string CardClassName = "collection-card";
+        private const string CardClassName = CollectionCardBinder.CardClassName;
 
         private static readonly string[] GradeIds = { "N", "R", "SR", "SSR" };
         private static readonly string[] SortLabels = { "획득순", "등급", "세대" };
@@ -150,21 +150,7 @@ namespace FantasyManager.UI
             return row;
         }
 
-        private VisualElement MakeCard()
-        {
-            if (_cardTree == null)
-            {
-                Log.Error("CollectionScreen: CollectionCard UXML is not assigned in UiScreenCatalog.");
-                var fallback = new VisualElement();
-                fallback.AddToClassList(CardClassName);
-                return fallback;
-            }
-
-            TemplateContainer container = _cardTree.Instantiate();
-            VisualElement card = container.Q(className: CardClassName) ?? container;
-            card.RemoveFromHierarchy(); // drop the TemplateContainer wrapper from the layout
-            return card;
-        }
+        private VisualElement MakeCard() => CollectionCardBinder.Create(_cardTree, nameof(CollectionScreen));
 
         private void BindRow(VisualElement row, int index)
         {
@@ -185,34 +171,8 @@ namespace FantasyManager.UI
             }
         }
 
-        private void BindCard(VisualElement card, HeroInfo hero)
-        {
-            card.userData = hero.HeroId; // read at click time by OnListClicked
-
-            CharacterData character = _data?.GetById<CharacterData>(hero.Genetic.CharacterId);
-            string name = !string.IsNullOrEmpty(hero.DisplayName) ? hero.DisplayName : character?.DisplayName;
-
-            SetText(card, "card-name", string.IsNullOrEmpty(name) ? hero.HeroId : name);
-            SetText(card, "card-gen", "G" + hero.Genetic.Generation);
-            SetText(card, "card-level", "Lv." + hero.Level);
-
-            string grade = character?.Grade;
-            Label gradeBadge = card.Q<Label>("card-grade");
-            if (gradeBadge != null)
-            {
-                gradeBadge.text = string.IsNullOrEmpty(grade) ? "N" : grade.ToUpperInvariant();
-                UiStyleClasses.SetExclusive(gradeBadge, UiStyleClasses.AllGradeClasses, UiStyleClasses.GradeClass(grade));
-            }
-
-            UiStyleClasses.SetExclusive(card.Q("card-band"), UiStyleClasses.AllClassClasses,
-                UiStyleClasses.ClassClass(character?.ClassId));
-        }
-
-        private static void SetText(VisualElement card, string labelName, string text)
-        {
-            Label label = card.Q<Label>(labelName);
-            if (label != null) label.text = text;
-        }
+        // card.userData = HeroId, read at click time by OnListClicked.
+        private void BindCard(VisualElement card, HeroInfo hero) => CollectionCardBinder.Bind(card, hero, _data);
 
         // ── Data → list ──────────────────────────────────────────────────
 

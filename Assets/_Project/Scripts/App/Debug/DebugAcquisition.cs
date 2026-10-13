@@ -2,6 +2,7 @@
 using System;
 using FantasyManager.Core;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 using UnityEngine;
 
 namespace FantasyManager.App
@@ -9,7 +10,7 @@ namespace FantasyManager.App
     /// <summary>
     /// Dev-only acquisition harness (acquisition spec §11), DebugBreed pattern.
     /// Attach to any Lobby-scene GameObject and use the context menu. Editor-only.
-    /// Pity menus join in A2 (gacha service).
+    /// Pity menus added in A2 (gacha service).
     /// </summary>
     public sealed class DebugAcquisition : MonoBehaviour
     {
@@ -57,6 +58,34 @@ namespace FantasyManager.App
 
             offsetClock.Advance(delta);
             Log.Info($"DebugAcquisition: clock advanced by {delta}. Total offset={offsetClock.Offset}.");
+        }
+
+        [ContextMenu("Dump Gacha Pity")]
+        private void DumpGachaPity()
+        {
+            if (!GameServices.IsReady || GameServices.Gacha == null)
+            {
+                Log.Warn("DebugAcquisition: GameServices/Gacha not ready.");
+                return;
+            }
+
+            GachaStatus s = GameServices.Gacha.GetStatus();
+            Log.Info($"DebugAcquisition: gacha pity={s.PityCount}/{s.PityThreshold} rateUp={s.RateUpCount}/{s.RateUpThreshold}.");
+        }
+
+        // Write path = GachaService.ResetPity (internal, InternalsVisibleTo App) — the
+        // public IGachaService stays read/pull only.
+        [ContextMenu("Reset Gacha Pity")]
+        private void ResetGachaPity()
+        {
+            if (!GameServices.IsReady || GameServices.Gacha is not GachaService gacha)
+            {
+                Log.Warn("DebugAcquisition: GameServices not ready or Gacha is not a GachaService.");
+                return;
+            }
+
+            gacha.ResetPity(); // 0/0 + Save
+            Log.Info("DebugAcquisition: gacha pity reset to 0/0.");
         }
     }
 }

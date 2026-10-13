@@ -1,0 +1,32 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Gacha screen (acquisition spec 10.3, mockup 05). Full-screen, opaque. Banner tab buttons and
+         currency chips are created by GachaScreen; texts of the banner panel are set from the
+         selected banner and the shared pity status. v1 prices are tickets (gem prices are v2). -->
+    <ui:VisualElement name="gacha-root" class="screen-root">
+        <ui:VisualElement name="header" class="header-strip screen-header">
+            <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
+            <ui:Label class="screen-title grow" text="소환" />
+            <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="banner-tabs" class="banner-tabs" />
+
+        <ui:VisualElement class="gacha-body">
+            <ui:VisualElement name="banner-panel" class="panel banner-panel">
+                <ui:Label name="banner-name" class="text-title banner-name" text="-" />
+                <ui:Label name="banner-rateup" class="banner-rateup" text="" />
+                <ui:Label name="banner-guarantee" class="text-body banner-line" text="10연 SR+ 보장" />
+                <ui:VisualElement class="pity-row">
+                    <ui:Label name="pity-label" class="chip pity-chip" text="천장 0 / 60 · SSR 확정" />
+                    <ui:Label name="rateup-label" class="chip pity-chip" text="픽업 확정 0 / 120" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="gacha-actions">
+                <ui:Button name="btn-pull-1" class="btn btn--secondary gacha-pull" text="1회 소환" />
+                <ui:Button name="btn-pull-10" class="btn btn--primary gacha-pull" text="10회 소환" />
+            </ui:VisualElement>
+            <ui:Label name="status-label" class="gacha-status" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

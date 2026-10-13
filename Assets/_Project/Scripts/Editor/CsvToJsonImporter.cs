@@ -64,7 +64,15 @@ namespace FantasyManager.Editor
             // Acquisition spec §3.1: grade consistency + probability sum + pool references.
             if (okCharacter && okGachaBanner && okGachaBannerChar)
             {
-                foreach (CsvTableValidator.Issue issue in CsvTableValidator.ValidateBanners(gachaBannerRows, gachaBannerCharRows, characterRows))
+                // Gacha_TenPull_MinGrade from the freshly converted ConstantTable (fallback SR = runtime default).
+                HeroGrade tenPullMinGrade = HeroGrade.SR;
+                if (okConstant)
+                {
+                    ConstantData minGrade = constantRows.FirstOrDefault(c => c.Key == "Gacha_TenPull_MinGrade");
+                    if (minGrade != null) tenPullMinGrade = (HeroGrade)minGrade.IntValue;
+                }
+
+                foreach (DataIssue issue in CsvTableValidator.ValidateBanners(gachaBannerRows, gachaBannerCharRows, characterRows, tenPullMinGrade))
                 {
                     if (issue.IsError) Log.Error(issue.Message);
                     else Log.Warn(issue.Message);

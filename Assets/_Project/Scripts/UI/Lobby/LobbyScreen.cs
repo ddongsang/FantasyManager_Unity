@@ -24,6 +24,7 @@ namespace FantasyManager.UI
         private readonly CurrencyBar _currencyBar;
         private readonly Action _openCollection;
         private readonly Action _openDeckEdit;
+        private readonly Action _openGacha;
 
         private readonly VisualElement _heroBox;
         private readonly Label _heroName;
@@ -32,11 +33,12 @@ namespace FantasyManager.UI
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
             IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, IPlayerWallet wallet,
-            Action openCollection, Action openDeckEdit)
+            Action openCollection, Action openDeckEdit, Action openGacha)
             : base(tree)
         {
             _openCollection = openCollection;
             _openDeckEdit = openDeckEdit;
+            _openGacha = openGacha;
             _sceneFlow = sceneFlow;
             _deckPresets = deckPresets;
             _heroes = heroes;
@@ -65,7 +67,8 @@ namespace FantasyManager.UI
             RegisterClick(Require<Button>("btn-deck"), OnDeckClicked);
             RegisterClick(Require<Button>("btn-collection"), OnCollectionClicked);
             RegisterClick(Require<Button>("btn-match"), OnMatchClicked);
-            // btn-gacha / btn-recruit / btn-breeding stay disabled until 9단계 (UXML enabled="false").
+            RegisterClick(Require<Button>("btn-gacha"), OnGachaClicked); // acquisition A2
+            // btn-recruit / btn-breeding stay disabled until slices A3/A4 (UXML enabled="false").
 
             if (_heroes != null)
             {
@@ -146,6 +149,16 @@ namespace FantasyManager.UI
                 return;
             }
             _openCollection();
+        }
+
+        private void OnGachaClicked()
+        {
+            if (_openGacha == null)
+            {
+                Log.Error("LobbyScreen: openGacha delegate missing — cannot open gacha.");
+                return;
+            }
+            _openGacha();
         }
 
         private void OnMatchClicked()

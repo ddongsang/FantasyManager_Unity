@@ -103,6 +103,20 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.SceneFlow);
             Assert.IsNull(GameServices.Clock);
             Assert.IsNull(GameServices.Wallet);
+            Assert.IsNull(GameServices.Gacha);
+        }
+
+        [Test]
+        public void GameBootstrap_RegistersGacha()
+        {
+            Init();
+
+            Assert.IsNotNull(GameServices.Gacha);
+            GachaStatus status = GameServices.Gacha.GetStatus();
+            Assert.AreEqual(GameServices.Data.GetConstant("Gacha_Pity_SSR_Count", -1), status.PityThreshold);
+            Assert.AreEqual(GameServices.Data.GetConstant("Gacha_Pity_RateUp_Count", -1), status.RateUpThreshold);
+            Assert.AreEqual(0, status.PityCount);
+            Assert.AreEqual(0, status.RateUpCount);
         }
     }
 }
