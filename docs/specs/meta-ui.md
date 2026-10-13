@@ -192,6 +192,7 @@ Lobby.unity
 ### 5.3 `LobbyScreen` (style-guide §7, 목업 01)
 - **중앙** = 대표 영웅 placeholder(컬렉션 첫 영웅 이름 + 클래스색 박스).
 - **상단 스트립** = 플레이어 표시(`UserId` 앞 8자). 재화 칩 자리 비움(9단계).
+- **9단계 반영(2026-10-13)**: 상단 재화 칩(`CurrencyBar` — Gold/Gem/Ticket/Essence) · 가챠·영입 버튼 활성(브리딩은 A4) · 컬렉션 버튼에 NEW 영웅 개수 배지 — `acquisition.md` §10.1·§10.2·§10.12.
 - **하단 바**(좌→우): 가챠 · 영입 · 브리딩(비활성 + 버튼 아래 가시 라벨 "준비 중" — 런타임 UITK 패널은 tooltip 미표시) · **덱 편집** · **컬렉션** · **매치 시작**(최우측 primary).
   - 컬렉션 → `Push(CollectionScreen)`.
   - 덱 편집 → `Push(FormationScreen(DeckEdit, field: _stage.Field))` — **Scene 로드 없음**.
@@ -207,6 +208,7 @@ Lobby.unity
 - 툴바: 클래스 필터(DropdownField 전체+5) · 등급 필터(전체+N/R/SR/SSR) · 정렬(획득순/등급/세대) · 보유 수.
 - 필터/정렬 → 행(카드 N장 묶음) 재계산 → `itemsSource` 교체. 열 수 변경(폭 변화, `GeometryChangedEvent`) 시 `ListView.Rebuild()`. 동률 = 획득순(§3.4, 명시적 인덱스 tie-break — 안정 정렬). 순수 로직은 `CollectionQuery`(필터/정렬/행 분할/열 수)로 분리·테스트.
 - `IHeroCollection.Changed` 구독(ctor ↔ Dispose) → 재구성(9단계 대비 + 계약상 첫 구독자).
+- **9단계 반영(2026-10-13)**: 카드에 NEW 배지(획득 후 상세를 열면 그 영웅만 해제) + 툴바 "NEW 모두 확인" 버튼(NEW 있을 때만) · 카드 바인딩은 `CollectionCardBinder`로 분리(획득 결과 화면 공유) — `acquisition.md` §10.12.
 - **hover/눌림 = 카드 단위**(사용자 피드백 2026-10-02): ListView 행 항목의 기본 테마 hover/선택 배경은 투명으로 덮고, `.collection-card:hover`(주색 테두리)·`:active`로 카드만 강조.
 - 카드 탭 = ListView에 ClickEvent 1개 → 대상에서 `.collection-card`까지 올라가 `userData`(heroId) 읽음(카드별 콜백 없음 — 재바인딩 누적 없음) → **`Push(HeroDetailScreen, overlay: true)`**. 클래스 필터 목록 = `GetRows<HeroClassData>()`(파일 순서, S4-0 — 하드코딩 제거). 보유 수 = 전체 보유 수.
 

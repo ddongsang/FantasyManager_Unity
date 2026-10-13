@@ -57,7 +57,7 @@
 | 19 | 교배 쿨다운 8h 코드 하드코딩 | 🔄 `Breeding_Cooldown_Seconds` CSV 키 | §3.4 |
 | 20 | 치트 = CheatManager 콘솔 | 🔄 `DebugAcquisition`(ContextMenu) + **시계 오프셋**(타이머 대기 없이 검증) | §11 |
 | 21 | 로비 진입점 = 기존 stub 버튼 재사용 | ✅ 8단계 비활성 버튼 3개 활성화 | §10.2 |
-| 22 | 영입 시작 = 슬롯별 Start 버튼(UE) / 목업 10 = 화면 하단 단일 "모집 시작" | 🔄 **목업 채택(사용자 Q1)** — 하단 단일 버튼 + 첫 빈 슬롯 자동 배정(브리딩 동일) | §10.5·§10.7 |
+| 22 | 영입 시작 = 슬롯별 Start 버튼(UE) / 목업 10 = 화면 하단 단일 "모집 시작" | 🔄 **목업 채택(사용자 Q1)** → **개정(A3 스모크 2026-10-13)**: 좌우 2단 + 슬롯 선택(A3.1) → **재개정(A3.1 스모크, A3.2)**: 목업 06 틀 슬롯 카드 3장 + 빈 슬롯 클릭 시 모집 팝업(브리딩 동일 예정) | §10.5·§10.6·§10.7 |
 
 ---
 
@@ -331,7 +331,7 @@ for i in 1..count:
 
 ### 7.1 추첨
 - **캐릭터**: `RecruitPoolTable` 전체(Id 오름차순). 가중치 = `Weight × 100`, 행의 `Tags` 중 하나라도 선택 태그와 일치하면 `round(Weight × 100 × Recruit_TagBias_Multiplier)`(일치 개수와 무관 — 1배수, ⏸ §18 Q4). → `CharacterId`, 등급 = `HeroGrades.Of`.
-- **대기 시간**: `RecruitTimeTable`에서 `Grade == 그 등급`인 행(Id 오름차순)을 `Weight`로 추첨 → `DurationSeconds`. 해당 등급 행이 없으면 3600 + Error 1회(`TODO` 데이터).
+- **대기 시간**: `RecruitTimeTable`에서 `Grade == 그 등급`인 행(Id 오름차순)을 `Weight`로 추첨 → `DurationSeconds`. 해당 등급 행이 없으면 3600 + **매 발생마다 Error**(§7.4, `TODO` 데이터).
 - 같은 `MetaRng`로 캐릭터 → 시간 순서 고정.
 
 ### 7.2 API
@@ -348,6 +348,7 @@ public interface IRecruitService
     AcquireOutcome SkipAndClaim(int slot);                   // Running만 (§5.5)
 }
 ```
+- **`SlotCount` = 슬롯 리스트 길이**(설정값 + 설정 축소 시 보존된 사용 중 초과 슬롯 — UI에 계속 표시). **`FindEmptySlot()`은 설정 개수(`Recruit_Slot_Count`) 미만 인덱스만 탐색** → 초과 슬롯은 수령 후 다시 시작 대상이 되지 않음(A3 구현 2026-10-13).
 - **Start 검증**: 빈 슬롯 존재(`NoEmptySlot`) · 태그 수 ≤ `MaxTags`, 중복 없음, 전부 `RecruitTagTable.TagToken`에 존재(`InvalidTags`; **0개 허용** = 편향 없음) · Gold ≥ `GoldCost`(`InsufficientGold`).
 - **커밋**: `TrySpend(Gold)` → 슬롯 = 캐릭터·태그 저장 + `SlotTimer.Start(now, duration)` → `Save()`.
 - **Claim**: `CreateFirstGen(ownerId = SaveData.UserId)` → `heroes.Add` → `SlotTimer.Clear` + 페이로드 초기화 → `Save()` → `AcquiredHero`.
@@ -355,6 +356,13 @@ public interface IRecruitService
 
 ### 7.3 세이브
 `SaveData.RecruitSlots = List<RecruitSlotData { TimedSlotData Timer; int CharacterId; List<string> TagTokens; }>` — 결과(캐릭터)는 **Start 시점 확정·저장**(claim 재추첨 아님, UE 계승). `Timer.InUse`가 권위(빈 슬롯의 CharacterId 값은 무시).
+
+### 7.4 영입 데이터 검증기 — `RecruitDataValidator` (Data, §6.4와 같은 패턴, 2026-10-13)
+- `Validate(pool, tags, times, characters) → List<DataIssue>`:
+  - **Error**: 유효 풀 행 0개(CharacterId 존재 + Weight > 0) · 풀 행 CharacterId가 CharacterTable에 없음 · 풀에 등장하는 등급에 대해 `RecruitTimeTable`의 유효 행(Duration > 0, Weight > 0)이 0개(대기 시간 추첨 불가) · `RecruitTagTable.TagToken` 중복/빈 값.
+  - **Warn**: 풀 행의 태그 토큰이 `RecruitTagTable`에 없음(그 태그는 편향에 안 쓰임) · 어떤 태그도 풀에서 쓰이지 않음(선택해도 효과 없음) · Category가 Class/Personality 외.
+- 사용처: `GachaDataValidator`와 동일 3곳(임포트 로그 · `RecruitService` 부팅 로그 · 배포 데이터 게이트 테스트 Error 0개). 임포터의 기존 인라인 풀 CharacterId 검사는 이 검증기로 이관(A3). 추가 Warn: `RecruitTimeTable.Grade` 파싱 불가.
+- 런타임 폴백(§7.1 등급 버킷 없음 → 3600초)은 유지하되 **매 발생마다 Log.Error**(가챠 폴백과 같은 규칙).
 
 ---
 
@@ -449,19 +457,26 @@ GameBootstrap.InitializeServices:
 - 카드 그리드: 기존 `CollectionCard` 템플릿 재사용 + **NEW 배지**(`.new-badge`) + 등급 틴트(기존 `.grade-*`). 카드 탭 → `HeroDetailScreen` overlay(기존 경로).
 - "다시" 버튼은 이 결과를 pop한 뒤 `again()` — 연속 결과가 스택에 쌓이지 않음. **`againEnabled: Func<bool>`(가챠 = 티켓 `CanAfford`)로 활성 판정**, 지갑 `Changed`에 재평가. "확인" = pop. Esc/배경 = pop.
 
-### 10.5 `RecruitScreen` (목업 10, 전체 화면)
-- 상단: ◂ · "영입 시장 · 공개 모집" · `CurrencyBar{Gold, Gem}`.
-- **슬롯 목록** = `TimedSlotRowView` × `SlotCount`(§10.6).
-- **태그 그리드**: `RecruitTagTable`을 `Category`(Class → Personality) 순, 파일 순서로 토글 버튼. 선택 수가 `MaxTags`면 미선택 버튼 비활성. 안내: "선택 태그: 전사 · 저돌적 — 해당 태그 영웅 등장 확률↑ (유일 조건 아님)" + "대기 시간은 결과(등급 편향) — 긴 대기 = 좋은 결과의 신호".
-- **"모집 시작 · Gold {cost}"**: 빈 슬롯 없음/골드 부족이면 비활성(사유 라벨). 클릭 → `Start(tags)` → 실패 시 사유 표시. 태그 선택은 **유지**(같은 조건 반복 모집 편의).
+### 10.5 `RecruitScreen` (목업 06 틀 + 10 내용, 전체 화면) — *A3.2 개정 2026-10-13*
+> 개정 이력: A3 초판(세로 1단) → A3.1(목업 10 좌우 2단 + 슬롯 선택·우 상세) → **A3.2(사용자 결정 2026-10-13)**: 화면을 반으로 나눌 의미가 약함 → **브리딩 목업 06과 같은 틀**(슬롯 카드 3장) + **빈 슬롯 클릭 시 모집 팝업**. 슬롯 "선택" 개념 폐기.
+- 상단: ◂ · "영입 시장 · 공개 모집" · `CurrencyBar{Gold, Gem}` · 보조 표기 "슬롯 {사용 중} / {설정 개수} 사용".
+- **본문 = 슬롯 카드 `TimedSlotRowView` × `SlotCount`를 가로로 가운데 정렬**(목업 06: 카드 폭 고정·세로로 긴 카드, 간격 일정). 카드 상태별:
+  - **빈 슬롯**: 점선(대체: 진한 테두리) + "＋" + **"모집 시작 ▸"** → 클릭 시 **모집 팝업**(아래). 설정 개수 밖 보존 슬롯(§7.2)은 빈 카드로 표시하지 않음(수령 후 사라짐).
+  - **진행 중**: "● 모집 중" + 큰 `HH:MM:SS` + **이 슬롯에 고른 태그(작게, 0개면 "태그 없음")** + "보석 {cost} 즉시 완료" 버튼(젬 부족 시 비활성). 결과 캐릭터 비노출.
+  - **완료**: "모집 완료" + 고른 태그 + **"수령"** 버튼.
+- **모집 팝업 `RecruitStartPopup`**(overlay, `ScreenStack.Push(overlay:true)` — 영웅 상세와 같은 방식, ✕/배경/Esc = 취소): 제목 "모집 · 슬롯 {n}" + 태그 그리드(4열, Class → Personality 순, 파일 순서, 최대 `MaxTags` 초과 시 미선택 버튼 비활성) + 안내 박스("선택 태그: … — 해당 태그 영웅 등장 확률↑ (유일 조건 아님)" + "대기 시간은 결과(등급 편향) — 긴 대기 = 좋은 결과의 신호") + 상태 라벨 + **"모집 시작 · Gold {cost}"**(골드 부족 시 비활성 + 사유). 시작 → `Start(slot, tags)` → 성공 시 팝업 닫힘 → 그 카드가 진행 중으로 / 실패 시 팝업에 사유 표시.
+  - 태그 선택은 **화면(RecruitScreen) 수명 동안 기억** → 다음 팝업에 이전 선택이 미리 채워짐(반복 모집 편의).
 - 수령/스킵 결과 → `AcquireResultScreen`(1명).
+- 서비스 API(A3.1 그대로): `Start(int slotIndex, IReadOnlyList<string> tagTokens)` · `RecruitSlotView.TagTokens` · `ConfiguredSlotCount`.
 
-### 10.6 `TimedSlotRowView` (영입·브리딩 공용 행, `TimedSlotRow.uxml`)
-- 상태 3종: **Empty** = "빈 슬롯" / **Running** = "● 진행 중" + `HH:MM:SS` + "💎 {cost} 즉시" 버튼(젬 부족 시 비활성) / **Ready** = "완료" + "수령" 버튼. 진행 중엔 결과(캐릭터·자식) **비노출**.
-- 행은 표시만 — 클릭은 소유 화면 콜백(`onClaim(i)`, `onSkip(i)`)으로 위임. 진행 라벨("모집 중"/"배양 중")은 소유 화면이 지정.
-- **갱신 = 0.5s 폴링**: 소유 화면이 `Root.schedule.Execute(RefreshSlots).Every(500)` — `OnShow`에서 Resume, `OnHide`에서 Pause, `OnDispose`에서 Pause(스케줄 항목은 Root 제거와 함께 정지하지만 명시적으로 짝 유지). 슬롯 상태 변경 이벤트는 만들지 않음(UE 동일 — 시간 흐름은 이벤트가 아님).
+### 10.6 `TimedSlotRowView` (영입·브리딩 공용 슬롯 카드, `TimedSlotRow.uxml`) — *A3.2 개정*
+- 카드 = 세로로 긴 고정 폭 카드(목업 06). 상태 3종: **Empty** = 진한 테두리 + "＋" + 빈 슬롯 행동 문구(소유 화면 지정: 영입 "모집 시작 ▸", 브리딩 "교배 시작 ▸") / **Running** = "● {진행 라벨}" + `HH:MM:SS` + 보조 문구(소유 화면 지정: 영입 = 고른 태그) + "보석 {cost} 즉시 완료" / **Ready** = "완료" + 보조 문구 + "수령". 진행 중 결과(캐릭터·자식) 비노출. 이모지 대신 텍스트(글리프 누락 방지).
+- **빈 카드 클릭 → `onEmptyClicked(i)`**(소유 화면이 팝업을 띄움). 진행/완료 카드 본문 클릭은 아무 동작 없음(버튼만 동작). 선택 상태(`SetSelected`, `.slot-row--selected`)는 **제거**.
+- 구현 메모: UITK엔 점선 테두리가 없어 빈 카드 = 투명 배경 + 진한 테두리색. `Instantiate()` 래퍼(`TemplateContainer`) 크기 처리는 카드 레이아웃에 맞게(가로 배치 = 고정 폭).
+- **갱신 = 0.5s 폴링**: 소유 화면이 `Root.schedule.Execute(RefreshSlots).Every(500)` — `OnShow`에서 Resume, `OnHide`에서 Pause, `OnDispose`에서 Pause. 팝업이 위에 뜨면 OnHide로 일시정지, 닫히면 OnShow로 재개. 슬롯 상태 변경 이벤트는 만들지 않음(시간 흐름은 이벤트가 아님).
 
 ### 10.7 `BreedingScreen` (목업 06+07 통합, 전체 화면)
+> ⚠️ A4 착수 전 개정 예정(2026-10-13): 영입(A3.2)과 같은 틀 — **슬롯 카드 3장 + 빈 슬롯 클릭 시 교배 편성 팝업**(부모 2칸 → 컬렉션 pick → 비용·교배 시작). 진행 중 카드 = 남은 시간 + 부모 2명 이름(자식 비노출) + 즉시 완료 / 완료 = 수령. 목업 07(교배 편성)을 팝업 내용으로. A4 spec 검토 때 확정. 아래는 초판 서술.
 - 상단: ◂ · "브리딩" · `CurrencyBar{Gold, Essence:General, Gem}`.
 - **부모 2칸**: 버튼(이름·클래스·세대, 미선택 = "부모 선택") → `CollectionScreen` **SelectParent 모드** push(§10.9). 선택 결과는 콜백으로 받아 칸 갱신.
 - **"🧬 교배 시작 · Gold 1,000 · 에센스 3"**: 부모 2명 + 빈 슬롯 + 자원 충분일 때 활성. 클릭 → `Start(p1, p2)` → 성공 시 **부모 선택 초기화**(UE §15.3 소비) / 실패 시 사유 라벨(클릭-확정 사이 상태 변화 이중 방어).
@@ -491,8 +506,23 @@ GameBootstrap.InitializeServices:
 ### 10.10 `AcquisitionText` (UI, static)
 `AcquisitionFailReason` / `ParentEligibility` / `HeroGrade` → 한국어 문구. 예: `InsufficientTicket` → "티켓이 부족합니다", `NoEmptySlot` → "빈 슬롯이 없습니다", `ParentOnCooldown` → "쿨다운 중", `ParentGenerationLimit` → "최종 세대".
 
+### 10.12 영웅 배지 — 컬렉션 NEW (사용자 결정 2026-10-13, A3 스모크 피드백)
+> 문제: 획득 직후 컬렉션에서 어느 영웅이 새로 들어왔는지 알 수 없음. (`AcquireResultScreen`의 NEW = "처음 보는 캐릭터"와는 별개 — 이건 "아직 컬렉션에서 확인 안 한 영웅 인스턴스".)
+- **데이터**: `HeroInfo.Badges`(int, 직렬화) + `[Flags] enum HeroBadge { None = 0, New = 1 }`(Data). 이전 세이브 = 0(배지 없음) — 마이그레이션 불필요.
+- **배지마다 해제 기준이 따로**(사용자 요구): 배지 종류를 추가할 때 각자 부여 시점·해제 시점을 정의. 공통 API는 비트 단위로만 다룸 — 한 배지 해제가 다른 배지에 영향 없음.
+  - `IHeroCollection` += `void ClearBadge(HeroBadge badge)`(전체 영웅에서 그 비트만 해제, 바뀐 게 있으면 세이브 섹션 미러 + `Changed` 1회) · **`bool ClearBadge(string heroId, HeroBadge badge)`**(A3.2 — 한 영웅의 그 비트만, 바뀌었으면 미러 + `Changed`, 반환 = 바뀜 여부) · `int CountWithBadge(HeroBadge badge)`. 모두 파일은 안 씀(호출자가 저장).
+  - 부여: `HeroInfo.Badges |= flag`는 부여 주체가 Add 전에 설정.
+- **NEW 규칙(v1 유일 배지)**:
+  - **부여**: 획득 연산 커밋 시 — 가챠 `Pull` · 영입 `Claim`/`SkipAndClaim` · 브리딩 `Claim`(A4). `DebugStarterTeam`·디버그 지급은 부여 안 함.
+  - **표시**: 컬렉션 카드에 NEW 배지(`.new-badge`, 결과 화면과 같은 스타일) + **로비 컬렉션 버튼에 개수 배지**(`CountWithBadge(New) > 0`일 때 숫자, `Heroes.Changed`에 갱신).
+  - **해제(A3.2 개정, 사용자 2026-10-13)**: A3.1 "컬렉션을 나갈 때 일괄 해제"는 한꺼번에 사라져 당황스러움 → 폐기.
+    - **그 영웅의 상세를 열면 그 영웅만 해제**: 상세를 여는 **모든 경로**(컬렉션 카드 · 획득 결과 카드 · A4 교배 결과)가 거치는 `LobbyEntry.OpenHeroDetail`에서 `ClearBadge(heroId, New)` → 바뀌었으면 저장 1회(try/finally). 컬렉션 카드는 `Changed`로 즉시 갱신.
+    - **"NEW 모두 확인" 버튼**: 컬렉션 상단, `CountWithBadge(New) > 0`일 때만 표시 → `ClearBadge(New)` + 저장 1회.
+    - 컬렉션을 닫아도 해제되지 않음. 부모 선택 모드(A4)도 열람만 하므로 해제 없음(상세를 열 때만 해제 규칙과 일관).
+  - 구현: A3.1의 `clearNewOnClose`/`OnDispose` 일괄 해제 제거. `CollectionScreen`은 "모두 확인"용 `Action save`만 유지. 획득 결과 화면 카드는 영웅 NEW 알약을 숨김(자체 "처음 보는 캐릭터" NEW와 중복 방지 — `CollectionCardBinder.Bind(showHeroBadges)`).
+
 ### 10.11 `UiScreenCatalog` += 5 슬롯
-`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `TimedSlotRow`(VisualTreeAsset). 사용자가 Inspector에서 드래그(§16).
+`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `TimedSlotRow`(VisualTreeAsset) + **`RecruitStartPopup`**(A3.2). 사용자가 Inspector에서 드래그(§16).
 
 ---
 
@@ -500,6 +530,7 @@ GameBootstrap.InitializeServices:
 
 MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject에 부착(⚠️ 사용자 배치).
 - **Grant Currencies** — Gold +10000 · Gem +1000 · Ticket +10 · 모든 Essence 키 +30 → `Save()`.
+- **Zero Gem / Zero All Currencies** — 보유량 전부를 `TrySpend`로 소진(지갑에 Set API 없음 — 정상 `Changed` 경로로 UI 갱신) → `Save()`. 재화 부족 상태 테스트용(A3 스모크 요청 2026-10-13).
 - **Advance Clock +1h / +24h** — `OffsetClock.Advance` → 영입·브리딩 슬롯 완료 + 부모 쿨다운 해제를 대기 없이 검증.
 - **Dump Gacha Pity** — `Log.Info` PityCount/RateUpCount.
 - **Reset Gacha Pity** — 0/0 → `Save()`. (`internal GachaService.ResetPity()`, App IVT §2.2)
@@ -589,6 +620,9 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | `GachaServiceTests` | 티켓 부족 → 상태 불변 · 60 천장 정확 발동 · 120 천장 우선 · RateUp 행 없음 → SSR 폴백 · 10연 보장(9번 R 강제 데이터) · 카운터 갱신 · NEW 판정(연산 내 중복) · 저장 1회 |
 | `RecruitServiceTests` | 태그 검증(초과/중복/미지/0개) · 태그 편향 분포 · 등급별 시간 버킷 · Start 시점 확정(Claim이 같은 캐릭) · Skip 비용·젬 부족 · 슬롯 정규화(초과 사용 중 슬롯 보존) |
 | `BreedingSlotServiceTests` | 자격 우선순위(세대 > 쿨다운) · 자원 부족 사유 순서 · Start 커밋(쿨다운 양친·자원·PendingChild) · 시간 합산 · Claim 후 컬렉션 · 손상 슬롯 로드 방어 · 시드 동일 → 자식 Genetic 동일 |
+| `HeroBadgeTests` (A3.1) | 획득 3경로 NEW 부여 / 스타터 미부여 · `ClearBadge(New)`가 다른 비트 보존 · 바뀐 게 없으면 `Changed`·저장 없음 · `CountWithBadge` · 세이브 라운드트립 · 이전 세이브(필드 없음) = 0 |
+| `RecruitScreen`/슬롯 선택 (A3.1) | `Start(slot, tags)` 선택 슬롯 지정 · 사용 중 슬롯 `SlotBusy` · 기본 선택 규칙(완료 → 빈 → 0) · `RecruitSlotView.TagTokens` 노출 · 진행 중 결과 비노출 |
+| 영입 팝업·카드 (A3.2) | 빈 카드 클릭 → onEmptyClicked(i) · 진행/완료 카드 본문 클릭 무동작 · 팝업 시작 성공 → 팝업 닫힘 + 그 슬롯 진행 중 · 실패 → 팝업 유지 + 사유 · 태그 선택이 다음 팝업에 유지 · `ClearBadge(heroId, New)` 단건 해제·다른 영웅/비트 보존 · 상세 열기 경로가 NEW 해제 + 저장 · "모두 확인" 버튼 표시 조건 |
 | `CollectionPickTests` | Exclude 제외 · DisabledReason 회색 카드 탭 무시 · OnPicked 1회 |
 | `GameBootstrapTests` | 신규 서비스 등록 · 기존 세이브(Wallet 없음) 초기 지급 |
 | `UxmlTemplateTests` | 신규 UXML 4 + 컴포넌트 1 파싱(비어 있지 않음) |
@@ -602,6 +636,8 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | **A1 기반** | Data 타입/세이브 섹션 · CSV 변경(Grade 이관·EssenceTypeTable·신규 키) + 임포터/검증기 · `IClock`/`OffsetClock` · `PlayerWallet` · `MetaRng`/`WeightedPick`/`SlotTimer`/`AcquisitionTuning` · `GameServices`/부트스트랩 · `CurrencyBar` · 로비 재화 칩 · `DebugAcquisition` · asmdef | 로비 칩 4개 · Grant → 즉시 갱신 · 재시작 후 유지 · 컬렉션 등급 필터가 SSR/SR/R 반영 | Sonnet / Sonnet |
 | **A2 가챠** | `GachaService` · `GachaScreen` · `AcquireResultScreen` · 로비 가챠 버튼 | 로비 → 가챠 → 10연 → 결과(NEW·요약) → 컬렉션 반영 · 천장 표시 | **Opus / Opus**(가중 추첨·천장 경계 = CLAUDE.md "weighted pick" 승격 기준) |
 | **A3 영입** | `RecruitService` · `TimedSlotRow` · `RecruitScreen` · 로비 영입 버튼 | 태그 → 모집 → 타이머 → +24h → 수령 / 스킵 즉시 수령 · 재시작 후 타이머 유지 | Sonnet / Sonnet |
+| **A3.1 영입 UI 개정 + NEW 배지** (A3 스모크 피드백) | 영입 화면 좌우 2단(목업 10) · 슬롯 선택 + 우 상세 패널 · `Start(slot, tags)` · `RecruitSlotView.TagTokens` · `HeroBadge`/`ClearBadge`/`CountWithBadge` · 가챠·영입 커밋 NEW 부여 · 컬렉션 카드 NEW + 나갈 때 해제 · 로비 컬렉션 버튼 개수 배지 | 슬롯 클릭 선택·상태별 우 패널 · 선택 슬롯에 시작 · 가챠/영입 후 컬렉션 NEW 표시 → 나갔다 오면 해제 · 로비 배지 숫자 · 재시작 후 NEW 유지 | Sonnet / Sonnet |
+| **A3.2 영입 팝업 + NEW 해제 개정** (A3.1 스모크 피드백) | 영입 화면 = 슬롯 카드 3장(목업 06 틀) + `RecruitStartPopup`(overlay) · 슬롯 선택 제거 · `TimedSlotRowView` onEmptyClicked · `ClearBadge(heroId, badge)` · 상세 열기 시 NEW 해제(`LobbyEntry.OpenHeroDetail`) · 컬렉션 "NEW 모두 확인" · 나갈 때 일괄 해제 제거 · 카탈로그 += `RecruitStartPopup` | 빈 카드 → 팝업 → 시작 → 진행 카드 · 진행 카드에 고른 태그 · 상세 열면 그 영웅만 NEW 해제 · 모두 확인 · 컬렉션 닫아도 NEW 유지 | Sonnet / Sonnet |
 | **A4 브리딩** | `BreedingSlotService` · `BreedingScreen` · 컬렉션 pick 모드 · HeroDetail 배너 · 로비 브리딩 버튼 | 부모 선택(회색 사유) → 교배 → 쿨다운 회색 확인 → +24h → 수령 → 결과 상세 | Sonnet / **Opus 리뷰**(세이브 원자성·부모 객체 변경) |
 
 > 각 슬라이스 GO 시 모델 재확인. A1 착수 시 asmdef 변경(§2.2) 승인 필요.
@@ -610,7 +646,8 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 
 **차단 항목: 없음** (검토 완료 2026-10-12). 아래 ⏸는 decide-by 조건부 유예.
 
-- ✅ **Q1 영입·브리딩 "시작" 버튼 위치**(사용자 2026-10-12): **목업대로 화면 하단 단일 버튼 + 첫 빈 슬롯 자동 배정**(UE 슬롯별 Start 폐기 — 슬롯이 동일해 선택 의미 없음). 
+- ✅ **Q1 영입·브리딩 "시작" 버튼 위치**(사용자 2026-10-12): 목업대로 하단 단일 버튼 + 첫 빈 슬롯 자동 배정 → **개정(사용자 2026-10-13, A3 스모크)**: 모든 슬롯 선택 가능 + 우 패널이 선택 슬롯 상세(빈=태그·시작 / 진행=고른 태그·남은 시간·즉시 완료 / 완료=수령), 시작은 **선택된** 빈 슬롯에(§10.5). → **재개정(사용자 2026-10-13, A3.1 스모크 → A3.2)**: 반으로 나눌 의미가 약함 → 슬롯 카드 3장(목업 06 틀) + 빈 슬롯 클릭 시 모집 팝업, 슬롯 선택 개념 폐기(§10.5).
+- ✅ **Q11 컬렉션 NEW**(사용자 2026-10-13): 획득 시 부여, **컬렉션 화면을 나갈 때 일괄 해제**, 로비 컬렉션 버튼에 개수 배지. 향후 다른 배지는 **각자 별도 해제 기준**(§10.12).  → **해제 규칙 개정(사용자 2026-10-13, A3.2)**: 일괄 해제는 당황스러움 → 상세를 열면 그 영웅만 해제 + 컬렉션 "NEW 모두 확인" 버튼, 닫아도 유지(§10.12).
 - ✅ **Q2 픽업(120) 카운터 리셋**(사용자 2026-10-12): **가챠 뽑기 결과가 픽업 캐릭터이면 0** — 일반 확률로 당첨되든 120 확정으로 나오든 동일. 영입·교배·디버그로 같은 캐릭터를 얻는 것은 카운터와 무관. (UE = 120 도달 시에만 리셋 → 확률 당첨 후에도 120에 또 확정되던 문제 해소.)
 - ✅ **Q3 CharacterTable 등급 잠정값**(사용자 2026-10-12): §3.1 표대로(1 SSR · 2/3 SR · 4/5 R). 스타터가 SSR·SR이 되는 점 수용.
 - ⏸ **Q4 태그 편향 중첩**: v1 = 일치 태그 수와 무관하게 1배수. 클래스+성격 둘 다 맞으면 더 올릴지 → **decide-by**: 영웅 풀 확장(밸런스 사이클).
@@ -618,6 +655,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - ⏸ **Q6 `DebugStarterTeam` 제거** — 가챠가 생겼지만 매치 테스트 편의로 유지 → **decide-by**: 10단계(보상) 또는 신규 유저 온보딩 설계 시.
 - ⏸ **Q7 `UserId` → PlayerInfo 승격**(hero-data-model §5 예고): 지갑은 UserId를 다루지 않으므로 `SaveData.UserId` 유지 → **decide-by**: v2 계정/백엔드.
 - ⏸ **Q8 컬렉션 Add 배치 API**(10연 = Changed 10회) → **decide-by**: 결과 연출에서 프레임 스파이크가 관측되면.
+- ⏸ **Q10 영입 슬롯 저장된 CharacterId가 데이터에서 사라진 경우**(A3 리뷰 2026-10-13): 현재 = Claim/Skip이 `DataError`로 거부(상태 무변경) → 슬롯이 영구 점유되고 지불한 Gold 손실. 복구안 후보: 환불+슬롯 비우기 / 개발용 강제 비우기 → **decide-by**: 캐릭터 데이터 삭제·교체가 실제로 생기는 시점(v2 라이브 데이터 운영 전). 브리딩 슬롯의 손상 PendingChild(§8.4 = 슬롯 비움 + Error)와 정책 통일 검토.
 - ⏸ **Q9 에센스 종류별 색/아이콘** → **decide-by**: 두 번째 에센스 종류 추가 시(ADR 2026-10-12).
 - ✅ 슬라이스 = 기능 단위 4개(1A) · 스킵 통일 + 즉시 수령(2A) · 등급 단일 출처 = CharacterTable(3A) · 에센스 다종 데이터 정의(design 개정) — 사용자 2026-10-12.
 
@@ -640,3 +678,6 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - 2026-10-12: 초안 → 검토 완료(Q1~Q3 확정). A1 GO(asmdef Meta += Hero·Genetics 승인, Sonnet 구현/리뷰).
 - 2026-10-12: **A1 구현** — Sonnet implementer/reviewer(BLOCKER 0, MED 1·LOW 1 반영: 초기 지급 전부-또는-전무 §4.4, CharacterTable.Grade 값 검증). CSV 재임포트 + **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**(2026-10-13: 재화 칩 4개 · Grant 즉시 갱신 · 재시작 유지 · 등급 필터). static-data-pipeline §3 동기화.
 - 2026-10-13: **A2 구현** — Opus implementer/reviewer. 구현 중 발견: `HeroCollection.Add`가 세이브 섹션을 갱신 안 해 획득 영웅 누락 → 근본 수정(Add/Remove 즉시 미러, hero-data-model §4.2). 리뷰 HIGH(천장 대상 행 없음 시 SSR 확정 폭주) → 사용자 결정: 폴백 = 보장 소모(리셋) + 매번 Error 로그 + `GachaDataValidator`(§6.4, 임포트·부팅·배포 데이터 게이트 테스트). CSV 재임포트 + **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**(소환 화면·10연 결과·NEW·컬렉션 반영·재시작 후 영웅/티켓/천장 유지·디버그 메뉴).
+- 2026-10-13: **A3 구현** — Sonnet implementer/reviewer(BLOCKER/HIGH 0). `RecruitDataValidator`(§7.4) 추가. 리뷰 MED 반영: 수령/뽑기 커밋 예외 안전(상태 변경 → Add → `finally` Save, 가챠 동일), 저장 횟수·Id 순서·스킵 DataError·행 클릭 테스트, `SaveService.Save()` virtual(테스트 seam). MED-2(저장 캐릭 소실 슬롯) → ⏸Q10. **CLI 컴파일·EditMode 전건 통과(exit 0)** → **Play Mode 스모크 통과**. 스모크 피드백 3건(슬롯 선택 불가 · 목업과 다른 레이아웃 · 컬렉션 NEW 없음) → A3.1.
+- 2026-10-13: **A3.1 구현** — 영입 화면 좌우 2단(목업 10) + 슬롯 선택·우 상세 패널 + `Start(slot, tags)` + `HeroBadge`/컬렉션 NEW(나갈 때 해제)·로비 개수 배지. Sonnet implementer/reviewer → 리뷰 HIGH(카드가 높이를 안 채움)·MED 2 직접 반영. CLI 통과 → Play Mode 스모크 통과. 스모크 피드백 2건(반으로 나눈 화면 의미 약함 · NEW 일괄 해제 당황) → A3.2.
+- 2026-10-13: **A3.2 구현** — 영입 = 슬롯 카드 3장(목업 06 틀) + `RecruitStartPopup`(overlay, 태그 기억·prefill) · NEW = 상세 열면 그 영웅만 해제(`HeroBadgeActions`, `LobbyEntry.OpenHeroDetail` 단일 지점) + 컬렉션 "NEW 모두 확인" · 일괄 해제 제거. Sonnet implementer/reviewer(BLOCKER/HIGH 0, LOW 2 반영: 사용 수 표시는 설정 슬롯만 · 배지 해제 예외가 상세 열기를 막지 않음). CLI 통과 → Play Mode 스모크 통과.
