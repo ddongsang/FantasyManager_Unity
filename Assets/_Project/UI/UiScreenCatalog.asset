@@ -25,3 +25,6 @@ MonoBehaviour:
   _tacticSlotRow: {fileID: 9197481963319205126, guid: 516bb7eb6c212f648a648459d226b19f, type: 3}
   _gacha: {fileID: 9197481963319205126, guid: ae2fe8fab24cc804885d1f76b9b92be9, type: 3}
   _acquireResult: {fileID: 9197481963319205126, guid: b27a1c054ec77ef47bde8eb222c7345b, type: 3}
+  _recruit: {fileID: 9197481963319205126, guid: c72f2fdbb7c440042a16f32c92a1b5eb, type: 3}
+  _timedSlotRow: {fileID: 9197481963319205126, guid: 470a90e58a7e902499d174c868bdee58, type: 3}
+  _recruitStartPopup: {fileID: 9197481963319205126, guid: 947d07b2b75c8764d934b6fffd2f4ced, type: 3}
