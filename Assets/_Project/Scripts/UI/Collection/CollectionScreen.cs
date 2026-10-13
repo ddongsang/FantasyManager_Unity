@@ -36,6 +36,7 @@ namespace FantasyManager.UI
         private readonly Action<string> _openHero;
         private readonly Action _requestBack;
         private readonly Action _save;               // writes the save file after "NEW 모두 확인" (caller-owned)
+        private readonly CollectionPickArgs _pick;   // null = browse mode; set = parent pick mode (spec §10.9)
 
         // Class filter options = HeroClassTable rows in file order (S4-0 — data-driven; index 0 = 전체).
         private readonly List<string> _classIds = new();
@@ -56,9 +57,12 @@ namespace FantasyManager.UI
 
         /// <param name="save">Persists the save file once after "NEW 모두 확인" clears the NEW badges (spec §10.12).
         /// Closing the screen never clears badges; opening a hero's detail does (LobbyEntry.OpenHeroDetail).</param>
+        /// <param name="pick">Parent pick mode (spec §10.9): excludes <c>ExcludeHeroId</c>, greys cards with a
+        /// <c>DisabledReason</c>, a tap on a selectable card calls <c>OnPicked</c> then <paramref name="requestBack"/>.
+        /// Hides "NEW 모두 확인"; never opens details (so never clears NEW).</param>
         public CollectionScreen(VisualTreeAsset tree, VisualTreeAsset cardTree, IHeroCollection heroes,
             IGameDataProvider data, Action<string> openHero, Action requestBack,
-            Action save = null)
+            Action save = null, CollectionPickArgs pick = null)
             : base(tree)
         {
             _cardTree = cardTree;
@@ -67,6 +71,13 @@ namespace FantasyManager.UI
             _openHero = openHero;
             _requestBack = requestBack;
             _save = save;
+            _pick = pick;
+
+            if (_pick != null && !string.IsNullOrEmpty(_pick.Title))
+            {
+                Label title = Root.Q<Label>("screen-title"); // optional: older UXML without the name keeps its static title
+                if (title != null) title.text = _pick.Title;
+            }
 
             _list = Require<ListView>("hero-list");
             _countLabel = Require<Label>("owned-count");
@@ -180,8 +191,12 @@ namespace FantasyManager.UI
         }
 
         // card.userData = HeroId, read at click time by OnListClicked.
-        private void BindCard(VisualElement card, HeroInfo hero) =>
+        // Pick mode: the disabled reason is re-evaluated on EVERY bind (virtualized rows get recycled).
+        private void BindCard(VisualElement card, HeroInfo hero)
+        {
             CollectionCardBinder.Bind(card, hero, _data, showHeroBadges: true);
+            if (_pick != null) CollectionCardBinder.ApplyPickState(card, CollectionPickRules.ReasonOf(_pick, hero));
+        }
 
         // ── Data → list ──────────────────────────────────────────────────
 
@@ -192,6 +207,7 @@ namespace FantasyManager.UI
             if (_list == null) return;
 
             IReadOnlyList<HeroInfo> all = _heroes != null ? _heroes.GetAll() : Array.Empty<HeroInfo>();
+            all = CollectionPickRules.Exclude(all, _pick); // no-op in browse mode
             List<HeroInfo> filtered = CollectionQuery.Apply(all, _data, _classFilter, _gradeFilter, _sort);
             _rows = CollectionQuery.Chunk(filtered, _columns);
             _list.itemsSource = _rows;
@@ -228,7 +244,15 @@ namespace FantasyManager.UI
             for (var e = evt.target as VisualElement; e != null && e != _list; e = e.parent)
             {
                 if (!e.ClassListContains(CardClassName)) continue;
-                if (e.userData is string heroId && heroId.Length > 0) _openHero?.Invoke(heroId);
+                if (!(e.userData is string heroId) || heroId.Length == 0) return;
+
+                if (_pick != null)
+                {
+                    // Pick mode: selectable → OnPicked once, then pop; greyed → ignored. Never opens a detail.
+                    if (CollectionPickRules.TryPick(_pick, _heroes?.Get(heroId))) _requestBack?.Invoke();
+                    return;
+                }
+                _openHero?.Invoke(heroId);
                 return;
             }
         }
@@ -239,7 +263,7 @@ namespace FantasyManager.UI
         private void RefreshClearNewButton()
         {
             if (_clearNewButton == null) return;
-            bool any = _heroes != null && _heroes.CountWithBadge(HeroBadge.New) > 0;
+            bool any = _pick == null && _heroes != null && _heroes.CountWithBadge(HeroBadge.New) > 0; // hidden in pick mode
             _clearNewButton.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

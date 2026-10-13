@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Breeding slot card (acquisition spec 10.6, mockup 06). Wider than the recruit card, with a capsule
+         placeholder (a simple rounded tall shape, tinted per state by the USS state classes; real art is v2).
+         TimedSlotRowView finds the elements by NAME: required slot-status, slot-time, btn-skip, btn-claim;
+         optional slot-index, slot-plus, slot-sub (two parent names, line break allowed). The slot-capsule
+         element is decoration only and unknown to the code. -->
+    <ui:VisualElement name="slot-row" class="slot-row breeding-slot-card slot-row--empty">
+        <ui:Label name="slot-index" class="slot-index" text="슬롯 1" picking-mode="Ignore" />
+        <ui:VisualElement name="slot-capsule" class="slot-capsule" picking-mode="Ignore" />
+        <ui:Label name="slot-plus" class="slot-plus" text="＋" picking-mode="Ignore" />
+        <ui:Label name="slot-status" class="slot-status" text="" picking-mode="Ignore" />
+        <ui:Label name="slot-time" class="slot-time" text="" picking-mode="Ignore" />
+        <ui:Label name="slot-sub" class="slot-sub" text="" picking-mode="Ignore" />
+        <ui:Button name="btn-skip" class="btn btn--secondary slot-btn" text="" />
+        <ui:Button name="btn-claim" class="btn btn--primary slot-btn" text="수령" />
+    </ui:VisualElement>
+</ui:UXML>

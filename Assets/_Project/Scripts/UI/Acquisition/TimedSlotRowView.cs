@@ -31,11 +31,20 @@ namespace FantasyManager.UI
 
         public static TimedSlotDisplay From(RecruitSlotView view, bool canAffordSkip, string subText = null) =>
             new TimedSlotDisplay(view.State, view.Remaining, view.SkipGemCost, canAffordSkip, subText);
+
+        public static TimedSlotDisplay From(BreedingSlotView view, bool canAffordSkip, string subText = null) =>
+            new TimedSlotDisplay(view.State, view.Remaining, view.SkipGemCost, canAffordSkip, subText);
     }
 
     /// <summary>
-    /// Shared timed-slot card (recruit + breeding, acquisition spec §10.6, mockup 06): a tall fixed-width
-    /// card. Empty = "＋" + owner-supplied action text (clicking the card calls <c>onEmptyClicked(index)</c>) /
+    /// Shared timed-slot card BEHAVIOR (recruit + breeding, acquisition spec §10.6, mockup 06); the look comes
+    /// from the per-screen card template (RecruitSlotCard / BreedingSlotCard). The template contract is by
+    /// element NAME: required <c>slot-status</c>, <c>slot-time</c>, <c>btn-skip</c>, <c>btn-claim</c>; optional
+    /// <c>slot-sub</c>, <c>slot-empty-action</c>, <c>slot-plus</c>, <c>slot-index</c> (a missing optional is
+    /// silently ignored). The card root (<c>slot-row</c>, else the template's first child) gets the state class
+    /// <c>slot-row--empty/running/ready</c>; decoration (e.g. the breeding capsule) is styled by the template USS
+    /// from that class and is unknown to this code. Sub-text may contain '\n' (multi-line).
+    /// Empty = "＋" + owner-supplied action text (clicking the card calls <c>onEmptyClicked(index)</c>) /
     /// Running = progress label + HH:MM:SS + sub-line + skip button (disabled when gems are short) /
     /// Ready = "완료" + sub-line + "수령" button. Running / Ready card bodies do nothing on click; only their
     /// inner buttons act (<c>onClaim</c> / <c>onSkip</c>) and those stop their ClickEvent from reaching the
@@ -58,12 +67,14 @@ namespace FantasyManager.UI
         private readonly int _index;
         private readonly string _runningLabel;
         private readonly string _emptyActionText;
+        private readonly string _readyLabel;
         private readonly Action<int> _onClaim;
         private readonly Action<int> _onSkip;
         private readonly Action<int> _onEmptyClicked;
 
         private readonly VisualElement _row;
         private readonly Label _plus;
+        private readonly Label _emptyAction;
         private readonly Label _status;
         private readonly Label _time;
         private readonly Label _sub;
@@ -76,16 +87,18 @@ namespace FantasyManager.UI
         public VisualElement Root { get; }
 
         public TimedSlotRowView(VisualTreeAsset tree, int index, string runningLabel, string emptyActionText,
-            Action<int> onClaim, Action<int> onSkip, Action<int> onEmptyClicked)
+            Action<int> onClaim, Action<int> onSkip, Action<int> onEmptyClicked, string readyLabel = null)
             : this(tree != null ? tree.Instantiate() : CreateMissingTreeRoot(), index, runningLabel, emptyActionText,
-                onClaim, onSkip, onEmptyClicked)
+                onClaim, onSkip, onEmptyClicked, readyLabel)
         {
         }
 
         // Ready-made root: the EditMode test seam (a plain VisualElement tree works without a panel).
+        // readyLabel = owner-supplied Ready status text (recruit "모집 완료" / breeding "배양 완료"); null = "완료".
         internal TimedSlotRowView(VisualElement root, int index, string runningLabel, string emptyActionText,
-            Action<int> onClaim, Action<int> onSkip, Action<int> onEmptyClicked)
+            Action<int> onClaim, Action<int> onSkip, Action<int> onEmptyClicked, string readyLabel = null)
         {
+            _readyLabel = string.IsNullOrEmpty(readyLabel) ? ReadyText : readyLabel;
             Root = root ?? new VisualElement();
             // tree.Instantiate() wraps .slot-row in an unstyled TemplateContainer. Cards sit side by side with a
             // fixed width (set on .slot-row), so the wrapper must neither grow nor shrink in the owner's row.
@@ -98,15 +111,17 @@ namespace FantasyManager.UI
             _onSkip = onSkip;
             _onEmptyClicked = onEmptyClicked;
 
-            _row = Query<VisualElement>("slot-row");
-            _plus = Query<Label>("slot-plus");
+            // Card root: the element named slot-row, else the template's first child (TemplateContainer wrapper → card).
+            _row = Root.Q<VisualElement>("slot-row") ?? (Root.childCount > 0 ? Root[0] : Root);
+            _plus = Root.Q<Label>("slot-plus");                 // optional
+            _emptyAction = Root.Q<Label>("slot-empty-action");  // optional
             _status = Query<Label>("slot-status");
             _time = Query<Label>("slot-time");
-            _sub = Query<Label>("slot-sub");
+            _sub = Root.Q<Label>("slot-sub");                   // optional
             _skipButton = Query<Button>("btn-skip");
             _claimButton = Query<Button>("btn-claim");
 
-            Label indexLabel = Query<Label>("slot-index");
+            Label indexLabel = Root.Q<Label>("slot-index");     // optional
             if (indexLabel != null) indexLabel.text = $"슬롯 {index + 1}";
             if (_plus != null) _plus.text = PlusText;
 
@@ -170,6 +185,8 @@ namespace FantasyManager.UI
             {
                 case SlotState.Running:
                     SetVisible(_plus, false);
+                    SetVisible(_emptyAction, false);
+                    SetVisible(_status, true);
                     SetText(_status, "● " + _runningLabel);
                     SetText(_time, FormatRemaining(display.Remaining));
                     SetVisible(_time, true);
@@ -182,7 +199,9 @@ namespace FantasyManager.UI
 
                 case SlotState.Ready:
                     SetVisible(_plus, false);
-                    SetText(_status, ReadyText);
+                    SetVisible(_emptyAction, false);
+                    SetVisible(_status, true);
+                    SetText(_status, _readyLabel);
                     SetVisible(_time, false);
                     BindSub(display.SubText);
                     SetVisible(_skipButton, false);
@@ -192,7 +211,18 @@ namespace FantasyManager.UI
 
                 default:
                     SetVisible(_plus, true);
-                    SetText(_status, _emptyActionText);
+                    SetVisible(_status, true);
+                    if (_emptyAction != null)
+                    {
+                        // Template has a dedicated action label: the status label stays hidden while empty.
+                        SetText(_emptyAction, _emptyActionText);
+                        SetVisible(_emptyAction, true);
+                        SetVisible(_status, false);
+                    }
+                    else
+                    {
+                        SetText(_status, _emptyActionText);
+                    }
                     SetVisible(_time, false);
                     BindSub(null);
                     SetVisible(_skipButton, false);

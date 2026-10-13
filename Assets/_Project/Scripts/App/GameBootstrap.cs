@@ -39,7 +39,7 @@ namespace FantasyManager.App
             var deckPresets = new DeckPresetService(data, save); // Meta asmdef — size-normalizes SaveData.DeckPresets (meta-ui spec §3.2)
             var sceneFlow = new SceneFlow(); // Core — Lobby<->Match transitions + PendingMatch handoff (meta-ui spec §4)
 
-            // 9단계 acquisition (spec §9). The breeding service joins in A4.
+            // 9단계 acquisition (spec §9). Gacha, recruit and breeding services share the wallet, clock and seed source.
             var clock = new OffsetClock(new SystemClock()); // debug offset wraps the real clock; exposed as IClock
             Func<int> seeds = SeedSource.Default();         // spec §5.3 — shared by every Meta acquisition service
             var wallet = new PlayerWallet(data, save);      // Meta — operates on save.Data.Wallet, never saves itself
@@ -48,7 +48,9 @@ namespace FantasyManager.App
 
             var recruit = new RecruitService(data, save, wallet, heroes, clock, seeds); // Meta — spec §7 (normalizes SaveData.RecruitSlots)
 
-            GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet, gacha, recruit);
+            var breeding = new BreedingSlotService(data, save, wallet, heroes, clock, seeds); // Meta — spec §8 (normalizes SaveData.BreedingSlots)
+
+            GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet, gacha, recruit, breeding);
             Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
             Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
             Log.Info($"GameBootstrap: heroes loaded={heroes.Count}."); // hero-data-model spec §1.5 milestone
@@ -58,6 +60,7 @@ namespace FantasyManager.App
             Log.Info($"GameBootstrap: gacha banners={gacha.GetBanners().Count} pity={pity.PityCount}/{pity.PityThreshold} " +
                      $"rateUp={pity.RateUpCount}/{pity.RateUpThreshold}."); // acquisition A2 milestone
             Log.Info($"GameBootstrap: recruit slots={recruit.SlotCount} maxTags={recruit.MaxTags} goldCost={recruit.GoldCost}."); // acquisition A3 milestone
+            Log.Info($"GameBootstrap: breeding slots={breeding.SlotCount} configured={breeding.ConfiguredSlotCount}."); // acquisition A4 milestone
         }
 
         private static void EnsureLocalUserId(SaveService save)

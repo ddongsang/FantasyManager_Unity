@@ -10,7 +10,7 @@ namespace FantasyManager.UI
     public sealed class RecruitScreenArgs
     {
         public VisualTreeAsset Tree;          // Recruit.uxml
-        public VisualTreeAsset SlotRowTree;   // TimedSlotRow.uxml
+        public VisualTreeAsset SlotRowTree;   // RecruitSlotCard.uxml (per-screen card template, spec §10.6)
         public VisualTreeAsset StartPopupTree; // RecruitStartPopup.uxml
         public VisualTreeAsset ResultTree;    // AcquireResult.uxml
         public VisualTreeAsset CardTree;      // CollectionCard.uxml
@@ -46,6 +46,7 @@ namespace FantasyManager.UI
     {
         private const string ResultTitle = "영입 결과";
         private const string RunningLabel = "모집 중";
+        private const string ReadyLabel = "모집 완료";
         private const string EmptyActionText = "모집 시작 ▸";
         private const string NoTagsText = "태그 없음";
         private const long PollMilliseconds = 500;
@@ -132,7 +133,7 @@ namespace FantasyManager.UI
             for (int i = 0; i < _args.Recruit.SlotCount; i++)
             {
                 var row = new TimedSlotRowView(_args.SlotRowTree, i, RunningLabel, EmptyActionText,
-                    OnClaimClicked, OnSkipClicked, OnEmptyClicked);
+                    OnClaimClicked, OnSkipClicked, OnEmptyClicked, ReadyLabel);
                 list.Add(row.Root);
                 _rows.Add(row);
             }

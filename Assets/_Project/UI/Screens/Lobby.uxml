@@ -23,8 +23,7 @@
                 <ui:Button name="btn-recruit" class="btn btn--secondary" text="영입" />
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-breeding" class="btn btn--secondary" text="브리딩" enabled="false" />
-                <ui:Label class="menu-hint" text="준비 중" />
+                <ui:Button name="btn-breeding" class="btn btn--secondary" text="브리딩" />
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
                 <ui:Button name="btn-deck" class="btn btn--secondary" text="덱 편집" />

@@ -228,6 +228,22 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
+        public void Start_ThrowingWalletSubscriber_StillCommitsAndPersists()
+        {
+            Ctx c = Create(Build(EqualPool(), OneHourForEveryGrade()));
+            c.Wallet.Changed += _ => throw new InvalidOperationException("wallet boom");
+
+            Assert.Throws<InvalidOperationException>(() => c.Recruit.Start(0, null));
+
+            Assert.AreEqual(100000 - 500, c.Wallet.Get(CurrencyId.Gold), "the spend already happened");
+            Assert.AreEqual(SlotState.Running, c.Recruit.GetSlot(0).State, "slot committed despite the throw");
+
+            var reloaded = new SaveService(c.Path);
+            reloaded.Load();
+            Assert.IsTrue(reloaded.Data.RecruitSlots[0].Timer.InUse, "Save ran in the finally");
+        }
+
+        [Test]
         public void Start_PicksFirstEmptySlot_AfterAClaimFreesAnEarlierOne()
         {
             Ctx c = Create(Build(EqualPool(), OneHourForEveryGrade()));

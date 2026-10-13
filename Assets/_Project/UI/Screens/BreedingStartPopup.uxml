@@ -1,0 +1,38 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Breeding start popup (acquisition spec 10.7, mockup 07). Shown as an OVERLAY dialog (ScreenStack.Push with
+         overlay true), same frame as the recruit popup: the dim backdrop blocks input below and a click that
+         starts and ends on it cancels. Three columns left to right: parent 1 slot, center (cost, status, start
+         button), parent 2 slot. BreedingStartPopup puts a collection card into a parent card host once a parent is
+         picked; clicking a parent slot opens the collection in pick mode. -->
+    <ui:VisualElement name="breeding-popup-root" class="overlay-root">
+        <ui:VisualElement name="backdrop" class="overlay-dim">
+            <ui:VisualElement name="dialog" class="overlay-dialog breeding-popup-dialog">
+                <ui:VisualElement name="header" class="header-strip screen-header">
+                    <ui:Label name="popup-title" class="screen-title grow" text="교배 편성 · 슬롯 1" />
+                    <ui:Button name="btn-close" class="btn btn--ghost btn-back" text="✕" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="popup-body" class="popup-body breeding-trio">
+                    <ui:VisualElement name="parent1-slot" class="parent-pick-slot">
+                        <ui:Label class="text-soft parent-pick-title" text="부모 1" />
+                        <ui:VisualElement name="parent1-card-host" class="parent-card-host" />
+                        <ui:Label name="parent1-empty" class="parent-pick-empty" text="＋ 부모 선택" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="breeding-center" class="breeding-center">
+                        <ui:VisualElement class="breeding-capsule" picking-mode="Ignore" />
+                        <ui:Label name="cost-label" class="text-body breeding-cost" text="" />
+                        <ui:Label name="status-label" class="recruit-status breeding-status" text="" />
+                        <ui:Button name="btn-start" class="btn btn--primary recruit-action" text="교배 시작" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="parent2-slot" class="parent-pick-slot">
+                        <ui:Label class="text-soft parent-pick-title" text="부모 2" />
+                        <ui:VisualElement name="parent2-card-host" class="parent-card-host" />
+                        <ui:Label name="parent2-empty" class="parent-pick-empty" text="＋ 부모 선택" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

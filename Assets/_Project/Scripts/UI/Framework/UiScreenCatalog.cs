@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 
@@ -38,8 +39,15 @@ namespace FantasyManager.UI
         [SerializeField] private VisualTreeAsset _gacha;
         [SerializeField] private VisualTreeAsset _acquireResult;
         [SerializeField] private VisualTreeAsset _recruit;
-        [SerializeField] private VisualTreeAsset _timedSlotRow;
+        [FormerlySerializedAs("_timedSlotRow")]
+        [SerializeField] private VisualTreeAsset _recruitSlotCard;   // RecruitSlotCard.uxml (was TimedSlotRow.uxml, A4 rename)
         [SerializeField] private VisualTreeAsset _recruitStartPopup;
+
+        [Header("Breeding (9단계 A4)")]
+        [SerializeField] private VisualTreeAsset _breeding;
+        [SerializeField] private VisualTreeAsset _breedingSlotCard;
+        [SerializeField] private VisualTreeAsset _breedingStartPopup;
+        [SerializeField] private VisualTreeAsset _breedingResult;
 
         public StyleSheet Theme => _theme;
         public StyleSheet Components => _components;
@@ -55,7 +63,11 @@ namespace FantasyManager.UI
         public VisualTreeAsset Gacha => _gacha;
         public VisualTreeAsset AcquireResult => _acquireResult;
         public VisualTreeAsset Recruit => _recruit;
-        public VisualTreeAsset TimedSlotRow => _timedSlotRow;
+        public VisualTreeAsset RecruitSlotCard => _recruitSlotCard;
         public VisualTreeAsset RecruitStartPopup => _recruitStartPopup;
+        public VisualTreeAsset Breeding => _breeding;
+        public VisualTreeAsset BreedingSlotCard => _breedingSlotCard;
+        public VisualTreeAsset BreedingStartPopup => _breedingStartPopup;
+        public VisualTreeAsset BreedingResult => _breedingResult;
     }
 }

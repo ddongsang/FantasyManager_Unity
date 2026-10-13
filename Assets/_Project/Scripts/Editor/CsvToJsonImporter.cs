@@ -90,6 +90,16 @@ namespace FantasyManager.Editor
                 }
             }
 
+            // Acquisition spec §8.5: breeding constants + essence type (shared BreedingDataValidator; log only).
+            if (okConstant && okEssenceType)
+            {
+                foreach (DataIssue issue in CsvTableValidator.ValidateBreeding(constantRows, essenceTypeRows))
+                {
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
+                }
+            }
+
             // ── Phase 3: write (only for tables that passed Phase 1) ──
             int success = 0;
             success += WriteIfOk(okConstant, outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });

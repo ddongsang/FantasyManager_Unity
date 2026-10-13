@@ -1,5 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- Timed slot card (acquisition spec 10.6, mockup 06). Shared by recruit and breeding. A tall fixed-width card
+    <!-- Timed slot card (acquisition spec 10.6, mockup 06). Recruit only card template (the behavior is shared with breeding through TimedSlotRowView). A tall fixed-width card
          with centered content. TimedSlotRowView toggles the state class (slot-row empty, running or ready), sets
          texts and shows or hides the plus sign, timer, sub-line and the two small buttons. Only an empty card
          reacts to a click (the owner opens its start popup). The buttons stop their click from reaching the card. -->

@@ -105,6 +105,19 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.Wallet);
             Assert.IsNull(GameServices.Gacha);
             Assert.IsNull(GameServices.Recruit);
+            Assert.IsNull(GameServices.Breeding);
+        }
+
+        [Test]
+        public void GameBootstrap_RegistersBreeding()
+        {
+            Init();
+
+            Assert.IsNotNull(GameServices.Breeding);
+            Assert.AreEqual(GameServices.Data.GetConstant("Breeding_Slot_Count", -1), GameServices.Breeding.ConfiguredSlotCount);
+            Assert.AreEqual(GameServices.Breeding.SlotCount, GameServices.Save.Data.BreedingSlots.Count);
+            Assert.AreEqual(0, GameServices.Breeding.FindEmptySlot());
+            Assert.AreEqual(GameServices.Data.GetConstant("Breeding_Gold_Cost", -1), GameServices.Breeding.GetCost().Gold);
         }
 
         [Test]

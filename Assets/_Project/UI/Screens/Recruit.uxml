@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <!-- Recruit screen (acquisition spec 10.5, mockup 06 frame). Full-screen, opaque.
          Header: back, title, slot usage label, currency chips. Body: one centered horizontal row of slot cards;
-         RecruitScreen adds one TimedSlotRow card per slot into slot-list. Clicking an empty card opens the
+         RecruitScreen adds one RecruitSlotCard per slot into slot-list. Clicking an empty card opens the
          RecruitStartPopup overlay (a separate UXML). -->
     <ui:VisualElement name="recruit-root" class="screen-root">
         <ui:VisualElement name="header" class="header-strip screen-header">

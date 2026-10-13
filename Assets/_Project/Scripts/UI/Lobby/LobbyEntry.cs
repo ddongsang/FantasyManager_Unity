@@ -154,16 +154,16 @@ namespace FantasyManager.UI
             void OpenRecruit()
             {
                 // All required: a claim without a result screen, no slot card template or no start popup would be a dead end.
-                if (catalog.Recruit == null || catalog.TimedSlotRow == null || catalog.AcquireResult == null
+                if (catalog.Recruit == null || catalog.RecruitSlotCard == null || catalog.AcquireResult == null
                     || catalog.RecruitStartPopup == null)
                 {
-                    Log.Error("LobbyEntry: Recruit / TimedSlotRow / AcquireResult / RecruitStartPopup UXML not assigned in UiScreenCatalog.");
+                    Log.Error("LobbyEntry: Recruit / RecruitSlotCard / AcquireResult / RecruitStartPopup UXML not assigned in UiScreenCatalog.");
                     return;
                 }
                 ui.Stack.Push(new RecruitScreen(new RecruitScreenArgs
                 {
                     Tree = catalog.Recruit,
-                    SlotRowTree = catalog.TimedSlotRow,
+                    SlotRowTree = catalog.RecruitSlotCard,
                     StartPopupTree = catalog.RecruitStartPopup,
                     ResultTree = catalog.AcquireResult,
                     CardTree = catalog.CollectionCard,
@@ -178,8 +178,41 @@ namespace FantasyManager.UI
                 }));
             }
 
+            IBreedingSlots breeding = GameServices.Breeding;
+
+            void OpenBreeding()
+            {
+                // All required: no slot card = invisible slots; no popup / pick-mode collection / card = cannot start;
+                // no result screen = a claim would add the child with no feedback.
+                if (catalog.Breeding == null || catalog.BreedingSlotCard == null || catalog.BreedingStartPopup == null
+                    || catalog.BreedingResult == null || catalog.Collection == null || catalog.CollectionCard == null)
+                {
+                    Log.Error("LobbyEntry: Breeding / BreedingSlotCard / BreedingStartPopup / BreedingResult / Collection / " +
+                              "CollectionCard UXML not assigned in UiScreenCatalog.");
+                    return;
+                }
+                ui.Stack.Push(new BreedingScreen(new BreedingScreenArgs
+                {
+                    Tree = catalog.Breeding,
+                    SlotCardTree = catalog.BreedingSlotCard,
+                    StartPopupTree = catalog.BreedingStartPopup,
+                    ResultTree = catalog.BreedingResult,
+                    CardTree = catalog.CollectionCard,
+                    CollectionTree = catalog.Collection,
+                    Breeding = breeding,
+                    Wallet = wallet,
+                    Data = data,
+                    Heroes = heroes,
+                    PushOverlay = screen => ui.Stack.Push(screen, overlay: true),
+                    PushScreen = screen => ui.Stack.Push(screen),
+                    PopTop = () => ui.Stack.Pop(),
+                    RequestBack = ui.HandleBack,
+                    OpenHero = OpenHeroDetail,
+                }));
+            }
+
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha, OpenRecruit));
+                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha, OpenRecruit, OpenBreeding));
         }
     }
 }

@@ -26,6 +26,7 @@ namespace FantasyManager.UI
         private readonly Action _openDeckEdit;
         private readonly Action _openGacha;
         private readonly Action _openRecruit;
+        private readonly Action _openBreeding;
 
         private readonly VisualElement _heroBox;
         private readonly Label _heroName;
@@ -35,9 +36,10 @@ namespace FantasyManager.UI
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
             IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, IPlayerWallet wallet,
-            Action openCollection, Action openDeckEdit, Action openGacha, Action openRecruit)
+            Action openCollection, Action openDeckEdit, Action openGacha, Action openRecruit, Action openBreeding)
             : base(tree)
         {
+            _openBreeding = openBreeding;
             _openCollection = openCollection;
             _openDeckEdit = openDeckEdit;
             _openGacha = openGacha;
@@ -73,7 +75,7 @@ namespace FantasyManager.UI
             RegisterClick(Require<Button>("btn-match"), OnMatchClicked);
             RegisterClick(Require<Button>("btn-gacha"), OnGachaClicked); // acquisition A2
             RegisterClick(Require<Button>("btn-recruit"), OnRecruitClicked); // acquisition A3
-            // btn-breeding stays disabled until slice A4 (UXML enabled="false").
+            RegisterClick(Require<Button>("btn-breeding"), OnBreedingClicked); // acquisition A4
 
             if (_heroes != null)
             {
@@ -192,6 +194,16 @@ namespace FantasyManager.UI
                 return;
             }
             _openRecruit();
+        }
+
+        private void OnBreedingClicked()
+        {
+            if (_openBreeding == null)
+            {
+                Log.Error("LobbyScreen: openBreeding delegate missing — cannot open breeding.");
+                return;
+            }
+            _openBreeding();
         }
 
         private void OnMatchClicked()

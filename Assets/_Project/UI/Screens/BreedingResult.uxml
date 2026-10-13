@@ -1,0 +1,81 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Breeding result (acquisition spec 10.8, mockup 07b). OVERLAY dialog (ScreenStack.Push with overlay true), about 80
+         percent wide. Header: title, NEW pill, sub caption. Body, two columns: left 40 percent child reveal
+         (art placeholder, grade badge, big name, class strip, generation), right 60 percent summary line, large
+         lineage diagram (two parent nodes on top, bracket lines, highlighted child node below), inheritance
+         tags and stat bars (built by the shared HeroDetailSections). Footer buttons: detail and confirm.
+         Parent node element names carry the prefix p1 or p2, the child node uses the prefix c. -->
+    <ui:VisualElement name="breeding-result-root" class="overlay-root">
+        <ui:VisualElement name="backdrop" class="overlay-dim">
+            <ui:VisualElement name="dialog" class="overlay-dialog breeding-result-dialog">
+                <ui:VisualElement name="header" class="header-strip screen-header">
+                    <ui:Label name="result-title" class="screen-title" text="새로운 후계자 탄생!" />
+                    <ui:Label class="new-pill" text="NEW" picking-mode="Ignore" />
+                    <ui:Label class="text-soft breeding-result-sub grow" text="교배 완료 · 컬렉션 등록" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="result-body" class="breeding-result-body">
+                    <ui:VisualElement name="child-reveal" class="child-reveal">
+                        <ui:VisualElement name="child-art" class="child-art" picking-mode="Ignore">
+                            <ui:Label class="child-art-text" text="ART" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="child-reveal-head">
+                            <ui:Label name="child-grade" class="badge detail-grade" text="?" picking-mode="Ignore" />
+                            <ui:Label name="child-gen" class="chip" text="G1" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="child-name" class="text-title child-name" text="?" picking-mode="Ignore" />
+                        <ui:Label name="child-class" class="badge child-class" text="?" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
+                    <ui:ScrollView name="detail-scroll" class="breeding-result-detail">
+                        <ui:Label name="result-summary" class="text-soft" text="" />
+
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="부모 → 자식" />
+                            <ui:VisualElement name="lineage-parents" class="lineage-parents">
+                                <ui:VisualElement name="p1-node" class="lineage-node lineage-node-p1">
+                                    <ui:VisualElement name="p1-band" class="lineage-band" picking-mode="Ignore" />
+                                    <ui:Label class="text-faint" text="부모 1" picking-mode="Ignore" />
+                                    <ui:Label name="p1-name" class="lineage-name" text="?" picking-mode="Ignore" />
+                                    <ui:Label name="p1-meta" class="text-soft lineage-text" text="" picking-mode="Ignore" />
+                                    <ui:Label name="p1-genes" class="text-soft lineage-text" text="" picking-mode="Ignore" />
+                                    <ui:Label name="p1-pools" class="text-faint lineage-text" text="" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="p2-node" class="lineage-node lineage-node-p2">
+                                    <ui:VisualElement name="p2-band" class="lineage-band" picking-mode="Ignore" />
+                                    <ui:Label class="text-faint" text="부모 2" picking-mode="Ignore" />
+                                    <ui:Label name="p2-name" class="lineage-name" text="?" picking-mode="Ignore" />
+                                    <ui:Label name="p2-meta" class="text-soft lineage-text" text="" picking-mode="Ignore" />
+                                    <ui:Label name="p2-genes" class="text-soft lineage-text" text="" picking-mode="Ignore" />
+                                    <ui:Label name="p2-pools" class="text-faint lineage-text" text="" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="lineage-bracket" picking-mode="Ignore" />
+                            <ui:VisualElement class="lineage-stem" picking-mode="Ignore" />
+                            <ui:VisualElement name="c-node" class="lineage-node lineage-node-child">
+                                <ui:VisualElement name="c-band" class="lineage-band" picking-mode="Ignore" />
+                                <ui:Label name="c-name" class="lineage-name" text="?" picking-mode="Ignore" />
+                                <ui:Label name="c-meta" class="text-soft lineage-text" text="" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="상속" />
+                            <ui:VisualElement name="inherit-tags" class="inherit-tags" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="능력치" />
+                            <ui:VisualElement name="stats-list" class="stats-list" />
+                        </ui:VisualElement>
+                    </ui:ScrollView>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="result-actions" class="result-actions">
+                    <ui:Button name="btn-detail" class="btn btn--secondary result-btn" text="상세 보기" />
+                    <ui:Button name="btn-confirm" class="btn btn--primary result-btn" text="확인" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

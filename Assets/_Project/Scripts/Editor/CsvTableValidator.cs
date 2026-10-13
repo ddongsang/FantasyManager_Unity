@@ -51,6 +51,16 @@ namespace FantasyManager.Editor
             IReadOnlyList<CharacterData> characters) =>
             RecruitDataValidator.Validate(pool, tags, times, characters);
 
+        /// <summary>
+        /// Acquisition spec §8.5 breeding constant checks — delegates to the shared Data-layer
+        /// <see cref="BreedingDataValidator"/> (same rules as runtime BreedingSlotService and the
+        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// </summary>
+        public static List<DataIssue> ValidateBreeding(
+            IReadOnlyList<ConstantData> constants,
+            IReadOnlyList<EssenceTypeData> essenceTypes) =>
+            BreedingDataValidator.Validate(constants, essenceTypes);
+
         public static bool TryFindDuplicate(IEnumerable<string> keys, out string duplicate)
         {
             var seen = new HashSet<string>();

@@ -172,21 +172,30 @@ namespace FantasyManager.Meta
             int duration = DrawDuration(chosen.Grade, ref rng);
 
             // 3. Commit.
-            if (!_wallet.TrySpend(CurrencyId.Gold, cost))
+            if (!TrySpendKeepingError(CurrencyId.Gold, cost, out Exception spendError))
             {
                 Log.Error($"RecruitService: TrySpend(Gold, {cost}) failed after validation — commit aborted.");
                 return RecruitStartOutcome.Fail(AcquisitionFailReason.DataError);
             }
 
+            // A throwing wallet.Changed subscriber means the spend already happened: finish the commit, save in a
+            // finally, rethrow afterwards.
             RecruitSlotData slot = Slots[slotIndex];
-            slot.CharacterId = chosen.CharacterId;
-            slot.TagTokens = new List<string>();
-            if (tagTokens != null)
+            try
             {
-                for (int i = 0; i < tagTokens.Count; i++) slot.TagTokens.Add(tagTokens[i]);
+                slot.CharacterId = chosen.CharacterId;
+                slot.TagTokens = new List<string>();
+                if (tagTokens != null)
+                {
+                    for (int i = 0; i < tagTokens.Count; i++) slot.TagTokens.Add(tagTokens[i]);
+                }
+                SlotTimer.Start(slot.Timer, _clock.UtcNow, duration);
             }
-            SlotTimer.Start(slot.Timer, _clock.UtcNow, duration);
-            _save.Save();
+            finally
+            {
+                _save.Save();
+            }
+            Rethrow(spendError);
 
             Log.General($"RecruitService: start slot={slotIndex} tags={slot.TagTokens.Count} grade={chosen.Grade} duration={duration}s.");
             return RecruitStartOutcome.Ok(slotIndex);
@@ -249,9 +258,10 @@ namespace FantasyManager.Meta
             bool isNew = _heroes.GetByCharacterId(characterId).Count == 0; // §5.6 (a claim adds a single hero)
             HeroGrade grade = HeroGrades.Of(character);
 
+            Exception spendError = null;
             if (gemCost > 0)
             {
-                if (!_wallet.TrySpend(CurrencyId.Gem, gemCost))
+                if (!TrySpendKeepingError(CurrencyId.Gem, gemCost, out spendError))
                 {
                     Log.Error($"RecruitService: TrySpend(Gem, {gemCost}) failed after validation — commit aborted.");
                     return AcquireOutcome.Fail(AcquisitionFailReason.DataError);
@@ -275,12 +285,34 @@ namespace FantasyManager.Meta
             {
                 _save.Save();
             }
+            Rethrow(spendError);
 
             Log.General($"RecruitService: claimed character={characterId} grade={grade} new={isNew} gemCost={gemCost}.");
             return AcquireOutcome.Ok(new AcquiredHero(hero.HeroId, characterId, grade, isNew));
         }
 
         // ── Internals ────────────────────────────────────────────────────
+
+        // TrySpend after CanAfford validation. PlayerWallet applies values before raising Changed, so an exception
+        // means the spend DID happen: report success + the error so the caller can finish its commit first.
+        private bool TrySpendKeepingError(CurrencyId id, long amount, out Exception error)
+        {
+            error = null;
+            try
+            {
+                return _wallet.TrySpend(id, amount);
+            }
+            catch (Exception e)
+            {
+                error = e;
+                return true;
+            }
+        }
+
+        private static void Rethrow(Exception error)
+        {
+            if (error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+        }
 
         // 0 tags allowed; > MaxTags, duplicates, empty or unknown tokens are invalid (§7.2).
         private bool TagsAreValid(IReadOnlyList<string> tagTokens)

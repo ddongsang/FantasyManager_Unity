@@ -53,5 +53,7 @@ namespace FantasyManager.Data
     {
         public TimedSlotData Timer = new();
         public HeroInfo PendingChild = new();                 // ignored when !Timer.InUse
+        public string Parent1Id;                              // Start input, shown on the running card (§8.4); null in older saves
+        public string Parent2Id;
     }
 }

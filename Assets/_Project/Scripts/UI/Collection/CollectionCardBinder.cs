@@ -65,6 +65,34 @@ namespace FantasyManager.UI
             if (showHeroBadges) SetHeroNewBadge(card, hero.HasBadge(HeroBadge.New));
         }
 
+        public const string PickDisabledClass = "pick-disabled";
+        public const string PickReasonName = "card-pick-reason";
+
+        /// <summary>
+        /// Pick mode (spec §10.9): reason != null → greyed (<c>.pick-disabled</c>) + reason label; null → normal.
+        /// Idempotent and recycle-safe: the label is created lazily and only toggled, so a virtualized card
+        /// re-bound to a selectable hero loses the grey state again.
+        /// </summary>
+        public static void ApplyPickState(VisualElement card, string reason)
+        {
+            if (card == null) return;
+
+            bool disabled = !string.IsNullOrEmpty(reason);
+            if (disabled) card.AddToClassList(PickDisabledClass);
+            else card.RemoveFromClassList(PickDisabledClass);
+
+            Label label = card.Q<Label>(PickReasonName);
+            if (label == null)
+            {
+                if (!disabled) return;
+                label = new Label { name = PickReasonName, pickingMode = PickingMode.Ignore };
+                label.AddToClassList(PickReasonName);
+                card.Add(label);
+            }
+            label.text = disabled ? reason : string.Empty;
+            label.style.display = disabled ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         // Created lazily, then only toggled — recycled virtualized cards never accumulate badge elements.
         private static void SetHeroNewBadge(VisualElement card, bool show)
         {
