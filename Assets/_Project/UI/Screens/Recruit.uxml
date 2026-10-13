@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Recruit screen (acquisition spec 10.5, mockup 06 frame). Full-screen, opaque.
+         Header: back, title, slot usage label, currency chips. Body: one centered horizontal row of slot cards;
+         RecruitScreen adds one TimedSlotRow card per slot into slot-list. Clicking an empty card opens the
+         RecruitStartPopup overlay (a separate UXML). -->
+    <ui:VisualElement name="recruit-root" class="screen-root">
+        <ui:VisualElement name="header" class="header-strip screen-header">
+            <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
+            <ui:Label class="screen-title grow" text="영입 시장 · 공개 모집" />
+            <ui:Label name="slot-usage" class="slot-usage" text="" />
+            <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="recruit-body" class="recruit-body">
+            <ui:VisualElement name="slot-list" class="slot-list" />
+            <ui:Label name="status-label" class="recruit-status recruit-screen-status" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

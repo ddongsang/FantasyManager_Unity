@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Recruit start popup (acquisition spec 10.5, mockup 10 right side). Shown as an OVERLAY dialog
+         (ScreenStack.Push with overlay true), same frame as the hero detail: the dim backdrop blocks input
+         below and a click that starts and ends on it cancels. RecruitStartPopup creates the tag buttons. -->
+    <ui:VisualElement name="recruit-popup-root" class="overlay-root">
+        <ui:VisualElement name="backdrop" class="overlay-dim">
+            <ui:VisualElement name="dialog" class="overlay-dialog">
+                <ui:VisualElement name="header" class="header-strip screen-header">
+                    <ui:Label name="popup-title" class="screen-title grow" text="모집 · 슬롯 1" />
+                    <ui:Button name="btn-close" class="btn btn--ghost btn-back" text="✕" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="popup-body" class="popup-body">
+                    <ui:VisualElement name="tag-class-grid" class="tag-grid" />
+                    <ui:VisualElement name="tag-personality-grid" class="tag-grid" />
+                    <ui:VisualElement name="info-box" class="info-box">
+                        <ui:Label name="tag-summary" class="text-body" text="" />
+                        <ui:Label name="tag-hint-wait" class="text-soft recruit-hint" text="대기 시간은 결과(등급 편향)입니다. 긴 대기는 좋은 결과의 신호입니다." />
+                    </ui:VisualElement>
+                    <ui:Label name="status-label" class="recruit-status" text="" />
+                    <ui:Button name="btn-start" class="btn btn--primary recruit-action" text="모집 시작" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

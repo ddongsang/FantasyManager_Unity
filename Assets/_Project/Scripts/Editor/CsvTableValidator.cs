@@ -39,6 +39,18 @@ namespace FantasyManager.Editor
             HeroGrade tenPullMinGrade) =>
             GachaDataValidator.Validate(banners, bannerChars, characters, tenPullMinGrade);
 
+        /// <summary>
+        /// Acquisition spec §7.4 recruit checks — delegates to the shared Data-layer
+        /// <see cref="RecruitDataValidator"/> (same rules as runtime RecruitService and the
+        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// </summary>
+        public static List<DataIssue> ValidateRecruit(
+            IReadOnlyList<RecruitPoolData> pool,
+            IReadOnlyList<RecruitTagData> tags,
+            IReadOnlyList<RecruitTimeData> times,
+            IReadOnlyList<CharacterData> characters) =>
+            RecruitDataValidator.Validate(pool, tags, times, characters);
+
         public static bool TryFindDuplicate(IEnumerable<string> keys, out string duplicate)
         {
             var seen = new HashSet<string>();

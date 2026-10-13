@@ -79,13 +79,14 @@ namespace FantasyManager.Editor
                 }
             }
 
-            if (okRecruitPool && okCharacter)
+            // Acquisition spec §7.4: recruit pool / tag / time checks (shared RecruitDataValidator; log only,
+            // never blocks JSON). Supersedes the old inline pool CharacterId check.
+            if (okCharacter && okRecruitPool && okRecruitTag && okRecruitTime)
             {
-                var charIds = new HashSet<int>(characterRows.Select(c => c.Id));
-                foreach (var p in recruitPoolRows)
+                foreach (DataIssue issue in CsvTableValidator.ValidateRecruit(recruitPoolRows, recruitTagRows, recruitTimeRows, characterRows))
                 {
-                    if (!charIds.Contains(p.CharacterId))
-                        Log.Error($"RecruitPoolTable: Id={p.Id} CharacterId={p.CharacterId} not found in CharacterTable.");
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
                 }
             }
 

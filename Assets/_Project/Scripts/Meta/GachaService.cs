@@ -200,10 +200,29 @@ namespace FantasyManager.Meta
                 Log.Error($"GachaService: TrySpend(Ticket, {cost}) failed after validation — commit aborted.");
                 return GachaPullOutcome.Fail(AcquisitionFailReason.DataError);
             }
-            for (int i = 0; i < count; i++) _heroes.Add(created[i]);
+            // Exception safety: HeroCollection.Add raises Changed synchronously. Counters are written BEFORE
+            // the Add loop and the single Save runs in a finally, so a throwing subscriber cannot leave
+            // spent tickets without counters or skip persistence (each hero is mirrored into
+            // SaveData.Heroes before its Changed fires, hero-data-model §4.2). The throw still propagates.
             Section.PityCount = p;
             Section.RateUpCount = r;
-            _save.Save(); // heroes already mirrored into SaveData.Heroes by HeroCollection.Add (hero-data-model §4.2)
+            // A throwing subscriber must not drop the remaining heroes of a paid pull either: keep adding,
+            // remember the first exception, save once, then rethrow.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    created[i].Badges |= (int)HeroBadge.New; // collection NEW badge (spec §10.12)
+                    try { _heroes.Add(created[i]); }
+                    catch (Exception e) { failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e); }
+                }
+            }
+            finally
+            {
+                _save.Save();
+            }
+            failure?.Throw();
 
             Log.General($"GachaService: pull banner={bannerId} x{count} -> pity={p}/{_pityThreshold} rateUp={r}/{_rateUpThreshold}.");
             return GachaPullOutcome.Ok(results);

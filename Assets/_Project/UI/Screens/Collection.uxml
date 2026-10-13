@@ -12,6 +12,8 @@
             <ui:DropdownField name="filter-grade" label="등급" class="toolbar-field" />
             <ui:DropdownField name="sort-by" label="정렬" class="toolbar-field" />
             <ui:VisualElement class="grow" picking-mode="Ignore" />
+            <!-- Shown by CollectionScreen only while some hero still has the NEW badge. -->
+            <ui:Button name="btn-clear-new" class="btn btn--secondary toolbar-btn" text="NEW 모두 확인" style="display: none;" />
             <ui:Label name="owned-count" class="chip" text="0명" />
         </ui:VisualElement>
 

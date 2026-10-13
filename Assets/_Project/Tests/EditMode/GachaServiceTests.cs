@@ -443,6 +443,32 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
+        public void Pull_WhenAChangedSubscriberThrows_CountersWrittenAllHeroesAddedAndSaved()
+        {
+            Ctx c = Create(Data(0, (1, SrC, Rare), (2, RD, Dominant)), tickets: 10);
+            int calls = 0;
+            c.Heroes.Changed += () =>
+            {
+                calls++;
+                if (calls == 1) throw new System.InvalidOperationException("boom");
+            };
+
+            Assert.Throws<System.InvalidOperationException>(() => c.Gacha.Pull(BannerId, 10));
+
+            // Spend + counters committed, no hero lost to the throwing first notification.
+            Assert.AreEqual(0, c.Wallet.Get(CurrencyId.Ticket));
+            Assert.AreEqual(10, c.Gacha.GetStatus().PityCount);
+            Assert.AreEqual(10, c.Heroes.Count);
+            Assert.AreEqual(10, calls, "every Add still notified");
+
+            var reloaded = new SaveService(c.Path);
+            reloaded.Load();
+            Assert.AreEqual(10, reloaded.Data.Heroes.Count);
+            Assert.AreEqual(0, reloaded.Data.Wallet.Ticket);
+            Assert.AreEqual(10, reloaded.Data.Gacha.PityCount);
+        }
+
+        [Test]
         public void ResetPity_ZeroesCountersAndSaves()
         {
             Ctx c = Create(Data(0, (1, RD, Dominant)), tickets: 0, pity: 33, rateUp: 77);

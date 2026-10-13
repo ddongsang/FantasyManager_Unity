@@ -25,20 +25,23 @@ namespace FantasyManager.UI
         private readonly Action _openCollection;
         private readonly Action _openDeckEdit;
         private readonly Action _openGacha;
+        private readonly Action _openRecruit;
 
         private readonly VisualElement _heroBox;
         private readonly Label _heroName;
         private readonly Label _heroClass;
+        private readonly Label _collectionBadge;   // count pill on the 컬렉션 button (hero NEW badges, spec §10.12)
         private string _appliedClassClass; // currently toggled .cls-* class (USS holds the colors)
 
         public LobbyScreen(VisualTreeAsset tree, string playerLabel, SceneFlow sceneFlow,
             IDeckPresets deckPresets, IHeroCollection heroes, IGameDataProvider data, IPlayerWallet wallet,
-            Action openCollection, Action openDeckEdit, Action openGacha)
+            Action openCollection, Action openDeckEdit, Action openGacha, Action openRecruit)
             : base(tree)
         {
             _openCollection = openCollection;
             _openDeckEdit = openDeckEdit;
             _openGacha = openGacha;
+            _openRecruit = openRecruit;
             _sceneFlow = sceneFlow;
             _deckPresets = deckPresets;
             _heroes = heroes;
@@ -50,6 +53,7 @@ namespace FantasyManager.UI
             _heroBox = Require<VisualElement>("hero-box");
             _heroName = Require<Label>("hero-name");
             _heroClass = Require<Label>("hero-class");
+            _collectionBadge = Require<Label>("collection-badge");
 
             // Currency chips (acquisition spec §10.1): Gold / Gem / Ticket / Essence(Breeding_Essence_Type).
             VisualElement currencyContainer = Require<VisualElement>("currency-bar");
@@ -68,17 +72,36 @@ namespace FantasyManager.UI
             RegisterClick(Require<Button>("btn-collection"), OnCollectionClicked);
             RegisterClick(Require<Button>("btn-match"), OnMatchClicked);
             RegisterClick(Require<Button>("btn-gacha"), OnGachaClicked); // acquisition A2
-            // btn-recruit / btn-breeding stay disabled until slices A3/A4 (UXML enabled="false").
+            RegisterClick(Require<Button>("btn-recruit"), OnRecruitClicked); // acquisition A3
+            // btn-breeding stays disabled until slice A4 (UXML enabled="false").
 
             if (_heroes != null)
             {
-                Subscribe(() => _heroes.Changed += RefreshHero, () => _heroes.Changed -= RefreshHero);
+                Subscribe(() => _heroes.Changed += OnHeroesChanged, () => _heroes.Changed -= OnHeroesChanged);
             }
+
+            RefreshCollectionBadge();
         }
 
         protected override void OnDispose() => _currencyBar?.Dispose();
 
-        public override void OnShow() => RefreshHero();
+        public override void OnShow() => OnHeroesChanged();
+
+        private void OnHeroesChanged()
+        {
+            RefreshHero();
+            RefreshCollectionBadge();
+        }
+
+        // Pill with the number of heroes carrying the NEW badge; hidden at 0.
+        private void RefreshCollectionBadge()
+        {
+            if (_collectionBadge == null) return;
+
+            int count = _heroes != null ? _heroes.CountWithBadge(HeroBadge.New) : 0;
+            _collectionBadge.text = count.ToString();
+            _collectionBadge.style.display = count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
 
         // Representative hero = first of the deterministic GetAll order (spec §3.4).
         private void RefreshHero()
@@ -159,6 +182,16 @@ namespace FantasyManager.UI
                 return;
             }
             _openGacha();
+        }
+
+        private void OnRecruitClicked()
+        {
+            if (_openRecruit == null)
+            {
+                Log.Error("LobbyScreen: openRecruit delegate missing — cannot open recruit.");
+                return;
+            }
+            _openRecruit();
         }
 
         private void OnMatchClicked()

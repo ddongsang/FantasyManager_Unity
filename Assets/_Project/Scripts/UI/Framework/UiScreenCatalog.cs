@@ -37,6 +37,9 @@ namespace FantasyManager.UI
         [Header("Acquisition (9단계)")]
         [SerializeField] private VisualTreeAsset _gacha;
         [SerializeField] private VisualTreeAsset _acquireResult;
+        [SerializeField] private VisualTreeAsset _recruit;
+        [SerializeField] private VisualTreeAsset _timedSlotRow;
+        [SerializeField] private VisualTreeAsset _recruitStartPopup;
 
         public StyleSheet Theme => _theme;
         public StyleSheet Components => _components;
@@ -51,5 +54,8 @@ namespace FantasyManager.UI
         public VisualTreeAsset TacticSlotRow => _tacticSlotRow;
         public VisualTreeAsset Gacha => _gacha;
         public VisualTreeAsset AcquireResult => _acquireResult;
+        public VisualTreeAsset Recruit => _recruit;
+        public VisualTreeAsset TimedSlotRow => _timedSlotRow;
+        public VisualTreeAsset RecruitStartPopup => _recruitStartPopup;
     }
 }

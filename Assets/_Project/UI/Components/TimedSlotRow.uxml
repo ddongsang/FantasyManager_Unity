@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Timed slot card (acquisition spec 10.6, mockup 06). Shared by recruit and breeding. A tall fixed-width card
+         with centered content. TimedSlotRowView toggles the state class (slot-row empty, running or ready), sets
+         texts and shows or hides the plus sign, timer, sub-line and the two small buttons. Only an empty card
+         reacts to a click (the owner opens its start popup). The buttons stop their click from reaching the card. -->
+    <ui:VisualElement name="slot-row" class="slot-row slot-row--empty">
+        <ui:Label name="slot-index" class="slot-index" text="슬롯 1" picking-mode="Ignore" />
+        <ui:Label name="slot-plus" class="slot-plus" text="＋" picking-mode="Ignore" />
+        <ui:Label name="slot-status" class="slot-status" text="" picking-mode="Ignore" />
+        <ui:Label name="slot-time" class="slot-time" text="" picking-mode="Ignore" />
+        <ui:Label name="slot-sub" class="slot-sub" text="" picking-mode="Ignore" />
+        <ui:Button name="btn-skip" class="btn btn--secondary slot-btn" text="" />
+        <ui:Button name="btn-claim" class="btn btn--primary slot-btn" text="수령" />
+    </ui:VisualElement>
+</ui:UXML>

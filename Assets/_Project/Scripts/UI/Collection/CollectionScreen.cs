@@ -35,6 +35,7 @@ namespace FantasyManager.UI
         private readonly IGameDataProvider _data;
         private readonly Action<string> _openHero;
         private readonly Action _requestBack;
+        private readonly Action _save;               // writes the save file after "NEW 모두 확인" (caller-owned)
 
         // Class filter options = HeroClassTable rows in file order (S4-0 — data-driven; index 0 = 전체).
         private readonly List<string> _classIds = new();
@@ -42,6 +43,7 @@ namespace FantasyManager.UI
         private readonly ListView _list;
         private readonly Label _countLabel;
         private readonly Label _emptyLabel;
+        private readonly Button _clearNewButton;
         private readonly DropdownField _classDropdown;
         private readonly DropdownField _gradeDropdown;
         private readonly DropdownField _sortDropdown;
@@ -52,8 +54,11 @@ namespace FantasyManager.UI
         private int _columns = DefaultColumns;
         private List<List<HeroInfo>> _rows = new();
 
+        /// <param name="save">Persists the save file once after "NEW 모두 확인" clears the NEW badges (spec §10.12).
+        /// Closing the screen never clears badges; opening a hero's detail does (LobbyEntry.OpenHeroDetail).</param>
         public CollectionScreen(VisualTreeAsset tree, VisualTreeAsset cardTree, IHeroCollection heroes,
-            IGameDataProvider data, Action<string> openHero, Action requestBack)
+            IGameDataProvider data, Action<string> openHero, Action requestBack,
+            Action save = null)
             : base(tree)
         {
             _cardTree = cardTree;
@@ -61,10 +66,12 @@ namespace FantasyManager.UI
             _data = data;
             _openHero = openHero;
             _requestBack = requestBack;
+            _save = save;
 
             _list = Require<ListView>("hero-list");
             _countLabel = Require<Label>("owned-count");
             _emptyLabel = Require<Label>("empty-label");
+            _clearNewButton = Require<Button>("btn-clear-new");
             _classDropdown = Require<DropdownField>("filter-class");
             _gradeDropdown = Require<DropdownField>("filter-grade");
             _sortDropdown = Require<DropdownField>("sort-by");
@@ -73,6 +80,7 @@ namespace FantasyManager.UI
             SetupList();
 
             RegisterClick(Require<Button>("btn-back"), OnBackClicked);
+            RegisterClick(_clearNewButton, OnClearNewClicked);
             RegisterCallback<ChangeEvent<string>>(_classDropdown, OnClassChanged);
             RegisterCallback<ChangeEvent<string>>(_gradeDropdown, OnGradeChanged);
             RegisterCallback<ChangeEvent<string>>(_sortDropdown, OnSortChanged);
@@ -172,12 +180,15 @@ namespace FantasyManager.UI
         }
 
         // card.userData = HeroId, read at click time by OnListClicked.
-        private void BindCard(VisualElement card, HeroInfo hero) => CollectionCardBinder.Bind(card, hero, _data);
+        private void BindCard(VisualElement card, HeroInfo hero) =>
+            CollectionCardBinder.Bind(card, hero, _data, showHeroBadges: true);
 
         // ── Data → list ──────────────────────────────────────────────────
 
         private void Rebuild()
         {
+            if (IsDisposed) return;
+            RefreshClearNewButton();
             if (_list == null) return;
 
             IReadOnlyList<HeroInfo> all = _heroes != null ? _heroes.GetAll() : Array.Empty<HeroInfo>();
@@ -223,6 +234,20 @@ namespace FantasyManager.UI
         }
 
         private void OnBackClicked() => _requestBack?.Invoke();
+
+        // Visible only while at least one hero is NEW (spec §10.12); refreshed on every Heroes.Changed via Rebuild.
+        private void RefreshClearNewButton()
+        {
+            if (_clearNewButton == null) return;
+            bool any = _heroes != null && _heroes.CountWithBadge(HeroBadge.New) > 0;
+            _clearNewButton.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void OnClearNewClicked()
+        {
+            if (IsDisposed) return;
+            HeroBadgeActions.ClearAllNew(_heroes, _save);
+        }
 
         private void OnClassChanged(ChangeEvent<string> evt)
         {

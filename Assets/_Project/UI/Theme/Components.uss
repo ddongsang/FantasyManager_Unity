@@ -661,3 +661,119 @@
 }
 .result-footer { flex-grow: 1; }
 .result-btn { min-width: 120px; margin-left: 8px; }
+
+/* ---- Timed slot row (spec §10.6, shared by recruit + breeding). State classes toggled by TimedSlotRowView. ---- */
+/* Slot card (mockup 06): tall, fixed width, centered column. Cards sit side by side in .slot-list (a centered
+   row). UI Toolkit has no dashed border, so an empty card is shown with a transparent fill + the stronger
+   border-2 color instead. */
+.slot-list { flex-direction: row; justify-content: center; align-items: flex-start; }
+.slot-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 0;
+    flex-shrink: 0;
+    width: 200px;
+    min-height: 250px;
+    margin-left: 10px; margin-right: 10px;
+    padding-left: 12px; padding-right: 12px; padding-top: 14px; padding-bottom: 14px;
+    background-color: var(--color-panel);
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
+    border-top-color: var(--color-border);
+    border-right-color: var(--color-border);
+    border-bottom-color: var(--color-border);
+    border-left-color: var(--color-border);
+}
+.slot-row--empty {
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0);
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+}
+.slot-row--ready {
+    background-color: var(--color-panel-2);
+    border-top-color: var(--color-win);
+    border-right-color: var(--color-win);
+    border-bottom-color: var(--color-win);
+    border-left-color: var(--color-win);
+}
+.slot-index {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--color-ink-soft);
+    margin-bottom: 10px;
+}
+.slot-row--empty .slot-index { display: none; }
+.slot-plus { font-size: 44px; color: var(--color-ink-faint); margin-bottom: 6px; }
+.slot-status { font-size: 16px; color: var(--color-ink); -unity-text-align: middle-center; }
+.slot-row--running .slot-status { color: var(--color-primary); -unity-font-style: bold; }
+.slot-row--empty .slot-status { color: var(--color-ink-faint); }
+.slot-row--ready .slot-status { color: var(--color-win); -unity-font-style: bold; }
+.slot-time { margin-top: 12px; margin-bottom: 4px; font-size: 28px; -unity-font-style: bold; -unity-text-align: middle-center; color: var(--color-ink); }
+.slot-sub { margin-top: 4px; margin-bottom: 10px; font-size: 13px; color: var(--color-ink-soft); -unity-text-align: middle-center; white-space: normal; }
+.slot-btn { min-width: 140px; min-height: 32px; margin-top: 6px; margin-left: 0; margin-right: 0; font-size: 13px; }
+
+/* ---- Recruit screen + start popup (spec §10.5, mockup 06 frame / 10 content). Longhand only. ---- */
+.recruit-body { flex-grow: 1; justify-content: center; align-items: center; }
+.slot-usage { margin-right: 12px; font-size: 13px; color: var(--color-ink-soft); }
+.recruit-screen-status { margin-top: 16px; -unity-text-align: middle-center; }
+.popup-body { padding-left: 16px; padding-right: 16px; padding-top: 14px; padding-bottom: 16px; }
+.toolbar-btn { margin-right: 12px; min-height: 28px; }
+/* Tag grid: UI Toolkit has no CSS grid, so 4 columns = flex-wrap with 22.5% width + 2 x 1% margin per button. */
+.tag-grid { flex-direction: row; flex-wrap: wrap; }
+.tag-btn {
+    width: 22.5%;
+    min-width: 0;
+    min-height: 36px;
+    margin-left: 1%; margin-right: 1%; margin-top: 0; margin-bottom: 6px;
+    padding-left: 0; padding-right: 0;
+}
+.info-box {
+    margin-top: 12px;
+    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+    background-color: var(--color-panel-2);
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-border);
+    border-right-color: var(--color-border);
+    border-bottom-color: var(--color-border);
+    border-left-color: var(--color-border);
+}
+.tag-btn--on,
+.tag-btn--on:hover {
+    background-color: var(--color-primary);
+    border-top-color: var(--color-primary);
+    border-right-color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+    color: var(--color-primary-ink);
+}
+.recruit-hint { margin-top: 6px; white-space: normal; }
+.recruit-status { margin-top: 8px; font-size: 14px; color: var(--color-lose); white-space: normal; }
+.recruit-action { min-height: 48px; margin-top: 8px; font-size: 18px; }
+
+/* Collection count pill on the lobby button (hero badges, spec §10.12). */
+.count-pill {
+    position: absolute;
+    top: -8px; right: -6px;
+    min-width: 20px;
+    padding-left: 6px; padding-right: 6px; padding-top: 1px; padding-bottom: 1px;
+    font-size: 12px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: var(--color-on-tint);
+    background-color: var(--color-lose);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+}

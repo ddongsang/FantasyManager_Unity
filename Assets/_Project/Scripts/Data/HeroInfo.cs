@@ -4,6 +4,17 @@ using System.Collections.Generic;
 namespace FantasyManager.Data
 {
     /// <summary>
+    /// Per-hero UI badges (acquisition spec §10.12). Bit flags stored in <see cref="HeroInfo.Badges"/>;
+    /// each badge defines its own grant and clear moments, the shared API only touches single bits.
+    /// </summary>
+    [Flags]
+    public enum HeroBadge
+    {
+        None = 0,
+        New = 1,   // acquired, not yet seen in the collection (cleared when Browse closes)
+    }
+
+    /// <summary>
     /// A player-owned hero (hero-data-model spec §2.4). Plain POCO — UE's
     /// UHeroInfo (UObject) becomes pure data here (CLAUDE.md: prefer POCO for
     /// data/logic, MonoBehaviour only for scene presence). Owned by
@@ -30,6 +41,11 @@ namespace FantasyManager.Data
         // HeroCollection.Add when 0 (every acquisition path goes through Add);
         // pre-8단계 saves stay 0. Primary key of the deterministic GetAll order.
         public long AcquiredAtTicks = 0;
+
+        // HeroBadge bit flags (acquisition spec §10.12), stored as int for JsonUtility. Old saves = 0.
+        public int Badges = 0;
+
+        public bool HasBadge(HeroBadge badge) => badge != HeroBadge.None && (Badges & (int)badge) == (int)badge;
 
         // Gen-1 init. Caller pre-reads initial alleles from CharacterTable
         // (see HeroFactory) — this method just applies them.

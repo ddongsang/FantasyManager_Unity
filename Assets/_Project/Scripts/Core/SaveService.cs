@@ -45,7 +45,8 @@ namespace FantasyManager.Core
             MigrateIfNeeded(Data);
         }
 
-        public void Save()
+        // virtual: test seam only (EditMode counting subclass asserts "exactly one Save per commit").
+        public virtual void Save()
         {
             try
             {

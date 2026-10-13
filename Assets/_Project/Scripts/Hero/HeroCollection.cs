@@ -91,6 +91,47 @@ namespace FantasyManager.Hero
             return removed;
         }
 
+        public void ClearBadge(HeroBadge badge)
+        {
+            if (badge == HeroBadge.None) return;
+
+            bool changed = false;
+            foreach (HeroInfo hero in _heroes.Values)
+            {
+                if ((hero.Badges & (int)badge) == 0) continue;
+                hero.Badges &= ~(int)badge;
+                changed = true;
+            }
+            if (!changed) return;
+
+            SyncSaveSection();
+            Changed?.Invoke();
+        }
+
+        public bool ClearBadge(string heroId, HeroBadge badge)
+        {
+            if (badge == HeroBadge.None || string.IsNullOrEmpty(heroId)) return false;
+            if (!_heroes.TryGetValue(heroId, out HeroInfo hero)) return false;
+            if ((hero.Badges & (int)badge) == 0) return false;
+
+            hero.Badges &= ~(int)badge;
+            SyncSaveSection();
+            Changed?.Invoke();
+            return true;
+        }
+
+        public int CountWithBadge(HeroBadge badge)
+        {
+            if (badge == HeroBadge.None) return 0;
+
+            int count = 0;
+            foreach (HeroInfo hero in _heroes.Values)
+            {
+                if ((hero.Badges & (int)badge) != 0) count++;
+            }
+            return count;
+        }
+
         // Keeps SaveData.Heroes mirroring the index on every mutation (9단계 A2
         // fix, hero-data-model §4.2): any later SaveService.Save() — by whichever
         // service — persists the current heroes. Previously only Save() synced,

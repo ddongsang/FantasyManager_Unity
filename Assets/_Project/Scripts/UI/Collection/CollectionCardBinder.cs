@@ -31,8 +31,15 @@ namespace FantasyManager.UI
             return card;
         }
 
-        /// <summary>Name / generation / level / grade badge tint / class band tint. card.userData = HeroId.</summary>
-        public static void Bind(VisualElement card, HeroInfo hero, IGameDataProvider data)
+        public const string HeroNewBadgeName = "card-hero-new";
+
+        /// <summary>
+        /// Name / generation / level / grade badge tint / class band tint. card.userData = HeroId.
+        /// <paramref name="showHeroBadges"/> (collection only): show the NEW pill when the hero carries
+        /// <see cref="HeroBadge.New"/> (spec §10.12). Off for result grids, which draw their own
+        /// character-new badge — a freshly acquired hero would otherwise show two.
+        /// </summary>
+        public static void Bind(VisualElement card, HeroInfo hero, IGameDataProvider data, bool showHeroBadges = false)
         {
             if (card == null || hero == null) return;
             card.userData = hero.HeroId; // read at click time by the owning screen
@@ -54,6 +61,22 @@ namespace FantasyManager.UI
 
             UiStyleClasses.SetExclusive(card.Q("card-band"), UiStyleClasses.AllClassClasses,
                 UiStyleClasses.ClassClass(character?.ClassId));
+
+            if (showHeroBadges) SetHeroNewBadge(card, hero.HasBadge(HeroBadge.New));
+        }
+
+        // Created lazily, then only toggled — recycled virtualized cards never accumulate badge elements.
+        private static void SetHeroNewBadge(VisualElement card, bool show)
+        {
+            VisualElement badge = card.Q(HeroNewBadgeName);
+            if (badge == null)
+            {
+                if (!show) return;
+                badge = new Label("NEW") { name = HeroNewBadgeName, pickingMode = PickingMode.Ignore };
+                badge.AddToClassList(AcquireResultScreen.NewBadgeClass);
+                card.Add(badge);
+            }
+            badge.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private static void SetText(VisualElement card, string labelName, string text)

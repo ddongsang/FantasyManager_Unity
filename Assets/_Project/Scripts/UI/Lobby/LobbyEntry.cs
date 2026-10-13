@@ -60,6 +60,17 @@ namespace FantasyManager.UI
                     Log.Error("LobbyEntry: HeroDetail UXML not assigned in UiScreenCatalog.");
                     return;
                 }
+                // Single choke point for every detail open (collection card, result-screen card, A4 breeding result):
+                // viewing a hero clears ITS NEW badge and saves once if it changed (spec §10.12).
+                try
+                {
+                    HeroBadgeActions.ClearNewOnView(heroes, heroId, () => GameServices.Save?.Save());
+                }
+                catch (System.Exception e)
+                {
+                    // A throwing Changed subscriber must not block opening the detail (save already ran in finally).
+                    Log.Error($"LobbyEntry: clearing NEW for '{heroId}' threw: {e}");
+                }
                 ui.Stack.Push(new HeroDetailScreen(catalog.HeroDetail, data, heroes, heroId, ui.HandleBack),
                     overlay: true);
             }
@@ -71,8 +82,9 @@ namespace FantasyManager.UI
                     Log.Error("LobbyEntry: Collection UXML not assigned in UiScreenCatalog.");
                     return;
                 }
+                // NEW badges clear per hero on detail open (OpenHeroDetail) or via "NEW 모두 확인" (save callback).
                 ui.Stack.Push(new CollectionScreen(catalog.Collection, catalog.CollectionCard, heroes, data,
-                    OpenHeroDetail, ui.HandleBack));
+                    OpenHeroDetail, ui.HandleBack, save: () => GameServices.Save?.Save()));
             }
 
             IDeckPresets presets = GameServices.DeckPresets;
@@ -137,8 +149,37 @@ namespace FantasyManager.UI
                 }));
             }
 
+            IRecruitService recruit = GameServices.Recruit;
+
+            void OpenRecruit()
+            {
+                // All required: a claim without a result screen, no slot card template or no start popup would be a dead end.
+                if (catalog.Recruit == null || catalog.TimedSlotRow == null || catalog.AcquireResult == null
+                    || catalog.RecruitStartPopup == null)
+                {
+                    Log.Error("LobbyEntry: Recruit / TimedSlotRow / AcquireResult / RecruitStartPopup UXML not assigned in UiScreenCatalog.");
+                    return;
+                }
+                ui.Stack.Push(new RecruitScreen(new RecruitScreenArgs
+                {
+                    Tree = catalog.Recruit,
+                    SlotRowTree = catalog.TimedSlotRow,
+                    StartPopupTree = catalog.RecruitStartPopup,
+                    ResultTree = catalog.AcquireResult,
+                    CardTree = catalog.CollectionCard,
+                    Recruit = recruit,
+                    Wallet = wallet,
+                    Data = data,
+                    Heroes = heroes,
+                    PushOverlay = screen => ui.Stack.Push(screen, overlay: true),
+                    PopTop = () => ui.Stack.Pop(),
+                    RequestBack = ui.HandleBack,
+                    OpenHero = OpenHeroDetail,
+                }));
+            }
+
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha));
+                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha, OpenRecruit));
         }
     }
 }

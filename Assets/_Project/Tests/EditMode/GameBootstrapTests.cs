@@ -104,6 +104,20 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.Clock);
             Assert.IsNull(GameServices.Wallet);
             Assert.IsNull(GameServices.Gacha);
+            Assert.IsNull(GameServices.Recruit);
+        }
+
+        [Test]
+        public void GameBootstrap_RegistersRecruit()
+        {
+            Init();
+
+            Assert.IsNotNull(GameServices.Recruit);
+            Assert.AreEqual(GameServices.Data.GetConstant("Recruit_Slot_Count", -1), GameServices.Recruit.SlotCount);
+            Assert.AreEqual(GameServices.Data.GetConstant("Recruit_Gold_Cost", -1), GameServices.Recruit.GoldCost);
+            Assert.AreEqual(GameServices.Data.GetConstant("Recruit_Max_Tags", -1), GameServices.Recruit.MaxTags);
+            Assert.AreEqual(GameServices.Recruit.SlotCount, GameServices.Save.Data.RecruitSlots.Count);
+            Assert.AreEqual(0, GameServices.Recruit.FindEmptySlot());
         }
 
         [Test]

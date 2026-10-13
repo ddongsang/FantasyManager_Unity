@@ -32,5 +32,15 @@ namespace FantasyManager.Data
         // the first; that subscription must follow the matched-lifecycle-pair
         // rule (OnEnable/OnDisable, CLAUDE.md).
         event Action Changed;
+
+        // Badges (acquisition spec §10.12). ClearBadge clears ONLY that bit on every hero; if anything
+        // changed it re-mirrors SaveData.Heroes and fires Changed once. It does NOT write the file —
+        // the caller saves. CountWithBadge counts heroes that have the bit set.
+        void ClearBadge(HeroBadge badge);
+
+        // Single-hero variant (A3.2): clears that bit on ONE hero. If it changed, re-mirrors SaveData.Heroes and
+        // fires Changed once; returns whether it changed (false = unknown id or bit already clear). No file write.
+        bool ClearBadge(string heroId, HeroBadge badge);
+        int CountWithBadge(HeroBadge badge);
     }
 }
