@@ -212,6 +212,7 @@
 - 2026-10-13: **9단계 A2(가챠)** — 소환/결과 화면 + 천장·보장 + 데이터 검증기 + 영웅 저장 누락 근본 수정. Opus 구현·리뷰 → CLI·Play Mode 스모크 통과
 - 2026-10-13: **9단계 A3(영입)** — 영입 서비스·검증기·화면 + NEW 배지. 스모크 피드백 2회 반영(A3.1/A3.2). Sonnet 구현·리뷰 → CLI·스모크 통과
 - 2026-10-13: **9단계 A4(브리딩) — 9단계 완료** — 브리딩 서비스·검증기·화면·편성 팝업·부모 선택·가계도 결과. Sonnet 구현 / Opus 리뷰 → CLI·스모크 통과(피드백 USS 4건 반영)
+- 2026-10-14: **외부 스킬 5종 검토 → `systematic-debugging` 프로젝트 스킬만 차용** — superpowers 디버깅 절차를 이 프로젝트의 함정 목록(생명주기·직렬화·UXML·결정론·세이브 미러 등)으로 각색. CLAUDE.md 무변경. superpowers·agentmemory 기각, claude-video·Understand-Anything은 필요 시 재검토(ADR 2026-10-14)
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:

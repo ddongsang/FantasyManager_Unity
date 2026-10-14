@@ -2430,4 +2430,26 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **관련**: `docs/specs/acquisition.md` §10.6·§10.8 / ADR 2026-10-13(영입 화면 틀)
 
 ---
+
+## 2026-10-14: 외부 스킬 도입 검토 — 디버깅 절차만 프로젝트 스킬로 차용
+
+**맥락**: 추천받은 외부 Claude Code 스킬/플러그인 5종(andrej-karpathy-skills, claude-video, obra/superpowers, Understand-Anything, agentmemory)을 프로젝트 워크플로(phase-gate, git-commit 스킬, unity-csharp 서브에이전트, 큐레이션 메모리)에 적용할지 검토. 프로젝트 기록 확인 결과 Unity 재구현 커밋 55개 중 `fix:` 0건(단계별 리뷰·CLI·스모크로 수렴), 스모크 이슈는 대부분 설계 이탈(Design cross-check 규칙 영역). 반면 UE 시절 오진 2건(2026-07-03 배속 결정성 오진 → 07-06 대체, 07-24 delegate 생명주기 "오진 다수")은 원인 확정 전 수정하는 패턴이었음.
+
+**결정**:
+1. **`systematic-debugging` 프로젝트 스킬만 추가** — superpowers의 동명 스킬 원칙(증상 고정 → 재현 → 가설 1개씩 → 근본 원인 수정 → 근거로 검증)을 차용하되, 3단계에 이 프로젝트의 실제 함정 목록(이벤트 생명주기·직렬화·UXML `--`·Unity null·결정론·배치/등록·asmdef·CSV 재생성·세이브 미러)을 넣어 각색. 가설 3개 실패 시 멈추고 보고.
+2. **CLAUDE.md는 무변경** — 검토한 3줄(근거 없이 완료 금지 / 버그는 재현 테스트부터 / 무관한 dead code는 언급만)은 이미 실천 중이거나 문제된 적이 없어 매 세션 토큰 대비 이득 없음.
+3. 보류: claude-video(영상 레퍼런스·버그 녹화 분석이 필요해지면), Understand-Anything(C# 지원 미확인, 첫 실행 토큰 큼, `.ua/` gitignore 필요 — 시험 삼아 1회 정도).
+
+**고려한 대안**:
+- superpowers 전체 설치 — 기각. 자동 트리거 필수 워크플로가 phase-gate(스펙 후 멈춤·GO)와 충돌, 잦은 직접 커밋·merge/PR 제안이 git-commit 스킬·push 금지 규칙과 충돌, git worktree는 Unity `Library/` 재임포트·LFS 재다운로드 비용이 큼, implementer/reviewer 서브에이전트와 중복, TDD 강제는 UXML·MonoBehaviour에 부적합.
+- agentmemory — 기각. 네이티브 Windows는 `iii.exe` 수동 설치(또는 WSL/Docker), Node 서버 상시 구동 + 훅 12개. 자동 캡처는 큐레이션 메모리(MEMORY.md + progress/decisions + end-of-day)에 노이즈. 다중 에이전트 공유나 메모리 수백 건 규모가 되면 재검토.
+- karpathy-skills 플러그인 — 기각. 원칙 대부분이 기존 규칙·기본 동작과 중복. "주변 코드 무수정"은 opportunistic migration 정책과 긴장.
+
+**왜 이걸**: 디버깅 스킬은 버그 상황에서만 로딩돼 평소 비용 0이고, 실제 비용이 컸던 사례(며칠짜리 오진)를 겨냥함. 과거 함정을 절차에 박아 두면 "N번째부터 클릭 무반응" 같은 증상에서 첫 가설이 바로 맞을 확률이 오름.
+
+**수용한 트레이드오프**: 효과를 측정할 수 없음(A/B 불가). 자동 트리거는 보장되지 않아 어려운 버그는 수동 호출(`/systematic-debugging`)이 확실함. 버그당 응답이 길어지고 재현 테스트 작성 시간이 듦("스킬 없이 바로 고쳐줘"로 생략 가능). 10단계 이후 사용 여부를 보고 쓰이지 않았으면 제거 검토.
+
+**관련**: `.claude/skills/systematic-debugging/SKILL.md`
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
