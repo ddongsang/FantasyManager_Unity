@@ -11,7 +11,7 @@ namespace FantasyManager.UI
     /// Update (no event subscription — match-flow HUD precedent) and pushes /
     /// pops the formation screen on state transitions: entering Formation →
     /// FormationScreen(Setup); entering TacticEdit → FormationScreen(TacticEdit)
-    /// (S6); leaving either → pop. One of the few
+    /// (S6); leaving either → pop; entering MatchEnd → MatchResultScreen (R2, once). One of the few
     /// places allowed to touch GameServices — the screen gets everything by ctor.
     /// </summary>
     [RequireComponent(typeof(UiRoot))]
@@ -25,6 +25,7 @@ namespace FantasyManager.UI
         private UiRoot _ui;
         private MatchState _lastState = MatchState.Booting;
         private FormationScreen _formation; // Setup or TacticEdit screen (one at a time)
+        private MatchResultScreen _resultScreen; // pushed once at MatchEnd, never popped (scene unload disposes)
         private readonly List<(string heroId, Transform t)> _liveTokens = new(5); // reused TacticEdit token buffer
 
         private void Start()
@@ -65,6 +66,46 @@ namespace FantasyManager.UI
             if (IsScreenState(previous)) PopFormation();
             if (state == MatchState.Formation) PushSetup();
             else if (state == MatchState.TacticEdit) PushTacticEdit();
+            else if (state == MatchState.MatchEnd) PushResult();
+        }
+
+        /// <summary>
+        /// MatchEnd (rewards-season §7.2): push the result screen exactly once. Settlement + Stats
+        /// are already final (the controller finishes both BEFORE State becomes MatchEnd). No back —
+        /// the screen has [로비로] / [한번 더] only. The scene unload disposes it (UiRoot.OnDestroy).
+        /// </summary>
+        private void PushResult()
+        {
+            if (_resultScreen != null) return; // already shown (the state edge fires once; defensive)
+
+            UiScreenCatalog catalog = _ui.Catalog;
+            if (catalog == null || catalog.MatchResult == null)
+            {
+                // Fallback exit: without the result screen the player would be stuck at MatchEnd
+                // (HUD widgets are hidden). Settlement is already saved, so returning loses nothing.
+                Log.Error("MatchEntry: UiScreenCatalog / MatchResult UXML not assigned — returning to the Lobby.");
+                GameServices.SceneFlow?.LoadLobby();
+                return;
+            }
+
+            MatchController c = _controller;
+            _resultScreen = new MatchResultScreen(new MatchResultArgs
+            {
+                Tree = catalog.MatchResult,
+                Outcome = c.Outcome,
+                Team0Hp = c.Team0SurvivingHp,
+                Team0MaxHp = c.Team0MaxHp,
+                Team1Hp = c.Team1SurvivingHp,
+                Team1MaxHp = c.Team1MaxHp,
+                Settlement = c.Settlement,
+                Stats = c.Stats,
+                IsTestRun = c.IsTestRun,
+                Data = GameServices.Data,
+                Heroes = GameServices.Heroes,
+                SceneFlow = GameServices.SceneFlow,
+                Presets = GameServices.DeckPresets,
+            });
+            _ui.Stack.Push(_resultScreen);
         }
 
         private static bool IsScreenState(MatchState s) => s == MatchState.Formation || s == MatchState.TacticEdit;

@@ -29,7 +29,10 @@ namespace FantasyManager.Data
         public List<RecruitSlotData> RecruitSlots = new();
         public List<BreedingSlotData> BreedingSlots = new();
 
-        // ▼ Each later domain step adds its own section here, e.g.:
-        //   public SeasonSaveSection Season; ...
+        // 10단계 season section (rewards-season spec §4.2 / §9). SchemaVersion stays 1 —
+        // older saves load with Initialized=false → SeasonService first-run initialization.
+        public SeasonSaveData Season = new();
+
+        // ▼ Each later domain step adds its own section here.
     }
 }

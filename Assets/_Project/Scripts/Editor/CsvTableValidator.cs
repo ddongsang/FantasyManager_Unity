@@ -61,6 +61,17 @@ namespace FantasyManager.Editor
             IReadOnlyList<EssenceTypeData> essenceTypes) =>
             BreedingDataValidator.Validate(constants, essenceTypes);
 
+        /// <summary>
+        /// Rewards-season spec §5.5 reward checks — delegates to the shared Data-layer
+        /// <see cref="RewardDataValidator"/> (same rules as runtime MatchSettlementService and the
+        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// </summary>
+        public static List<DataIssue> ValidateRewards(
+            IReadOnlyList<MatchRewardData> rewards,
+            IReadOnlyList<ConstantData> constants,
+            IReadOnlyList<EssenceTypeData> essenceTypes) =>
+            RewardDataValidator.Validate(rewards, constants, essenceTypes);
+
         public static bool TryFindDuplicate(IEnumerable<string> keys, out string duplicate)
         {
             var seen = new HashSet<string>();

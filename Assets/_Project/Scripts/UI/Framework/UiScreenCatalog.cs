@@ -49,7 +49,11 @@ namespace FantasyManager.UI
         [SerializeField] private VisualTreeAsset _breedingStartPopup;
         [SerializeField] private VisualTreeAsset _breedingResult;
 
+        [Header("Match result (10단계 R2)")]
+        [SerializeField] private VisualTreeAsset _matchResult;   // MatchResult.uxml
+
         public StyleSheet Theme => _theme;
+        public VisualTreeAsset MatchResult => _matchResult;
         public StyleSheet Components => _components;
         public FontAsset BodyFont => _bodyFont;
         public VisualTreeAsset Lobby => _lobby;

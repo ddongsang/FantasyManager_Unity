@@ -10,7 +10,7 @@ namespace FantasyManager.App
     /// <summary>
     /// Dev-only acquisition harness (acquisition spec §11), DebugBreed pattern.
     /// Attach to any Lobby-scene GameObject and use the context menu. Editor-only.
-    /// Pity menus added in A2 (gacha service).
+    /// Pity menus added in A2 (gacha service). Rank-point menus added in 10단계 R1 (rewards-season §10).
     /// </summary>
     public sealed class DebugAcquisition : MonoBehaviour
     {
@@ -125,6 +125,49 @@ namespace FantasyManager.App
 
             gacha.ResetPity(); // 0/0 + Save
             Log.Info("DebugAcquisition: gacha pity reset to 0/0.");
+        }
+
+        // ── Rank point (rewards-season spec §10). Season expiry = "Advance Clock +24h" repeatedly. ──
+
+        [ContextMenu("RP +10")]
+        private void RankPointPlusTen() => ApplyRankPoint(10);
+
+        [ContextMenu("RP -10")]
+        private void RankPointMinusTen() => ApplyRankPoint(-10);
+
+        // Floor test shortcut — subtracts the current RP (ApplyDelta floors at 0).
+        [ContextMenu("RP Zero")]
+        private void RankPointZero()
+        {
+            if (GameServices.Season != null) ApplyRankPoint(-GameServices.Season.RankPoint);
+        }
+
+        private static void ApplyRankPoint(int delta)
+        {
+            if (!GameServices.IsReady || GameServices.Season == null)
+            {
+                Log.Warn("DebugAcquisition: GameServices/Season not ready.");
+                return;
+            }
+
+            RankPointChange change = GameServices.Season.ApplyDelta(delta); // floor 0, fires RankPointChanged on change
+            GameServices.Save.Save(); // the season never saves itself
+            Log.Info($"DebugAcquisition: RP {change}.");
+        }
+
+        // Write path = SeasonService.DebugResetToStart (internal, InternalsVisibleTo App) — ISeason stays delta-only.
+        [ContextMenu("RP Reset (Starting Value)")]
+        private void ResetRankPoint()
+        {
+            if (!GameServices.IsReady || GameServices.Season is not SeasonService season)
+            {
+                Log.Warn("DebugAcquisition: GameServices not ready or Season is not a SeasonService.");
+                return;
+            }
+
+            RankPointChange change = season.DebugResetToStart();
+            GameServices.Save.Save();
+            Log.Info($"DebugAcquisition: RP reset {change}. Season {season.SeasonId}, remaining {season.Remaining.TotalDays:0.#}d, expired={season.IsExpired}.");
         }
     }
 }

@@ -1,0 +1,66 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Match result (rewards-season spec 7, mockup 09). Pushed once by MatchEntry when the match reaches
+         MatchEnd. Full-screen translucent dim over the 3D arena (blocks input beneath), one centered column:
+         verdict, score line, two equal panels (battle stats, rewards), buttons. All texts are filled in code
+         by MatchResultScreen; the rows below only fix the structure. -->
+    <ui:Style src="MatchResult.uss" />
+    <ui:VisualElement name="match-result-root" class="mr-root">
+        <ui:VisualElement name="mr-column" class="mr-column">
+            <ui:Label name="verdict-label" class="mr-verdict" text="-" />
+            <ui:Label name="score-label" class="mr-score" text="" />
+
+            <ui:VisualElement name="mr-panels" class="mr-panels">
+                <ui:VisualElement name="stats-panel" class="panel mr-panel">
+                    <ui:Label class="section-title" text="전투 통계" />
+                    <ui:VisualElement class="mr-row">
+                        <ui:Label class="mr-key" text="전투 시간" />
+                        <ui:Label name="stat-time" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="mr-row">
+                        <ui:Label class="mr-key" text="진행 라운드" />
+                        <ui:Label name="stat-rounds" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="mr-row">
+                        <ui:Label class="mr-key" text="총 피해량" />
+                        <ui:Label name="stat-dealt" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="mr-row">
+                        <ui:Label class="mr-key" text="받은 피해" />
+                        <ui:Label name="stat-taken" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="mr-row">
+                        <ui:Label class="mr-key" text="MVP" />
+                        <ui:Label name="stat-mvp" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="reward-panel" class="panel mr-panel">
+                    <ui:Label class="section-title" text="획득 보상" />
+                    <ui:VisualElement name="row-gold" class="mr-row">
+                        <ui:VisualElement class="currency-dot currency-dot--gold" picking-mode="Ignore" />
+                        <ui:Label class="mr-key grow" text="골드" />
+                        <ui:Label name="reward-gold" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="row-essence" class="mr-row">
+                        <ui:VisualElement class="currency-dot currency-dot--essence" picking-mode="Ignore" />
+                        <ui:Label name="essence-name" class="mr-key grow" text="에센스" />
+                        <ui:Label name="reward-essence" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="row-rp" class="mr-row">
+                        <ui:VisualElement class="currency-dot mr-rp-dot" picking-mode="Ignore" />
+                        <ui:Label class="mr-key grow" text="랭크 포인트" />
+                        <ui:Label name="reward-rp" class="mr-value" text="-" />
+                    </ui:VisualElement>
+                    <ui:Label name="rp-transition" class="text-soft mr-sub" text="" />
+                    <ui:Label name="wipe-line" class="text-faint mr-sub" text="" />
+                    <ui:Label name="reward-note" class="text-soft mr-note" text="" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="mr-actions" class="mr-actions">
+                <ui:Button name="btn-lobby" class="btn btn--secondary mr-btn" text="로비로" />
+                <ui:Button name="btn-again" class="btn btn--primary mr-btn" text="⚔ 한번 더" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

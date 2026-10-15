@@ -1,7 +1,7 @@
----,PvPMode,MatchOutcome,GoldReward,EssenceReward,HeroExpReward,Notes
-1,SyncPvP,Win,200,20,100,동기 PvP 승리 (보상 우위)
-2,SyncPvP,Lose,50,5,30,동기 PvP 패배
-3,SyncPvP,Draw,100,10,50,동기 PvP 무승부
-4,AsyncPvP,Win,100,10,50,비동기 PvP 승리
-5,AsyncPvP,Lose,25,3,15,비동기 PvP 패배
-6,AsyncPvP,Draw,50,5,25,비동기 PvP 무승부
+---,PvPMode,MatchOutcome,GoldReward,EssenceKey,EssenceReward,HeroExpReward,Notes
+1,SyncPvP,Win,200,General,20,100,동기 PvP 승리 (보상 우위)
+2,SyncPvP,Lose,50,General,5,30,동기 PvP 패배
+3,SyncPvP,Draw,100,General,10,50,동기 PvP 무승부
+4,AsyncPvP,Win,100,General,10,50,비동기 PvP 승리
+5,AsyncPvP,Lose,25,General,3,15,비동기 PvP 패배
+6,AsyncPvP,Draw,50,General,5,25,비동기 PvP 무승부

@@ -17,14 +17,5 @@ namespace FantasyManager.Match
         Formation,  // pre-battle Setup (meta-ui §8.6): MatchEntry pushes FormationScreen(Setup)
     }
 
-    /// <summary>
-    /// Match result from Team0's (player's) point of view (meta-ui §8.10) —
-    /// judged by MatchVerdict.Judge on normalized remaining HP.
-    /// </summary>
-    public enum MatchOutcome
-    {
-        Win,
-        Lose,
-        Draw,
-    }
+    // MatchOutcome moved to Data/MatchEnums.cs (FantasyManager.Data) — rewards-season §2.2, Q1 = A.
 }

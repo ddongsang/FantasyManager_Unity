@@ -35,6 +35,7 @@ namespace FantasyManager.Match
         private static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
 
         private MatchConfig _cfg;
+        private bool _fromLobby; // rewards-season §5.3 (Q4 = A): only a lobby request (PendingMatch) is settled
         private readonly BattleStartGate _gate = new();
         // Team0 combatant ↔ its HeroView (SpawnTeam) — TacticEdit live tokens (meta-ui §8.8, S6).
         private readonly List<(HeroCombatant combatant, HeroView view)> _team0Views = new(5);
@@ -60,6 +61,7 @@ namespace FantasyManager.Match
 
             // §8.6 step 1: handoff request, or a synthesized debug request (direct Play of Match).
             MatchRequest req = GameServices.SceneFlow?.ConsumePendingMatch();
+            _fromLobby = req != null;
             if (req == null)
             {
                 req = new MatchRequest
@@ -148,7 +150,16 @@ namespace FantasyManager.Match
                 SpawnTeam(setup.Team0, viewObserver);
                 SpawnTeam(setup.Team1, viewObserver);
                 // S6: data + the battle draft (deep copy) are kept by the controller for TacticEdit (§8.8).
-                _controller.Begin(setup, viewObserver, GameServices.Data, draft.DeepCopy());
+                // rewards-season §5.3 (Q4 = A): settle only lobby-requested matches — a direct Play
+                // (synthesized request) must not touch the save's currencies / RP.
+                IMatchSettlement settlement = _fromLobby ? GameServices.Settlement : null;
+                if (_fromLobby && settlement == null) Log.Warn("MatchLauncher: GameServices.Settlement missing — this match will not be settled.");
+                // rewards-season §6.1: one stats collector per match, composed with the view observer;
+                // the same composite is handed to every round's sim (accumulates across rounds).
+                var stats = new MatchStatsCollector(setup.Team0);
+                var observer = new CompositeSimObserver(viewObserver, stats);
+                _controller.Begin(setup, observer, GameServices.Data, draft.DeepCopy(), settlement,
+                    isTestRun: !_fromLobby, statsCollector: stats);
             }
             catch (Exception e)
             {

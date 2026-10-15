@@ -212,7 +212,8 @@ namespace FantasyManager.UI
             }
 
             ui.Stack.Push(new LobbyScreen(catalog.Lobby, playerLabel, GameServices.SceneFlow,
-                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha, OpenRecruit, OpenBreeding));
+                presets, heroes, data, wallet, OpenCollection, OpenDeckEdit, OpenGacha, OpenRecruit, OpenBreeding, GameServices.Season,
+                GameServices.Clock));
         }
     }
 }

@@ -100,6 +100,16 @@ namespace FantasyManager.Editor
                 }
             }
 
+            // Rewards-season spec §5.5: match reward rows + rank-point/season constants (shared RewardDataValidator; log only).
+            if (okMatchReward && okConstant && okEssenceType)
+            {
+                foreach (DataIssue issue in CsvTableValidator.ValidateRewards(matchRewardRows, constantRows, essenceTypeRows))
+                {
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
+                }
+            }
+
             // ── Phase 3: write (only for tables that passed Phase 1) ──
             int success = 0;
             success += WriteIfOk(okConstant, outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });
@@ -350,13 +360,14 @@ namespace FantasyManager.Editor
         private static bool TryConvertMatchRewardTable(string dataFolder, out List<MatchRewardData> rows) =>
             TryConvertTable(
                 "MatchRewardTable", dataFolder,
-                new[] { "---", "PvPMode", "MatchOutcome", "GoldReward", "EssenceReward", "HeroExpReward", "Notes" },
+                new[] { "---", "PvPMode", "MatchOutcome", "GoldReward", "EssenceKey", "EssenceReward", "HeroExpReward", "Notes" },
                 (row, idx) => new MatchRewardData
                 {
                     Id = Int(row, idx, "---"),
                     PvPMode = Str(row, idx, "PvPMode"),
                     MatchOutcome = Str(row, idx, "MatchOutcome"),
                     GoldReward = Int(row, idx, "GoldReward"),
+                    EssenceKey = Str(row, idx, "EssenceKey"), // rewards-season §3.1 (EssenceTypeTable.Key)
                     EssenceReward = Int(row, idx, "EssenceReward"),
                     HeroExpReward = Int(row, idx, "HeroExpReward"),
                     Notes = Str(row, idx, "Notes"),

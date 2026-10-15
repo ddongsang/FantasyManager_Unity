@@ -41,7 +41,11 @@ namespace FantasyManager.Core
                 return;
             }
             Offset += delta;
+            OffsetChanged?.Invoke();
         }
+
+        /// <summary>Fires after a successful Advance — lets time-driven UI re-evaluate at once (debug only path).</summary>
+        public event Action OffsetChanged;
 
         public DateTime UtcNow => _inner.UtcNow + Offset;
     }

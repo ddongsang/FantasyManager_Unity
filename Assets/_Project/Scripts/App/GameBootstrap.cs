@@ -43,14 +43,22 @@ namespace FantasyManager.App
             var clock = new OffsetClock(new SystemClock()); // debug offset wraps the real clock; exposed as IClock
             Func<int> seeds = SeedSource.Default();         // spec §5.3 — shared by every Meta acquisition service
             var wallet = new PlayerWallet(data, save);      // Meta — operates on save.Data.Wallet, never saves itself
-            if (wallet.EnsureInitialized()) save.Save();    // new / pre-9단계 save: one-time initial grant, persisted once
+            bool walletGranted = wallet.EnsureInitialized(); // new / pre-9단계 save: one-time initial grant
+
+            // 10단계 rewards/season (rewards-season spec §2.3 / §11): wallet → season → settlement.
+            var rewardTuning = new RewardTuning(data);       // ConstantTable read once, shared by season + settlement
+            var season = new SeasonService(data, save, clock, rewardTuning); // Meta — initializes save.Data.Season in memory, never saves itself
+            if (walletGranted || season.ModifiedOnLoad) save.Save(); // persist the initial grant / pinned season start once
+            var settlement = new MatchSettlementService(data, wallet, season, save, rewardTuning); // Meta — spec §5 (validates reward data)
+
             var gacha = new GachaService(data, save, wallet, heroes, seeds); // Meta — spec §6
 
             var recruit = new RecruitService(data, save, wallet, heroes, clock, seeds); // Meta — spec §7 (normalizes SaveData.RecruitSlots)
 
             var breeding = new BreedingSlotService(data, save, wallet, heroes, clock, seeds); // Meta — spec §8 (normalizes SaveData.BreedingSlots)
 
-            GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet, gacha, recruit, breeding);
+            GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet, gacha, recruit, breeding,
+                season, settlement);
             Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
             Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
             Log.Info($"GameBootstrap: heroes loaded={heroes.Count}."); // hero-data-model spec §1.5 milestone
@@ -61,6 +69,8 @@ namespace FantasyManager.App
                      $"rateUp={pity.RateUpCount}/{pity.RateUpThreshold}."); // acquisition A2 milestone
             Log.Info($"GameBootstrap: recruit slots={recruit.SlotCount} maxTags={recruit.MaxTags} goldCost={recruit.GoldCost}."); // acquisition A3 milestone
             Log.Info($"GameBootstrap: breeding slots={breeding.SlotCount} configured={breeding.ConfiguredSlotCount}."); // acquisition A4 milestone
+            Log.Info($"GameBootstrap: season={season.SeasonId} RP={season.RankPoint} remaining={season.Remaining.TotalDays:0.#}d " +
+                     $"expired={season.IsExpired}."); // rewards-season R1 milestone
         }
 
         private static void EnsureLocalUserId(SaveService save)

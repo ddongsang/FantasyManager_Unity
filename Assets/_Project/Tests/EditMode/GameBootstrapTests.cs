@@ -106,6 +106,64 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(GameServices.Gacha);
             Assert.IsNull(GameServices.Recruit);
             Assert.IsNull(GameServices.Breeding);
+            Assert.IsNull(GameServices.Season);
+            Assert.IsNull(GameServices.Settlement);
+        }
+
+        [Test]
+        public void GameBootstrap_RegistersSeasonAndSettlement_PersistsPinnedStart()
+        {
+            Init(); // fresh save → season initialized in memory, persisted once by the bootstrap
+
+            Assert.IsNotNull(GameServices.Season);
+            Assert.IsNotNull(GameServices.Settlement);
+            Assert.AreEqual(1, GameServices.Season.SeasonId);
+            Assert.AreEqual(GameServices.Data.GetConstant("Match_RankPoint_StartingValue", -1), GameServices.Season.RankPoint);
+            Assert.IsFalse(GameServices.Season.IsExpired);
+
+            long pinned = GameServices.Save.Data.Season.SeasonStartUnixSeconds;
+            Init(); // second boot restores (no re-pin) from the file
+            Assert.AreEqual(pinned, GameServices.Save.Data.Season.SeasonStartUnixSeconds);
+        }
+
+        [Test]
+        public void GameBootstrap_SeasonOnlyInitialization_IsPersistedToDisk_ByTheBootstrap()
+        {
+            // UserId set (no EnsureLocalUserId save) + wallet already granted (no grant save) + no Season
+            // section → the ONLY reason to save is the season's first-run init (ModifiedOnLoad).
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
+
+            var save = new CountingSaveService(_tempSavePath);
+            GameBootstrap.InitializeServices(save);
+            Assert.AreEqual(1, save.SaveCount, "exactly one boot save, triggered by the season init");
+            long pinned = GameServices.Save.Data.Season.SeasonStartUnixSeconds;
+            Assert.AreNotEqual(0L, pinned);
+
+            // Re-read straight from disk — no explicit Save() in this test.
+            var fromDisk = new SaveService(_tempSavePath);
+            fromDisk.Load();
+            Assert.IsNotNull(fromDisk.Data.Season);
+            Assert.IsTrue(fromDisk.Data.Season.Initialized);
+            Assert.AreEqual(1, fromDisk.Data.Season.SeasonId);
+            Assert.AreEqual(pinned, fromDisk.Data.Season.SeasonStartUnixSeconds);
+            Assert.AreEqual(GameServices.Season.RankPoint, fromDisk.Data.Season.RankPoint);
+        }
+
+        [Test]
+        public void GameBootstrap_ExistingSaveWithoutSeason_InitializesOnce_KeepsRp()
+        {
+            // Pre-10단계 save: wallet already granted, no Season section.
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
+
+            Init();
+            Assert.IsTrue(GameServices.Save.Data.Season.Initialized);
+            GameServices.Season.ApplyDelta(-10);
+            GameServices.Save.Save();
+            int rp = GameServices.Season.RankPoint;
+
+            Init(); // must restore, not re-initialize
+            Assert.AreEqual(rp, GameServices.Season.RankPoint);
+            Assert.AreEqual(5, GameServices.Wallet.Get(CurrencyId.Gold), "wallet not re-granted");
         }
 
         [Test]

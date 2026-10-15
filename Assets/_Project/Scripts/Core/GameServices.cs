@@ -6,7 +6,8 @@ namespace FantasyManager.Core
     /// Static service locator. Registered services: IGameDataProvider,
     /// SaveService, IHeroCollection (hero-data-model spec §1.4), IDeckPresets
     /// + SceneFlow (meta-ui spec §3.2/§4), IClock + IPlayerWallet + IGachaService
-    /// + IRecruitService + IBreedingSlots (acquisition spec §9). Remaining
+    /// + IRecruitService + IBreedingSlots (acquisition spec §9), ISeason +
+    /// IMatchSettlement (rewards-season spec §2.3). Remaining
     /// services are added by each domain step. Kept deliberately thin
     /// (properties + Register/Reset only, no logic) so a future DI swap has
     /// minimal lock-in.
@@ -31,6 +32,8 @@ namespace FantasyManager.Core
         public static IGachaService Gacha { get; private set; }      // acquisition spec §6 (impl in Meta)
         public static IRecruitService Recruit { get; private set; }  // acquisition spec §7 (impl in Meta)
         public static IBreedingSlots Breeding { get; private set; }  // acquisition spec §8 (impl in Meta)
+        public static ISeason Season { get; private set; }           // rewards-season spec §4 (impl in Meta)
+        public static IMatchSettlement Settlement { get; private set; } // rewards-season spec §5 (impl in Meta)
 
         public static bool IsReady { get; private set; }
 
@@ -39,8 +42,11 @@ namespace FantasyManager.Core
         // InternalsVisibleTo).
         internal static void Register(IGameDataProvider data, SaveService save, IHeroCollection heroes,
             IDeckPresets deckPresets, SceneFlow sceneFlow, IClock clock, IPlayerWallet wallet,
-            IGachaService gacha, IRecruitService recruit, IBreedingSlots breeding)
+            IGachaService gacha, IRecruitService recruit, IBreedingSlots breeding,
+            ISeason season, IMatchSettlement settlement)
         {
+            Season = season;
+            Settlement = settlement;
             Breeding = breeding;
             Clock = clock;
             Wallet = wallet;
@@ -67,6 +73,8 @@ namespace FantasyManager.Core
             Gacha = null;
             Recruit = null;
             Breeding = null;
+            Season = null;
+            Settlement = null;
             IsReady = false;
         }
     }

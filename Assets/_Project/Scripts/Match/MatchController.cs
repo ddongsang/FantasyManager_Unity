@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using FantasyManager.Combat;
 using FantasyManager.Core;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 using UnityEngine;
 
 namespace FantasyManager.Match
@@ -39,6 +41,11 @@ namespace FantasyManager.Match
         private float _tickInterval;
         private IGameDataProvider _data;      // TacticEdit re-resolution (ApplyTactics); null = edits refused
         private DeckPresetData _playerDraft;  // last applied battle draft (deep copy, Match-scene lifetime)
+        private IMatchSettlement _settlement; // rewards-season §5.3: null = no settlement (test run / service missing)
+        private bool _settled;                // once-per-match guard
+        private MatchStatsCollector _statsCollector; // rewards-season §6: null = no stats (screen shows "—")
+        private float _battleSeconds;         // Σ round sim Elapsed (spec §6.2)
+        private int _roundsPlayed;            // rounds that actually ran to their end
 
         private CombatSimulation _sim;
         private int _roundIndex;
@@ -69,6 +76,21 @@ namespace FantasyManager.Match
         public MatchOutcome Outcome => MatchVerdict.Judge(Team0SurvivingHp, Team0MaxHp, Team1SurvivingHp, Team1MaxHp);
 
         /// <summary>
+        /// Settlement result (rewards-season §5.3) — set right BEFORE State becomes MatchEnd, so it is
+        /// ready whenever MatchEnd is observed. null = not settled (test run, service missing, or failure).
+        /// </summary>
+        public MatchSettlementResult Settlement { get; private set; }
+
+        /// <summary>Direct Play of the Match scene (no lobby request) — never settles (Q4 = A). Result-screen reason.</summary>
+        public bool IsTestRun { get; private set; }
+
+        /// <summary>
+        /// Display statistics (rewards-season §6), built once at MatchEnd right after settlement and
+        /// before State becomes MatchEnd. null = no collector was given to Begin (or not at MatchEnd yet).
+        /// </summary>
+        public MatchStatsSnapshot Stats { get; private set; }
+
+        /// <summary>
         /// Booting → Formation (meta-ui §8.6): the pre-battle Setup phase. MatchEntry polls
         /// State and pushes FormationScreen(Setup); nothing is pumped while in Formation.
         /// Only valid from Booting (returns false otherwise — e.g. a second call).
@@ -88,13 +110,31 @@ namespace FantasyManager.Match
         // (spec §14.1). observer is forwarded into every round's
         // CombatSimulation unchanged. data + playerDraft (S6, optional) enable
         // TacticEdit: without data, ApplyPlayerTactics refuses (Warn + false).
-        public void Begin(MatchSetup setup, ISimObserver observer, IGameDataProvider data = null,
-            DeckPresetData playerDraft = null)
+        // settlement (rewards-season §5.3): called exactly once on the MatchEnd transition; null = no
+        // settlement. isTestRun marks a direct-Play run (MatchLauncher passes null settlement then).
+        // One match per controller: only valid from Booting / Formation (else Warn + false), and the
+        // _settled guard is never re-armed — a second Begin after MatchEnd can never settle again.
+        public bool Begin(MatchSetup setup, ISimObserver observer, IGameDataProvider data = null,
+            DeckPresetData playerDraft = null, IMatchSettlement settlement = null, bool isTestRun = false,
+            MatchStatsCollector statsCollector = null)
         {
+            if (State != MatchState.Booting && State != MatchState.Formation)
+            {
+                Log.Warn($"MatchController.Begin ignored in state {State} (one match per controller).");
+                return false;
+            }
+
             _setup = setup;
             _observer = observer;
             _data = data;
             _playerDraft = playerDraft?.DeepCopy();
+            _settlement = settlement;
+            Settlement = null;
+            IsTestRun = isTestRun;
+            _statsCollector = statsCollector; // the same collector is also part of the observer handed to every round
+            Stats = null;
+            _battleSeconds = 0f;
+            _roundsPlayed = 0;
             _allCombatants = new List<HeroCombatant>(setup.Team0.Count + setup.Team1.Count);
             _allCombatants.AddRange(setup.Team0);
             _allCombatants.AddRange(setup.Team1);
@@ -104,6 +144,7 @@ namespace FantasyManager.Match
 
             _roundIndex = 0;
             StartRound(_roundIndex);
+            return true;
         }
 
         public void SetSpeed(int speed) => _speed = Mathf.Max(1, speed);
@@ -206,6 +247,8 @@ namespace FantasyManager.Match
 
         private void OnRoundEnded()
         {
+            _battleSeconds += _sim.Result.ElapsedSeconds; // spec §6.2: sim seconds, speed independent
+            _roundsPlayed++;
             _stateTimer = _roundEndSettleSeconds;
             SetState(MatchState.RoundEnd);
             Log.Match($"MatchController: round {_roundIndex + 1} ended, reason={_sim.Result.Reason}, " +
@@ -219,6 +262,8 @@ namespace FantasyManager.Match
 
             if (teamWiped || lastRound)
             {
+                SettleOnce(); // rewards-season §5.3: BEFORE the MatchEnd transition
+                Stats = _statsCollector?.Snapshot(_battleSeconds, _roundsPlayed, MaxRounds); // §6.3: after settle, before MatchEnd
                 SetState(MatchState.MatchEnd);
                 Log.Match($"MatchController: match end (teamWiped={teamWiped}, lastRound={lastRound}, " +
                     $"outcome={Outcome}).");
@@ -227,6 +272,48 @@ namespace FantasyManager.Match
 
             _stateTimer = _setup.Config.TacticEditDuration; // <=0 data → default window (MatchConfig guard)
             SetState(MatchState.TacticEdit);
+        }
+
+        // Exactly once per match (_settled guard). A settlement exception is logged and the match
+        // still ends (Settlement stays null) — the UI must never be stuck in RoundEnd.
+        private void SettleOnce()
+        {
+            if (_settled) return;
+            _settled = true;
+
+            if (_settlement == null)
+            {
+                Settlement = null;
+                Log.Info($"MatchController: no settlement ({(IsTestRun ? "test run — direct Play" : "settlement service missing")}).");
+                return;
+            }
+
+            var input = new MatchSettlementInput(Team0SurvivingHp, Team0MaxHp, Team1SurvivingHp, Team1MaxHp,
+                IsTeamWiped(0), IsTeamWiped(1));
+            try
+            {
+                Settlement = _settlement.Settle(input);
+            }
+            catch (Exception e)
+            {
+                Settlement = null;
+                Log.Error($"MatchController: settlement failed — match ends without a result. {e}");
+            }
+        }
+
+        // Every member of the team is dead. An empty team (broken data) is NOT a wipe — no bonus/penalty from absence.
+        private bool IsTeamWiped(int teamId)
+        {
+            if (_allCombatants == null) return false;
+            bool any = false;
+            for (int i = 0; i < _allCombatants.Count; i++)
+            {
+                HeroCombatant c = _allCombatants[i];
+                if (c.TeamId != teamId) continue;
+                if (c.IsAlive) return false;
+                any = true;
+            }
+            return any;
         }
 
         private void AdvanceToNextRound()

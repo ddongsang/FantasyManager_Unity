@@ -4,7 +4,10 @@
          lobby view stays visible/clickable behind the transparent areas. -->
     <ui:VisualElement name="lobby-root" class="lobby-root" picking-mode="Ignore">
         <ui:VisualElement name="lobby-top" class="lobby-top" picking-mode="Ignore">
-            <ui:Label name="player-label" class="chip" text="-" />
+            <ui:VisualElement name="lobby-top-left" class="lobby-top-left" picking-mode="Ignore">
+                <ui:Label name="player-label" class="chip" text="-" />
+                <ui:Label name="rank-label" class="chip" text="" />
+            </ui:VisualElement>
             <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
         </ui:VisualElement>
 

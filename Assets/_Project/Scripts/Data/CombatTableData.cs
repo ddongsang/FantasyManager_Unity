@@ -178,8 +178,9 @@ namespace FantasyManager.Data
         public string PvPMode;
         public string MatchOutcome;
         public int GoldReward;
+        public string EssenceKey;    // EssenceTypeTable.Key (rewards-season §3.1); absent in old JSON → null (settlement skips essence)
         public int EssenceReward;
-        public int HeroExpReward;
+        public int HeroExpReward;    // kept in data, NOT granted in v1 (rewards-season §18 ⏸)
         public string Notes;
     }
 

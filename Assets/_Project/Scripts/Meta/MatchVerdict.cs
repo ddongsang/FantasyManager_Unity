@@ -1,6 +1,7 @@
 using System;
+using FantasyManager.Data;
 
-namespace FantasyManager.Match
+namespace FantasyManager.Meta
 {
     /// <summary>
     /// Match verdict (meta-ui spec §8.10, design §5.3 2026-06-30): compares the
@@ -8,6 +9,8 @@ namespace FantasyManager.Match
     /// small team that kept 60% beats a big team that kept 40% of a larger pool.
     /// Pure static, Team0 = player. max ≤ 0 → ratio 0. |r0 − r1| ≤ DrawEpsilon → Draw.
     /// Display/reward input only — never feeds the sim.
+    /// Moved Match → Meta (rewards-season spec §2.2, ADR 2026-10-14): settlement (server-
+    /// authoritative tier) judges with it. Semantics unchanged.
     /// </summary>
     public static class MatchVerdict
     {
@@ -24,5 +27,12 @@ namespace FantasyManager.Match
 
         /// <summary>Remaining-HP ratio; 0 when the team has no max HP (empty / broken data).</summary>
         public static float Ratio(float hp, float max) => max > 0f ? hp / max : 0f;
+
+        /// <summary>
+        /// Same rule in double precision — used for the rank-point MAGNITUDE (RankPointFormula),
+        /// where a float ratio widened to double loses exact midpoints (0.45f × 10 → 4.4999…,
+        /// which would round to 4 instead of 5). The verdict itself stays on the float overload.
+        /// </summary>
+        public static double Ratio(double hp, double max) => max > 0d ? hp / max : 0d;
     }
 }

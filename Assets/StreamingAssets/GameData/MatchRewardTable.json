@@ -5,6 +5,7 @@
             "PvPMode": "SyncPvP",
             "MatchOutcome": "Win",
             "GoldReward": 200,
+            "EssenceKey": "General",
             "EssenceReward": 20,
             "HeroExpReward": 100,
             "Notes": "동기 PvP 승리 (보상 우위)"
@@ -14,6 +15,7 @@
             "PvPMode": "SyncPvP",
             "MatchOutcome": "Lose",
             "GoldReward": 50,
+            "EssenceKey": "General",
             "EssenceReward": 5,
             "HeroExpReward": 30,
             "Notes": "동기 PvP 패배"
@@ -23,6 +25,7 @@
             "PvPMode": "SyncPvP",
             "MatchOutcome": "Draw",
             "GoldReward": 100,
+            "EssenceKey": "General",
             "EssenceReward": 10,
             "HeroExpReward": 50,
             "Notes": "동기 PvP 무승부"
@@ -32,6 +35,7 @@
             "PvPMode": "AsyncPvP",
             "MatchOutcome": "Win",
             "GoldReward": 100,
+            "EssenceKey": "General",
             "EssenceReward": 10,
             "HeroExpReward": 50,
             "Notes": "비동기 PvP 승리"
@@ -41,6 +45,7 @@
             "PvPMode": "AsyncPvP",
             "MatchOutcome": "Lose",
             "GoldReward": 25,
+            "EssenceKey": "General",
             "EssenceReward": 3,
             "HeroExpReward": 15,
             "Notes": "비동기 PvP 패배"
@@ -50,6 +55,7 @@
             "PvPMode": "AsyncPvP",
             "MatchOutcome": "Draw",
             "GoldReward": 50,
+            "EssenceKey": "General",
             "EssenceReward": 5,
             "HeroExpReward": 25,
             "Notes": "비동기 PvP 무승부"
