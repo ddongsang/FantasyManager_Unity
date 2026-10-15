@@ -4,7 +4,11 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**Unity 재구현 9단계 "획득" 완료** (2026-10-13) — A1 기반(지갑·시계·RNG·시간 슬롯·재화 바) / A2 가챠(천장·10연 보장·데이터 검증기) / A3 영입(슬롯 카드 + 모집 팝업, 영웅 NEW 배지) / A4 브리딩(편성 팝업·부모 선택 모드·가계도 결과 화면, 카드 동작 공용 + 화면별 템플릿 — ADR 2026-10-13). 획득 3경로 + 재화 4종(에센스 다종) + 데이터 검증기 3종(임포트·부팅·배포 게이트). **다음 = 10단계 "보상/시즌/랭크포인트"**(매치 정산으로 재화 지급 — `DebugStarterTeam` 제거 검토 ⏸Q6).
+**Unity 재구현 10단계 "보상/시즌/랭크포인트" 완료** (2026-10-15) — R1 정산 코어(판정→승점→Gold/Essence→RP→저장 1회, 로비 경유 매치만) + R2 UITK 결과 화면(통계·보상·한번 더) + 로비 RP 칩(하루 1회 예약, 1일 미만 카운트다운). **migration §7 재구현 10단계 전부 완료.** **다음 = 첫 플레이어블 프로토타입 통합 검증**(로비→매치→결과→로비 루프 + 폴리시).
+
+**(이전)** **Unity 재구현 10단계 "보상/시즌/랭크포인트" 진행 중** (2026-10-14) — spec `rewards-season.md` 검토 완료(UE 대조표 21항목, Q1~Q7 결정, 차단 없음). design 개정(`combat.md` §10.2 정규화 승점 · §10.3 EssenceKey · `match-ui.md` §5.2 목업 09) + ADR 3건. 슬라이스 **R1 정산 코어**(Opus 제안) → **R2 결과 화면·통계·로비 표시**(Sonnet 제안). **R1 정산 코어 완료**(2026-10-15) — `SeasonService`/`MatchSettlementService`/`RankPointFormula`/`RewardTuning`/`RewardDataValidator`, `MatchOutcome`→Data·`MatchVerdict`→Meta, 컨트롤러 내 1회 보장(Begin 상태 가드), 로비 경유만 정산(Q4), 디버그 RP ±10/Zero/리셋. **다음 = R2.**
+
+**(이전)** **Unity 재구현 9단계 "획득" 완료** (2026-10-13) — A1 기반(지갑·시계·RNG·시간 슬롯·재화 바) / A2 가챠(천장·10연 보장·데이터 검증기) / A3 영입(슬롯 카드 + 모집 팝업, 영웅 NEW 배지) / A4 브리딩(편성 팝업·부모 선택 모드·가계도 결과 화면, 카드 동작 공용 + 화면별 템플릿 — ADR 2026-10-13). 획득 3경로 + 재화 4종(에센스 다종) + 데이터 검증기 3종(임포트·부팅·배포 게이트). **다음 = 10단계 "보상/시즌/랭크포인트"**(매치 정산으로 재화 지급 — `DebugStarterTeam` 제거 검토 ⏸Q6).
 
 **(이전) Unity 재구현 9단계 "획득" 진행 중 — A1(기반)·A2(가챠)·A3(영입) 완료** (2026-10-13). **A3 영입**: `RecruitService` + `RecruitDataValidator` + 영입 화면(슬롯 카드 3장 + 빈 슬롯 모집 팝업) + 영웅 NEW 배지(상세 열면 해제·모두 확인·로비 개수). 스모크 피드백으로 UI 2회 개정(A3.1→A3.2, ADR 2026-10-13). 수령·뽑기 커밋 예외 안전. **다음 = A4 브리딩**(슬롯 카드 + 교배 편성 팝업 틀로 spec §10.7 개정 먼저). 아래는 A2·A1 기록. **A2 가챠**: `GachaService`(직접 확률·60/120 천장·10연 보장·NEW) + 소환·결과 화면(`AcquireResultScreen` 영입 공용) + `GachaDataValidator`(임포트·부팅·배포 데이터 게이트 테스트). 영웅 세이브 즉시 미러 수정(가챠·스타터 영웅 누락 해소). 천장 폴백 = 보장 소모 + 매번 Error(ADR 2026-10-13). Opus 구현·리뷰 → CLI·스모크 통과. **다음 = A3 영입**(Sonnet 제안). 아래는 A1 기록. spec `acquisition.md`(UE 대조표 22항목 → 사용자 결정 반영, 차단 없음). 결정: 슬라이스 = 기능 단위 4개(A1 기반 → A2 가챠 → A3 영입 → A4 브리딩) / 스킵 통일(`ceil(남은h)×시간당 젬` → 즉시 완료+바로 수령) / 등급 단일 출처 = `CharacterTable.Grade` / 시작 버튼 = 하단 단일 + 첫 빈 슬롯 자동 / 픽업 카운터 = 가챠 결과가 픽업 캐릭이면 리셋 / **에센스 다종 데이터 정의**(design 개정, ADR 2026-10-12). A1 산출물: `IPlayerWallet`/`PlayerWallet`(전부 성공 또는 전부 실패 지불, `Changed(CurrencyId)`, 초기 지급은 에센스 테이블 없으면 전체 보류) · `IClock`/`OffsetClock` · `MetaRng`/`WeightedPick`/`SlotTimer`/`AcquisitionTuning` · 세이브 섹션 4개 · `CurrencyBar` + 로비 칩 · `DebugAcquisition`(재화 지급 / 시계 +1h·+24h) · CSV(`EssenceTypeTable` 신설, 풀 Grade 열 제거, 상수 3개) · asmdef Meta += Hero·Genetics. Sonnet 구현·리뷰 → CLI 전건 통과 → Play Mode 스모크 통과. **다음 = A2 가챠**(Opus 구현·리뷰 제안).
 
@@ -213,6 +217,8 @@
 - 2026-10-13: **9단계 A3(영입)** — 영입 서비스·검증기·화면 + NEW 배지. 스모크 피드백 2회 반영(A3.1/A3.2). Sonnet 구현·리뷰 → CLI·스모크 통과
 - 2026-10-13: **9단계 A4(브리딩) — 9단계 완료** — 브리딩 서비스·검증기·화면·편성 팝업·부모 선택·가계도 결과. Sonnet 구현 / Opus 리뷰 → CLI·스모크 통과(피드백 USS 4건 반영)
 - 2026-10-14: **외부 스킬 5종 검토 → `systematic-debugging` 프로젝트 스킬만 차용** — superpowers 디버깅 절차를 이 프로젝트의 함정 목록(생명주기·직렬화·UXML·결정론·세이브 미러 등)으로 각색. CLAUDE.md 무변경. superpowers·agentmemory 기각, claude-video·Understand-Anything은 필요 시 재검토(ADR 2026-10-14)
+- 2026-10-14: **10단계 spec** `rewards-season.md`(UE 대조표 21항목, Q1~Q7) + design 개정(정규화 승점·EssenceKey·목업 09) + ADR 3건
+- 2026-10-15: **10단계 R1(정산 코어) + R2(결과 화면·통계·로비 RP 칩) — 10단계 완료**. 정산 1회 보장(컨트롤러 내 가드)·로비 경유만 정산·RP 칩 하루 1회 예약 + 1일 미만 1초 tick(스모크 버그: 1회성 예약 자기 재예약 취소 수정)
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -222,7 +228,8 @@
 > - [x] **4~7단계** 전투 시뮬 코어 / 매치 흐름 / 3계층 AI / 유전 — 완료·커밋 (상세 = "최근 완료")
 > - [x] **8단계 메타 UI** (2026-10-12 완료) — spec `meta-ui.md` §14 슬라이스 6개. [x] S1 데이터·흐름 → [x] S2 UITK 기반 + 로비 → [x] S3 컬렉션/상세 → [x] S4-0 데이터 조회 일반화 → [x] S4 편성 필드 + 덱 편집 → [x] S5 전투 준비 + 핸드오프 → [x] S6 TacticEdit + HUD
 > - [x] **9단계 획득** (2026-10-13 완료) — spec `acquisition.md` §17. [x] A1 기반 → [x] A2 가챠 → [x] A3 영입(+A3.1·A3.2) → [x] A4 브리딩
-> - [ ] **10단계 보상/시즌 (← 현재)** (migration §7).
+> - [x] **10단계 보상/시즌** (2026-10-15 완료) — spec `rewards-season.md` §16. [x] R1 정산 코어(Opus 구현·리뷰 → CLI·스모크 통과) → [x] R2 결과 화면·통계·로비(Sonnet 구현·리뷰 → CLI·스모크 통과)
+> - [ ] **첫 플레이어블 프로토타입 통합 검증 (← 현재)** — 로비→덱 편성→매치→결과→로비 전체 루프 + 흐름 구멍·UX 폴리시
 > (이하 UE 시절 항목 — 참조용 히스토리, 전환으로 대부분 superseded)
 1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
 2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
@@ -293,7 +300,8 @@
 - `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
 
 ## 미래의 나에게 메모
-- **다음 세션 시작점 (2026-10-13 9단계 완료)**: 9단계 완료(커밋 진행). ➡️ **다음 = 10단계 "보상/시즌/랭크포인트"**(migration §7) — 착수 전 UE 매치 정산·시즌 spec 대조표 + 목업 09(매치 결과 보상) **레이아웃 명시**. 남은 ⏸: Q6 `DebugStarterTeam` 제거 · Q8 배치 Add · Q9 에센스 종류별 색 · Q10 소실 캐릭터 슬롯 정책 · `GachaServiceTests` 고정 시드 리터럴화. **CLI 전에 Editor 닫기.**
+- **다음 세션 시작점 (2026-10-15 10단계 완료)**: migration §7 1~10단계 전부 완료. ➡️ **다음 = 첫 플레이어블 프로토타입 통합 검증·폴리시**. 남은 ⏸: rewards-season Q5 `DebugStarterTeam`(튜토리얼 5명 지급 시 대체) · Q6 별점(스테이지 도입 시) · HeroExp·시즌 티어·롤오버(v2) · acquisition Q8~Q10. **서브에이전트 파일 덮어쓰기 사고 전례**(R2: `Components.uss` → `PLACEHOLDER`, git 복구) → 구현 후 `git diff --stat`으로 의도치 않은 파일 확인. **CLI 전에 Editor 닫기.**
+- **(이전) 다음 세션 시작점 (2026-10-13 9단계 완료)**: 9단계 완료(커밋 진행). ➡️ **다음 = 10단계 "보상/시즌/랭크포인트"**(migration §7) — 착수 전 UE 매치 정산·시즌 spec 대조표 + 목업 09(매치 결과 보상) **레이아웃 명시**. 남은 ⏸: Q6 `DebugStarterTeam` 제거 · Q8 배치 Add · Q9 에센스 종류별 색 · Q10 소실 캐릭터 슬롯 정책 · `GachaServiceTests` 고정 시드 리터럴화. **CLI 전에 Editor 닫기.**
 - **다음 세션 시작점 (2026-10-13 A3 후)**: A3 완료(커밋 진행). ➡️ **다음 = A4 브리딩** — 먼저 spec §10.7을 A3.2 틀(슬롯 카드 + 교배 편성 팝업, 목업 06·07 **레이아웃 명시**)로 개정해 검토받고 GO. 정할 것: 진행 중 카드에 부모 이름 표시 여부, 부모 선택용 컬렉션(pick 모드), 교배 결과 = 상세 + 배너. ⏸Q10(영입 슬롯 저장 캐릭 소실) 정책은 브리딩 손상 슬롯과 함께 검토. `TimedSlotRowView`는 영입·브리딩 공용(빈 카드 행동 문구·보조 문구는 소유 화면이 지정).
 - **다음 세션 시작점 (2026-10-13 A2 후)**: 9단계 A2 완료(커밋 진행). ➡️ **다음 = A3 영입**(spec §7·§10.5·§10.6, Sonnet 제안 → GO). A3 Editor 작업: 카탈로그 Recruit·TimedSlotRow 슬롯. 남은 할 일: 고정 시드 테스트(`GoldenSequence`)에 실제 결과 ID를 리터럴로 박기(지금은 RNG 소비 순서만 고정). **CLI 전에 Editor 닫기 필수**(열려 있으면 프로젝트 잠금).
 - **다음 세션 시작점 (2026-10-13)**: 9단계 A1 완료(커밋 진행). ➡️ **다음 = A2 가챠**(spec §6·§10.3·§10.4, Opus 구현·리뷰 제안 → GO 필요). 구현 후 Editor 작업: `UiScreenCatalog`에 Gacha·AcquireResult 슬롯 연결. spec §19 동기화 남은 것: genetics-breeding / hero-data-model / meta-ui / match-flow / migration §7 / UE spec SUPERSEDED 표기 — 해당 슬라이스에서 처리. A1 리뷰 LOW(다음에 해당 파일 손댈 때): 컬렉션·상세 화면이 등급 문자열을 직접 읽음 → `HeroGrades.Of`로 이관. **CLI**: CSV를 바꿨으면 재임포트를 먼저 돌리기(안 하면 `EssenceTypeTable` 로드 실패로 테스트가 깨짐). 커밋 제외 유지: probuilder `Settings.json`, `Mobile_RPAsset.asset`.

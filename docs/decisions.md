@@ -2452,4 +2452,30 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **관련**: `.claude/skills/systematic-debugging/SKILL.md`
 
 ---
+
+## 2026-10-14: 승점 base = 정규화 HP 비율 차 (UE 절대 HP 공식 폐기)
+
+**맥락**: 10단계(보상/시즌) spec 작성 중 UE `combat.md` §8.4 승점 공식 `sign × clamp(|ΔHP| / 아군 MaxHP × 10, 1, 10)`을 대조. 그런데 승패 판정은 2026-06-30에 **정규화 HP 비율 비교**로 바뀌었고 Unity `MatchVerdict`도 그렇게 구현됨. 두 척도가 다르면 작은 팀이 비율로 이겨도 절대 HP 차가 음수 → "승리인데 승점 최소/역부호"가 가능.
+**결정**: base = `sign(판정) × round(clamp(|r_my − r_enemy| × Max, Min, Max), AwayFromZero)`, r = 남은 HP / MaxHP(팀별). 무승부 base 0. 전멸 보너스 ±2 · 최종 clamp 없음 · ConstantTable 키는 UE 그대로. design `combat.md` §10.2 개정, spec `rewards-season.md` §5.2.
+**고려한 대안**: UE 공식 유지 — 판정과 모순 가능해 기각. 판정을 절대 HP로 되돌리기 — 2026-06-30 결정(작은 팀 공정성) 역행이라 기각.
+**왜 이걸**: 판정·승점이 같은 r값을 쓰면 "Win ⇒ base ≥ +Min"이 구조적으로 보장(테스트로 고정). 값 범위도 [0,1] × Max로 직관적.
+**수용한 트레이드오프**: 팀 크기가 다른 매치에서 절대 피해량 차이는 승점에 반영 안 됨(의도된 정규화).
+
+## 2026-10-14: 매치 결과 화면 = UITK `MatchResultScreen` (uGUI MatchEnd 패널 대체) + 통계 패널
+
+**맥락**: 8단계 S6에서 MatchEnd는 uGUI `MatchHud` 안 패널(판정 + HP 줄 + 로비로)로 자리잡음. 10단계에서 보상·RP·통계(목업 09)를 표시해야 함.
+**결정**: Match 씬 `UiRoot`에 UITK `MatchResultScreen` push(MatchEnd 진입 1회). 구성 = 판정 + 점수 줄 + 전투 통계(전투 시간 · 진행 라운드 · 총 피해량 · 받은 피해 · MVP — `ISimObserver` 수집기, 원시 피해) + 획득 보상(골드 · 에센스 · RP 이전→이후) + [로비로] [⚔ 한번 더]. uGUI MatchEnd 패널·관련 `MatchHud` 코드 제거. 라운드별 승패·별점 ★(스테이지 전용)은 넣지 않음.
+**고려한 대안**: uGUI 패널 확장 — "HUD = uGUI" 경계는 유지되나 프리팹 빌드시트를 사용자가 수작업해야 하고 보상 목록은 데이터 화면 성격이라 기각.
+**왜 이걸**: UI 분할 ADR(2026-09-08)상 데이터 표시 화면 = UITK. UXML/USS를 Claude가 직접 작성 → Editor 수작업 최소. Match 씬에 이미 UITK 스택이 있음(Formation/TacticEdit).
+**수용한 트레이드오프**: Match 씬 패널 GameObject 수동 삭제 1회. 관찰자 1개 추가(표시 전용, 결정성 무영향 — 회귀 테스트로 증명).
+
+## 2026-10-14: `MatchOutcome` → Data, `MatchVerdict` → Meta (정산 계층 정합)
+
+**맥락**: 매치 정산(판정 → 승점 → 보상)은 서버 권한 계층이라 Meta에 둬야 함(ADR 2026-09-11). 그런데 `MatchOutcome`/`MatchVerdict`는 Match asmdef에 있고 Meta → Match 참조는 순환이라 불가. 또 정산 인터페이스·결과 POCO는 `GameServices`(Core)가 보유하려면 Data에 있어야 하고, 결과에 Outcome이 들어감.
+**결정**: `MatchOutcome` enum → `Data/MatchEnums.cs`(`FantasyManager.Data`). `MatchVerdict`(판정 규칙) → `Meta/MatchVerdict.cs`(`git mv`). 판정 의미 불변. asmdef 변경 없음. Match 씬 직접 Play(로비 미경유)는 정산하지 않음 — 테스트 실행이 세이브를 오염시키지 않게.
+**고려한 대안**: 결과 타입·인터페이스를 Meta에 둠 — `GameServices`(Core)가 못 보유해 `MatchLauncher`가 별도 생성해야 하는 예외 구조라 기각. 판정까지 Data — 게임 규칙 로직이 최하위 계층으로 내려가 기각.
+**왜 이걸**: "인터페이스·POCO = Data / 서버 권한 규칙 = Meta" 기존 배치 원칙(지갑 `IPlayerWallet` 선례) 그대로.
+**수용한 트레이드오프**: 기존 파일 이동으로 using·네임스페이스 수정(테스트 포함) 몇 곳.
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

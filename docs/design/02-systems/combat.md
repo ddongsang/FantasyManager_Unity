@@ -489,10 +489,13 @@ Diff = MyScore - EnemyScore
 Diff 양수 = 승, 음수 = 패. 절대값이 클수록 차이 큼.
 
 ### 10.2 승점 차등 (Elo 비슷)
+> **개정 2026-10-14 (ADR)**: 승패 판정이 정규화 HP 비율(`match-ui.md` §5.3, 2026-06-30)로 바뀌었으므로 승점도 **같은 비율 척도**를 쓴다. 절대 HP 차(`|Diff| / MaxPossibleScore`)는 "판정 승 + 절대 HP 차 음수"(작은 팀이 비율로 이김)를 만들 수 있어 폐기. 구현 = `docs/specs/rewards-season.md` §5.2.
 ```
-RankPointDelta = sign(Diff) × Scale(|Diff|)
-  Scale: 잠정 공식 = clamp(|Diff| / MaxPossibleScore × MaxRankPoint, MinRankPoint, MaxRankPoint)
+r_my = 아군 남은 HP / 아군 MaxHP,  r_enemy = 적 남은 HP / 적 MaxHP     // 각 [0,1]
+Base = Draw ? 0 : sign(승/패) × round(clamp(|r_my − r_enemy| × MaxRankPoint, MinRankPoint, MaxRankPoint))
+RankPointDelta = Base + 전멸 보너스(적 전멸 +2 / 아군 전멸 −2)                 // 최종 clamp 없음
 ```
+~~`RankPointDelta = sign(Diff) × clamp(|Diff| / MaxPossibleScore × MaxRankPoint, MinRankPoint, MaxRankPoint)`~~ (UE 원안, 2026-10-14 대체)
 - 전멸승 (적 0 HP, 우리 풀 HP) → +10점
 - 근소승 → +1~2점
 - 근소패 → -1~2점
@@ -504,9 +507,10 @@ ConstantTable 키:
 - `Match_RankPoint_Curve` (선형/지수 등)
 
 ### 10.3 매치 보상 (매번 지급)
-- 골드 (잠정 ConstantTable `Match_Reward_Gold`)
-- 혈통 에센스 (잠정 `Match_Reward_Essence`)
-- 영웅 경험치 (소량)
+> **개정 2026-10-14**: 보상 값은 `MatchRewardTable.csv`(PvPMode × 승/패/무) — ConstantTable 단일 키 아님. 에센스는 다종(genetics §8, ADR 2026-10-12)이므로 행마다 **`EssenceKey`**(v1 `General`)로 종류 지정. 영웅 경험치는 성장 시스템(레벨업 곡선) 설계 전까지 **지급 보류**(열만 유지).
+- 골드
+- 혈통 에센스 (`EssenceKey`로 종류 지정)
+- 영웅 경험치 (소량 — ⏸ 보류, 성장 시스템 설계 시)
 - 동기 PvP > 비동기 PvP (ADR 2026-05-26 비대칭 PvP — 동기 보상 우위)
 
 ### 10.4 시즌 보상 (시즌 종료 시 일괄)

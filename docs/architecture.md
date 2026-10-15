@@ -84,8 +84,10 @@
   - 덱 편집은 로비 안에서 끝나므로 씬 경계 진입 인자 불필요(UE `PendingEditIndex` 폐기)
 - **`SceneFlow`** (`Core`) — 씬 전환 + 씬 경계 전달. **2026-10-01 구현**
   - `LoadLobby()` / `LoadMatch(MatchRequest{PresetIndex, MatchSeed})` / `ConsumePendingMatch()`(1회성). v1 Lobby→Match 핸드오프 담당 — `MatchService`(매칭/보상 오케스트레이션)는 v2 매칭 서버 시점
-- **`SeasonService`** — 시즌/랭크포인트. UE `USeasonSubsystem`
-  - SeasonId / SeasonRankPoint(baseline 1000, floor 0) + SeasonId 불일치 시 baseline 리셋. `AddRankPoint` 시 자동 저장
+- **`SeasonService`** (`Meta`, `ISeason`@Data 구현) — 시즌/랭크포인트. UE `USeasonSubsystem`. **2026-10-15 구현** (10단계 R1, spec `rewards-season.md` §4)
+  - SeasonId(v1 = 1) / RP(시작 1000, 하한 0) + SeasonId 불일치 시 리셋. `ApplyDelta`는 **저장하지 않음**(정산·부트스트랩이 저장). 시즌 시작 시각 = 첫 실행 시 세이브에 고정, 길이 `Season_Length_Weeks`. v1 만료 = 표시만(롤오버·종료 보상 v2)
+- **`MatchSettlementService`** (`Meta`, `IMatchSettlement`@Data 구현) — 매치 정산. UE `UMatchSubsystem::HandleMatchEnded` 대체. **2026-10-15 구현** (10단계 R1, spec §5)
+  - `MatchVerdict` 판정 → `RankPointFormula`(정규화 비율 차 + 전멸 ±2, ADR 2026-10-14) → `MatchRewardTable`(AsyncPvP, `EssenceKey`) → 지갑·RP → `Save()` 1회. 부팅 시 `RewardDataValidator`. `RewardTuning` 공유
 - **`AssetPreloadService`** — 비동기 자산 preload (Addressables). UE `UAssetPreloadSubsystem`
   - `RequestPreload(keys, onComplete)` + `PreloadHeroes(heroes)`. v1 정책: 영구 보유(핸들 유지). **Addressables 미설치 → 자산 늘 때 도입**, 그전엔 직접 참조/Resources fallback
 - **`MatchService`** — 매치 외부 오케스트레이션. UE `UMatchSubsystem`
@@ -106,6 +108,7 @@
 - **시각 결합 = `ISimObserver` 콜백**(ADR 2026-09-18): sim이 `OnAttackResolved`/`OnHeroDied` 발행 → `MatchViewObserver` → `HeroView.ShowHit`/`PlayDeath`. 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 참조에서 매 프레임 폴링 렌더. **C# 이벤트/폴링 결합 배제**(라이프사이클 버그 회피)
 - **시각 노드**: `HeroView`(캡슐 플레이스홀더 + Facing 보간 + 사망 hide) / `HpBarView`(월드스페이스 uGUI 빌보드) / `SpectatorCameraRig`(Cinemachine Group Framing, 영웅 전원 TargetGroup 자동 프레이밍) / **UI asmdef** `MatchHud`(라운드/타이머·작전 카운트다운/상태 + 배속 + MatchEnd 판정(`MatchVerdict` 정규화 HP %)·로비로 — 8단계 S6 이관)
 - **라운드 사이 편집 (8단계 S6)**: `MatchEntry`가 TacticEdit에서 `FormationScreen(TacticEdit)` push(관전 카메라 그대로, 생존 HeroView = 선택 전용 토큰 `FormationStage.AttachLiveTokens`) → draft 변경마다 `MatchController.ApplyPlayerTactics` → 순수 `MatchAssembler.ApplyTactics`(조립과 같은 해석, Team0만, HoldMul 재해석) → 다음 라운드 sim이 읽음. 종료 = `EndTacticEdit`(상태 가드, 준비 완료·만료 공용). ADR 2026-10-12
+- **매치 종료·정산 (10단계, spec `rewards-season.md`)**: 마지막 라운드/전멸 → `MatchController`가 MatchEnd 전이 직전에 `IMatchSettlement.Settle` **1회**(로비 경유 매치만 — 직접 Play = 테스트 실행, 정산 없음; `Begin` 상태 가드로 재정산 불가) → `MatchStatsCollector`(`CompositeSimObserver`로 view 관찰자와 합성, 표시 전용) 스냅샷 → `SetState(MatchEnd)` → `MatchEntry`가 UITK `MatchResultScreen` push(판정·점수·통계·보상, [로비로]/[한번 더]). uGUI MatchEnd 패널 폐기(ADR 2026-10-14)
 
 ## 전투 시뮬레이션 (순수 C# 결정성, ADR 2026-09-08)
 > `FantasyManager.Combat`. **GAS 없음.** POCO 시뮬 + 시각 분리. UE §3 Combat 대응. 알고리즘은 `specs/_archive/combat-*`에서 이식.
