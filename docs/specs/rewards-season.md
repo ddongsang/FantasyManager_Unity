@@ -278,7 +278,7 @@ RequestedDelta = Base + Wipe            // 최종 clamp 없음
 ### 7.3 버튼
 - **[로비로]** → 두 버튼 즉시 비활성 → `GameServices.SceneFlow.LoadLobby()`. SceneFlow null → Error + 다시 활성(기존 `MatchHud.ReturnToLobby` 로직 이관).
 - **[⚔ 한번 더]** → 두 버튼 비활성 → `SceneFlow.LoadMatch(new MatchRequest { PresetIndex = DeckPresets.LastUsedIndex, MatchSeed = Environment.TickCount })`(로비 `OnMatchClicked`와 같은 규칙). 프리셋은 매치 중 변경 불가라 시작 시점 유효성 그대로. 서비스 null → Error + 다시 활성.
-  - Match → Match 재로드: `SceneFlow.LoadMatch`가 현재 Scene과 무관하게 동작하는지 구현 단계에서 확인(동작 안 하면 ❗ 보고).
+  - Match → Match 재로드: `SceneFlow.LoadMatch`가 현재 Scene과 무관하게 동작하는지 구현 단계에서 확인(동작 안 하면 ❗ 보고).  ✅ **확인(2026-10-16, first-playable S3)** — 동작함.
 
 ### 7.4 uGUI MatchEnd 패널 제거
 - `MatchHud`에서 MatchEnd 관련 필드·코드 삭제: `_matchEndPanel`, `_matchEndText`, `_verdictText`, `_lobbyButton`, 색 3개, `ShowMatchEnd`, `ReturnToLobby`, `_matchEndShown`. HUD는 라운드/시간/상태/배속만.
@@ -380,7 +380,7 @@ RequestedDelta = Base + Wipe            // 최종 clamp 없음
 - ✅ **Q2 라운드 승패** — 없음(사용자 2026-10-14). 승패 = 최종 라운드 종료/한쪽 전멸 시점 남은 전체 HP 비율 비교(기존 판정). 통계 패널은 "진행 라운드 N / M".
 - ✅ **Q3 오버킬** — 구분 불필요, 원시 피해 합(사용자 2026-10-14).
 - ✅ **Q4 Match 씬 직접 Play** — A(사용자 2026-10-14): 로비 경유(`PendingMatch` 있음)만 정산. 직접 Play는 정산 없음 + 결과 화면 "정산 없음 (테스트 실행)"(§5.3).
-- ⏸ **Q5 `DebugStarterTeam`(빈 세이브에 *내 팀* 지급)** — 유지(사용자 2026-10-14). 적 팀(`EnemyPresetTable`)과는 별개 — 적 프리셋은 로컬 테스트용으로 계속 유지. **decide-by**: 튜토리얼에서 시작 영웅 5명을 지급하게 되면 그때 대체·제거.
+- ⏸ **Q5 `DebugStarterTeam`(빈 세이브에 *내 팀* 지급)** — 유지(사용자 2026-10-14). 적 팀(`EnemyPresetTable`)과는 별개 — 적 프리셋은 로컬 테스트용으로 계속 유지. **decide-by**: 튜토리얼에서 시작 영웅 5명을 지급하게 되면 그때 대체·제거. **2026-10-16**: 지급 수 3 → 5(`CharacterTable` 전부, first-playable Q1) — 대체·제거 decide-by는 그대로.
 - ⏸ **Q6 별점 ★** — 스테이지(PvE) 클리어 평가 개념이라 PvP 결과엔 불필요(사용자 2026-10-14). **decide-by**: 스테이지 콘텐츠 도입 시.
 - ✅ **Q7 시즌 만료 동작** — v1 표시만(사용자 2026-10-14). 롤오버·종료 보상은 v2 백엔드(§18).
 - ✅ HeroExp 보류 · 티어 보류 · UITK 결과 화면 · 통계 패널 포함 · 한번 더 포함(사용자 2026-10-13).

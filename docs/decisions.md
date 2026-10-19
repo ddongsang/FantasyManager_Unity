@@ -2478,4 +2478,20 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **수용한 트레이드오프**: 기존 파일 이동으로 using·네임스페이스 수정(테스트 포함) 몇 곳.
 
 ---
+
+## 2026-10-16: 신규 세이브 시작 영웅 = 5명 (`CharacterTable` 전부)
+**맥락**: 11단계 통합 검증 준비 중, 빈 세이브는 `DebugStarterTeam`이 3명만 지급하는데 적 프리셋 1번은 5명(시드로 랜덤 선택) → 신규 플레이어 첫 매치가 3v5가 될 수 있었다(first-playable R1/Q1).
+**결정**: 지급 수 3 → 5. `CharacterTable` 5행 전부 = 클래스(전사·궁수·마법사·단검·사제) 1명씩. 지급 경로·멱등성(컬렉션이 비었을 때만)·이름(`DebugStarterTeam`) 유지.
+**고려한 대안**: 3명 유지(첫 매치 불리 수용) / 첫 매치 적 프리셋 고정(3명) / 튜토리얼 지급 시스템 신설.
+**왜 이걸**: 덱 크기(5)와 맞아 첫 매치부터 정상 편성이 되고, 코드 변경이 상수 1개. 튜토리얼은 아직 범위 밖.
+**수용한 트레이드오프**: "디버그" 이름의 유틸이 사실상 정식 시작 지급을 맡음 — 튜토리얼 지급 도입 시 대체·제거(rewards-season ⏸Q5 decide-by 유지). 5v5에서도 1라운드 전멸이 잦은 문제(I-1)는 밸런스 별건으로 ⏸.
+
+## 2026-10-16: 개발용 라운드 강제 종료 = 시뮬 `ForceEnd()` + `RoundEndReason.Forced` + Editor 우클릭 메뉴(`DebugMatch`)
+**맥락**: 1라운드 전멸로 매치가 바로 끝나 TacticEdit·2~3라운드를 스모크할 수 없었다(first-playable I-1).
+**결정**: `CombatSimulation.ForceEnd()`(틱 사이 호출, RNG 미사용, 이미 끝났으면 false) + 새 종료 사유 `Forced`(Tick은 생성 안 함) + `MatchController.DebugEndRound()`(internal, `#if UNITY_EDITOR`) + `DebugMatch` 컴포넌트(Match asmdef, `DebugAcquisition` 패턴의 ContextMenu "End Round Now"). 이후 흐름은 정상 라운드 종료 경로(라운드 1·2 → TacticEdit, 마지막 → MatchEnd + 정산).
+**고려한 대안**: 단축키(F9, `Keyboard.current`) — 사용자 기각(애매함) / Inspector 라운드 길이 덮어쓰기 / `Match_RoundLength_Seconds` 데이터 단축(실제 규칙 변경) / 적 프리셋 보강(5v5에서도 재현돼 원인 아님).
+**왜 이걸**: 원하는 순간에 TacticEdit에 진입할 수 있고, 기존 디버그 도구와 같은 사용법. 틱 내부·RNG를 건드리지 않아 결정성 계약 불변. asmdef 변경 없음(App은 Match 미참조 → Match asmdef에 둠).
+**수용한 트레이드오프**: 결정성 sim(Combat)에 개발용 공개 API 1개와 enum 값 1개가 추가됨. 강제 종료 라운드는 서버 재시뮬로 재현 불가 — Editor 전용이라 v1 무관, v2 서버 검증 경로는 `Forced`를 받지 않아야 함.
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

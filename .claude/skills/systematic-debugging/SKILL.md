@@ -24,7 +24,7 @@ Before forming new hypotheses, rule these in/out (each has bitten this project):
 - **UXML**: `--` inside an XML comment → imported as EMPTY tree, blank screen, no error.
 - **Unity null**: `is null` / `?.` on a destroyed `UnityEngine.Object`.
 - **Determinism**: `UnityEngine.Random` / `System.Random` / iteration over unordered collections / wall-clock or frame-delta time inside the combat sim (2026-07-03 misdiagnosis: the real cause was a world-clock cooldown, not movement discretization).
-- **Placement/registration**: MonoBehaviour not on a GameObject in the loaded scene; service not registered in the App bootstrap; scene not in Build Settings; screen not in `UiScreenCatalog`.
+- **Placement/registration**: MonoBehaviour not on a GameObject in the loaded scene; service not registered in the App bootstrap; scene not in Build Settings; screen not in `UiScreenCatalog`. Also: a component placed on/under a GameObject that code toggles with `SetActive(false)` (e.g. `StageVisuals`) silently stops its `Update` — check `isActiveAndEnabled`, not just `enabled` (2026-10-16 I-2: TacticEdit clicks dead because `FormationField` sat on `StageVisuals`; the scene diverged from the build sheet).
 - **Asmdef**: missing assembly reference or a layering break (Data → Core → domain → App).
 - **Data**: CSV edited but JSON not regenerated (`CsvToJsonImporter.ConvertAll`).
 - **Save**: in-memory state changed but not mirrored to `SaveData`, or old save missing a newly added section.

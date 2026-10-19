@@ -355,7 +355,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 - **작전 0개 엔트리**: `FormationDraft.Load`가 클래스 기본 작전을 먼저 채운 뒤 8행 패딩(`LineupDefaults.ClassDefaultSlots`) — §8.7 "빈 리스트 = 클래스 기본"과 일치.
   - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관. 적 미리보기와 실제 적 = 같은 `PickEnemyPreset(seed)`.
 - **카메라**: Match 씬 `CM_FormationView`(배치 구역 프레이밍, Formation 중 Priority↑) ↔ 기존 관전 카메라(Cinemachine Group Framing). 전투 시작 시 블렌드로 관전 카메라 복귀. (TacticEdit = 관전 카메라 그대로 — S6, UE 2026-07-14.)
-- **HUD**: Formation 동안 uGUI `MatchHud`의 라운드/타이머/배속 숨김(`State == Formation`이면 비표시; `_speedButton` 선택 연결). UITK 패널 ↔ HUD Canvas 겹침 순서 = §8.9(S6 결정: UITK 위, TacticEdit 화면은 상단 띠 비움).
+- **HUD**: Formation 동안 uGUI `MatchHud`의 라운드/타이머/배속 숨김(`State == Formation`이면 비표시; `_speedButton` 선택 연결). UITK 패널 ↔ HUD Canvas 겹침 순서 = §8.9(S6 결정: UITK 위, TacticEdit 화면은 상단 띠 비움). **TacticEdit 중에는 배속 버튼 비활성**(흐리게 + 클릭 차단 — 실시간 창이라 배속 무의미, first-playable I-3, 2026-10-16).
 
 ### 8.7 조립 — `MatchAssembler.Build(data, heroes, IReadOnlyList<LineupEntryData> lineup, int seed, MatchConfig cfg, CombatStance stance)`
 - lineup 순서대로: `heroes.Get(HeroId)` 없으면 skip + Warn · **중복 HeroId skip + Warn · 최대 5명** → `CombatantFactory.Create(data, hero, 0, (PosX,PosY) clamp PlayerZone)` → `TacticSlots = ResolveTacticSlots(...)`(**빈 리스트 = 클래스 기본 유지**), `Role = ResolveRole(..., fallback = 클래스 기본 역할)`(**축별 fallback**: 빈 축 = 조용히 기본, 알 수 없는 이름 = Warn + 기본). `stance` 기본값 Balanced.
@@ -517,7 +517,7 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 [GameObject] FormationStage          Position (0,0,0) — Match 아레나 원점 (로비와 달리 이동 없음)
    (FormationStage)  Field = 이 오브젝트 / Stage Cam = CM_FormationView / Pawn Prefab = FormationPawn
                      Pawn Root = PawnRoot / Stage Visuals = StageVisuals / Scale 0.01 / Active 20 / Inactive 0
-   (FormationField)  Camera = Main Camera / Scale 0.01 / Pick Radius 60 / Drag Threshold 8
+   (FormationField)  Camera = Main Camera / Scale 0.01 / Pick Radius 60 / Drag Threshold 8 ← **FormationStage 오브젝트 자체에** (StageVisuals 아래 금지 — 전투 중 꺼짐, first-playable I-2)
    [GameObject] StageVisuals         (ZoneIndicator만 — Ground 없음: 실제 맵 바닥 사용)
       [GameObject] ZoneIndicator     Quad, Position (-6, 0.01, 0) Rotation (90,0,0) Scale (8,14,1), M_ZoneIndicator, Mesh Collider 삭제
    [GameObject] PawnRoot

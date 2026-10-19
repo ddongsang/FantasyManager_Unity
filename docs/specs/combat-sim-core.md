@@ -225,7 +225,7 @@ SelectTarget(c):
 ### 6.4 `RoundResult` (struct)
 ```
 struct RoundResult:
-    RoundEndReason Reason      // enum { TimeExpired, TeamWiped }
+    RoundEndReason Reason      // enum { TimeExpired, TeamWiped, Forced }  // Forced = ForceEnd() 개발용만(first-playable §8, ADR 2026-10-16) — Tick은 생성 안 함
     float ElapsedSeconds
     int TickCount
     float Team0SurvivingHp     // Σ CurrentHp (TeamId==0, 생존)
