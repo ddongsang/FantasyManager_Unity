@@ -29,6 +29,7 @@ namespace FantasyManager.Combat
 
         private int _tickCount;
         private RoundEndReason _endReason;
+        private bool _ended;
 
         public float Elapsed { get; private set; }
 
@@ -134,6 +135,7 @@ namespace FantasyManager.Combat
             {
                 _endReason = RoundEndReason.TeamWiped;
                 Result = BuildResult();
+                _ended = true;
                 return true;
             }
 
@@ -141,10 +143,26 @@ namespace FantasyManager.Combat
             {
                 _endReason = RoundEndReason.TimeExpired;
                 Result = BuildResult();
+                _ended = true;
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Ends the round now with the current HP (Reason = Forced). Dev tooling only
+        /// (DebugMatch, first-playable §8) — called between ticks and draws no RNG, so it never
+        /// alters a tick; a forced round simply has no server-reproducible end point.
+        /// False when the round has already ended.
+        /// </summary>
+        public bool ForceEnd()
+        {
+            if (_ended) return false;
+            _endReason = RoundEndReason.Forced;
+            Result = BuildResult();
+            _ended = true;
+            return true;
         }
 
         // Drives Tick() to completion — headless test/tooling convenience.

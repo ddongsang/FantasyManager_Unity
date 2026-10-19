@@ -15,7 +15,7 @@ namespace FantasyManager.Match
     /// </summary>
     public static class DebugStarterTeam
     {
-        private const int DefaultGrantCount = 3;
+        private const int DefaultGrantCount = 5; // first-playable Q1: every CharacterTable row (one per class) — no 3v5 first match
 
         // GameServices-bound convenience for MatchLauncher.
         public static void EnsureTeam() =>

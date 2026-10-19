@@ -245,6 +245,20 @@ namespace FantasyManager.Match
             // slows spectating, never changes the outcome (spec §4.1).
         }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// Dev tooling (DebugMatch "End Round Now", first-playable §8): ends the running round
+        /// with the current HP and takes the normal round-end path (rounds 1–2 → TacticEdit,
+        /// last round → MatchEnd + settlement). False outside RoundInProgress.
+        /// </summary>
+        internal bool DebugEndRound()
+        {
+            if (State != MatchState.RoundInProgress || _sim == null || !_sim.ForceEnd()) return false;
+            OnRoundEnded();
+            return true;
+        }
+#endif
+
         private void OnRoundEnded()
         {
             _battleSeconds += _sim.Result.ElapsedSeconds; // spec §6.2: sim seconds, speed independent

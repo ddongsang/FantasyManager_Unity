@@ -1458,6 +1458,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1358567578}
   - component: {fileID: 1358567577}
+  - component: {fileID: 1358567579}
   m_Layer: 0
   m_Name: FormationStage
   m_TagString: Untagged
@@ -1477,7 +1478,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da19f049805126541a55d989d7b46d9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.FormationStage
-  _field: {fileID: 2073475262}
+  _field: {fileID: 1358567579}
   _stageCam: {fileID: 1885675226}
   _pawnPrefab: {fileID: 8907241608341960290, guid: f5c9c3c92c0776c4f8be786a7b40e940, type: 3}
   _pawnRoot: {fileID: 1885075091}
@@ -1503,6 +1504,22 @@ Transform:
   - {fileID: 1885075091}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1358567579
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1358567576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80acd68d2243c824bbf64767140385b7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.FormationField
+  _camera: {fileID: 961739752}
+  _simToWorldScale: 0.01
+  _pickRadiusPx: 60
+  _dragThresholdPx: 8
 --- !u!1 &1363116446
 GameObject:
   m_ObjectHideFlags: 0
@@ -1699,6 +1716,51 @@ MonoBehaviour:
   FovRange: {x: 1, y: 100}
   DollyRange: {x: -100, y: 100}
   OrthoSizeRange: {x: 1, y: 1000}
+--- !u!1 &1733714305
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1733714307}
+  - component: {fileID: 1733714306}
+  m_Layer: 0
+  m_Name: DebugMatch
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1733714306
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1733714305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4946c50cf465834f8919e1b35abb5a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.DebugMatch
+  _controller: {fileID: 349474613}
+--- !u!4 &1733714307
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1733714305}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1193.101, y: 250.48772, z: -97.8837}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1817794785
 GameObject:
   m_ObjectHideFlags: 0
@@ -2088,7 +2150,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2073475261}
-  - component: {fileID: 2073475262}
   m_Layer: 0
   m_Name: StageVisuals
   m_TagString: Untagged
@@ -2112,22 +2173,6 @@ Transform:
   - {fileID: 871453965}
   m_Father: {fileID: 1358567578}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2073475262
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073475260}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 80acd68d2243c824bbf64767140385b7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.FormationField
-  _camera: {fileID: 961739752}
-  _simToWorldScale: 0.01
-  _pickRadiusPx: 60
-  _dragThresholdPx: 8
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -2146,3 +2191,4 @@ SceneRoots:
   - {fileID: 440767979}
   - {fileID: 1885675227}
   - {fileID: 1358567578}
+  - {fileID: 1733714307}

@@ -10,6 +10,7 @@ namespace FantasyManager.Combat
     {
         TimeExpired,
         TeamWiped,
+        Forced, // ForceEnd() — dev tooling only (first-playable §8); never produced by Tick()
     }
 
     /// <summary>

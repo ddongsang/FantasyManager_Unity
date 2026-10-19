@@ -12,7 +12,10 @@ namespace FantasyManager.Core
     /// </summary>
     public class SaveService
     {
-        private const string FileName = "save_slot0.json";
+        public const string SlotFileName = "save_slot0.json";
+
+        /// <summary>Real save location — also read by the Editor Save Tools window (first-playable §7.2).</summary>
+        public static string DefaultPath => Path.Combine(Application.persistentDataPath, SlotFileName);
 
         private readonly string _path;
 
@@ -20,7 +23,7 @@ namespace FantasyManager.Core
 
         public SaveService(string overridePath = null)
         {
-            _path = overridePath ?? Path.Combine(Application.persistentDataPath, FileName);
+            _path = overridePath ?? DefaultPath;
         }
 
         public void Load()

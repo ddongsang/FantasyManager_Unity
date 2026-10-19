@@ -49,6 +49,13 @@ namespace FantasyManager.Match
             else
             {
                 _field.Configure(transform, _simToWorldScale, new FlatGround()); // v1 flat (spec §7.5)
+                // first-playable I-2: the field must stay active while the stage is off (TacticEdit
+                // tokens) — on/under _stageVisuals, SetActive(false) kills its Update (clicks dead).
+                if (_stageVisuals != null && _field.transform.IsChildOf(_stageVisuals.transform))
+                {
+                    Log.Error($"{name}: FormationField is on/under Stage Visuals '{_stageVisuals.name}' — it is " +
+                              "deactivated with the visuals, so TacticEdit clicks are dead. Move it to the stage object (meta-ui §15).");
+                }
             }
             ApplyActive(false);
         }

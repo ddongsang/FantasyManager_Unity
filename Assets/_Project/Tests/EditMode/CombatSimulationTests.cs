@@ -92,6 +92,46 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
+        public void Simulation_ForceEnd_EndsWithCurrentHp_Once()
+        {
+            // first-playable §8 (DebugMatch): mid-round force end → Forced + HP at that moment.
+            CombatStats stats = MakeStats(maxHp: 200f, attack: 50f, defense: 10f, moveSpeed: 0f,
+                attackRange: 100f, evadeChance: 0f, critChance: 0f, critMultiplier: 1f);
+            var combatants = new List<HeroCombatant>
+            {
+                MakeCombatant("a", 0, stats, new SimVec2(0f, 0f)),
+                MakeCombatant("b", 1, stats, new SimVec2(10000f, 0f)),
+            };
+            combatants[1].CurrentHp = 120f;
+            var sim = new CombatSimulation(combatants, CombatRng.ForRound(4, 1), TickInterval, RoundLength);
+            for (int i = 0; i < 10; i++) Assert.IsFalse(sim.Tick());
+
+            Assert.IsTrue(sim.ForceEnd());
+
+            Assert.AreEqual(RoundEndReason.Forced, sim.Result.Reason);
+            Assert.AreEqual(10, sim.Result.TickCount);
+            Assert.AreEqual(200f, sim.Result.Team0SurvivingHp, 1e-3f);
+            Assert.AreEqual(120f, sim.Result.Team1SurvivingHp, 1e-3f);
+            Assert.IsFalse(sim.ForceEnd(), "a second force end is ignored");
+        }
+
+        [Test]
+        public void Simulation_ForceEnd_AfterNaturalEnd_Ignored()
+        {
+            CombatStats stats = MakeStats(maxHp: 200f, moveSpeed: 0f, attackRange: 100f);
+            var combatants = new List<HeroCombatant>
+            {
+                MakeCombatant("a", 0, stats, new SimVec2(0f, 0f)),
+                MakeCombatant("b", 1, stats, new SimVec2(10000f, 0f)),
+            };
+            var sim = new CombatSimulation(combatants, CombatRng.ForRound(4, 1), TickInterval, RoundLength);
+            sim.RunToEnd();
+
+            Assert.IsFalse(sim.ForceEnd());
+            Assert.AreEqual(RoundEndReason.TimeExpired, sim.Result.Reason);
+        }
+
+        [Test]
         public void Simulation_TimeExpires_NoWipe()
         {
             // MoveSpeed 0 + starting distance far beyond AttackRange -> neither

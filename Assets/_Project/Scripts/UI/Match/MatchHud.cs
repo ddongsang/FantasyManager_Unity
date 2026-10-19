@@ -11,7 +11,7 @@ namespace FantasyManager.UI
     /// S5: round / timer / speed are hidden while State == Formation (the Setup screen
     /// owns the view, meta-ui §8.6).
     /// S6: the time cell shows the TacticEdit countdown (StateTimeRemaining, label
-    /// "작전 시간").
+    /// "작전 시간"); the speed button is greyed + locked there (wall-clock window, first-playable I-3).
     /// R2 (rewards-season §7.4): the uGUI MatchEnd panel (verdict / score / 로비로) moved to the UITK
     /// MatchResultScreen; here the battle widgets are simply hidden at MatchEnd (same path as Formation).
     /// </summary>
@@ -27,13 +27,29 @@ namespace FantasyManager.UI
         [Tooltip("The speed cycle button's GameObject — hidden during Formation / MatchEnd (optional; falls back to the label).")]
         [SerializeField] private GameObject _speedButton;
 
+        private const float SpeedLockedAlpha = 0.4f;
+
         private bool _battleWidgetsShown = true;
+        private bool _speedLocked;
+        // Speed lock in TacticEdit (first-playable I-3) — a CanvasGroup blocks the Button without
+        // referencing the uGUI assembly (UI asmdef has no UnityEngine.UI reference). Added at runtime.
+        private CanvasGroup _speedGroup;
+
+        private void Awake()
+        {
+            if (_speedButton != null && !_speedButton.TryGetComponent(out _speedGroup))
+            {
+                _speedGroup = _speedButton.AddComponent<CanvasGroup>();
+            }
+        }
 
         // Single speed button cycles 1x -> 2x -> 4x -> 1x (spec §10) — the UE
         // IA_ToggleSpeed toggle pattern, one control instead of three buttons.
+        // Ignored in TacticEdit (wall-clock window — speed has no effect there, I-3).
         public void CycleSpeed()
         {
-            if (_controller != null) _controller.SetSpeed(_controller.Speed >= 4 ? 1 : _controller.Speed * 2);
+            if (_controller == null || _controller.State == MatchState.TacticEdit) return;
+            _controller.SetSpeed(_controller.Speed >= 4 ? 1 : _controller.Speed * 2);
         }
 
         private void Update()
@@ -47,6 +63,7 @@ namespace FantasyManager.UI
             if (hideWidgets) return;
 
             bool tacticEdit = state == MatchState.TacticEdit;
+            SetSpeedLocked(tacticEdit);
             if (_roundText != null) _roundText.text = $"{_controller.CurrentRound + 1} / {_controller.MaxRounds}";
             if (_timerText != null)
             {
@@ -68,6 +85,16 @@ namespace FantasyManager.UI
             SetActive(_stateText, visible);
             if (_speedButton != null) _speedButton.SetActive(visible);
             else SetActive(_speedButtonLabel, visible);
+        }
+
+        // Greyed + non-interactable while locked; toggles only on change.
+        private void SetSpeedLocked(bool locked)
+        {
+            if (_speedLocked == locked || _speedGroup == null) return;
+            _speedLocked = locked;
+            _speedGroup.interactable = !locked;
+            _speedGroup.blocksRaycasts = !locked;
+            _speedGroup.alpha = locked ? SpeedLockedAlpha : 1f;
         }
 
         private static void SetActive(Component c, bool active)
