@@ -18,6 +18,16 @@
     --color-accent: #4E81C8;
     --color-gold: #C39A44;
 
+    /* §3.1 ink band family (flat sporty, ADR 2026-10-19): bars, header bands, plates */
+    --color-band: #231C13;
+    --color-band-hover: #33291D;
+    --color-band-active: #3D3122;
+    --color-band-line: #4A3D2C;
+    --color-on-band-soft: #C9B88F;
+    --color-scene: #EAD7B0;
+    --color-gold-hover: #D8B25C;
+    --color-gold-deep: #5E3C16;
+
     /* Helpers not in the style guide: text on class/grade tints + modal dim (ink @ 55%) */
     --color-on-tint: #FFFFFF;
     --color-dim: rgba(64, 54, 38, 0.55);
@@ -50,8 +60,8 @@
     --color-stat-mid: #DCA43A;
     --color-stat-weak: #7F8CA0;
 
-    /* §5 radii */
-    --radius-panel: 6px;
-    --radius-small: 4px;
+    /* §5 radii — flat sporty: chrome is square (0); only collection cards keep 10px (grade ornament) */
+    --radius-panel: 0px;
+    --radius-small: 0px;
     --radius-card: 10px;
 }

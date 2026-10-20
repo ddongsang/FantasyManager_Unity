@@ -154,10 +154,10 @@ namespace FantasyManager.UI
             void OpenRecruit()
             {
                 // All required: a claim without a result screen, no slot card template or no start popup would be a dead end.
-                if (catalog.Recruit == null || catalog.RecruitSlotCard == null || catalog.AcquireResult == null
+                if (catalog.Recruit == null || catalog.RecruitSlotCard == null || catalog.RecruitResult == null
                     || catalog.RecruitStartPopup == null)
                 {
-                    Log.Error("LobbyEntry: Recruit / RecruitSlotCard / AcquireResult / RecruitStartPopup UXML not assigned in UiScreenCatalog.");
+                    Log.Error("LobbyEntry: Recruit / RecruitSlotCard / RecruitResult / RecruitStartPopup UXML not assigned in UiScreenCatalog.");
                     return;
                 }
                 ui.Stack.Push(new RecruitScreen(new RecruitScreenArgs
@@ -165,8 +165,7 @@ namespace FantasyManager.UI
                     Tree = catalog.Recruit,
                     SlotRowTree = catalog.RecruitSlotCard,
                     StartPopupTree = catalog.RecruitStartPopup,
-                    ResultTree = catalog.AcquireResult,
-                    CardTree = catalog.CollectionCard,
+                    ResultTree = catalog.RecruitResult,
                     Recruit = recruit,
                     Wallet = wallet,
                     Data = data,

@@ -1,0 +1,224 @@
+/* LobbySkin.uss — flat-sporty lobby (FM v1 mockup, 2026-10-19; style-guide §7).
+   Loaded only by Lobby.uxml (<Style>), and every rule starts with .lobby-root, so no other
+   screen changes. Colors = Theme.uss tokens (ink band family, §3.1). The currency bar, buttons,
+   badges and fonts come from the shared Components.uss; this file only adds the lobby layout.
+   Sprites: Assets/_Project/UI/Sprites/LobbyFlat/*.svg (built-in SVG import, Unity 6.3).
+   Tall cut shapes are white SVGs authored at the height they are used, tinted here. */
+
+.lobby-root {
+    flex-grow: 1;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+}
+
+/* Latin captions: condensed face */
+.lobby-root .lobby-mgr-caption,
+.lobby-root .start-caption {
+    -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset");
+}
+
+/* ---- Background + character art (placeholders until real art) ---- */
+.lobby-root .lobby-bg {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: var(--color-scene);
+}
+.lobby-root .lobby-bg-land {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 760px;
+    background-image: url("../Sprites/LobbyFlat/lobby_land.svg");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.lobby-root .lobby-hero-art {
+    position: absolute; left: 150px; bottom: 120px;
+    width: 540px; height: 820px;
+    background-image: url("../Sprites/LobbyFlat/hero_placeholder.svg");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* ---- Top bar: ink band + gold rule ---- */
+.lobby-root .lobby-top {
+    height: 84px;
+    padding: 0 0 0 36px;
+    align-items: stretch;
+    background-color: var(--color-band);
+    border-bottom-width: 6px;
+    border-bottom-color: var(--color-gold);
+}
+.lobby-root .lobby-top-left { align-items: center; }
+.lobby-root .lobby-crest {
+    width: 56px; height: 64px;
+    margin-right: 16px;
+    background-image: url("../Sprites/LobbyFlat/crest_home.svg");
+    -unity-background-scale-mode: scale-to-fit;
+}
+.lobby-root .lobby-mgr { margin-right: 20px; }
+.lobby-root .lobby-mgr-caption {
+    margin: 0; padding: 0;
+    font-size: 16px;
+    letter-spacing: 4px;
+    color: var(--color-on-band-soft);
+}
+.lobby-root .lobby-mgr .chip {
+    margin: 0; padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    font-size: 30px;
+    -unity-font-style: normal;
+    color: var(--color-panel);
+}
+
+/* Rank chip: white parallelogram tinted gold (the first tint test, 2026-10-19) */
+.lobby-root #rank-label {
+    height: 48px;
+    margin: 0; padding: 0 30px;
+    border-width: 0; border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/LobbyFlat/cut_both_white.svg");
+    -unity-slice-left: 16;
+    -unity-slice-right: 16;
+    -unity-background-image-tint-color: var(--color-gold);
+    font-size: 22px;
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+    color: var(--color-band);
+}
+
+/* ---- Hero name plate (ink, right edge cut) + class square ---- */
+.lobby-root .hero-box {
+    position: absolute; left: 0; bottom: 40px;
+    width: 720px; height: 128px;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    border-width: 0; border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/LobbyFlat/cut_right_tall.svg");
+    -unity-slice-right: 80;
+    -unity-background-image-tint-color: var(--color-band);
+}
+.lobby-root .hero-class-icon {
+    width: 128px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-band-line);
+}
+.lobby-root .hero-box.cls-warrior .hero-class-icon { background-color: var(--color-cls-warrior); }
+.lobby-root .hero-box.cls-rogue .hero-class-icon { background-color: var(--color-cls-rogue); }
+.lobby-root .hero-box.cls-archer .hero-class-icon { background-color: var(--color-cls-archer); }
+.lobby-root .hero-box.cls-mage .hero-class-icon { background-color: var(--color-cls-mage); }
+.lobby-root .hero-box.cls-healer .hero-class-icon { background-color: var(--color-cls-healer); }
+.lobby-root .hero-class-glyph {
+    width: 76px; height: 76px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.lobby-root .hero-box.cls-warrior .hero-class-glyph { background-image: url("../Sprites/LobbyFlat/class_warrior.svg"); }
+.lobby-root .hero-box.cls-archer .hero-class-glyph { background-image: url("../Sprites/LobbyFlat/class_archer.svg"); }
+.lobby-root .hero-box.cls-mage .hero-class-glyph { background-image: url("../Sprites/LobbyFlat/class_mage.svg"); }
+.lobby-root .hero-box.cls-rogue .hero-class-glyph { background-image: url("../Sprites/LobbyFlat/class_rogue.svg"); }
+.lobby-root .hero-box.cls-healer .hero-class-glyph { background-image: url("../Sprites/LobbyFlat/class_healer.svg"); }
+.lobby-root .hero-box--empty .hero-class-icon { display: none; }
+.lobby-root .hero-text { justify-content: center; padding-left: 28px; }
+.lobby-root .hero-box .hero-name {
+    margin: 0; padding: 0;
+    font-size: 58px;
+    -unity-font-style: normal;
+    color: var(--color-panel);
+}
+.lobby-root .hero-box .hero-class {
+    margin: 0; padding: 0;
+    font-size: 24px;
+    color: var(--color-on-band-soft);
+}
+.lobby-root .hero-box--empty .hero-name { color: var(--color-on-band-soft); }
+
+/* ---- Bottom bar: ink band, icon + label tabs, gold start block ---- */
+.lobby-root .lobby-bar {
+    height: 120px;
+    padding: 0 0 0 24px;
+    align-items: stretch;
+    background-color: var(--color-band);
+    border-top-width: 6px;
+    border-top-color: var(--color-gold);
+    overflow: visible;
+}
+.lobby-root .lobby-bar .menu-slot {
+    width: 176px;
+    margin: 0;
+    border-right-width: 1px;
+    border-right-color: var(--color-band-line);
+}
+/* Unity's default theme styles .unity-button:hover/:active (0,2,0) — restate every state here. */
+.lobby-root .lobby-bar .menu-slot > .btn,
+.lobby-root .lobby-bar .menu-slot > .btn:hover,
+.lobby-root .lobby-bar .menu-slot > .btn:active {
+    flex-grow: 1;
+    min-width: 0; min-height: 0;
+    margin: 0;
+    padding: 58px 0 0 0;
+    border-width: 0;
+    border-bottom-width: 6px;
+    border-radius: 0;
+    font-size: 22px;
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+    color: var(--color-panel);
+}
+.lobby-root .lobby-bar .menu-slot > .btn { background-color: rgba(0, 0, 0, 0); border-bottom-color: rgba(0, 0, 0, 0); }
+.lobby-root .lobby-bar .menu-slot > .btn:hover { background-color: var(--color-band-hover); border-bottom-color: var(--color-gold); }
+.lobby-root .lobby-bar .menu-slot > .btn:active { background-color: var(--color-band-active); border-bottom-color: var(--color-gold); }
+.lobby-root .menu-icon {
+    position: absolute; top: 16px; left: 64px;
+    width: 48px; height: 48px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.lobby-root .menu-icon--gacha { background-image: url("../Sprites/LobbyFlat/icon_gacha.svg"); }
+.lobby-root .menu-icon--recruit { background-image: url("../Sprites/LobbyFlat/icon_recruit.svg"); }
+.lobby-root .menu-icon--breeding { background-image: url("../Sprites/LobbyFlat/icon_breeding.svg"); }
+.lobby-root .menu-icon--deck { background-image: url("../Sprites/LobbyFlat/icon_deck.svg"); }
+.lobby-root .menu-icon--collection { background-image: url("../Sprites/LobbyFlat/icon_collection.svg"); }
+.lobby-root .lobby-bar .count-pill {
+    top: 10px; right: 14px;
+    min-width: 30px; height: 30px;
+    padding: 0 8px;
+    border-radius: 15px;
+    font-size: 22px;
+    -unity-font-style: normal;
+    background-color: var(--color-lose);
+    color: var(--color-panel);
+}
+.lobby-root .lobby-bar .menu-spacer { flex-grow: 1; }
+
+/* Match start: gold block, left edge cut, 30px taller than the bar */
+.lobby-root .lobby-bar .menu-slot.menu-start {
+    width: 540px; height: 150px;
+    align-self: flex-end;
+    border-right-width: 0;
+}
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn,
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn:hover,
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn:active {
+    padding: 26px 0 0 124px;
+    border-bottom-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/LobbyFlat/cut_left_tall.svg");
+    -unity-slice-left: 94;
+    font-size: 62px;
+    -unity-font-style: italic;
+    -unity-text-align: middle-left;
+    color: var(--color-band);
+}
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn { -unity-background-image-tint-color: var(--color-gold); }
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn:hover { -unity-background-image-tint-color: var(--color-gold-hover); }
+.lobby-root .lobby-bar .menu-slot.menu-start > .btn:active { -unity-background-image-tint-color: var(--color-gold-hover); translate: 6px 0; }
+.lobby-root .start-caption {
+    position: absolute; left: 126px; top: 30px;
+    margin: 0; padding: 0;
+    font-size: 20px;
+    letter-spacing: 8px;
+    color: var(--color-gold-deep);
+}
+.lobby-root .start-chevrons {
+    position: absolute; right: 44px; top: 47px;
+    width: 110px; height: 56px;
+    background-image: url("../Sprites/LobbyFlat/chevrons.svg");
+    -unity-background-scale-mode: scale-to-fit;
+}

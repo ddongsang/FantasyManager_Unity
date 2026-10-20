@@ -1,6 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- Collection card (meta-ui spec 6.1, radius 10px). Instantiated by CollectionScreen.MakeCard;
-         the controller toggles .cls-* on card-band and .grade-* on card-grade. -->
+    <!-- Collection card (meta-ui spec 6.1; flat sporty 2026-10-19: 180 x 240, radius 10px, grade frame).
+         Instantiated by CollectionScreen.MakeCard. The binder toggles .cls-* on card-band (art area tint +
+         class glyph) and .grade-* on card-grade and card-frame (the frame is decoration on top of the card). -->
     <ui:VisualElement name="card" class="collection-card">
         <ui:VisualElement name="card-band" class="card-band" picking-mode="Ignore" />
         <ui:VisualElement name="card-icon" class="card-icon" picking-mode="Ignore" />
@@ -12,5 +13,6 @@
                 <ui:Label name="card-level" class="card-meta-text" text="Lv.1" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="card-frame" class="card-frame" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

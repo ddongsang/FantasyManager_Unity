@@ -18,9 +18,9 @@ namespace FantasyManager.UI
     public sealed class CollectionScreen : ScreenController
     {
         // Must match .collection-card width + horizontal margins and .card-row
-        // height in Components.uss (card 180 + 2*8 margin; row 152 + 2*8 margin).
+        // height in Components.uss (card 180 + 2*8 margin; row 240 + 2*8 margin — 3:4 portrait card, 2026-10-19).
         public const float CardSlotWidth = 196f;
-        public const float RowHeight = 168f;
+        public const float RowHeight = 256f;
 
         private const float ScrollbarAllowance = 16f;
         private const int DefaultColumns = 4;

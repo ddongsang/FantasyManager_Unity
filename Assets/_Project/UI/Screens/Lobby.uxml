@@ -1,11 +1,23 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- Lobby screen (meta-ui spec §5.3, style-guide §7). Structure only — styles come from
-         Theme.uss / Components.uss, added by UiRoot. Root is picking-mode Ignore so the 3D
-         lobby view stays visible/clickable behind the transparent areas. -->
+    <!-- Lobby screen (meta-ui spec §5.3, style-guide §7). Structure only. Theme.uss / Components.uss
+         are added by UiRoot; LobbySkin.uss is the flat-sporty spike skin (2026-10-19). Remove the
+         Style line below to go back to the old look. Named elements are bound by LobbyScreen; the
+         unnamed ones (bg, art, crest, icons, captions) are decoration only. Root is picking-mode
+         Ignore so the 3D lobby view stays clickable behind the transparent areas. -->
+    <ui:Style src="../Theme/LobbySkin.uss" />
     <ui:VisualElement name="lobby-root" class="lobby-root" picking-mode="Ignore">
+        <ui:VisualElement name="lobby-bg" class="lobby-bg" picking-mode="Ignore">
+            <ui:VisualElement class="lobby-bg-land" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="lobby-hero-art" class="lobby-hero-art" picking-mode="Ignore" />
+
         <ui:VisualElement name="lobby-top" class="lobby-top" picking-mode="Ignore">
             <ui:VisualElement name="lobby-top-left" class="lobby-top-left" picking-mode="Ignore">
-                <ui:Label name="player-label" class="chip" text="-" />
+                <ui:VisualElement class="lobby-crest" picking-mode="Ignore" />
+                <ui:VisualElement class="lobby-mgr" picking-mode="Ignore">
+                    <ui:Label class="lobby-mgr-caption" text="MANAGER" picking-mode="Ignore" />
+                    <ui:Label name="player-label" class="chip" text="-" />
+                </ui:VisualElement>
                 <ui:Label name="rank-label" class="chip" text="" />
             </ui:VisualElement>
             <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
@@ -13,31 +25,49 @@
 
         <ui:VisualElement name="lobby-center" class="lobby-center" picking-mode="Ignore">
             <ui:VisualElement name="hero-box" class="hero-box hero-box--empty">
-                <ui:Label name="hero-name" class="hero-name" text="영웅 없음" />
-                <ui:Label name="hero-class" class="hero-class" text="" />
+                <ui:VisualElement class="hero-class-icon" picking-mode="Ignore">
+                    <ui:VisualElement class="hero-class-glyph" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hero-text" picking-mode="Ignore">
+                    <ui:Label name="hero-name" class="hero-name" text="영웅 없음" />
+                    <ui:Label name="hero-class" class="hero-class" text="" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="lobby-bar" class="lobby-bar">
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-gacha" class="btn btn--secondary" text="가챠" />
+                <ui:Button name="btn-gacha" class="btn btn--secondary" text="가챠">
+                    <ui:VisualElement class="menu-icon menu-icon--gacha" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-recruit" class="btn btn--secondary" text="영입" />
+                <ui:Button name="btn-recruit" class="btn btn--secondary" text="영입">
+                    <ui:VisualElement class="menu-icon menu-icon--recruit" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-breeding" class="btn btn--secondary" text="브리딩" />
+                <ui:Button name="btn-breeding" class="btn btn--secondary" text="브리딩">
+                    <ui:VisualElement class="menu-icon menu-icon--breeding" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-deck" class="btn btn--secondary" text="덱 편집" />
+                <ui:Button name="btn-deck" class="btn btn--secondary" text="덱 편집">
+                    <ui:VisualElement class="menu-icon menu-icon--deck" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
             <ui:VisualElement class="menu-slot">
-                <ui:Button name="btn-collection" class="btn btn--secondary" text="컬렉션" />
+                <ui:Button name="btn-collection" class="btn btn--secondary" text="컬렉션">
+                    <ui:VisualElement class="menu-icon menu-icon--collection" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Label name="collection-badge" class="count-pill" text="0" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement class="menu-spacer" picking-mode="Ignore" />
             <ui:VisualElement class="menu-slot menu-start">
-                <ui:Button name="btn-match" class="btn btn--primary" text="매치 시작" />
+                <ui:Button name="btn-match" class="btn btn--primary" text="매치 시작">
+                    <ui:Label class="start-caption" text="BATTLE" picking-mode="Ignore" />
+                    <ui:VisualElement class="start-chevrons" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

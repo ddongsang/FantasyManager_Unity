@@ -6,7 +6,10 @@
     <ui:VisualElement name="recruit-root" class="screen-root">
         <ui:VisualElement name="header" class="header-strip screen-header">
             <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
-            <ui:Label class="screen-title grow" text="영입 시장 · 공개 모집" />
+            <ui:VisualElement class="screen-title-stack grow" picking-mode="Ignore">
+            <ui:Label class="screen-caption" text="RECRUIT" picking-mode="Ignore" />
+            <ui:Label class="screen-title" text="영입 시장 · 공개 모집" />
+        </ui:VisualElement>
             <ui:Label name="slot-usage" class="slot-usage" text="" />
             <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
         </ui:VisualElement>

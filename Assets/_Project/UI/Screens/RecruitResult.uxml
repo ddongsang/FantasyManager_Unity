@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- Recruit result (acquisition spec 10.4a). OVERLAY dialog (ScreenStack.Push with overlay true), one hero reveal.
+         Header: title, NEW pill, sub caption. Body, two columns, no scrolling: left = art placeholder (class tint)
+         with a grade frame on top, badges, name, recruit tags; right = stats panel and genes panel.
+         Stat rows and pool rows are appended by RecruitResultScreen via the shared HeroDetailSections.
+         Elements are found by name, see the name contract in the spec. -->
+    <ui:VisualElement name="recruit-result-root" class="overlay-root">
+        <ui:VisualElement name="backdrop" class="overlay-dim">
+            <ui:VisualElement name="dialog" class="overlay-dialog recruit-result-dialog">
+                <ui:VisualElement name="header" class="header-strip screen-header">
+                    <ui:Label name="result-title" class="screen-title" text="영입 결과" />
+                    <ui:Label name="result-new" class="new-pill" text="NEW" picking-mode="Ignore" />
+                    <ui:Label class="text-soft breeding-result-sub grow" text="영입 완료 · 컬렉션 등록" picking-mode="Ignore" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="result-body" class="breeding-result-body recruit-result-body">
+                    <ui:VisualElement name="recruit-reveal" class="child-reveal recruit-result-reveal">
+                        <ui:VisualElement name="rr-art" class="child-art recruit-result-art" picking-mode="Ignore">
+                            <ui:VisualElement name="rr-frame" class="card-frame recruit-result-frame" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="child-reveal-head" picking-mode="Ignore">
+                            <ui:Label name="rr-grade" class="badge detail-grade" text="?" picking-mode="Ignore" />
+                            <ui:Label name="rr-gen" class="chip" text="G1" picking-mode="Ignore" />
+                            <ui:Label name="rr-level" class="chip" text="Lv.1" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="rr-name" class="text-title child-name" text="?" picking-mode="Ignore" />
+                        <ui:Label name="rr-class" class="badge child-class" text="?" picking-mode="Ignore" />
+                        <ui:Label name="rr-tags" class="text-soft recruit-result-tags" text="" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="recruit-detail" class="recruit-result-detail">
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="능력치" />
+                            <ui:VisualElement name="stats-list" class="stats-list" />
+                            <ui:Label class="text-soft class-mod-title" text="클래스 보정" />
+                            <ui:VisualElement name="class-stats-list" class="stats-list" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="인자" />
+                            <ui:VisualElement class="gene-line">
+                                <ui:Label class="text-soft gene-key" text="발현 성격" />
+                                <ui:Label name="expressed-personality" class="text-body gene-value" text="?" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="gene-line">
+                                <ui:Label class="text-soft gene-key" text="발현 기본 스킬" />
+                                <ui:Label name="expressed-skill" class="text-body gene-value" text="?" />
+                            </ui:VisualElement>
+                            <ui:Label class="text-soft pool-heading" text="성격 풀" />
+                            <ui:VisualElement name="pool-personality" class="pool-list" />
+                            <ui:Label class="text-soft pool-heading" text="기본 스킬 풀" />
+                            <ui:VisualElement name="pool-skill" class="pool-list" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="result-actions" class="result-actions">
+                    <ui:Button name="btn-confirm" class="btn btn--primary result-btn" text="확인" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

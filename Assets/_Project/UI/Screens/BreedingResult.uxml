@@ -1,9 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <!-- Breeding result (acquisition spec 10.8, mockup 07b). OVERLAY dialog (ScreenStack.Push with overlay true), about 80
-         percent wide. Header: title, NEW pill, sub caption. Body, two columns: left 40 percent child reveal
-         (art placeholder, grade badge, big name, class strip, generation), right 60 percent summary line, large
-         lineage diagram (two parent nodes on top, bracket lines, highlighted child node below), inheritance
-         tags and stat bars (built by the shared HeroDetailSections). Footer buttons: detail and confirm.
+         percent wide. Header: title, NEW pill, sub caption. Body, two columns, everything fits without scrolling
+         (2026-10-20): left = child reveal (compact art placeholder, grade badge, big name, class strip, generation)
+         + stat bars (built by the shared HeroDetailSections); right = summary line, large lineage diagram (two
+         parent nodes on top, bracket lines, highlighted child node below) and inheritance tags.
+         Footer buttons: detail and confirm.
          Parent node element names carry the prefix p1 or p2, the child node uses the prefix c. -->
     <ui:VisualElement name="breeding-result-root" class="overlay-root">
         <ui:VisualElement name="backdrop" class="overlay-dim">
@@ -25,6 +26,10 @@
                         </ui:VisualElement>
                         <ui:Label name="child-name" class="text-title child-name" text="?" picking-mode="Ignore" />
                         <ui:Label name="child-class" class="badge child-class" text="?" picking-mode="Ignore" />
+                        <ui:VisualElement class="panel detail-section child-stats">
+                            <ui:Label class="section-title" text="능력치" />
+                            <ui:VisualElement name="stats-list" class="stats-list" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
 
                     <ui:ScrollView name="detail-scroll" class="breeding-result-detail">
@@ -62,11 +67,6 @@
                         <ui:VisualElement class="panel detail-section">
                             <ui:Label class="section-title" text="상속" />
                             <ui:VisualElement name="inherit-tags" class="inherit-tags" />
-                        </ui:VisualElement>
-
-                        <ui:VisualElement class="panel detail-section">
-                            <ui:Label class="section-title" text="능력치" />
-                            <ui:VisualElement name="stats-list" class="stats-list" />
                         </ui:VisualElement>
                     </ui:ScrollView>
                 </ui:VisualElement>

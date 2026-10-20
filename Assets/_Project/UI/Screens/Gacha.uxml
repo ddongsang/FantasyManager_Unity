@@ -1,32 +1,54 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- Gacha screen (acquisition spec 10.3, mockup 05). Full-screen, opaque. Banner tab buttons and
-         currency chips are created by GachaScreen; texts of the banner panel are set from the
-         selected banner and the shared pity status. v1 prices are tickets (gem prices are v2). -->
-    <ui:VisualElement name="gacha-root" class="screen-root">
+    <!-- Gacha screen (acquisition spec 10.3, mockup 05; flat sporty layout 2026-10-19). Full-screen, opaque.
+         The selected banner's character art fills the screen behind everything (placeholder until real art).
+         Left: vertical banner list (banner-tabs is a ScrollView; GachaScreen adds one tab button per banner).
+         Right: banner info + pull buttons. Banner tab buttons and currency chips are created by GachaScreen;
+         texts of the banner panel are set from the selected banner and the shared pity status.
+         v1 prices are tickets (gem prices are v2). -->
+    <ui:VisualElement name="gacha-root" class="screen-root gacha-root">
+        <ui:VisualElement name="gacha-art" class="gacha-art" picking-mode="Ignore">
+            <ui:VisualElement class="gacha-art-hero" picking-mode="Ignore" />
+        </ui:VisualElement>
+
         <ui:VisualElement name="header" class="header-strip screen-header">
             <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
-            <ui:Label class="screen-title grow" text="소환" />
+            <ui:VisualElement class="screen-title-stack grow" picking-mode="Ignore">
+                <ui:Label class="screen-caption" text="SUMMON" picking-mode="Ignore" />
+                <ui:Label class="screen-title" text="소환" />
+            </ui:VisualElement>
             <ui:VisualElement name="currency-bar" class="currency-bar" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <ui:VisualElement name="banner-tabs" class="banner-tabs" />
+        <ui:VisualElement class="gacha-main" picking-mode="Ignore">
+            <ui:VisualElement class="panel detail-section banner-list-panel">
+                <ui:Label class="section-title" text="배너" />
+                <ui:ScrollView name="banner-tabs" class="banner-tabs" mode="Vertical" />
+            </ui:VisualElement>
 
-        <ui:VisualElement class="gacha-body">
-            <ui:VisualElement name="banner-panel" class="panel banner-panel">
-                <ui:Label name="banner-name" class="text-title banner-name" text="-" />
-                <ui:Label name="banner-rateup" class="banner-rateup" text="" />
-                <ui:Label name="banner-guarantee" class="text-body banner-line" text="10연 SR+ 보장" />
-                <ui:VisualElement class="pity-row">
-                    <ui:Label name="pity-label" class="chip pity-chip" text="천장 0 / 60 · SSR 확정" />
-                    <ui:Label name="rateup-label" class="chip pity-chip" text="픽업 확정 0 / 120" />
+            <ui:VisualElement class="grow" picking-mode="Ignore" />
+
+            <ui:VisualElement class="gacha-side" picking-mode="Ignore">
+                <ui:VisualElement name="banner-panel" class="panel detail-section banner-panel">
+                    <ui:Label class="section-title" text="픽업 배너" />
+                    <ui:Label name="banner-name" class="text-title banner-name" text="-" />
+                    <ui:Label name="banner-rateup" class="banner-rateup" text="" />
+                    <ui:Label name="banner-guarantee" class="text-body banner-line" text="10연 SR+ 보장" />
+                    <ui:VisualElement class="pity-row">
+                        <ui:Label name="pity-label" class="chip pity-chip" text="천장 0 / 60 · SSR 확정" />
+                        <ui:Label name="rateup-label" class="chip pity-chip" text="픽업 확정 0 / 120" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
-            </ui:VisualElement>
 
-            <ui:VisualElement class="gacha-actions">
-                <ui:Button name="btn-pull-1" class="btn btn--secondary gacha-pull" text="1회 소환" />
-                <ui:Button name="btn-pull-10" class="btn btn--primary gacha-pull" text="10회 소환" />
+                <ui:VisualElement class="grow" picking-mode="Ignore" />
+
+                <ui:VisualElement class="gacha-actions">
+                    <ui:Button name="btn-pull-1" class="btn btn--secondary gacha-pull" text="1회 소환" />
+                    <ui:Button name="btn-pull-10" class="btn btn--primary gacha-pull gacha-pull--main" text="10회 소환">
+                        <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+                <ui:Label name="status-label" class="gacha-status" text="" />
             </ui:VisualElement>
-            <ui:Label name="status-label" class="gacha-status" text="" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

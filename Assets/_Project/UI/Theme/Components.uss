@@ -19,7 +19,22 @@
 .grow { flex-grow: 1; }
 .fill-absolute { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 
-/* ---- Panel / header strip (§5: right-angled, 6px, 1px lines) ---- */
+/* ---- Fonts (style-guide §4, 2026-10-19): Heading = Noto Sans KR Black, numbers/Latin = Barlow Condensed ---- */
+.font-heading,
+.btn,
+.header-strip,
+.screen-title,
+.section-title,
+.text-title,
+.text-heading { -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); -unity-font-style: normal; }
+.font-num,
+.currency-value,
+.count-pill,
+.slot-time,
+.stat-value,
+.mr-value { -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset"); -unity-font-style: normal; }
+
+/* ---- Panel / header strip (§5 flat sporty: square, ink band + gold rule) ---- */
 .panel {
     background-color: var(--color-panel);
     border-radius: var(--radius-panel);
@@ -28,64 +43,69 @@
 }
 
 .header-strip {
-    background-color: var(--color-panel-2);
-    border-bottom-width: 1px;
-    border-bottom-color: var(--color-border);
-    padding: 6px 12px;
-    font-size: 14px;
-    -unity-font-style: bold;
+    background-color: var(--color-band);
+    border-bottom-width: 4px;
+    border-bottom-color: var(--color-gold);
+    padding: 8px 16px;
+    font-size: 18px;
     letter-spacing: 1px;
-    color: var(--color-ink-soft);
+    color: var(--color-panel);
 }
 
 /* ---- Buttons ---- */
+/* Flat sporty (style-guide §5): square; primary = gold block with a left diagonal (white SVG + tint). */
 .btn {
-    min-height: 44px;                 /* touch-friendly (mobile later) */
+    min-height: 48px;                 /* touch-friendly (mobile later) */
     margin: 0;
-    padding: 8px 20px;
-    font-size: 16px;
-    -unity-font-style: bold;
+    padding: 8px 22px;
+    font-size: 18px;
     -unity-text-align: middle-center;
     border-radius: var(--radius-small);
-    border-width: 1px;
-    border-color: var(--color-border-2);
+    border-width: 2px;
+    border-color: var(--color-ink);
     background-color: var(--color-panel);
     color: var(--color-ink);
 }
-.btn:hover { background-color: var(--color-panel-2); border-color: var(--color-border-2); }
-.btn:active { background-color: var(--color-panel-3); border-color: var(--color-border-2); }
+.btn:hover { background-color: var(--color-panel-3); border-color: var(--color-ink); }
+.btn:active { background-color: var(--color-border); border-color: var(--color-ink); }
 
 .btn--primary {
-    background-color: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-primary-ink);
+    padding-left: 40px;               /* clears the left diagonal (cut_left.svg cap) */
+    padding-right: 26px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/cut_left.svg");
+    -unity-slice-left: 34;
+    -unity-background-image-tint-color: var(--color-gold);
+    -unity-font-style: italic;
+    color: var(--color-band);
 }
-.btn--primary:hover { background-color: var(--color-primary-hover); border-color: var(--color-primary-hover); }
-.btn--primary:active { background-color: var(--color-primary-active); border-color: var(--color-primary-active); }
+.btn--primary:hover { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-gold-hover); }
+.btn--primary:active { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-gold-hover); translate: 4px 0; }
 
 .btn--secondary {
     background-color: var(--color-panel);
-    border-color: var(--color-border-2);
+    border-color: var(--color-ink);
     color: var(--color-ink);
 }
-.btn--secondary:hover { background-color: var(--color-panel-2); border-color: var(--color-border-2); }
-.btn--secondary:active { background-color: var(--color-panel-3); border-color: var(--color-border-2); }
+.btn--secondary:hover { background-color: var(--color-panel-3); border-color: var(--color-ink); }
+.btn--secondary:active { background-color: var(--color-border); border-color: var(--color-ink); }
 
 .btn--ghost {
     background-color: rgba(0, 0, 0, 0);
-    border-color: var(--color-border-2);
+    border-color: rgba(0, 0, 0, 0);
     color: var(--color-ink-soft);
 }
-.btn--ghost:hover { background-color: var(--color-panel-2); border-color: var(--color-border-2); }
-.btn--ghost:active { background-color: var(--color-panel-3); border-color: var(--color-border-2); }
+.btn--ghost:hover { background-color: var(--color-panel-3); border-color: rgba(0, 0, 0, 0); color: var(--color-ink); }
+.btn--ghost:active { background-color: var(--color-border); border-color: rgba(0, 0, 0, 0); color: var(--color-ink); }
 
 .btn--danger {
     background-color: var(--color-lose);
     border-color: var(--color-lose);
     color: var(--color-on-tint);
 }
-.btn--danger:hover { background-color: var(--color-lose); border-color: var(--color-ink); }
-.btn--danger:active { background-color: var(--color-lose); border-color: var(--color-ink); }
+.btn--danger:hover { background-color: var(--color-lose); border-color: var(--color-band); }
+.btn--danger:active { background-color: var(--color-lose); border-color: var(--color-band); }
 
 /* Disabled: restated after the variants so it wins at equal specificity. */
 .btn:disabled,
@@ -97,25 +117,30 @@
     border-color: var(--color-border);
     color: var(--color-ink-faint);
 }
+.btn--primary:disabled { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-panel-3); }
 
-/* ---- Chips / badges (4px) ---- */
+/* ---- Chips / badges (flat sporty: square chip; badge = parallelogram, white SVG + tint) ---- */
 .chip {
-    padding: 2px 8px;
+    padding: 4px 10px;
     border-radius: var(--radius-small);
-    background-color: var(--color-panel-2);
-    border-width: 1px;
-    border-color: var(--color-border);
-    font-size: 12px;
+    background-color: var(--color-panel-3);
+    border-width: 0;
+    font-size: 15px;
     color: var(--color-ink);
 }
 
 .badge {
-    padding: 1px 6px;
-    border-radius: var(--radius-small);
-    font-size: 11px;
-    -unity-font-style: bold;
+    padding: 2px 14px;
+    font-size: 14px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");   /* class names are Korean (Barlow has no Hangul) */
+    -unity-font-style: italic;
+    -unity-text-align: middle-center;
     color: var(--color-on-tint);
-    background-color: var(--color-ink-soft);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-ink-soft);
 }
 
 /* ---- Class tint (background) — toggled from C#, never hex in code ---- */
@@ -137,6 +162,17 @@
     border-color: var(--color-gold);
 }
 
+/* Badges carry the tint on the parallelogram sprite instead of a box fill (two classes beat the fills above). */
+.badge.grade-n   { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-grade-n); }
+.badge.grade-r   { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-grade-r); }
+.badge.grade-sr  { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-grade-sr); }
+.badge.grade-ssr { background-color: rgba(0, 0, 0, 0); border-width: 0; -unity-background-image-tint-color: var(--color-grade-ssr); }
+.badge.cls-warrior { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-cls-warrior); }
+.badge.cls-rogue   { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-cls-rogue); }
+.badge.cls-archer  { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-cls-archer); }
+.badge.cls-mage    { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-cls-mage); }
+.badge.cls-healer  { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-cls-healer); }
+
 /* ---- Modal ---- */
 .modal-dim {
     position: absolute; left: 0; right: 0; top: 0; bottom: 0;
@@ -147,27 +183,27 @@
 }
 
 .modal-dialog {
-    min-width: 420px;
-    max-width: 640px;
+    min-width: 640px;
+    max-width: 900px;
     background-color: var(--color-panel);
     border-radius: var(--radius-panel);
-    border-width: 1px;
-    border-color: var(--color-border-2);
+    border-width: 0;
 }
+.modal-dialog > .header-strip { font-size: 22px; padding-top: 14px; padding-bottom: 14px; padding-left: 22px; }
 .modal-body {
-    padding: 20px 16px;
-    font-size: 16px;
+    padding: 28px 32px;
+    font-size: 20px;
     white-space: normal;
     color: var(--color-ink);
 }
 .modal-actions {
     flex-direction: row;
     justify-content: flex-end;
-    padding: 8px 12px 12px 12px;
+    padding: 20px 28px 20px 28px;
     border-top-width: 1px;
     border-top-color: var(--color-border);
 }
-.modal-actions > .btn { margin-left: 8px; min-width: 96px; }
+.modal-actions > .btn { margin-left: 14px; min-width: 140px; min-height: 56px; font-size: 20px; }
 
 /* ---- Screen layouts: Lobby (style-guide §7, meta-ui spec §5.3) ---- */
 .lobby-root { flex-grow: 1; }          /* transparent: 3D lobby backdrop shows through */
@@ -177,28 +213,32 @@
 .lobby-top-left > .chip { margin-right: 8px; }
 
 /* Currency bar (acquisition spec §10.1): one chip per shown currency, built in code by CurrencyBar. */
-.currency-bar { flex-direction: row; align-items: center; }
+/* Flat sporty: every currency bar sits on an ink band (lobby top bar / screen headers) — icon + condensed number,
+   1px band-line separators. The "dot" is now the currency icon (Sprites/LobbyFlat/icon_*.svg). */
+.currency-bar { flex-direction: row; align-items: stretch; align-self: stretch; padding-right: 10px; }
 .currency-chip {
     flex-direction: row;
     align-items: center;
-    margin-left: 8px;
-    padding: 2px 10px;
-    border-radius: var(--radius-small);
-    background-color: var(--color-panel-2);
-    border-width: 1px;
-    border-color: var(--color-border);
+    margin: 0;
+    padding: 0 26px;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-left-width: 1px;
+    border-left-color: var(--color-band-line);
 }
 .currency-dot {
-    width: 10px; height: 10px;
-    margin-right: 6px;
-    border-radius: 5px;
-    background-color: var(--color-ink-faint);
+    width: 34px; height: 34px;
+    margin-right: 12px;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-scale-mode: scale-to-fit;
 }
-.currency-dot--gold { background-color: var(--color-currency-gold); }
-.currency-dot--gem { background-color: var(--color-currency-gem); }
-.currency-dot--ticket { background-color: var(--color-currency-ticket); }
-.currency-dot--essence { background-color: var(--color-currency-essence); }
-.currency-value { font-size: 13px; color: var(--color-ink); -unity-font-style: bold; }
+.currency-dot--gold { background-image: url("../Sprites/LobbyFlat/icon_coin.svg"); }
+.currency-dot--gem { background-image: url("../Sprites/LobbyFlat/icon_gem.svg"); }
+.currency-dot--ticket { background-image: url("../Sprites/LobbyFlat/icon_ticket.svg"); }
+.currency-dot--essence { background-image: url("../Sprites/LobbyFlat/icon_essence.svg"); }
+.currency-value { font-size: 34px; color: var(--color-panel); }
 
 .lobby-center { flex-grow: 1; align-items: center; justify-content: center; }
 .hero-box {
@@ -230,34 +270,102 @@
 /* ---- Shared opaque screens (Collection / HeroDetail; meta-ui spec 6).
    NEW RULES USE LONGHAND ONLY — var() inside shorthand is unverified (S2 review). ---- */
 .screen-root { flex-grow: 1; background-color: var(--color-bg); }
-.screen-header { flex-direction: row; align-items: center; }
-.screen-header .btn-back { min-width: 44px; min-height: 36px; margin-right: 12px; padding-left: 8px; padding-right: 8px; }
-.screen-title { font-size: 20px; -unity-font-style: bold; color: var(--color-ink); }
+/* Screen header = ink band + 6px gold rule (same as the lobby top bar). Back / close = a full-height cell. */
+.screen-header {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 84px;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    border-bottom-width: 6px;
+}
+.screen-header .btn-back,
+.screen-header .btn-back:hover,
+.screen-header .btn-back:active {
+    width: 96px; min-width: 96px;
+    height: 100%; min-height: 0;
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    border-top-width: 0; border-bottom-width: 0;
+    border-left-width: 1px; border-right-width: 1px;
+    border-left-color: var(--color-band-line);
+    border-right-color: var(--color-band-line);
+    font-size: 34px;
+    -unity-font-style: normal;
+    color: var(--color-panel);
+}
+.screen-header .btn-back { background-color: rgba(0, 0, 0, 0); }
+.screen-header .btn-back:hover { background-color: var(--color-band-hover); }
+.screen-header .btn-back:active { background-color: var(--color-band-active); }
+.screen-title { padding-left: 28px; padding-right: 16px; font-size: 34px; color: var(--color-panel); }
+/* Inside overlay dialogs the band is a little lower. */
+.overlay-dialog > .screen-header { height: 72px; border-bottom-width: 5px; }
+.overlay-dialog > .screen-header .screen-title { font-size: 28px; }
+/* Optional Latin caption above a title (e.g. COLLECTION): wrap title + caption in .screen-title-stack. */
+.screen-title-stack { padding-left: 28px; justify-content: center; }
+.screen-title-stack > .screen-title { padding-left: 0; }
+.screen-caption {
+    margin: 0; padding: 0;
+    font-size: 16px;
+    letter-spacing: 4px;
+    color: var(--color-on-band-soft);
+    -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset");
+}
 
 /* ---- Collection (spec 6.1) ---- */
 .toolbar {
     flex-direction: row;
     align-items: center;
-    padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+    flex-shrink: 0;
+    height: 84px;
+    padding-left: 32px; padding-right: 32px; padding-top: 0; padding-bottom: 0;
     background-color: var(--color-panel-2);
     border-bottom-width: 1px;
     border-bottom-color: var(--color-border);
 }
-.toolbar-field { min-width: 200px; margin-right: 12px; }
-.toolbar-field > Label { color: var(--color-ink-soft); min-width: 48px; }
+.toolbar-field { min-width: 260px; margin-right: 18px; }
+.toolbar-field > Label { color: var(--color-ink-soft); min-width: 56px; font-size: 18px; -unity-font-style: bold; }
+/* Dropdown box: square, 2px border-2, cream fill (flat sporty). */
+.toolbar-field .unity-base-popup-field__input,
+.formation-field .unity-base-popup-field__input {
+    min-height: 44px;
+    padding-left: 12px; padding-right: 10px;
+    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+    border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    background-color: var(--color-panel);
+    font-size: 18px;
+    color: var(--color-ink);
+}
+/* Owned count = ink parallelogram chip on the toolbar. */
+.toolbar > #owned-count {
+    padding-left: 26px; padding-right: 26px; padding-top: 8px; padding-bottom: 8px;
+    font-size: 20px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+    color: var(--color-panel);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-band);
+}
 .list-area { flex-grow: 1; }
 .hero-list { flex-grow: 1; background-color: rgba(0, 0, 0, 0); }
+.hero-list > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding-top: 12px; }   /* no side padding: CollectionScreen computes columns from the full width */
 .empty-label {
-    position: absolute; left: 0; right: 0; top: 40px;
+    position: absolute; left: 0; right: 0; top: 60px;
     -unity-text-align: middle-center;
-    font-size: 16px;
+    font-size: 22px;
     color: var(--color-ink-faint);
 }
 
-/* Row/card geometry mirrors CollectionScreen.CardSlotWidth (180 + 2*8) / RowHeight (152 + 2*8). */
+/* Row/card geometry mirrors CollectionScreen.CardSlotWidth (180 + 2*8) / RowHeight (240 + 2*8, 3:4 card). */
 .card-row { flex-direction: row; padding-left: 8px; }
 .collection-card {
-    width: 180px; height: 152px;
+    width: 180px; height: 240px;
     margin-left: 8px; margin-right: 8px; margin-top: 8px; margin-bottom: 8px;
     background-color: var(--color-panel-2);
     overflow: hidden;
@@ -265,11 +373,9 @@
     border-top-right-radius: var(--radius-card);
     border-bottom-left-radius: var(--radius-card);
     border-bottom-right-radius: var(--radius-card);
-    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
-    border-top-color: var(--color-border);
-    border-right-color: var(--color-border);
-    border-bottom-color: var(--color-border);
-    border-left-color: var(--color-border);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
+    transition-property: translate;
+    transition-duration: 0.1s;
 }
 /* Per-card feedback. The ListView default theme paints hover/selected/focus on the WHOLE row item,
    so neutralize it for this list (specificity 0,3,0 beats the theme's 0,2,0). */
@@ -291,26 +397,49 @@
     border-bottom-color: rgba(0, 0, 0, 0);
     border-left-color: rgba(0, 0, 0, 0);
 }
-.collection-card:hover {
-    background-color: var(--color-panel);
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
+/* Hover lifts the card (flat sporty); the grade frame stays the only border. */
+.collection-card:hover { background-color: var(--color-panel); translate: 0 -4px; }
+.collection-card:active { background-color: var(--color-panel-3); translate: 0 0; }
+/* Art area: card-band fills the top 182px with the class color + the class glyph (portrait goes here later).
+   Default band color is declared ABOVE the .cls-* block so the class tint wins (same specificity → source order). */
+.card-band {
+    position: absolute; left: 0; top: 0; right: 0;
+    height: 164px;
+    background-size: 84px 84px;
+    background-position-x: center; background-position-y: center;
+    background-repeat: no-repeat;
 }
-.collection-card:active {
-    background-color: var(--color-panel-3);
-    border-top-color: var(--color-primary-active);
-    border-right-color: var(--color-primary-active);
-    border-bottom-color: var(--color-primary-active);
-    border-left-color: var(--color-primary-active);
+.card-band.cls-warrior { background-image: url("../Sprites/LobbyFlat/class_warrior.svg"); }
+.card-band.cls-rogue   { background-image: url("../Sprites/LobbyFlat/class_rogue.svg"); }
+.card-band.cls-archer  { background-image: url("../Sprites/LobbyFlat/class_archer.svg"); }
+.card-band.cls-mage    { background-image: url("../Sprites/LobbyFlat/class_mage.svg"); }
+.card-band.cls-healer  { background-image: url("../Sprites/LobbyFlat/class_healer.svg"); }
+.card-icon { height: 164px; flex-shrink: 0; background-color: rgba(0, 0, 0, 0); }   /* spacer over the art area (art 164 + body 76 = 240) */
+.card-body { flex-grow: 1; flex-shrink: 0; justify-content: center; padding-left: 10px; padding-right: 10px; padding-top: 4px; padding-bottom: 6px; background-color: var(--color-panel); }
+.card-name { margin: 0; padding: 0; font-size: 17px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); -unity-font-style: normal; color: var(--color-ink); overflow: hidden; }
+/* Grade frame on top of the whole card: 3px in the grade color (SSR = 4px gold). Toggled by CollectionCardBinder. */
+.card-frame {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    border-top-width: 3px; border-right-width: 3px; border-bottom-width: 3px; border-left-width: 3px;
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+    border-bottom-left-radius: var(--radius-card);
+    border-bottom-right-radius: var(--radius-card);
+    border-top-color: var(--color-grade-n);
+    border-right-color: var(--color-grade-n);
+    border-bottom-color: var(--color-grade-n);
+    border-left-color: var(--color-grade-n);
 }
-.card-band { height: 8px; }   /* default band color is declared ABOVE the .cls-* block so the class tint wins (same specificity → source order) */
-.card-icon { flex-grow: 1; background-color: var(--color-panel-3); }   /* empty icon box */
-.card-body { padding-left: 8px; padding-right: 8px; padding-top: 6px; padding-bottom: 6px; }
-.card-name { font-size: 14px; -unity-font-style: bold; color: var(--color-ink); overflow: hidden; }
-.card-meta { flex-direction: row; align-items: center; margin-top: 4px; }
-.card-meta-text { font-size: 12px; color: var(--color-ink-soft); margin-left: 8px; }
+.card-frame.grade-n, .card-frame.grade-r, .card-frame.grade-sr, .card-frame.grade-ssr { background-color: rgba(0, 0, 0, 0); }
+.card-frame.grade-r   { border-top-color: var(--color-grade-r);  border-right-color: var(--color-grade-r);  border-bottom-color: var(--color-grade-r);  border-left-color: var(--color-grade-r); }
+.card-frame.grade-sr  { border-top-color: var(--color-grade-sr); border-right-color: var(--color-grade-sr); border-bottom-color: var(--color-grade-sr); border-left-color: var(--color-grade-sr); }
+.card-frame.grade-ssr {
+    border-top-width: 4px; border-right-width: 4px; border-bottom-width: 4px; border-left-width: 4px;
+    border-top-color: var(--color-grade-ssr); border-right-color: var(--color-grade-ssr); border-bottom-color: var(--color-grade-ssr); border-left-color: var(--color-grade-ssr);
+}
+.card-meta { flex-direction: row; align-items: center; margin-top: 6px; }
+.card-meta > .badge { margin: 0; padding-top: 1px; padding-bottom: 1px; font-size: 13px; }
+.card-meta-text { margin-left: 8px; margin-right: 0; margin-top: 0; margin-bottom: 0; padding: 0; font-size: 18px; -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset"); color: var(--color-ink-soft); }
 
 /* ---- Hero detail (spec 6.2) ---- */
 /* Overlay dialog (ScreenStack overlay push): dim backdrop blocks input below; dialog is centered. */
@@ -333,82 +462,131 @@
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
-    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
-    border-top-color: var(--color-border-2);
-    border-right-color: var(--color-border-2);
-    border-bottom-color: var(--color-border-2);
-    border-left-color: var(--color-border-2);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
 }
 
 .detail-scroll { flex-grow: 0; flex-shrink: 1; }
-.detail-body { padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 16px; }
-.detail-header { flex-direction: row; align-items: center; margin-bottom: 12px; }
-.detail-grade { margin-right: 10px; font-size: 14px; }
-.detail-name { margin-right: 12px; }
-.detail-chip { margin-right: 8px; font-size: 14px; }
+.detail-body { padding-left: 28px; padding-right: 28px; padding-top: 24px; padding-bottom: 24px; }
+.detail-header { flex-direction: row; align-items: center; margin-bottom: 20px; }
+.detail-grade { margin-right: 12px; font-size: 20px; }
+.detail-name { margin-right: 16px; font-size: 44px; }
+.detail-chip { margin-right: 8px; font-size: 18px; }
+/* Two columns (flat sporty 2026-10-19): left = stats, right = genes / lineage / equipment. */
+/* USS has no sibling combinator (+ / ~): the gap is split as 11px margins on both columns, cancelled at the edges. */
+.detail-cols { flex-direction: row; align-items: flex-start; margin-left: -11px; margin-right: -11px; }
+.detail-col { flex-grow: 1; flex-basis: 0; flex-shrink: 1; min-width: 0; margin-left: 11px; margin-right: 11px; }
 .detail-section {
-    margin-bottom: 12px;
-    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+    margin-bottom: 18px;
+    padding-left: 12px; padding-right: 16px; padding-top: 10px; padding-bottom: 14px;
 }
-.section-title { font-size: 16px; -unity-font-style: bold; color: var(--color-ink); margin-bottom: 8px; }
+/* Section title = ink band with a right diagonal (cut_right.svg + tint), flush with the panel's top-left edge. */
+.section-title {
+    height: 44px;
+    margin-top: -10px; margin-left: -12px; margin-right: 48px; margin-bottom: 12px;
+    padding-left: 16px;
+    font-size: 18px;
+    -unity-text-align: middle-left;
+    color: var(--color-panel);
+    background-image: url("../Sprites/Common/cut_right.svg");
+    -unity-slice-right: 18;
+    -unity-background-image-tint-color: var(--color-band);
+}
 
-.stat-row { flex-direction: row; align-items: center; margin-bottom: 6px; }
-.stat-label { width: 80px; font-size: 14px; color: var(--color-ink-soft); }
-.stat-value { width: 72px; font-size: 14px; -unity-font-style: bold; color: var(--color-ink); }
-.stat-bar { flex-grow: 1; height: 10px; background-color: var(--color-panel-3); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
-.stat-fill { height: 10px; background-color: var(--color-primary); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
+.stat-row { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.stat-label { width: 96px; font-size: 18px; -unity-font-style: bold; color: var(--color-ink-soft); }
+.stat-value { width: 80px; margin-right: 12px; font-size: 28px; -unity-text-align: middle-right; color: var(--color-ink); }
+.stat-bar { flex-grow: 1; height: 12px; background-color: var(--color-panel-3); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
+.stat-fill { height: 12px; background-color: var(--color-gold); border-top-left-radius: var(--radius-small); border-top-right-radius: var(--radius-small); border-bottom-left-radius: var(--radius-small); border-bottom-right-radius: var(--radius-small); }
 /* Tier colors (stat-fill--strong/mid/weak) removed: StatTiering is parked, nothing applies them. */
-.class-mod-title { margin-top: 8px; margin-bottom: 2px; }
-.pool-legend { margin-top: 6px; }
+.class-mod-title {
+    margin-top: 10px; margin-bottom: 8px; padding-top: 10px;
+    border-top-width: 1px; border-top-color: var(--color-border);
+    font-size: 16px; -unity-font-style: bold;
+}
+.pool-legend { margin-top: 6px; font-size: 14px; }
 
-.gene-line { flex-direction: row; align-items: center; margin-bottom: 4px; }
-.gene-key { width: 120px; }
-.pool-heading { margin-top: 8px; margin-bottom: 4px; }
+.gene-line { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.gene-key { width: 150px; font-size: 18px; -unity-font-style: bold; }
+.gene-value { font-size: 18px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); }
+.pool-heading {
+    margin-top: 10px; margin-bottom: 8px; padding-top: 10px;
+    border-top-width: 1px; border-top-color: var(--color-border);
+    font-size: 16px; -unity-font-style: bold;
+}
 .pool-list { margin-bottom: 4px; }
-.pool-row { flex-direction: row; align-items: center; margin-bottom: 4px; }
-.pool-name { width: 120px; font-size: 14px; color: var(--color-ink); }
-.pool-row .chip { margin-right: 6px; }
+.pool-row { flex-direction: row; align-items: center; min-height: 34px; margin-bottom: 4px; }
+.pool-name { width: 150px; margin: 0; padding: 0; font-size: 18px; -unity-text-align: middle-left; color: var(--color-ink); }
+/* "xN" count chip: same baseline as the name, condensed number (was small and sitting low, 2026-10-20). */
+.pool-row .chip {
+    min-width: 44px;
+    margin-left: 0; margin-right: 6px; margin-top: 0; margin-bottom: 0;
+    padding-left: 10px; padding-right: 10px; padding-top: 2px; padding-bottom: 2px;
+    font-size: 20px;
+    -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset");
+    -unity-text-align: middle-center;
+    color: var(--color-primary);
+}
 
 .parent-row { flex-direction: row; }
 .parent-card {
     flex-grow: 1; flex-basis: 0;
-    margin-right: 8px;
-    padding-left: 10px; padding-right: 10px; padding-top: 8px; padding-bottom: 8px;
+    margin-right: 10px;
+    min-height: 96px;
+    padding-left: 14px; padding-right: 14px; padding-top: 14px; padding-bottom: 14px;
     background-color: var(--color-panel-2);
+    border-left-width: 6px;
+    border-left-color: var(--color-gold);
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
 }
-.parent-text { white-space: normal; }
+.parent-text { white-space: normal; font-size: 17px; }
 
 .equip-slot {
-    width: 96px; height: 96px;
+    width: 104px; height: 104px;
     align-items: center; justify-content: center;
     background-color: var(--color-panel-3);
+    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
 }
 
-/* ---- Formation (meta-ui spec §8, style-guide §8) ----
+/* ---- Formation (meta-ui spec §8, style-guide §8; flat sporty 2026-10-19) ----
    The center stays TRANSPARENT (no background) and picking-mode Ignore (UXML) so the 3D stage
-   shows through and receives pointer input; side panels and both bars are opaque. Longhand only. */
+   shows through and receives pointer input; the top band, owned strip, bottom band and popup are opaque.
+   formation-top also carries .screen-header (ink band + gold rule, back cell). Longhand only. */
 .formation-root { flex-grow: 1; }
 .formation-top { flex-direction: row; align-items: center; flex-shrink: 0; }
-.preset-tabs { flex-direction: row; margin-left: 16px; }
-.preset-tab { min-height: 36px; margin-right: 8px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
-.preset-tab--empty { color: var(--color-ink-faint); -unity-font-style: normal; }
-.preset-tab--active,
-.preset-tab--active:hover {
-    background-color: var(--color-primary);
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
-    color: var(--color-primary-ink);
+.preset-tabs { flex-direction: row; margin-left: 28px; }
+/* Preset tabs = parallelograms on the band (white SVG + tint): band-line, active = gold. */
+.preset-tabs .preset-tab,
+.preset-tabs .preset-tab:hover,
+.preset-tabs .preset-tab:active {
+    min-height: 48px;
+    margin-right: 8px;
+    padding-left: 30px; padding-right: 30px;
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
+    font-size: 20px;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    color: var(--color-panel);
 }
+.preset-tabs .preset-tab { -unity-background-image-tint-color: var(--color-band-line); }
+.preset-tabs .preset-tab:hover { -unity-background-image-tint-color: var(--color-band-active); }
+.preset-tabs .preset-tab:active { -unity-background-image-tint-color: var(--color-band-active); }
+.preset-tabs .preset-tab--empty { color: var(--color-on-band-soft); }
+.preset-tabs .preset-tab--active,
+.preset-tabs .preset-tab--active:hover,
+.preset-tabs .preset-tab--active:active { -unity-background-image-tint-color: var(--color-gold); color: var(--color-band); }
 .formation-countdown { font-size: 16px; -unity-font-style: bold; }
 
 /* Layout (2026-10-07, UE match-ui §12–§14): top bar / full-width field / bottom owned strip / bar.
@@ -416,15 +594,11 @@
 .field-area { flex-grow: 1; align-items: center; justify-content: flex-end; overflow: hidden; }
 .name-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .field-hint {
-    margin-bottom: 12px;
-    padding-left: 10px; padding-right: 10px; padding-top: 4px; padding-bottom: 4px;
-    font-size: 13px;
-    color: var(--color-primary-ink);
-    background-color: var(--color-dim);
-    border-top-left-radius: var(--radius-small);
-    border-top-right-radius: var(--radius-small);
-    border-bottom-left-radius: var(--radius-small);
-    border-bottom-right-radius: var(--radius-small);
+    margin-bottom: 14px;
+    padding-left: 18px; padding-right: 18px; padding-top: 8px; padding-bottom: 8px;
+    font-size: 18px;
+    color: var(--color-panel);
+    background-color: var(--color-band);
 }
 
 /* Bottom owned-hero strip (horizontal ScrollView of pooled .owned-row wrappers). */
@@ -432,62 +606,81 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    height: 76px;
+    height: 116px;
     background-color: var(--color-panel);
     border-top-width: 1px;
     border-top-color: var(--color-border);
 }
-.formation-owned > .header-strip { width: 96px; height: 76px; -unity-text-align: middle-center; white-space: normal; }
-.owned-scroll { flex-grow: 1; height: 76px; }
+.formation-owned > .header-strip {
+    width: 120px; height: 116px;
+    border-bottom-width: 0;
+    border-right-width: 4px;
+    border-right-color: var(--color-gold);
+    font-size: 20px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+.owned-scroll { flex-grow: 1; height: 116px; }
 .owned-scroll > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
     flex-direction: row;
     align-items: center;
 }
-.owned-row { width: 200px; flex-shrink: 0; }
+.owned-row { width: 230px; flex-shrink: 0; }
 .formation-empty {
-    margin-left: 16px;
+    margin-left: 20px;
     -unity-text-align: middle-left;
     white-space: normal;
-    font-size: 14px;
+    font-size: 18px;
     color: var(--color-ink-faint);
 }
 
 /* Context popup (spec §8.4): absolute, positioned from C# next to the clicked pawn. Opaque + pickable. */
 .hero-popup {
     position: absolute;
-    width: 600px;   /* fits the 8-row tactic grid incl. ▲▼ (S5) */
-    max-height: 70%;
+    width: 640px;   /* fits the 8-row tactic grid incl. ▲▼ (S5) */
+    max-height: 72%;
     background-color: var(--color-panel);
     overflow: hidden;
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
-    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
-    border-top-color: var(--color-border-2);
-    border-right-color: var(--color-border-2);
-    border-bottom-color: var(--color-border-2);
-    border-left-color: var(--color-border-2);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
 }
-.hero-popup > .header-strip { flex-direction: row; align-items: center; flex-shrink: 0; }
-.popup-close { min-width: 36px; min-height: 32px; padding-left: 6px; padding-right: 6px; }
+.hero-popup > .header-strip { flex-direction: row; align-items: center; flex-shrink: 0; height: 64px; padding-top: 0; padding-bottom: 0; padding-right: 0; }
+.hero-popup > .header-strip .text-heading { font-size: 26px; color: var(--color-panel); }
+.popup-close,
+.popup-close:hover,
+.popup-close:active {
+    width: 64px; min-width: 64px; height: 100%; min-height: 0;
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0;
+    border-left-width: 1px;
+    border-left-color: var(--color-band-line);
+    font-size: 30px;
+    color: var(--color-panel);
+}
+.popup-close { background-color: rgba(0, 0, 0, 0); }
+.popup-close:hover { background-color: var(--color-band-hover); }
+.popup-close:active { background-color: var(--color-band-active); }
 
-/* Pawn head name labels (screen-space, follow the pawns; picking-mode Ignore). */
+/* Pawn head name labels (screen-space, follow the pawns; picking-mode Ignore): ink tag, team-color underline. */
 .pawn-label {
     position: absolute;
     translate: -50% -100%;
-    padding-left: 8px; padding-right: 8px; padding-top: 2px; padding-bottom: 2px;
-    background-color: var(--color-panel);
-    border-bottom-width: 3px;
+    padding-left: 12px; padding-right: 12px; padding-top: 3px; padding-bottom: 3px;
+    background-color: var(--color-band);
+    border-bottom-width: 4px;
     border-bottom-color: var(--color-accent);   /* ally team accent (enemy: .pawn-label--enemy) */
     border-top-left-radius: var(--radius-small);
     border-top-right-radius: var(--radius-small);
     border-bottom-left-radius: var(--radius-small);
     border-bottom-right-radius: var(--radius-small);
-    font-size: 13px;
-    -unity-font-style: bold;
-    color: var(--color-ink);
-    opacity: 0.92;
+    font-size: 17px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+    color: var(--color-panel);
+    opacity: 0.95;
 }
 .pawn-label.name-cls-warrior { color: var(--color-cls-warrior); }
 .pawn-label.name-cls-rogue   { color: var(--color-cls-rogue); }
@@ -498,16 +691,16 @@
 .lineup-item {
     flex-direction: row;
     align-items: center;
-    height: 48px;
-    margin-left: 8px; margin-right: 8px; margin-top: 4px; margin-bottom: 4px;
-    padding-right: 8px;
+    height: 88px;
+    margin-left: 10px; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-right: 10px;
     background-color: var(--color-panel-2);
     overflow: hidden;
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
-    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
     border-top-color: var(--color-border);
     border-right-color: var(--color-border);
     border-bottom-color: var(--color-border);
@@ -516,42 +709,50 @@
 .lineup-item:hover { background-color: var(--color-panel); }
 .lineup-item--in-lineup { background-color: var(--color-panel-3); }
 .lineup-item--selected {
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
+    border-top-color: var(--color-gold);
+    border-right-color: var(--color-gold);
+    border-bottom-color: var(--color-gold);
+    border-left-color: var(--color-gold);
 }
 .lineup-item--disabled { opacity: 0.45; }
-.item-band { width: 6px; height: 48px; margin-right: 8px; background-color: var(--color-ink-faint); }
+.item-band { width: 10px; height: 88px; margin-right: 12px; background-color: var(--color-ink-faint); }
 .item-band.cls-warrior { background-color: var(--color-cls-warrior); }
 .item-band.cls-rogue   { background-color: var(--color-cls-rogue); }
 .item-band.cls-archer  { background-color: var(--color-cls-archer); }
 .item-band.cls-mage    { background-color: var(--color-cls-mage); }
 .item-band.cls-healer  { background-color: var(--color-cls-healer); }
 .item-text { flex-grow: 1; }
-.item-name { font-size: 14px; -unity-font-style: bold; color: var(--color-ink); }
-.item-class { font-size: 12px; color: var(--color-ink-soft); }
-.item-check { font-size: 11px; color: var(--color-ink-soft); }
+.item-name { font-size: 19px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); color: var(--color-ink); }
+.lineup-item--in-lineup .item-name { color: var(--color-ink-soft); }
+.item-class { font-size: 16px; color: var(--color-ink-soft); }
+.item-check {
+    align-self: flex-end;
+    margin-bottom: 8px;
+    padding-left: 8px; padding-right: 8px; padding-top: 2px; padding-bottom: 2px;
+    font-size: 14px;
+    color: var(--color-panel);
+    background-color: var(--color-band);
+}
 
 /* Per-hero popup content */
 .hero-panel-content { flex-grow: 1; flex-shrink: 1; }
 .hero-panel-content > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
-    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 12px;
+    padding-left: 12px; padding-right: 16px; padding-top: 10px; padding-bottom: 16px;
 }
 .hero-panel-header { flex-direction: row; align-items: center; margin-bottom: 6px; }
-.hp-class { margin-left: 10px; font-size: 12px; }
-.formation-section { margin-top: 10px; margin-bottom: 4px; }
-.formation-field { margin-left: 0; margin-right: 0; margin-top: 2px; margin-bottom: 2px; }
-.formation-field > Label { min-width: 72px; color: var(--color-ink-soft); }
+.hp-class { margin-left: 14px; font-size: 16px; }
+.formation-section { margin-top: 10px; margin-bottom: 8px; }
+.formation-field { margin-left: 0; margin-right: 0; margin-top: 2px; margin-bottom: 4px; }
+.formation-field > Label { min-width: 72px; font-size: 17px; -unity-font-style: bold; color: var(--color-ink-soft); }
 
-.tactic-head { flex-direction: row; margin-bottom: 2px; }
-.tactic-head-cell { font-size: 11px; color: var(--color-ink-faint); }
+.tactic-head { flex-direction: row; margin-bottom: 2px; padding-bottom: 4px; border-bottom-width: 2px; border-bottom-color: var(--color-band); }
+.tactic-head-cell { font-size: 14px; -unity-font-style: bold; color: var(--color-ink-soft); }
 .tactic-list { flex-direction: column; }
 .tactic-row {
     flex-direction: row;
     align-items: center;
-    margin-bottom: 4px;
-    padding-top: 2px; padding-bottom: 2px;
+    margin-bottom: 0;
+    padding-top: 4px; padding-bottom: 4px;
     border-bottom-width: 1px;
     border-bottom-color: var(--color-border);
 }
@@ -565,182 +766,194 @@
     font-size: 11px;
 }
 .tactic-col-move-head { width: 56px; }
-.tactic-col-cond { width: 128px; }
-.tactic-col-target { width: 84px; }
+.tactic-col-cond { width: 140px; }
+.tactic-col-target { width: 96px; }
 .tactic-col-param { width: 64px; }
 .tactic-col-action { flex-grow: 1; min-width: 100px; }
-.formation-remove { margin-top: 12px; align-self: flex-end; min-width: 120px; }
+.tactic-row .unity-base-popup-field__input,
+.tactic-row .unity-base-text-field__input {
+    border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    background-color: var(--color-panel);
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+    font-size: 15px;
+}
+.formation-remove { margin-top: 14px; align-self: flex-end; min-width: 140px; }
 
-/* Bottom bar */
+/* Bottom bar = ink band + gold rule; dark dropdowns; big gold primary (save / start / ready). */
 .formation-bar {
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px;
-    background-color: var(--color-panel-2);
-    border-top-width: 1px;
-    border-top-color: var(--color-border);
+    height: 104px;
+    padding-left: 28px; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    background-color: var(--color-band);
+    border-top-width: 6px;
+    border-top-color: var(--color-gold);
 }
-.formation-bar-field { width: 220px; margin-right: 12px; }
-.formation-status { margin-right: 12px; font-size: 14px; color: var(--color-ink-soft); }
-.formation-primary { min-width: 180px; min-height: 52px; font-size: 18px; }
+.formation-bar-field { width: 260px; margin-right: 16px; }
+.formation-bar-field > Label { color: var(--color-on-band-soft); }
+.formation-bar .formation-field .unity-base-popup-field__input {
+    background-color: var(--color-band-hover);
+    border-top-color: var(--color-band-line);
+    border-right-color: var(--color-band-line);
+    border-bottom-color: var(--color-band-line);
+    border-left-color: var(--color-band-line);
+    color: var(--color-panel);
+}
+.formation-status { margin-right: 20px; font-size: 18px; color: var(--color-on-band-soft); }
+.formation-primary {
+    align-self: stretch;
+    min-width: 420px; min-height: 0;
+    padding-left: 64px; padding-right: 150px;
+    font-size: 40px;
+    -unity-slice-left: 34;
+}
+.formation-primary .pull-chevrons { right: 34px; top: 26px; }
 /* List → field drag shows the real 3D preview pawn (match-ui §13.14) — no UI ghost element. */
 
-/* ---- Gacha (acquisition spec §10.3, mockup 05). Longhand only. ---- */
+/* ---- Gacha (acquisition spec §10.3, mockup 05; flat sporty 2026-10-19). Longhand only. ---- */
 .screen-header > .currency-bar { flex-shrink: 0; }
-.banner-tabs {
-    flex-direction: row;
-    flex-shrink: 0;
-    padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
-    background-color: var(--color-panel-2);
-    border-bottom-width: 1px;
-    border-bottom-color: var(--color-border);
+.gacha-root { background-color: var(--color-scene); }
+/* Character art = full-screen background under the header (placeholder: landscape + silhouette). */
+.gacha-art {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    background-image: url("../Sprites/LobbyFlat/lobby_land.svg");
+    background-size: 100% 70%;
+    background-position-y: bottom;
+    background-repeat: no-repeat;
 }
-.banner-tab { min-height: 36px; margin-right: 8px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
-.banner-tab--active,
-.banner-tab--active:hover {
-    background-color: var(--color-primary);
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
-    color: var(--color-primary-ink);
+.gacha-art-hero {
+    position: absolute; left: 640px; bottom: 0;
+    width: 560px; height: 840px;
+    background-image: url("../Sprites/LobbyFlat/hero_placeholder.svg");
+    -unity-background-scale-mode: scale-to-fit;
 }
-.gacha-body { flex-grow: 1; align-items: center; justify-content: center; padding-left: 24px; padding-right: 24px; }
-.banner-panel {
-    width: 60%;
-    min-width: 480px;
-    align-items: center;
-    padding-left: 24px; padding-right: 24px; padding-top: 24px; padding-bottom: 24px;
+.gacha-main { flex-grow: 1; flex-direction: row; padding-left: 40px; padding-right: 40px; padding-top: 28px; padding-bottom: 40px; }
+
+/* Left: vertical banner list. */
+.banner-list-panel { width: 380px; flex-shrink: 0; margin-bottom: 0; padding-right: 8px; }
+.banner-tabs { flex-grow: 1; }
+.banner-tabs > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding-right: 6px; }
+.banner-tabs .banner-tab,
+.banner-tabs .banner-tab:hover,
+.banner-tabs .banner-tab:active {
+    height: 96px; min-height: 96px;
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 10px;
+    padding-left: 22px; padding-right: 12px;
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0;
+    border-left-width: 8px;
+    font-size: 21px;
+    -unity-text-align: middle-left;
+    white-space: normal;
 }
-.banner-name { margin-bottom: 8px; -unity-text-align: middle-center; }
-.banner-rateup { font-size: 18px; -unity-font-style: bold; color: var(--color-grade-ssr); margin-bottom: 6px; }
-.banner-line { margin-bottom: 12px; }
-.pity-row { flex-direction: row; justify-content: center; }
-.pity-chip { margin-left: 4px; margin-right: 4px; font-size: 13px; }
-.gacha-actions { flex-direction: row; justify-content: center; margin-top: 20px; }
-.gacha-pull { min-width: 200px; min-height: 56px; margin-left: 8px; margin-right: 8px; font-size: 18px; }
-.gacha-status { margin-top: 12px; font-size: 14px; color: var(--color-lose); -unity-text-align: middle-center; }
+.banner-tabs .banner-tab { background-color: var(--color-panel-2); border-left-color: rgba(0, 0, 0, 0); color: var(--color-ink); }
+.banner-tabs .banner-tab:hover { background-color: var(--color-panel-3); border-left-color: var(--color-border-2); color: var(--color-ink); }
+.banner-tabs .banner-tab:active { background-color: var(--color-border); border-left-color: var(--color-border-2); color: var(--color-ink); }
+.banner-tabs .banner-tab--active,
+.banner-tabs .banner-tab--active:hover,
+.banner-tabs .banner-tab--active:active { background-color: var(--color-band); border-left-color: var(--color-gold); color: var(--color-panel); }
+
+/* Right: banner info + pull buttons. */
+.gacha-side { width: 580px; flex-shrink: 0; }
+.banner-panel { padding-bottom: 22px; }
+.banner-name { margin-top: 6px; margin-bottom: 10px; font-size: 40px; white-space: normal; }
+.banner-rateup { font-size: 22px; -unity-font-style: bold; color: var(--color-grade-ssr); margin-bottom: 8px; white-space: normal; }
+.banner-line { margin-bottom: 14px; font-size: 20px; }
+.pity-row { flex-direction: row; flex-wrap: wrap; }
+.pity-chip {
+    margin-right: 10px; margin-bottom: 6px;
+    padding-left: 24px; padding-right: 24px; padding-top: 8px; padding-bottom: 8px;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: var(--color-panel);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-band);
+}
+.gacha-actions { flex-direction: column; align-items: stretch; }
+.gacha-pull { min-height: 72px; margin-top: 14px; font-size: 24px; }
+.gacha-pull--main { min-height: 92px; font-size: 36px; padding-right: 150px; }
+.pull-chevrons {
+    position: absolute; right: 40px; top: 24px;
+    width: 88px; height: 44px;
+    background-image: url("../Sprites/LobbyFlat/chevrons.svg");
+    -unity-background-scale-mode: scale-to-fit;
+}
+.gacha-status {
+    align-self: flex-end;
+    margin-top: 12px;
+    padding-left: 14px; padding-right: 14px; padding-top: 6px; padding-bottom: 6px;
+    font-size: 18px;
+    color: var(--color-panel);
+    background-color: var(--color-band);
+}
 
 /* ---- Acquire result overlay (spec §10.4, mockup 05b) — reuses .overlay-dim / .overlay-dialog. ---- */
-.result-dialog { width: 80%; max-width: 1080px; }
+.result-dialog { width: 1160px; max-width: 94%; }
 .result-dialog > .header-strip { flex-shrink: 0; }
 .result-summary {
     flex-shrink: 0;
-    padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 4px;
-    font-size: 16px;
+    padding-left: 28px; padding-right: 28px; padding-top: 18px; padding-bottom: 6px;
+    font-size: 22px;
     -unity-font-style: bold;
     color: var(--color-ink);
 }
 .result-scroll { flex-grow: 0; flex-shrink: 1; }
-.result-grid { flex-direction: row; flex-wrap: wrap; justify-content: center; padding-left: 8px; padding-right: 8px; padding-top: 4px; padding-bottom: 8px; }
+.result-grid { flex-direction: row; flex-wrap: wrap; justify-content: center; padding-left: 20px; padding-right: 20px; padding-top: 10px; padding-bottom: 12px; }
 .result-card { position: relative; }
-/* Grade tint on the card icon box. Higher specificity than .card-icon (declared later) so the tint wins. */
-.result-grid .card-icon.grade-n   { background-color: var(--color-grade-n); }
-.result-grid .card-icon.grade-r   { background-color: var(--color-grade-r); }
-.result-grid .card-icon.grade-sr  { background-color: var(--color-grade-sr); }
-.result-grid .card-icon.grade-ssr { background-color: var(--color-grade-ssr); }
+/* AcquireResultScreen still tags card-icon with .grade-*; the card frame shows the grade now, so the art stays clear. */
+.result-grid .card-icon.grade-n,
+.result-grid .card-icon.grade-r,
+.result-grid .card-icon.grade-sr,
+.result-grid .card-icon.grade-ssr { background-color: rgba(0, 0, 0, 0); border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0; }
 .new-badge {
     position: absolute;
     top: 14px; right: 6px;
-    padding-left: 6px; padding-right: 6px; padding-top: 1px; padding-bottom: 1px;
-    font-size: 11px;
-    -unity-font-style: bold;
+    padding-left: 12px; padding-right: 12px; padding-top: 1px; padding-bottom: 1px;
+    font-size: 15px;
+    -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset");
+    -unity-font-style: italic;
     color: var(--color-on-tint);
-    background-color: var(--color-lose);
-    border-top-left-radius: var(--radius-small);
-    border-top-right-radius: var(--radius-small);
-    border-bottom-left-radius: var(--radius-small);
-    border-bottom-right-radius: var(--radius-small);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-lose);
 }
 .result-actions {
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;   /* buttons stay right even when the footer label is hidden */
     flex-shrink: 0;
-    padding-left: 16px; padding-right: 12px; padding-top: 8px; padding-bottom: 12px;
+    height: 104px;
+    padding-left: 28px; padding-right: 28px; padding-top: 0; padding-bottom: 0;
     border-top-width: 1px;
     border-top-color: var(--color-border);
 }
-.result-footer { flex-grow: 1; }
-.result-btn { min-width: 120px; margin-left: 8px; }
+.result-footer { flex-grow: 1; font-size: 18px; }
+.result-btn { min-width: 140px; min-height: 56px; margin-left: 14px; font-size: 22px; }
 
-/* ---- Timed slot row (spec §10.6, shared by recruit + breeding). State classes toggled by TimedSlotRowView. ---- */
-/* Slot card (mockup 06): tall, fixed width, centered column. Cards sit side by side in .slot-list (a centered
-   row). UI Toolkit has no dashed border, so an empty card is shown with a transparent fill + the stronger
-   border-2 color instead. */
+/* ---- Timed slot row (spec §10.6, shared by recruit + breeding; flat sporty 2026-10-19). ---- */
+/* Slot card: tall, fixed size, square. slot-index is the card's ink header band (gold when ready); the empty
+   card is a light box with a big plus. State classes toggled by TimedSlotRowView. UI Toolkit has no dashed
+   border, so the empty card uses a 2px border-2 frame. */
 .slot-list { flex-direction: row; justify-content: center; align-items: flex-start; }
 .slot-row {
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     flex-grow: 0;
     flex-shrink: 0;
-    width: 200px;
-    min-height: 250px;
-    margin-left: 10px; margin-right: 10px;
-    padding-left: 12px; padding-right: 12px; padding-top: 14px; padding-bottom: 14px;
+    width: 300px;
+    height: 540px;
+    margin-left: 14px; margin-right: 14px;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 22px;
     background-color: var(--color-panel);
-    border-top-left-radius: var(--radius-panel);
-    border-top-right-radius: var(--radius-panel);
-    border-bottom-left-radius: var(--radius-panel);
-    border-bottom-right-radius: var(--radius-panel);
-    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
-    border-top-color: var(--color-border);
-    border-right-color: var(--color-border);
-    border-bottom-color: var(--color-border);
-    border-left-color: var(--color-border);
-}
-.slot-row--empty {
-    justify-content: center;
-    background-color: rgba(0, 0, 0, 0);
-    border-top-color: var(--color-border-2);
-    border-right-color: var(--color-border-2);
-    border-bottom-color: var(--color-border-2);
-    border-left-color: var(--color-border-2);
-}
-.slot-row--ready {
-    background-color: var(--color-panel-2);
-    border-top-color: var(--color-win);
-    border-right-color: var(--color-win);
-    border-bottom-color: var(--color-win);
-    border-left-color: var(--color-win);
-}
-.slot-index {
-    font-size: 12px;
-    -unity-font-style: bold;
-    color: var(--color-ink-soft);
-    margin-bottom: 10px;
-}
-.slot-row--empty .slot-index { display: none; }
-.slot-plus { font-size: 44px; color: var(--color-ink-faint); margin-bottom: 6px; }
-.slot-status { font-size: 16px; color: var(--color-ink); -unity-text-align: middle-center; }
-.slot-row--running .slot-status { color: var(--color-primary); -unity-font-style: bold; }
-.slot-row--empty .slot-status { color: var(--color-ink-faint); }
-.slot-row--ready .slot-status { color: var(--color-win); -unity-font-style: bold; }
-.slot-time { margin-top: 12px; margin-bottom: 4px; font-size: 28px; -unity-font-style: bold; -unity-text-align: middle-center; color: var(--color-ink); }
-.slot-sub { margin-top: 4px; margin-bottom: 10px; font-size: 13px; color: var(--color-ink-soft); -unity-text-align: middle-center; white-space: normal; }
-.slot-btn { min-width: 140px; min-height: 32px; margin-top: 6px; margin-left: 0; margin-right: 0; font-size: 13px; }
-
-/* ---- Recruit screen + start popup (spec §10.5, mockup 06 frame / 10 content). Longhand only. ---- */
-.recruit-body { flex-grow: 1; justify-content: center; align-items: center; }
-.slot-usage { margin-right: 12px; font-size: 13px; color: var(--color-ink-soft); }
-.recruit-screen-status { margin-top: 16px; -unity-text-align: middle-center; }
-.popup-body { padding-left: 16px; padding-right: 16px; padding-top: 14px; padding-bottom: 16px; }
-.toolbar-btn { margin-right: 12px; min-height: 28px; }
-/* Tag grid: UI Toolkit has no CSS grid, so 4 columns = flex-wrap with 22.5% width + 2 x 1% margin per button. */
-.tag-grid { flex-direction: row; flex-wrap: wrap; }
-.tag-btn {
-    width: 22.5%;
-    min-width: 0;
-    min-height: 36px;
-    margin-left: 1%; margin-right: 1%; margin-top: 0; margin-bottom: 6px;
-    padding-left: 0; padding-right: 0;
-}
-.info-box {
-    margin-top: 12px;
-    padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
-    background-color: var(--color-panel-2);
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
@@ -751,67 +964,139 @@
     border-bottom-color: var(--color-border);
     border-left-color: var(--color-border);
 }
-.tag-btn--on,
-.tag-btn--on:hover {
-    background-color: var(--color-primary);
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
-    color: var(--color-primary-ink);
-}
-.recruit-hint { margin-top: 6px; white-space: normal; }
-.recruit-status { margin-top: 8px; font-size: 14px; color: var(--color-lose); white-space: normal; }
-.recruit-action { min-height: 48px; margin-top: 8px; font-size: 18px; }
-
-/* ---- Breeding (acquisition spec §10.6 / §10.7, mockup 06 / 07). Longhand only. ---- */
-/* Wider slot card (two parent-name lines) with a capsule placeholder. Declared after .slot-row so the width wins at equal specificity. */
-/* Fixed height (not min-height): empty / running / ready cards must be the same size (smoke feedback 2026-10-13). */
-.breeding-slot-card { width: 240px; height: 360px; min-height: 360px; justify-content: center; }
-.slot-capsule {
-    width: 56px; height: 120px;
-    margin-bottom: 10px;
-    background-color: var(--color-panel-3);
-    border-top-left-radius: 28px;
-    border-top-right-radius: 28px;
-    border-bottom-left-radius: 28px;
-    border-bottom-right-radius: 28px;
+.slot-row--empty {
+    justify-content: center;
+    padding-bottom: 0;
+    background-color: var(--color-panel-2);
     border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
     border-top-color: var(--color-border-2);
     border-right-color: var(--color-border-2);
     border-bottom-color: var(--color-border-2);
     border-left-color: var(--color-border-2);
 }
-.slot-row--empty .slot-capsule { background-color: rgba(0, 0, 0, 0); }
-.slot-row--running .slot-capsule {
-    background-color: var(--color-primary);
-    border-top-color: var(--color-primary-active);
-    border-right-color: var(--color-primary-active);
-    border-bottom-color: var(--color-primary-active);
-    border-left-color: var(--color-primary-active);
+.slot-row--ready { background-color: var(--color-panel); }
+/* Header band (running / ready). */
+.slot-index {
+    align-self: stretch;
+    height: 52px;
+    margin-top: -1px; margin-left: -1px; margin-right: 40px; margin-bottom: 22px;
+    padding-left: 18px;
+    font-size: 20px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+    -unity-text-align: middle-left;
+    color: var(--color-panel);
+    background-image: url("../Sprites/Common/cut_right.svg");
+    -unity-slice-right: 18;
+    -unity-background-image-tint-color: var(--color-band);
 }
-.slot-row--ready .slot-capsule {
-    background-color: var(--color-win);
-    border-top-color: var(--color-win);
-    border-right-color: var(--color-win);
-    border-bottom-color: var(--color-win);
-    border-left-color: var(--color-win);
+.slot-row--ready .slot-index { color: var(--color-band); -unity-background-image-tint-color: var(--color-gold); }
+/* Empty: the index is a small caption above the plus. */
+.slot-row--empty .slot-index {
+    display: flex;
+    align-self: center;
+    height: auto;
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 4px;
+    padding-left: 0;
+    font-size: 18px;
+    -unity-text-align: middle-center;
+    color: var(--color-ink-soft);
+    background-image: none;
 }
-.breeding-slot-card .slot-plus { font-size: 32px; margin-bottom: 4px; }
-.breeding-slot-card .slot-sub { font-size: 14px; }
+.slot-plus { font-size: 120px; color: var(--color-ink-faint); margin-bottom: 4px; }
+.slot-status { font-size: 24px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); color: var(--color-ink); -unity-text-align: middle-center; }
+.slot-row--running .slot-status { color: var(--color-ink); }
+.slot-row--empty .slot-status { font-size: 18px; color: var(--color-ink-soft); -unity-font-definition: url("../Fonts/NotoSansKR-Regular SDF.asset"); }
+.slot-row--ready .slot-status { color: var(--color-win); }
+.slot-time { margin-top: 12px; margin-bottom: 4px; font-size: 64px; -unity-text-align: middle-center; color: var(--color-ink); }
+.slot-sub { flex-grow: 1; margin-top: 6px; margin-bottom: 10px; padding-left: 16px; padding-right: 16px; font-size: 18px; color: var(--color-ink-soft); -unity-text-align: upper-center; white-space: normal; }
+.slot-btn { align-self: stretch; min-height: 56px; margin-top: 8px; margin-left: 22px; margin-right: 22px; font-size: 20px; }
+
+/* ---- Recruit screen + start popup (spec §10.5, mockup 06 frame / 10 content; flat sporty). Longhand only. ---- */
+.recruit-body { flex-grow: 1; justify-content: center; align-items: center; }
+/* Slot usage = band-line parallelogram chip in the header band. */
+.slot-usage {
+    margin-right: 18px;
+    padding-left: 26px; padding-right: 26px; padding-top: 8px; padding-bottom: 8px;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: var(--color-panel);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-band-line);
+}
+.recruit-screen-status { margin-top: 24px; font-size: 20px; -unity-text-align: middle-center; }
+.popup-body { padding-left: 32px; padding-right: 32px; padding-top: 28px; padding-bottom: 28px; }
+.toolbar-btn { margin-right: 14px; min-height: 48px; }
+/* Tag grid: UI Toolkit has no CSS grid, so 4 columns = flex-wrap with 22.5% width + 2 x 1% margin per button. */
+.tag-grid { flex-direction: row; flex-wrap: wrap; margin-bottom: 12px; }
+.tag-btn {
+    width: 22.5%;
+    min-width: 0;
+    min-height: 52px;
+    margin-left: 1%; margin-right: 1%; margin-top: 0; margin-bottom: 10px;
+    padding-left: 0; padding-right: 0;
+    font-size: 20px;
+    border-top-color: var(--color-border-2);
+    border-right-color: var(--color-border-2);
+    border-bottom-color: var(--color-border-2);
+    border-left-color: var(--color-border-2);
+}
+.info-box {
+    margin-top: 8px;
+    padding-left: 20px; padding-right: 20px; padding-top: 16px; padding-bottom: 16px;
+    background-color: var(--color-panel-2);
+    border-left-width: 6px;
+    border-left-color: var(--color-gold);
+    border-top-left-radius: var(--radius-panel);
+    border-top-right-radius: var(--radius-panel);
+    border-bottom-left-radius: var(--radius-panel);
+    border-bottom-right-radius: var(--radius-panel);
+}
+.info-box .text-body { font-size: 20px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); white-space: normal; }
+.tag-btn--on,
+.tag-btn--on:hover {
+    background-color: var(--color-band);
+    border-top-color: var(--color-band);
+    border-right-color: var(--color-band);
+    border-bottom-color: var(--color-band);
+    border-left-color: var(--color-band);
+    color: var(--color-panel);
+}
+.recruit-hint { margin-top: 6px; white-space: normal; font-size: 17px; }
+.recruit-status { margin-top: 10px; font-size: 18px; color: var(--color-lose); white-space: normal; }
+.recruit-action { min-height: 64px; margin-top: 14px; font-size: 26px; align-self: flex-end; min-width: 260px; }
+
+/* ---- Breeding (acquisition spec §10.6 / §10.7, mockup 06 / 07; flat sporty). Longhand only. ---- */
+/* Wider slot card (two parent-name lines) with the incubation tank (Sprites/Acquisition/tank_*.svg: empty /
+   running amber / ready green, hero silhouette inside). Declared after .slot-row so the width wins.
+   Fixed height: empty / running / ready cards must be the same size (smoke feedback 2026-10-13). */
+.breeding-slot-card { width: 380px; height: 600px; }
+.slot-capsule {
+    width: 140px; height: 210px;
+    flex-shrink: 0;
+    margin-bottom: 14px;
+    background-image: url("../Sprites/Acquisition/tank_empty.svg");
+    -unity-background-scale-mode: scale-to-fit;
+}
+.slot-row--running .slot-capsule { background-image: url("../Sprites/Acquisition/tank_running.svg"); }
+.slot-row--ready .slot-capsule { background-image: url("../Sprites/Acquisition/tank_ready.svg"); }
+.breeding-slot-card .slot-plus { font-size: 64px; margin-bottom: 0; }
+.breeding-slot-card .slot-time { font-size: 56px; margin-top: 6px; }
+.breeding-slot-card .slot-sub { font-size: 18px; }
 
 /* Setup popup: three columns (parent 1 | center | parent 2). */
-/* Dialog hugs its content (two 220px parent slots + a narrow 240px center) instead of 70% width — keeps the
-   start button compact (smoke feedback 2026-10-13). Two classes to beat .overlay-dialog's width. */
+/* Dialog hugs its content instead of 60% width, keeps the start button compact (smoke feedback 2026-10-13).
+   Two classes to beat .overlay-dialog's width. */
 .overlay-dialog.breeding-popup-dialog { width: auto; min-width: 0; }
-.breeding-trio { flex-direction: row; align-items: stretch; justify-content: center; }
-.breeding-trio > .parent-pick-slot { margin-left: 8px; margin-right: 8px; }
+.breeding-trio { flex-direction: row; align-items: stretch; justify-content: center; padding-left: 36px; padding-right: 36px; padding-top: 30px; padding-bottom: 30px; }
+.breeding-trio > .parent-pick-slot { margin-left: 10px; margin-right: 10px; }
 .parent-pick-slot {
-    width: 220px;
-    min-height: 220px;
+    width: 240px;
+    min-height: 320px;
     align-items: center;
     justify-content: center;
-    padding-left: 8px; padding-right: 8px; padding-top: 8px; padding-bottom: 8px;
+    padding-left: 10px; padding-right: 10px; padding-top: 12px; padding-bottom: 12px;
     background-color: var(--color-panel-2);
     border-top-left-radius: var(--radius-panel);
     border-top-right-radius: var(--radius-panel);
@@ -825,27 +1110,24 @@
 }
 .parent-pick-slot:hover {
     background-color: var(--color-panel);
-    border-top-color: var(--color-primary);
-    border-right-color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
-    border-left-color: var(--color-primary);
+    border-top-color: var(--color-gold);
+    border-right-color: var(--color-gold);
+    border-bottom-color: var(--color-gold);
+    border-left-color: var(--color-gold);
 }
-.parent-pick-title { margin-bottom: 6px; }
+.parent-pick-title { margin-bottom: 8px; font-size: 18px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); }
 .parent-card-host { align-items: center; }
-.parent-pick-empty { font-size: 18px; -unity-font-style: bold; color: var(--color-ink-faint); margin-top: 24px; margin-bottom: 24px; }
-.breeding-center { flex-grow: 0; flex-shrink: 0; width: 240px; align-items: center; justify-content: center; padding-left: 12px; padding-right: 12px; }
+.parent-pick-empty { font-size: 20px; -unity-font-style: bold; color: var(--color-ink-faint); margin-top: 24px; margin-bottom: 24px; }
+.breeding-center { flex-grow: 0; flex-shrink: 0; width: 300px; align-items: center; justify-content: center; padding-left: 16px; padding-right: 16px; }
 .breeding-capsule {
-    width: 44px; height: 90px;
-    margin-bottom: 12px;
-    background-color: var(--color-panel-3);
-    border-top-left-radius: 22px;
-    border-top-right-radius: 22px;
-    border-bottom-left-radius: 22px;
-    border-bottom-right-radius: 22px;
+    width: 180px; height: 270px;
+    margin-bottom: 14px;
+    background-image: url("../Sprites/Acquisition/tank_empty.svg");
+    -unity-background-scale-mode: scale-to-fit;
 }
-.breeding-cost { margin-bottom: 4px; -unity-text-align: middle-center; white-space: normal; }
+.breeding-cost { margin-bottom: 6px; font-size: 20px; -unity-text-align: middle-center; white-space: normal; }
 .breeding-status { -unity-text-align: middle-center; }
-.breeding-center .recruit-action { align-self: stretch; }
+.breeding-center .recruit-action { align-self: stretch; min-width: 0; }
 
 /* Pick mode (collection, spec §10.9): greyed card + reason label.
    Dim the card's CONTENT only — opacity on the card root would also fade the reason label (a child), making the
@@ -866,32 +1148,33 @@
 }
 
 /* Breeding result overlay (spec §10.8, mockup 07b): ~80% wide, left 40% child reveal / right detail. */
-.breeding-result-dialog { width: 80%; max-width: 1180px; }
+.breeding-result-dialog { width: 1420px; max-width: 94%; }
 .breeding-result-dialog > .header-strip { flex-shrink: 0; }
 .new-pill {
     margin-left: 12px; margin-right: 12px;
-    padding-left: 8px; padding-right: 8px; padding-top: 1px; padding-bottom: 1px;
-    font-size: 12px;
-    -unity-font-style: bold;
+    padding-left: 16px; padding-right: 16px; padding-top: 2px; padding-bottom: 2px;
+    font-size: 20px;
+    -unity-font-definition: url("../Fonts/BarlowCondensed-Bold SDF.asset");
+    -unity-font-style: italic;
     color: var(--color-on-tint);
-    background-color: var(--color-lose);
-    border-top-left-radius: var(--radius-small);
-    border-top-right-radius: var(--radius-small);
-    border-bottom-left-radius: var(--radius-small);
-    border-bottom-right-radius: var(--radius-small);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("../Sprites/Common/para.svg");
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-background-image-tint-color: var(--color-lose);
 }
-.breeding-result-sub { font-size: 13px; }
+.breeding-result-sub { margin-left: 4px; font-size: 18px; color: var(--color-on-band-soft); }
 .breeding-result-body { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
 .child-reveal {
-    width: 32%;   /* was 40% — gives the lineage diagram more width (smoke feedback 2026-10-13) */
+    width: 40%;   /* child reveal + stats (2026-10-20: stats moved here so nothing scrolls) */
     flex-shrink: 0;
     align-items: center;
-    padding-left: 16px; padding-right: 16px; padding-top: 16px; padding-bottom: 16px;
+    padding-left: 26px; padding-right: 26px; padding-top: 26px; padding-bottom: 26px;
     background-color: var(--color-panel-2);
 }
 .child-art {
     width: 100%;
-    height: 260px;
+    height: 230px;
     align-items: center;
     justify-content: center;
     margin-bottom: 12px;
@@ -901,14 +1184,25 @@
     border-bottom-left-radius: var(--radius-card);
     border-bottom-right-radius: var(--radius-card);
 }
-.child-art-text { font-size: 28px; -unity-font-style: bold; color: var(--color-on-tint); opacity: 0.6; }
+.child-art-text { display: none; }   /* "ART" placeholder text: the class glyph stands in now */
 .child-reveal-head { flex-direction: row; align-items: center; margin-bottom: 6px; }
-.child-name { -unity-text-align: middle-center; white-space: normal; }
-.child-class { margin-top: 6px; padding-left: 12px; padding-right: 12px; font-size: 13px; }
-.breeding-result-detail { flex-grow: 1; flex-basis: 0; padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; }
+.child-name { margin-top: 4px; font-size: 38px; -unity-text-align: middle-center; white-space: normal; }
+/* Stats panel under the reveal: full width, the reveal column itself stays centered. */
+.child-reveal > .child-stats { align-self: stretch; margin-top: 18px; margin-bottom: 0; background-color: var(--color-panel); }
+.child-class { margin-top: 8px; padding-left: 16px; padding-right: 16px; font-size: 18px; }
+.breeding-result-detail { flex-grow: 1; flex-basis: 0; padding-left: 26px; padding-right: 26px; padding-top: 22px; padding-bottom: 12px; }
 .breeding-result-detail > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
     padding-left: 4px; padding-right: 4px; padding-bottom: 8px;
 }
+
+/* Recruit result overlay (spec §10.4a): one-hero reveal. Shares the .child-reveal / .child-art look above. */
+.recruit-result-dialog { width: 1300px; max-width: 94%; }
+.recruit-result-dialog > .header-strip { flex-shrink: 0; }
+.recruit-result-reveal { width: 420px; }
+.recruit-result-art { height: 320px; position: relative; }
+.recruit-result-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.recruit-result-detail { flex-grow: 1; flex-basis: 0; padding-left: 26px; padding-right: 26px; padding-top: 22px; padding-bottom: 22px; }
+.recruit-result-tags { margin-top: 10px; font-size: 18px; white-space: normal; }
 
 /* Lineage diagram: parent nodes (top, left/right) -> bracket lines -> highlighted child node (bottom center).
    Sections inside the result ScrollView must not shrink — the child node was squashed to a sliver and its
@@ -925,7 +1219,7 @@
     border-top-right-radius: var(--radius-panel);
     border-bottom-left-radius: var(--radius-panel);
     border-bottom-right-radius: var(--radius-panel);
-    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
     border-top-color: var(--color-border);
     border-right-color: var(--color-border);
     border-bottom-color: var(--color-border);
@@ -947,34 +1241,40 @@
     border-left-color: var(--color-gold);
 }
 .lineage-band { height: 6px; margin-bottom: 4px; background-color: var(--color-ink-faint); }
-.lineage-name { font-size: 18px; -unity-font-style: bold; color: var(--color-ink); white-space: normal; margin-top: 2px; margin-bottom: 4px; }
-.lineage-text { font-size: 14px; white-space: normal; margin-top: 2px; }
+.lineage-name { font-size: 20px; -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset"); color: var(--color-ink); white-space: normal; margin-top: 2px; margin-bottom: 4px; }
+.lineage-text { font-size: 16px; white-space: normal; margin-top: 2px; }
 /* Class tint wins over the neutral defaults above (those are declared after the .cls-* block, so restate with higher specificity). */
 .lineage-band.cls-warrior, .child-art.cls-warrior { background-color: var(--color-cls-warrior); }
 .lineage-band.cls-rogue,   .child-art.cls-rogue   { background-color: var(--color-cls-rogue); }
 .lineage-band.cls-archer,  .child-art.cls-archer  { background-color: var(--color-cls-archer); }
 .lineage-band.cls-mage,    .child-art.cls-mage    { background-color: var(--color-cls-mage); }
 .lineage-band.cls-healer,  .child-art.cls-healer  { background-color: var(--color-cls-healer); }
+.child-art { background-size: 150px 150px; background-position-x: center; background-position-y: center; background-repeat: no-repeat; }
+.child-art.cls-warrior { background-image: url("../Sprites/LobbyFlat/class_warrior.svg"); }
+.child-art.cls-rogue   { background-image: url("../Sprites/LobbyFlat/class_rogue.svg"); }
+.child-art.cls-archer  { background-image: url("../Sprites/LobbyFlat/class_archer.svg"); }
+.child-art.cls-mage    { background-image: url("../Sprites/LobbyFlat/class_mage.svg"); }
+.child-art.cls-healer  { background-image: url("../Sprites/LobbyFlat/class_healer.svg"); }
 .lineage-bracket {
     flex-shrink: 0;
     height: 24px;
     margin-left: 25%; margin-right: 25%;
-    border-left-width: 2px; border-right-width: 2px; border-bottom-width: 2px;
-    border-left-color: var(--color-border-2);
-    border-right-color: var(--color-border-2);
-    border-bottom-color: var(--color-border-2);
+    border-left-width: 3px; border-right-width: 3px; border-bottom-width: 3px;
+    border-left-color: var(--color-band);
+    border-right-color: var(--color-band);
+    border-bottom-color: var(--color-band);
 }
-.lineage-stem { flex-shrink: 0; width: 2px; height: 18px; align-self: center; background-color: var(--color-border-2); }
+.lineage-stem { flex-shrink: 0; width: 3px; height: 18px; align-self: center; background-color: var(--color-band); }
 
 /* Inheritance tags: allele name + a color chip per source parent (parent 1 = left node color, parent 2 = right). */
 .inherit-tags { flex-direction: column; }
 .inherit-tag { flex-direction: row; align-items: center; margin-bottom: 6px; }
 .inherit-kind { width: 80px; }
-.inherit-name { font-size: 15px; -unity-font-style: bold; color: var(--color-ink); margin-right: 8px; }
+.inherit-name { font-size: 17px; -unity-font-style: bold; color: var(--color-ink); margin-right: 8px; }
 .inherit-src {
     margin-right: 6px;
     padding-left: 8px; padding-right: 8px; padding-top: 1px; padding-bottom: 1px;
-    font-size: 11px;
+    font-size: 13px;
     -unity-font-style: bold;
     color: var(--color-on-tint);
     border-top-left-radius: var(--radius-small);

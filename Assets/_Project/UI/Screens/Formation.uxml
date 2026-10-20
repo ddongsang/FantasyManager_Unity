@@ -6,9 +6,12 @@
          and pickable, so UiRoot.IsPointerOverUi blocks the field under them.
          NOTE: never write a double hyphen inside an XML comment (the template then imports EMPTY). -->
     <ui:VisualElement name="formation-root" class="formation-root" picking-mode="Ignore">
-        <ui:VisualElement name="formation-top" class="header-strip formation-top">
+        <ui:VisualElement name="formation-top" class="header-strip screen-header formation-top">
             <ui:Button name="btn-back" class="btn btn--ghost btn-back" text="←" />
+            <ui:VisualElement class="screen-title-stack" picking-mode="Ignore">
+            <ui:Label class="screen-caption" text="FORMATION" picking-mode="Ignore" />
             <ui:Label name="formation-title" class="screen-title" text="덱 편집" />
+        </ui:VisualElement>
             <ui:VisualElement name="preset-tabs" class="preset-tabs" />
             <ui:VisualElement class="grow" picking-mode="Ignore" />
             <ui:Label name="countdown-label" class="chip formation-countdown" text="" />
@@ -32,7 +35,9 @@
             <ui:DropdownField name="instr-placeholder-3" label="지침" class="formation-field formation-bar-field" enabled="false" />
             <ui:VisualElement class="grow" picking-mode="Ignore" />
             <ui:Label name="status-label" class="formation-status" text="" picking-mode="Ignore" />
-            <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장" />
+            <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장">
+            <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />
+        </ui:Button>
         </ui:VisualElement>
 
         <!-- Per-hero context popup (spec 8.4): hidden until a pawn is clicked; positioned from C#. -->

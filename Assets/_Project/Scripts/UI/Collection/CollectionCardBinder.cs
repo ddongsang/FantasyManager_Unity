@@ -58,6 +58,8 @@ namespace FantasyManager.UI
                 gradeBadge.text = string.IsNullOrEmpty(grade) ? "N" : grade.ToUpperInvariant();
                 UiStyleClasses.SetExclusive(gradeBadge, UiStyleClasses.AllGradeClasses, UiStyleClasses.GradeClass(grade));
             }
+            // Grade frame around the whole card (style-guide §5, grade ornament kept on collection cards).
+            UiStyleClasses.SetExclusive(card.Q("card-frame"), UiStyleClasses.AllGradeClasses, UiStyleClasses.GradeClass(grade));
 
             UiStyleClasses.SetExclusive(card.Q("card-band"), UiStyleClasses.AllClassClasses,
                 UiStyleClasses.ClassClass(character?.ClassId));

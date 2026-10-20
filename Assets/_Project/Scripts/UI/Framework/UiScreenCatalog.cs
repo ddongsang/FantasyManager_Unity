@@ -42,6 +42,7 @@ namespace FantasyManager.UI
         [FormerlySerializedAs("_timedSlotRow")]
         [SerializeField] private VisualTreeAsset _recruitSlotCard;   // RecruitSlotCard.uxml (was TimedSlotRow.uxml, A4 rename)
         [SerializeField] private VisualTreeAsset _recruitStartPopup;
+        [SerializeField] private VisualTreeAsset _recruitResult;   // RecruitResult.uxml (A5: one-hero reveal)
 
         [Header("Breeding (9단계 A4)")]
         [SerializeField] private VisualTreeAsset _breeding;
@@ -69,6 +70,7 @@ namespace FantasyManager.UI
         public VisualTreeAsset Recruit => _recruit;
         public VisualTreeAsset RecruitSlotCard => _recruitSlotCard;
         public VisualTreeAsset RecruitStartPopup => _recruitStartPopup;
+        public VisualTreeAsset RecruitResult => _recruitResult;
         public VisualTreeAsset Breeding => _breeding;
         public VisualTreeAsset BreedingSlotCard => _breedingSlotCard;
         public VisualTreeAsset BreedingStartPopup => _breedingStartPopup;

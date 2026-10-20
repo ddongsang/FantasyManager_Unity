@@ -12,8 +12,7 @@ namespace FantasyManager.UI
         public VisualTreeAsset Tree;          // Recruit.uxml
         public VisualTreeAsset SlotRowTree;   // RecruitSlotCard.uxml (per-screen card template, spec §10.6)
         public VisualTreeAsset StartPopupTree; // RecruitStartPopup.uxml
-        public VisualTreeAsset ResultTree;    // AcquireResult.uxml
-        public VisualTreeAsset CardTree;      // CollectionCard.uxml
+        public VisualTreeAsset ResultTree;    // RecruitResult.uxml (A5: one-hero reveal, spec §10.4a)
 
         public IRecruitService Recruit;
         public IPlayerWallet Wallet;
@@ -31,7 +30,7 @@ namespace FantasyManager.UI
     /// cards (TimedSlotRowView), no selection concept. Cards exist for slots 0..SlotCount-1 but only the
     /// configured slots plus in-use preserved extras are shown (RecruitUiRules.IsSlotVisible). An empty card
     /// click pushes RecruitStartPopup (overlay) for that slot; running / ready cards act through their
-    /// buttons (skip / claim → AcquireResultScreen, 1 hero, no footer, no "again").
+    /// buttons (skip / claim → RecruitResultScreen, 1-hero reveal, spec §10.4a).
     ///
     /// Tag selection is remembered for the screen's lifetime and pre-fills each new popup. Every toggle in
     /// the popup updates it, so the last selection the user made is kept even when the popup is cancelled.
@@ -44,7 +43,6 @@ namespace FantasyManager.UI
     /// </summary>
     public sealed class RecruitScreen : ScreenController
     {
-        private const string ResultTitle = "영입 결과";
         private const string RunningLabel = "모집 중";
         private const string ReadyLabel = "모집 완료";
         private const string EmptyActionText = "모집 시작 ▸";
@@ -232,16 +230,20 @@ namespace FantasyManager.UI
         private void OnClaimClicked(int slot)
         {
             if (IsDisposed || _args.Recruit == null) return;
-            ShowResult(_args.Recruit.Claim(slot));
+            string tagsText = SlotTagsText(slot); // before the claim empties the slot
+            ShowResult(_args.Recruit.Claim(slot), tagsText);
         }
 
         private void OnSkipClicked(int slot)
         {
             if (IsDisposed || _args.Recruit == null) return;
-            ShowResult(_args.Recruit.SkipAndClaim(slot));
+            string tagsText = SlotTagsText(slot);
+            ShowResult(_args.Recruit.SkipAndClaim(slot), tagsText);
         }
 
-        private void ShowResult(AcquireOutcome outcome)
+        private string SlotTagsText(int slot) => TagsText(_args.Recruit.GetSlot(slot).TagTokens);
+
+        private void ShowResult(AcquireOutcome outcome, string tagsText)
         {
             if (!outcome.Success)
             {
@@ -255,22 +257,17 @@ namespace FantasyManager.UI
 
             if (_args.PushOverlay == null || _args.ResultTree == null)
             {
-                Log.Error("RecruitScreen: AcquireResult UXML / push delegate missing — result not shown (hero was added).");
+                Log.Error("RecruitScreen: RecruitResult UXML / push delegate missing — result not shown (hero was added).");
                 return;
             }
 
-            _args.PushOverlay(new AcquireResultScreen(new AcquireResultArgs
+            _args.PushOverlay(new RecruitResultScreen(new RecruitResultArgs
             {
                 Tree = _args.ResultTree,
-                CardTree = _args.CardTree,
-                Results = new[] { outcome.Hero },
-                Title = ResultTitle,
-                Footer = null,
-                Again = null,
-                Wallet = _args.Wallet,
+                Hero = outcome.Hero,
+                TagsText = tagsText,
                 Data = _args.Data,
                 Heroes = _args.Heroes,
-                OpenHero = _args.OpenHero,
                 Close = _args.PopTop,
             }));
         }

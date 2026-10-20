@@ -122,6 +122,33 @@ namespace FantasyManager.UI
             list.Add(row);
         }
 
+        /// <summary>
+        /// Allele pool rows (name + "xN" chip) appended to <paramref name="container"/>. Shared by
+        /// HeroDetailScreen and RecruitResultScreen (acquisition spec §10.4a). Null container / pool = no-op.
+        /// </summary>
+        public static void BuildPool(VisualElement container, AllelePool pool, Func<int, string> nameOf)
+        {
+            if (container == null || pool == null || nameOf == null) return;
+
+            for (int i = 0; i < pool.Entries.Count; i++)
+            {
+                AlleleEntry entry = pool.Entries[i];
+
+                var row = new VisualElement();
+                row.AddToClassList("pool-row");
+
+                var nameEl = new Label(nameOf(entry.Id));
+                nameEl.AddToClassList("pool-name");
+                row.Add(nameEl);
+
+                var countEl = new Label("x" + entry.Count);
+                countEl.AddToClassList("chip");
+                row.Add(countEl);
+
+                container.Add(row);
+            }
+        }
+
         // ── Allele name lookup (null = not found; callers decide the fallback / warning) ──
 
         public static string PersonalityNameOrNull(IGameDataProvider data, int id)

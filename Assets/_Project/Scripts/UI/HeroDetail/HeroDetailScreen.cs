@@ -124,8 +124,8 @@ namespace FantasyManager.UI
             SetText("expressed-personality", PersonalityName(genetic.ExpressedPersonality));
             SetText("expressed-skill", SkillName(genetic.ExpressedBasicSkill));
 
-            FillPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
-            FillPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);
+            HeroDetailSections.BuildPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
+            HeroDetailSections.BuildPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);
 
             // No dominant/recessive tag (user decision 2026-10-02): dominance only matters when two pools
             // merge at breeding — that preview belongs to the breeding screen (9단계 / v2 교배 미리보기).
@@ -146,29 +146,6 @@ namespace FantasyManager.UI
             if (name != null) return name;
             WarnOnce("skill", $"HeroDetailScreen: basic-skill allele {id} not found.");
             return Unknown;
-        }
-
-        private static void FillPool(VisualElement container, AllelePool pool, Func<int, string> nameOf)
-        {
-            if (container == null || pool == null) return;
-
-            for (int i = 0; i < pool.Entries.Count; i++)
-            {
-                AlleleEntry entry = pool.Entries[i];
-
-                var row = new VisualElement();
-                row.AddToClassList("pool-row");
-
-                var nameEl = new Label(nameOf(entry.Id));
-                nameEl.AddToClassList("pool-name");
-                row.Add(nameEl);
-
-                var countEl = new Label("x" + entry.Count);
-                countEl.AddToClassList("chip");
-                row.Add(countEl);
-
-                container.Add(row);
-            }
         }
 
         private void BuildLineage(HeroGeneticInfo genetic)

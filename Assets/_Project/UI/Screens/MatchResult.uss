@@ -1,10 +1,11 @@
-/* MatchResult.uss - match result screen (rewards-season spec 7, mockup 09). Linked from MatchResult.uxml via a
-   Style element (own sheet, so Components.uss stays untouched). Only var(--token) from Theme.uss, no hex.
-   Longhand properties only (var() inside shorthand is unverified); no gradients / gap / calc. */
+/* MatchResult.uss - match result screen (rewards-season spec 7, mockup 09; flat sporty 2026-10-19). Linked from
+   MatchResult.uxml via a Style element (own sheet). Only var(--token) from Theme.uss, no hex.
+   Longhand properties only (var() inside shorthand is unverified); no gradients / gap / calc.
+   Panels reuse the shared .panel + .section-title (ink band); buttons reuse .btn (Components.uss). */
 
 .mr-root {
     position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-    background-color: var(--color-dim);
+    background-color: rgba(20, 16, 10, 0.78);   /* darker than --color-dim: the arena stays visible but quiet */
     align-items: center;
     justify-content: center;
     /* picking-mode default (Position): swallows pointer input meant for the arena behind the result */
@@ -12,44 +13,64 @@
 
 .mr-column {
     width: 94%;
-    max-width: 620px;
+    max-width: 1160px;
     align-items: stretch;
 }
 
+/* Verdict: huge italic word on a gold rule (win = cream, lose = red, draw = amber). */
 .mr-verdict {
-    font-size: 48px;
-    -unity-font-style: bold;
+    font-size: 140px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+    -unity-font-style: italic;
     -unity-text-align: middle-center;
     color: var(--color-ink-faint);
 }
-.mr-verdict--win { color: var(--color-win); }
+.mr-verdict--win { color: var(--color-panel); }
 .mr-verdict--lose { color: var(--color-lose); }
 .mr-verdict--draw { color: var(--color-stat-mid); }
+.mr-verdict-rule {
+    align-self: center;
+    width: 520px; height: 6px;
+    margin-top: 4px;
+    background-color: var(--color-gold);
+}
 
 .mr-score {
-    margin-top: 4px;
-    margin-bottom: 16px;
-    font-size: 14px;
+    margin-top: 14px;
+    margin-bottom: 26px;
+    font-size: 26px;
+    -unity-font-style: bold;
     -unity-text-align: middle-center;
-    color: var(--color-on-tint);
+    color: var(--color-on-band-soft);
 }
 
 .mr-panels { flex-direction: row; align-items: stretch; }
 .mr-panel {
     flex-grow: 1; flex-basis: 0;
-    margin-left: 6px; margin-right: 6px;
-    padding-left: 14px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px;
+    margin-left: 12px; margin-right: 12px;
+    padding-left: 12px; padding-right: 22px; padding-top: 10px; padding-bottom: 18px;
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
 }
 
-.mr-row { flex-direction: row; align-items: center; margin-bottom: 6px; }
-.mr-key { flex-grow: 1; flex-shrink: 0; font-size: 14px; color: var(--color-ink-soft); }
-.mr-value { flex-shrink: 0; font-size: 15px; -unity-font-style: bold; -unity-text-align: middle-right; color: var(--color-ink); }
+.mr-row {
+    flex-direction: row;
+    align-items: center;
+    height: 54px;
+    margin-left: 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-border);
+}
+.mr-key { flex-grow: 1; flex-shrink: 0; font-size: 20px; -unity-font-style: bold; color: var(--color-ink-soft); }
+.mr-value { flex-shrink: 0; font-size: 34px; -unity-text-align: middle-right; color: var(--color-ink); }
 .mr-value--pos { color: var(--color-win); }
 .mr-value--neg { color: var(--color-lose); }
+.mr-row > .currency-dot { margin-right: 12px; }
 
-.mr-rp-dot { background-color: var(--color-gold); }
-.mr-sub { -unity-text-align: middle-right; margin-top: 0; margin-bottom: 4px; }
-.mr-note { white-space: normal; margin-top: 4px; }
+/* RP marker: gold diamond (Sprites/Common/para.svg tilted would need rotate; a gold square is enough). */
+.mr-rp-dot { width: 26px; height: 26px; margin-right: 16px; margin-left: 4px; background-color: var(--color-gold); rotate: 45deg; }
+.mr-sub { -unity-text-align: middle-right; margin-top: 8px; margin-bottom: 4px; margin-left: 10px; font-size: 17px; }
+.mr-note { white-space: normal; margin-top: 6px; margin-left: 10px; font-size: 16px; }
 
-.mr-actions { flex-direction: row; justify-content: center; margin-top: 20px; }
-.mr-btn { min-width: 160px; min-height: 48px; margin-left: 8px; margin-right: 8px; font-size: 18px; }
+.mr-actions { flex-direction: row; justify-content: center; margin-top: 32px; }
+.mr-btn { min-width: 220px; min-height: 76px; margin-left: 10px; margin-right: 10px; font-size: 26px; }
+.mr-btn.btn--primary { min-width: 340px; min-height: 92px; font-size: 38px; }

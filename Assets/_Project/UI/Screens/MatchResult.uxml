@@ -7,6 +7,7 @@
     <ui:VisualElement name="match-result-root" class="mr-root">
         <ui:VisualElement name="mr-column" class="mr-column">
             <ui:Label name="verdict-label" class="mr-verdict" text="-" />
+            <ui:VisualElement class="mr-verdict-rule" picking-mode="Ignore" />
             <ui:Label name="score-label" class="mr-score" text="" />
 
             <ui:VisualElement name="mr-panels" class="mr-panels">
