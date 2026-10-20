@@ -191,6 +191,7 @@ Lobby.unity
 
 ### 5.3 `LobbyScreen` (style-guide §7, 목업 01)
 - **중앙** = 대표 영웅 placeholder(컬렉션 첫 영웅 이름 + 클래스색 박스).
+- **플랫 스포티 시험 반영(2026-10-19, style-guide §7 · ADR 2026-10-19)**: `Lobby.uxml`이 `LobbySkin.uss`(로비 전용, `.lobby-root` 한정)를 `<Style>`로 불러온다. 대표 영웅 = 왼쪽 아래 **이름판**(`hero-box` = 잉크 사선 띠 + 클래스 문장 칸 `hero-class-icon` + `hero-text` 안의 `hero-name`/`hero-class`)과 큰 캐릭터 그림 자리(`lobby-hero-art`, placeholder SVG). 장식 요소(배경 `lobby-bg`, 엠블럼, `MANAGER` 캡션, 메뉴 아이콘, `BATTLE` 캡션·화살표)는 이름 없음 · `picking-mode=Ignore` · C# 미바인딩. **바인딩되는 요소 이름과 `LobbyScreen` 코드는 변경 없음.** 불투명 배경이 3D 로비를 가림(3D 대 2D = style-guide §13 ⏸).
 - **상단 스트립** = 플레이어 표시(`UserId` 앞 8자). 재화 칩 자리 비움(9단계).
 - **9단계 반영(2026-10-13)**: 상단 재화 칩(`CurrencyBar` — Gold/Gem/Ticket/Essence) · 가챠·영입 버튼 활성(브리딩은 A4) · 컬렉션 버튼에 NEW 영웅 개수 배지 — `acquisition.md` §10.1·§10.2·§10.12.
 - **하단 바**(좌→우): 가챠 · 영입 · 브리딩(비활성 + 버튼 아래 가시 라벨 "준비 중" — 런타임 UITK 패널은 tooltip 미표시) · **덱 편집** · **컬렉션** · **매치 시작**(최우측 primary).
@@ -205,6 +206,7 @@ Lobby.unity
 ### 6.1 `CollectionScreen` (목업 03)
 - 목록 = UITK **`ListView`**(가상화) — 행마다 카드 N장(폭에 따라 열 수 계산, 행 단위 가상화). 100명+ 대응.
 - 카드(`CollectionCard.uxml`, radius 10px): 이름(DisplayName 비면 CharacterTable 이름) / 클래스 띠 / 등급 배지 / `G{n}` / Lv. 아이콘 자리 = 빈 박스.
+  - **플랫 스포티 개정(2026-10-20, style-guide §5·§7a)**: 카드 **180×240**(행 높이 `CollectionScreen.RowHeight` = 256). `card-band` = 위 164px 아트 자리(클래스색 + 클래스 아이콘), 아래 76px = 이름·등급·G·Lv. 등급 테 = 새 장식 요소 `card-frame`(바인더가 `.grade-*` 토글). 같은 카드를 소환 결과·교배 편성이 재사용.
 - 툴바: 클래스 필터(DropdownField 전체+5) · 등급 필터(전체+N/R/SR/SSR) · 정렬(획득순/등급/세대) · 보유 수.
 - 필터/정렬 → 행(카드 N장 묶음) 재계산 → `itemsSource` 교체. 열 수 변경(폭 변화, `GeometryChangedEvent`) 시 `ListView.Rebuild()`. 동률 = 획득순(§3.4, 명시적 인덱스 tie-break — 안정 정렬). 순수 로직은 `CollectionQuery`(필터/정렬/행 분할/열 수)로 분리·테스트.
 - `IHeroCollection.Changed` 구독(ctor ↔ Dispose) → 재구성(9단계 대비 + 계약상 첫 구독자).
@@ -213,6 +215,7 @@ Lobby.unity
 - 카드 탭 = ListView에 ClickEvent 1개 → 대상에서 `.collection-card`까지 올라가 `userData`(heroId) 읽음(카드별 콜백 없음 — 재바인딩 누적 없음) → **`Push(HeroDetailScreen, overlay: true)`**. 클래스 필터 목록 = `GetRows<HeroClassData>()`(파일 순서, S4-0 — 하드코딩 제거). 보유 수 = 전체 보유 수.
 
 ### 6.2 `HeroDetailScreen` (목업 02, style-guide §10 — **표시 전용** ✅Q7)
+- **플랫 스포티 배치(2026-10-20)**: 머리 행(등급·이름·클래스·G·Lv) 아래 **2열** — 왼쪽 = 능력치 + 장비, 오른쪽 = 인자 + 가계도(`HeroDetail.uxml` 요소 이름 그대로, 열은 배치 전용). 인자 풀 행 빌드 = `HeroDetailSections.BuildPool`(영입 결과와 공유, acquisition §10.4a).
 - **오버레이 다이얼로그**(사용자 피드백 2026-10-02 — 전체 화면 아님): 컬렉션 위 딤 배경 + 가운데 패널(가로 ~60%, 최소 520px, 최대 높이 88%, 내용 스크롤). 닫기 = 헤더 ✕ / 딤 배경 클릭(배경 자체만) / Esc — 모두 같은 Pop 경로.
 - 헤더: 등급 · 이름 · 클래스 · G1~G4 · Lv.
 - 능력치: **HP/공/방/속 = `CharacterData` — 단색 막대, 길이 = 값 ÷ CharacterTable 전체 중 해당 스탯 최고값**(최소 4% 표시), 숫자는 값만. 강/중/약 색 코딩 없음(⏸ 스탯 등급 기획 시 — `StatTiering.TierOf`는 테스트와 함께 보관, 미사용). **클래스 보정**(사거리/회피/치명/치명배율 = `HeroClassData`)은 소제목 아래 **같은 행 모양으로 세로 나열 + 막대, 길이 = 값 ÷ 클래스 테이블(`GetRows<HeroClassData>()` — S4-0) 중 해당 수치 최고값**(사용자 결정 2026-10-02 — 성장/장비로 영웅별 증감 시 그대로 반영). 실제 0(예: 회피 0%)은 빈 막대(최소 표시 없음). 회피·치명은 CSV 퍼센트 값 그대로 %, InvariantCulture.
@@ -283,6 +286,8 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 ---
 
 ## 8. 포메이션 화면 (`FormationScreen`, 3모드) + 매치 측
+
+> **플랫 스포티 개정(2026-10-20, style-guide §7a)**: 위 띠 = `formation-top`에 `.screen-header`(잉크 띠 84px + 금색 선, `FORMATION` 캡션), 프리셋 탭 = 평행사변형(활성 금색), 보유 영웅 줄 116px, 아래 바 = 잉크 띠 + 큰 금색 주 버튼(화살표), 이름표 = 잉크 태그 + 팀색 밑줄. 매치 HUD = 빌드 시트 `match-hud-buildsheet.md`(TacticEdit에서 위 띠가 숨겨지면 HUD 묶음이 화면 맨 위에 붙어 그 자리를 채움). 동작·요소 이름 변경 없음.
 
 ### 8.1 모드별 요소 (style-guide §8)
 | 요소 | DeckEdit | Setup | TacticEdit |

@@ -170,6 +170,10 @@
 - **로직/레이아웃 분리**: UI 로직 = C# 컨트롤러(`*Controller`/`*View`), 레이아웃 = UXML/USS(텍스트) 또는 uGUI 프리팹
 - **바인딩 = 라이프사이클 짝** (`OnEnable↔OnDisable` / `AttachToPanel↔DetachFromPanel`, `-=` 후 `+=`) — UE 2026-07-24 재활용 위젯 버그의 Unity판 방지
 - **화면 스택/라우팅**: 씬당 UIDocument 1개 + C# `ScreenStack`(`ScreenController` 생성자↔`Dispose` 구독 쌍, 모달 레이어, 뒤로가기=Pop, **오버레이 push** = 아래 화면 유지 + 딤 다이얼로그) + UXML 참조는 `UiScreenCatalog`(SO 1개). ADR 2026-09-30 · spec `meta-ui.md` §2
+- **시각 언어 = 플랫 스포티(FM)** (ADR 2026-10-19 · `ui-style-guide.md` §5·§7a): 색은 `Theme.uss` 토큰이 단일 출처(잉크 띠 계열 포함), 공용 부품은 `Components.uss`, 화면 전용 스킨만 그 UXML의 `<Style>`로 따로 둠(예: `LobbySkin.uss`, `.lobby-root` 한정).
+- **UI 에셋 = Claude가 쓰는 SVG**: Unity 6.3 내장 모듈이 `.svg`를 UI Toolkit Vector Image로 가져옴(패키지 불필요). 사선·칩 모양은 **흰색 한 장 + `-unity-background-image-tint-color`**, 9-slice는 쓰는 높이에 맞춰 그리고 USS `-unity-slice-*`로 자름. 위치 `Assets/_Project/UI/Sprites/{Common,LobbyFlat,Acquisition}/`. uGUI(HUD)는 SVG를 못 쓰므로 단색 Image + `white_square.png`.
+- **글꼴**: UI Toolkit = TextCore Font Asset(`… SDF`), TMP(HUD) = 별도 `… TMP SDF`. Noto Sans KR Regular/Black + Barlow Condensed Bold.
+- ⚠️ USS는 지원하지 않는 선택자 하나(`+`·`~`·`:nth-child`·`::`)로 **시트 전체가 무효**가 됨 → 적용 후 Editor 로그 확인(CLAUDE.md).
 
 ## 정적 데이터
 > UE `Content/Data/` csv + UDataTable → **CSV 원천 → JSON 런타임 → POCO** (ADR 2026-09-08). 상세는 `migration/unreal-to-unity.md`.
@@ -245,3 +249,4 @@
 - **2026-10-13**: **9단계 A2/4(가챠) 구현·검증** — `GachaService` + 소환/결과 화면(`AcquireResultScreen` 영입 공용, `CollectionCardBinder` 분리) + `GachaDataValidator`. `HeroCollection` 세이브 즉시 미러로 획득 영웅 누락 수정. CLI 전건 + Play Mode 스모크 통과. **다음 = A3 영입**.
 - **2026-10-13**: **9단계 A3/4(영입) 구현·검증** — `RecruitService` + `RecruitDataValidator` + 영입 화면(슬롯 카드 + 모집 팝업, 스모크 피드백 2회 개정) + 영웅 NEW 배지(`HeroBadge`). 수령·뽑기 커밋 예외 안전. CLI 전건 + Play Mode 스모크 통과. **다음 = A4 브리딩**.
 - **2026-10-13**: **9단계 A4/4(브리딩) 구현·검증 — 9단계 완료** — `BreedingSlotService` + `BreedingDataValidator` + 브리딩 화면/편성 팝업/컬렉션 pick 모드/`BreedingResultScreen` + `HeroDetailSections` 추출. 슬롯 카드 = 공용 동작 + 화면별 템플릿. CLI 전건 + Play Mode 스모크 통과. **다음 = 10단계 보상/시즌**.
+- **2026-10-20**: **UI 플랫 스포티 리스킨(전 화면) + A5 영입 결과 리빌** — Theme 토큰·공용 부품·SVG 에셋·글꼴 2종 추가, 로비~매치 결과 전 화면 적용, 매치 HUD는 빌드 시트(사용자 수작업). `RecruitResultScreen`(acquisition §10.4a) + `HeroDetailSections.BuildPool` 공유. EditMode + Play Mode 통과.

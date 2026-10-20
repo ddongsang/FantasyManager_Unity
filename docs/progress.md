@@ -4,7 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**11단계 "첫 플레이어블 통합 검증" 스모크 완료** (2026-10-19) — spec `first-playable.md`. S1~S9 전 시나리오 통과(로비→덱 편성→매치→TacticEdit→결과·정산→로비 / 한번 더 / 준비 취소 / 획득→재편성 / 세이브 유지 / 반복 누수 / 입력 엣지). 이슈 3건: I-1(1라운드 전멸 → `DebugMatch` End Round Now로 우회, 밸런스 ⏸) · I-2🔴(Match 씬 `FormationField`가 `StageVisuals`에 붙어 TacticEdit 클릭 불가 → 이동 + 배선 가드) · I-3(TacticEdit 중 배속 버튼 잠금). P0: 시작 영웅 5명 + Save Tools(백업/복원/초기화). **다음 = 폴리시 범위 결정(⏸Q3) — 핵심은 UI 비주얼 트랙("웹 페이지 느낌" 탈피).**
+**UI 비주얼 트랙 "플랫 스포티(FM)" 전 화면 적용 완료** (2026-10-20) — "웹 페이지 느낌" 탈피. 진단 = UI Toolkit 한계가 아니라 아트 부재. 시안 비교(광택 / 플랫 v1·v2) → **플랫 v1 채택**(ADR 2026-10-19, 07-27 아트 방향 일부 대체) → 로비 시험 → 공용 부품(`Theme.uss` 잉크 띠 토큰·모서리 0·글꼴 Noto Sans KR Black + Barlow Condensed) → 컬렉션(카드 180×240 + 등급 테)·상세(2열) → 가챠(세로 배너 목록 + 배경 그림) → 영입·브리딩(슬롯 카드·배양 탱크) → 편성·매치 결과·팝업 → 매치 HUD(uGUI 빌드 시트, 사용자 수작업). 에셋 = Claude가 쓴 SVG(Unity 6.3 내장 가져오기, 흰색 한 장 + USS 색 입히기). **영입 결과 = 1명 리빌 화면 `RecruitResultScreen`**(acquisition §10.4a A5, ADR 2026-10-20 — 가챠는 그리드 유지). 사고: USS `+` 선택자 하나로 `Components.uss` 전체 무효 → 수정 + 적용마다 Editor 로그 확인 규칙. 스타일가이드 §7a·§13 갱신. EditMode 통과. **다음 = 폴리시 범위 결정(⏸Q3) 나머지 / 캐릭터·배경 아트 확보(게임 느낌에 가장 큰 영향).**
+
+**(이전)** **11단계 "첫 플레이어블 통합 검증" 스모크 완료** (2026-10-19) — spec `first-playable.md`. S1~S9 전 시나리오 통과(로비→덱 편성→매치→TacticEdit→결과·정산→로비 / 한번 더 / 준비 취소 / 획득→재편성 / 세이브 유지 / 반복 누수 / 입력 엣지). 이슈 3건: I-1(1라운드 전멸 → `DebugMatch` End Round Now로 우회, 밸런스 ⏸) · I-2🔴(Match 씬 `FormationField`가 `StageVisuals`에 붙어 TacticEdit 클릭 불가 → 이동 + 배선 가드) · I-3(TacticEdit 중 배속 버튼 잠금). P0: 시작 영웅 5명 + Save Tools(백업/복원/초기화). **다음 = 폴리시 범위 결정(⏸Q3) — 핵심은 UI 비주얼 트랙("웹 페이지 느낌" 탈피).**
 
 **(이전)** **Unity 재구현 10단계 "보상/시즌/랭크포인트" 완료** (2026-10-15) — R1 정산 코어(판정→승점→Gold/Essence→RP→저장 1회, 로비 경유 매치만) + R2 UITK 결과 화면(통계·보상·한번 더) + 로비 RP 칩(하루 1회 예약, 1일 미만 카운트다운). **migration §7 재구현 10단계 전부 완료.** **다음 = 첫 플레이어블 프로토타입 통합 검증**(로비→매치→결과→로비 루프 + 폴리시).
 
@@ -222,6 +224,7 @@
 - 2026-10-14: **10단계 spec** `rewards-season.md`(UE 대조표 21항목, Q1~Q7) + design 개정(정규화 승점·EssenceKey·목업 09) + ADR 3건
 - 2026-10-15: **10단계 R1(정산 코어) + R2(결과 화면·통계·로비 RP 칩) — 10단계 완료**. 정산 1회 보장(컨트롤러 내 가드)·로비 경유만 정산·RP 칩 하루 1회 예약 + 1일 미만 1초 tick(스모크 버그: 1회성 예약 자기 재예약 취소 수정)
 - 2026-10-16~19: **11단계 통합 검증** — `first-playable.md` + P0(시작 영웅 5명·Save Tools) + `DebugMatch` 라운드 강제 종료 + I-2 씬 배선 수정(+가드) + I-3 배속 잠금. S1~S9 스모크 전부 통과, ADR 2건
+- 2026-10-19~20: **UI 플랫 스포티 리스킨 + A5 영입 결과 리빌** — 스타일가이드 개정 + §7a, ADR 2건, acquisition §10.4a, HUD 빌드 시트. Sonnet 구현·리뷰(A5) → CLI·Play Mode 통과
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -232,7 +235,7 @@
 > - [x] **8단계 메타 UI** (2026-10-12 완료) — spec `meta-ui.md` §14 슬라이스 6개. [x] S1 데이터·흐름 → [x] S2 UITK 기반 + 로비 → [x] S3 컬렉션/상세 → [x] S4-0 데이터 조회 일반화 → [x] S4 편성 필드 + 덱 편집 → [x] S5 전투 준비 + 핸드오프 → [x] S6 TacticEdit + HUD
 > - [x] **9단계 획득** (2026-10-13 완료) — spec `acquisition.md` §17. [x] A1 기반 → [x] A2 가챠 → [x] A3 영입(+A3.1·A3.2) → [x] A4 브리딩
 > - [x] **10단계 보상/시즌** (2026-10-15 완료) — spec `rewards-season.md` §16. [x] R1 정산 코어(Opus 구현·리뷰 → CLI·스모크 통과) → [x] R2 결과 화면·통계·로비(Sonnet 구현·리뷰 → CLI·스모크 통과)
-> - [~] **첫 플레이어블 프로토타입 통합 검증 (← 현재)** — spec `first-playable.md`. [x] 체크리스트 → [x] P0 → [x] 스모크 S1~S9 → [ ] 폴리시 범위 결정(⏸Q3) → [ ] P-Visual(비주얼 방향안 → `ui-style-guide.md` 개정 → 화면별 적용)
+> - [~] **첫 플레이어블 프로토타입 통합 검증 (← 현재)** — spec `first-playable.md`. [x] 체크리스트 → [x] P0 → [x] 스모크 S1~S9 → [x] P-Visual(플랫 스포티: 방향안 → 스타일가이드 개정 → 전 화면 적용 + 영입 결과 리빌, 2026-10-20) → [ ] 폴리시 범위 결정(⏸Q3) 나머지 → [ ] 캐릭터·배경 아트 확보(로비·가챠·카드 placeholder 교체)
 > (이하 UE 시절 항목 — 참조용 히스토리, 전환으로 대부분 superseded)
 1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
 2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
@@ -245,10 +248,13 @@
 7. **첫 플레이어블 프로토타입 (← 현재 다음 작업)** — 로비→덱 편성→매치 진입→전투→결과→로비 복귀 전체 루프 통합 검증 + UX 폴리시. 개별 시스템(자동전투 / 매치UI A·B·C / 가챠·영입 / 메타 사이클)은 다 자리잡음. 통합 시 드러나는 흐름 구멍·폴리시가 초점
 
 ## 막힘 / 미해결 질문
+- **캐릭터·배경 아트 없음** (2026-10-20) — 로비·가챠 배경, 컬렉션 카드, 리빌 화면 모두 클래스색 + 실루엣 자리 표시. 게임처럼 보이는 데 가장 큰 영향(스타일가이드 §1·§12)
+- **가챠 배너 썸네일·`PICK UP` 캡션** (2026-10-20) — 배너 버튼이 이름만 가짐 → 배너 데이터 + C# 필요
+- **HUD 사선 모양** (2026-10-20) — uGUI는 SVG 불가라 직사각형. v2에서 Vector Graphics 패키지 또는 PNG 검토
 - **1라운드 전멸 빈도(I-1)** — 5대5에서도 1라운드에 끝나는 경우가 잦아 Pillar 2("라운드 사이 적응")가 약해질 우려. 밸런스 관찰 항목(⏸, first-playable §4). 원인 후보: 아군 우세 vs 라운드 60초가 김
-- **클래스 아이콘 PNG 임포트 대기** — SVG 소스는 `docs/design/assets/class-icons/` + csv 배선 완료. **SVG→PNG 래스터(512px 등) 후 `/Game/UI/Sprites/ClassIcons/`에 `class-warrior`/`class-rogue`/`class-archer`/`class-mage`/`class-healer` 정확한 이름으로 임포트**해야 csv와 연결됨(README 참조). 안 하면 아이콘 빈칸(graceful). 이 환경엔 SVG 래스터 도구 없어 사용자 몫
+- **(UE 시절 — Unity에서는 SVG 5종으로 해결, 2026-10-20)** **클래스 아이콘 PNG 임포트 대기** — SVG 소스는 `docs/design/assets/class-icons/` + csv 배선 완료. **SVG→PNG 래스터(512px 등) 후 `/Game/UI/Sprites/ClassIcons/`에 `class-warrior`/`class-rogue`/`class-archer`/`class-mage`/`class-healer` 정확한 이름으로 임포트**해야 csv와 연결됨(README 참조). 안 하면 아이콘 빈칸(graceful). 이 환경엔 SVG 래스터 도구 없어 사용자 몫
 - **UI 재스킨 Phase 2~6 커밋 대기** — C++ CommonUI 마이그레이션 + 에디터 WBP 배치 + **PIE 검증 완료**(2026-09-01, 미커밋). 남은 것: C++ + WBP 함께 커밋(type별 분할) → 아카이빙(§0~§19). spec §16~19에 배치 가이드·정확수치·함정 전부 박힘. 나머지 Style 에셋(Ghost/Display/BodySoft/HeaderStrip/Sunken)은 그 스타일 처음 쓰는 화면에서 생성. (리뷰 MED: ADR 2026-07-24 문구 vs §8-2 activate-bind/destruct-unbind 멱등 패턴 정합 — 기능 무관, 문서 조율 후속)
-- **아트 레이어 대기** — 대표영웅 렌더/캐릭터 초상화 = 빈 흰박스 잠정(사용자 방치 결정, Alpha 0 미처리). 폰트 임포트(Cinzel/NotoSansKR/Rajdhani, CTS_* 임시 Roboto에서 교체) + 클래스 아이콘 PNG(위 참조)도 대기
+- **(UE 시절 — 폰트는 Unity에서 확보 완료 2026-10-19, 캐릭터 아트는 아래 새 항목)** **아트 레이어 대기** — 대표영웅 렌더/캐릭터 초상화 = 빈 흰박스 잠정(사용자 방치 결정, Alpha 0 미처리). 폰트 임포트(Cinzel/NotoSansKR/Rajdhani, CTS_* 임시 Roboto에서 교체) + 클래스 아이콘 PNG(위 참조)도 대기
 - 인자 강도 공식 (α값 / 곡선 형태) — 전술 시스템 v2 utility 통합 시점
 - 돌연변이 v1 강화 효과 구체 매핑 — EnhancedSkillTable 도입 시점
 - MutationRate (잠정 0.4) 최종값 — 플레이테스트 튜닝
@@ -304,7 +310,8 @@
 - `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
 
 ## 미래의 나에게 메모
-- **다음 세션 시작점 (2026-10-19 11단계 스모크 완료)**: S1~S9 통과. ➡️ **다음 = ⏸Q3 폴리시 범위 결정 → P-Visual 트랙**: 사용자가 "웹 페이지 느낌" 화면을 `[Visual]` 태그로 모으면(스크린샷 + 한 줄) → 비주얼 방향안(장식 프레임·9-slice 패널, 버튼 눌림/전환 연출, 아이콘, 게임 폰트 — 대부분 아트 에셋 필요)을 트레이드오프와 함께 제안 → `ui-style-guide.md` 개정. **도구**: Save Tools(`FantasyManager > Save Tools`)로 세이브 백업/복원, Match 씬 `DebugMatch` 우클릭 End Round Now(전멸 전에). **교훈**: S6 스모크 "통과"가 실제 클릭 검증을 놓쳤음(I-2) → 스모크 체크 항목은 동작 단위로 적기. 커밋 제외 유지: probuilder `Settings.json`, `Mobile_RPAsset.asset`, `NotoSansKR-Regular SDF.asset`.
+- **다음 세션 시작점 (2026-10-20 UI 비주얼 트랙 완료)**: 전 화면 플랫 스포티 적용. ➡️ 다음 = ⏸Q3 폴리시 범위의 나머지 결정, 또는 캐릭터·배경 아트 확보(AI 배경 1장·임시 캐릭터부터). **USS 작업 후 반드시 Editor 로그의 `.uss … error` 확인**(선택자 하나로 시트 전체가 무효가 됨). 시안 아티팩트: 로비 `artifact/SQFPCtBfGS3M42yTPBdeGV`, 나머지 화면 `artifact/8XWC71n9o3MmiHQgCCiRox`. 커밋 제외 유지: probuilder `Settings.json`, `Mobile_RPAsset.asset`, `NotoSansKR-Regular SDF.asset`.
+- **(이전) 다음 세션 시작점 (2026-10-19 11단계 스모크 완료)**: S1~S9 통과. ➡️ **다음 = ⏸Q3 폴리시 범위 결정 → P-Visual 트랙**: 사용자가 "웹 페이지 느낌" 화면을 `[Visual]` 태그로 모으면(스크린샷 + 한 줄) → 비주얼 방향안(장식 프레임·9-slice 패널, 버튼 눌림/전환 연출, 아이콘, 게임 폰트 — 대부분 아트 에셋 필요)을 트레이드오프와 함께 제안 → `ui-style-guide.md` 개정. **도구**: Save Tools(`FantasyManager > Save Tools`)로 세이브 백업/복원, Match 씬 `DebugMatch` 우클릭 End Round Now(전멸 전에). **교훈**: S6 스모크 "통과"가 실제 클릭 검증을 놓쳤음(I-2) → 스모크 체크 항목은 동작 단위로 적기. 커밋 제외 유지: probuilder `Settings.json`, `Mobile_RPAsset.asset`, `NotoSansKR-Regular SDF.asset`.
 - **다음 세션 시작점 (2026-10-15 10단계 완료)**: migration §7 1~10단계 전부 완료. ➡️ **다음 = 첫 플레이어블 프로토타입 통합 검증·폴리시**. 남은 ⏸: rewards-season Q5 `DebugStarterTeam`(튜토리얼 5명 지급 시 대체) · Q6 별점(스테이지 도입 시) · HeroExp·시즌 티어·롤오버(v2) · acquisition Q8~Q10. **서브에이전트 파일 덮어쓰기 사고 전례**(R2: `Components.uss` → `PLACEHOLDER`, git 복구) → 구현 후 `git diff --stat`으로 의도치 않은 파일 확인. **CLI 전에 Editor 닫기.**
 - **(이전) 다음 세션 시작점 (2026-10-13 9단계 완료)**: 9단계 완료(커밋 진행). ➡️ **다음 = 10단계 "보상/시즌/랭크포인트"**(migration §7) — 착수 전 UE 매치 정산·시즌 spec 대조표 + 목업 09(매치 결과 보상) **레이아웃 명시**. 남은 ⏸: Q6 `DebugStarterTeam` 제거 · Q8 배치 Add · Q9 에센스 종류별 색 · Q10 소실 캐릭터 슬롯 정책 · `GachaServiceTests` 고정 시드 리터럴화. **CLI 전에 Editor 닫기.**
 - **다음 세션 시작점 (2026-10-13 A3 후)**: A3 완료(커밋 진행). ➡️ **다음 = A4 브리딩** — 먼저 spec §10.7을 A3.2 틀(슬롯 카드 + 교배 편성 팝업, 목업 06·07 **레이아웃 명시**)로 개정해 검토받고 GO. 정할 것: 진행 중 카드에 부모 이름 표시 여부, 부모 선택용 컬렉션(pick 모드), 교배 결과 = 상세 + 배너. ⏸Q10(영입 슬롯 저장 캐릭 소실) 정책은 브리딩 손상 슬롯과 함께 검토. `TimedSlotRowView`는 영입·브리딩 공용(빈 카드 행동 문구·보조 문구는 소유 화면이 지정).

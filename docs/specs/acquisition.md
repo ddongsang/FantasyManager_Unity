@@ -454,15 +454,47 @@ GameBootstrap.InitializeServices:
 ### 10.3 `GachaScreen` (목업 05, 전체 화면)
 - 상단: ◂ 뒤로 · 제목 "소환" · `CurrencyBar{Gem, Ticket}`.
 - 배너 탭 목록(`GetBanners()` → 버튼 N개, v1 = 1개, 선택 상태 transient) + 선택 배너 패널: 이름 · "{RateUp 캐릭 이름} 등장 확률 UP"(RateUp 0이면 숨김) · "10연 SR+ 보장" · **"천장 {p} / 60 · SSR 확정"** · "픽업 확정 {r} / 120".
+- **배치(플랫 스포티 2026-10-20, style-guide §7a)**: 배너 목록 = **왼쪽 세로 목록**(`banner-tabs` = ScrollView, 선택 = 잉크 면 + 금색 왼쪽 줄) · 선택 배너의 **캐릭터 그림 = 화면 전체 배경**(v1 placeholder) · 오른쪽 = 배너 정보 패널 + 1회(보조) / 10회(큰 금색 블록) 버튼. 배너 썸네일·`PICK UP` 캡션은 배너 데이터가 필요해 보류.
 - 버튼: "1회 소환 · 🎫 1" / "10회 소환 · 🎫 10" — `wallet.CanAfford`로 enabled, `Changed` 구독으로 재평가.
 - 클릭 → `Pull` → 성공: `AcquireResultScreen` overlay push / 실패: 상태 라벨에 `AcquisitionText.Of(reason)`.
 - 목업의 💎 가격은 v2(보석→티켓 구매) — v1은 티켓.
 
-### 10.4 `AcquireResultScreen` (목업 05b, overlay — 가챠·영입 공용)
-- 인자: `IReadOnlyList<AcquiredHero>`, 제목, `string footer`(가챠 = "천장 {p} / 60", 영입 = null), `Action again`(가챠 = 같은 횟수 재뽑기, 영입 = null → 버튼 숨김), `Action<string> openHero`.
+### 10.4 `AcquireResultScreen` (목업 05b, overlay — 가챠 결과) — *A5 개정 2026-10-20: 영입은 §10.4a로 분리*
+- **가챠 전용**(1회·10회 모두 — 1회도 카드 그리드 유지, ✅Q-A5-2). 영입 결과는 1명 리빌 화면 `RecruitResultScreen`(§10.4a).
+- 인자: `IReadOnlyList<AcquiredHero>`, 제목, `string footer`(가챠 = "천장 {p} / 60"), `Action again`(같은 횟수 재뽑기, null → 버튼 숨김), `Action<string> openHero`.
 - 요약 줄: "SSR ×a · SR ×b · R ×c · N ×d"(0인 등급 생략).
 - 카드 그리드: 기존 `CollectionCard` 템플릿 재사용 + **NEW 배지**(`.new-badge`) + 등급 틴트(기존 `.grade-*`). 카드 탭 → `HeroDetailScreen` overlay(기존 경로).
 - "다시" 버튼은 이 결과를 pop한 뒤 `again()` — 연속 결과가 스택에 쌓이지 않음. **`againEnabled: Func<bool>`(가챠 = 티켓 `CanAfford`)로 활성 판정**, 지갑 `Changed`에 재평가. "확인" = pop. Esc/배경 = pop.
+
+### 10.4a `RecruitResultScreen` — 영입 결과 (1명 리빌) — *A5 신규 2026-10-20*
+> 이유(사용자 2026-10-20, 플랫 스포티 리스킨 Play Mode): 영입 결과는 항상 1명인데 10연용 카드 그리드(§10.4)를 그대로 써서 빈 공간이 큼. 시안 N절 A안(아티팩트 `artifact/8XWC71n9o3MmiHQgCCiRox`) 채택. 가챠 1회는 그리드 유지(✅Q-A5-2).
+- **overlay**(`ScreenStack.Push(overlay:true)`), 영웅 상세·교배 결과와 같은 딤 + 다이얼로그 프레임. 폭 1300px(최대 94%), **스크롤 없이 한 화면**.
+- **헤더**(잉크 띠): "영입 결과" + NEW 알약(`AcquiredHero.IsNew` = 처음 보는 캐릭터일 때만, §10.4의 NEW와 같은 의미) + 보조 "영입 완료 · 컬렉션 등록".
+- **좌(폭 420px, panel-2 면) 리빌**:
+  - 아트 자리 = 클래스색 면 + 클래스 아이콘(컬렉션 카드 `.card-band`와 같은 규칙) + **등급색 테**(컬렉션 카드 `.card-frame`과 같은 규칙). 클래스·등급 클래스가 둘 다 `background-color`를 쓰므로 **요소 2개**: `rr-art`(`.cls-*`) + 그 위 `rr-frame`(`.grade-*`, 테만).
+  - 등급 배지 · `G{n}` · `Lv.{n}` · 큰 이름 · 클래스 배지.
+  - **"모집 태그: {태그들}"** — 그 슬롯에서 고른 태그(진행 카드의 보조 줄과 같은 문구 규칙, 0개 = "태그 없음").
+- **우**:
+  - **능력치** = 기본 4(HP/공격/방어/속도) + 클래스 보정 4 — `HeroDetailSections.BuildBaseStats` / `BuildClassStats` 재사용(영웅 상세와 같은 계산).
+  - **인자** = 발현 성격 · 발현 기본 스킬 + 성격 풀 · 기본 스킬 풀(`xN`). 풀 행 빌드는 `HeroDetailScreen.FillPool`을 **`HeroDetailSections.BuildPool`로 추출**해 두 화면이 공유(코드 중복 금지 — §10.8 헬퍼 추출과 같은 원칙). 이름 조회 = `PersonalityNameOrNull` / `SkillNameOrNull`(실패 시 "?").
+- **하단**: **"확인"**(primary) 하나 = pop. "다시"·"상세 보기" 없음(✅Q-A5-1 — 결과 화면에 상세 내용이 이미 있음). Esc / 배경 클릭(눌렀다 뗀 곳이 모두 배경) = pop.
+- **NEW 배지(§10.12)**: 결과 화면은 "상세 열기"가 아님 → 영웅 NEW 유지(가챠·교배 결과와 동일).
+- **인자(ctor)**:
+  ```csharp
+  public sealed class RecruitResultArgs
+  {
+      public VisualTreeAsset Tree;        // RecruitResult.uxml
+      public AcquiredHero Hero;           // Claim / SkipAndClaim 결과
+      public string TagsText;             // "전사 · 냉정함" / "태그 없음" (RecruitScreen이 수령 직전 슬롯에서 계산)
+      public IGameDataProvider Data;
+      public IHeroCollection Heroes;      // HeroId → HeroInfo(Genetic·Level)
+      public Action Close;                // pop (확인 / 배경 / Esc)
+  }
+  ```
+  영웅 조회 실패(Heroes에 없음)·데이터 누락 = `Log.Warn` 1회 + 해당 칸 "?", 예외 없음(영웅은 이미 컬렉션에 추가된 상태).
+- **요소 이름 계약**(`RecruitResult.uxml`, 이름으로 찾음): `backdrop` · `result-title` · `result-new` · `rr-art` · `rr-frame` · `rr-grade` · `rr-gen` · `rr-level` · `rr-name` · `rr-class` · `rr-tags` · `stats-list` · `class-stats-list` · `expressed-personality` · `expressed-skill` · `pool-personality` · `pool-skill` · `btn-confirm`.
+- **스타일**: 기존 공용 클래스 재사용(`.overlay-*`, `.screen-header`, `.new-pill`, `.child-reveal` 계열, `.panel.detail-section` + `.section-title`, `.stat-*`, `.gene-*`, `.pool-*`, `.badge`, `.chip`, `.result-actions`) + 이 화면 전용 `.recruit-result-*` 몇 개(폭·2열·아트 크기)만 `Components.uss`에 추가.
+- **`RecruitScreen` 변경**: 수령/스킵 버튼 클릭 시 **수령 전에** 그 슬롯의 `TagTokens`로 `TagsText`를 계산(기존 진행 카드 보조 줄 헬퍼 재사용) → 성공 시 `RecruitResultScreen` push. `RecruitScreenArgs.ResultTree`는 `RecruitResult.uxml`을 가리키도록 의미 변경, `CardTree`는 영입에서 더 쓰지 않으면 제거.
 
 ### 10.5 `RecruitScreen` (목업 06 틀 + 10 내용, 전체 화면) — *A3.2 개정 2026-10-13*
 > 개정 이력: A3 초판(세로 1단) → A3.1(목업 10 좌우 2단 + 슬롯 선택·우 상세) → **A3.2(사용자 결정 2026-10-13)**: 화면을 반으로 나눌 의미가 약함 → **브리딩 목업 06과 같은 틀**(슬롯 카드 3장) + **빈 슬롯 클릭 시 모집 팝업**. 슬롯 "선택" 개념 폐기.
@@ -473,15 +505,15 @@ GameBootstrap.InitializeServices:
   - **완료**: "모집 완료" + 고른 태그 + **"수령"** 버튼.
 - **모집 팝업 `RecruitStartPopup`**(overlay, `ScreenStack.Push(overlay:true)` — 영웅 상세와 같은 방식, ✕/배경/Esc = 취소): 제목 "모집 · 슬롯 {n}" + 태그 그리드(4열, Class → Personality 순, 파일 순서, 최대 `MaxTags` 초과 시 미선택 버튼 비활성) + 안내 박스("선택 태그: … — 해당 태그 영웅 등장 확률↑ (유일 조건 아님)" + "대기 시간은 결과(등급 편향) — 긴 대기 = 좋은 결과의 신호") + 상태 라벨 + **"모집 시작 · Gold {cost}"**(골드 부족 시 비활성 + 사유). 시작 → `Start(slot, tags)` → 성공 시 팝업 닫힘 → 그 카드가 진행 중으로 / 실패 시 팝업에 사유 표시.
   - 태그 선택은 **화면(RecruitScreen) 수명 동안 기억** → 다음 팝업에 이전 선택이 미리 채워짐(반복 모집 편의).
-- 수령/스킵 결과 → `AcquireResultScreen`(1명).
+- 수령/스킵 결과 → **`RecruitResultScreen`(1명 리빌, §10.4a — A5 개정 2026-10-20)**. (A3~A3.2 = `AcquireResultScreen` 1장 그리드였음.)
 - 서비스 API(A3.1 그대로): `Start(int slotIndex, IReadOnlyList<string> tagTokens)` · `RecruitSlotView.TagTokens` · `ConfiguredSlotCount`.
 
 ### 10.6 `TimedSlotRowView` — 공용 **동작** + 화면별 **카드 템플릿** — *A4 개정 2026-10-13*
 > 개정 이유(사용자 지적): UXML까지 공용이면 브리딩만 캡슐 그림(목업 06)·넓은 카드(부모 이름 2줄)를 입힐 수 없음 → **로직과 모양 분리**.
 - **`TimedSlotRowView`(공용 C#)** = 상태 판정 결과를 카드에 반영 + 버튼 바인딩만 담당. 템플릿에서 **이름으로 찾는 요소 계약**: 필수 `slot-status`(상태 라벨) · `slot-time` · `btn-skip` · `btn-claim` / 선택 `slot-sub`(보조 줄 — 없으면 무시) · `slot-empty-action`(빈 카드 행동 문구) · `slot-index`. 템플릿에만 있는 장식 요소(캡슐 그림 등)는 코드가 모름. 상태별 클래스 `slot-row--empty/running/ready`를 카드 루트에 토글 → 장식의 상태별 모양은 각 템플릿 USS가 담당.
 - **화면별 템플릿**(카탈로그 슬롯 각각):
-  - 영입 `RecruitSlotCard.uxml`(= A3.2 `TimedSlotRow.uxml` 이름 변경·내용 동일, 폭 200px). 이름 변경은 메인 세션이 **`git mv`로 .uxml + .meta 함께**(GUID 보존 → 카탈로그 참조 유지, 8단계 `MatchHud` 이관 선례).
-  - 브리딩 `BreedingSlotCard.uxml`(목업 06): **넓은 카드(폭 ~240px)** + 캡슐 그림 영역(v1 = 단색 캡슐 모양 placeholder 요소, 상태별 색 — 실제 아트는 v2) + `slot-sub` 2줄(부모1·부모2 이름).
+  - 영입 `RecruitSlotCard.uxml`(= A3.2 `TimedSlotRow.uxml` 이름 변경·내용 동일, 폭 300px — 플랫 스포티 2026-10-20: 카드 300×540, `slot-index` = 잉크 사선 머리띠(완료 시 금색)). 이름 변경은 메인 세션이 **`git mv`로 .uxml + .meta 함께**(GUID 보존 → 카탈로그 참조 유지, 8단계 `MatchHud` 이관 선례).
+  - 브리딩 `BreedingSlotCard.uxml`(목업 06): **넓은 카드(폭 380px, 높이 600 — 2026-10-20)** + **배양 탱크 SVG**(`Sprites/Acquisition/tank_empty / tank_running / tank_ready.svg` — 유리 원통 + 영웅 실루엣, 상태별 액체색 빈·호박·초록, `.slot-row--*`로 교체; 실제 아트는 v2) + `slot-sub` 2줄(부모1·부모2 이름).
 - 상태 3종 의미·문구 규칙은 A3.2 그대로: **Empty** = "＋" + 행동 문구(영입 "모집 시작 ▸" / 브리딩 "교배 시작 ▸") / **Running** = "● {진행 라벨}" + `HH:MM:SS` + 보조 줄 + "보석 {cost} 즉시 완료" / **Ready** = "완료" + 보조 줄 + "수령". 결과(캐릭터·자식) 비노출. 이모지 대신 텍스트.
 - **빈 카드 클릭 → `onEmptyClicked(i)`**. 진행/완료 카드 본문 클릭은 무동작(버튼만). 카드 폭은 템플릿 USS가 결정(`TemplateContainer` 래퍼는 grow/shrink 0).
 - **갱신 = 0.5s 폴링**(A3.2 그대로): `OnShow` Resume / `OnHide`·`OnDispose` Pause. 팝업이 위에 뜨면 일시정지.
@@ -506,12 +538,12 @@ GameBootstrap.InitializeServices:
 > 개정: 초판 "영웅 상세 + 배너 옵션"(✅#17)은 가계도가 상세 하단의 작은 섹션에 묻힘 → 사용자 요구로 **가계도를 전면에** 둔 전용 화면. 영입·가챠 결과(`AcquireResultScreen`, 카드 그리드)와는 별개.
 - overlay(영웅 상세와 같은 딤 + 다이얼로그 프레임, 폭 넓게 ~80%), 헤더: "새로운 후계자 탄생!" + NEW + 보조 "교배 완료 · 컬렉션 등록".
 - **레이아웃 = 목업 07b 좌우 2단**:
-  - **좌(약 40%) 자식 리빌**: 등급 배지 · 큰 이름 · 클래스 띠 · `G{n}` · 캐릭터 아트 자리(v1 = 클래스색 placeholder 박스 — 실제 아트 v2).
+  - **좌(약 40%) 자식 리빌 + 능력치**: 등급 배지 · 큰 이름 · 클래스 띠 · `G{n}` · 캐릭터 아트 자리(v1 = 클래스색 + 클래스 아이콘, 높이 230px — 실제 아트 v2) · 그 아래 **능력치 요약 패널**(사용자 2026-10-20: 오른쪽이 잘려 보여 왼쪽으로 이동, **스크롤 없이 한 화면**).
   - **우 상세 + 가계도**:
     - 상단 요약 줄: 인자 풀 크기("인자 풀 {n}개 · {세대}세대").
     - **"부모 → 자식" 가계도(가장 큰 영역)**: 부모1·부모2 노드(위, 좌우) → 자식 노드(아래 가운데, 강조 테두리) + 연결선. 부모 노드 = 부모 스냅샷(§genetics `ParentSnapshot`: `CharacterId` → 이름·클래스색 / `Generation` / 발현 성격·기본 스킬 / 풀 크기). 자식 노드 = 이름 · `G{n}` · "(신규)".
     - **상속 강조**: 자식의 발현 성격·기본 스킬을 태그로 표시하고, 각 태그에 **같은 인자를 발현했던 부모 쪽 색 띠**(부모1 = 왼쪽 노드 색, 부모2 = 오른쪽, 둘 다면 둘, 어느 쪽도 아니면 "풀에서 발현" 표기). 정밀 출처(풀 엔트리별)는 v2(§19).
-    - 능력치 요약(HP/공격/방어/속도 막대 — 영웅 상세의 막대 빌드 로직 재사용, 별도 행렬 없이 같은 계산).
+    - (능력치 요약은 왼쪽 리빌 아래로 이동 — 2026-10-20. HP/공격/방어/속도 막대, 영웅 상세의 막대 빌드 로직 재사용, 별도 행렬 없이 같은 계산.)
   - 하단: **"확인"** 버튼(= 닫기, 이미 컬렉션 등록됨) + "상세 보기"(일반 영웅 상세 overlay로 — 상세 열기 단일 지점 경유).
 - NEW: 결과 화면은 **상세 열기가 아님** → NEW 유지(컬렉션에서 확인 전까지). "상세 보기"를 누르면 해제(§10.12 규칙 그대로). ※ 이전 초안의 "결과 상세가 열리는 순간 NEW 해제"는 폐기.
 - 구현: 영웅 상세의 섹션 빌드 로직(능력치 막대·인자 이름 조회)을 공용 헬퍼로 추출해 두 화면이 공유(코드 중복 금지). `HeroDetailScreen`의 `resultBanner` 옵션은 **만들지 않음**(초판 폐기).
@@ -551,7 +583,7 @@ GameBootstrap.InitializeServices:
   - 구현: A3.1의 `clearNewOnClose`/`OnDispose` 일괄 해제 제거. `CollectionScreen`은 "모두 확인"용 `Action save`만 유지. 획득 결과 화면 카드는 영웅 NEW 알약을 숨김(자체 "처음 보는 캐릭터" NEW와 중복 방지 — `CollectionCardBinder.Bind(showHeroBadges)`).
 
 ### 10.11 `UiScreenCatalog` += 5 슬롯
-`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `RecruitStartPopup`(A3.2) · **A4: `TimedSlotRow` → `RecruitSlotCard`로 의미 변경(같은 슬롯·파일 이름 변경) + `BreedingSlotCard` · `BreedingStartPopup` · `BreedingResult`**. 사용자가 Inspector에서 드래그(§16).
+`Gacha` · `AcquireResult` · `Recruit` · `Breeding` · `RecruitStartPopup`(A3.2) · **A5: `RecruitResult`(§10.4a)** · **A4: `TimedSlotRow` → `RecruitSlotCard`로 의미 변경(같은 슬롯·파일 이름 변경) + `BreedingSlotCard` · `BreedingStartPopup` · `BreedingResult`**. 사용자가 Inspector에서 드래그(§16).
 
 ---
 
@@ -577,7 +609,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 [Lobby 씬]
   LobbyEntry.Start → LobbyScreen push (CurrencyBar 생성 ↔ Dispose)
    ├─ 가챠 → GachaScreen push ── Pull → AcquireResultScreen overlay push ── 카드 → HeroDetail overlay
-   ├─ 영입 → RecruitScreen push (0.5s 폴링 Resume/Pause) ── 빈 카드 → RecruitStartPopup overlay → Start → pop / Skip·Claim → AcquireResultScreen
+   ├─ 영입 → RecruitScreen push (0.5s 폴링 Resume/Pause) ── 빈 카드 → RecruitStartPopup overlay → Start → pop / Skip·Claim → RecruitResultScreen overlay(A5)
    └─ 브리딩 → BreedingScreen push (0.5s 폴링)
           ├─ 빈 카드 → BreedingStartPopup overlay ── 부모 칸 → CollectionScreen(pick) push → 탭 → OnPicked → pop(팝업 복귀) ── Start → pop
           └─ Skip·Claim → BreedingResultScreen overlay ── "상세 보기" → HeroDetail overlay(OpenHeroDetail = NEW 해제)
@@ -601,6 +633,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 
 - 가챠 10연 = `Heroes.Changed` 10회 → 로비 `RefreshHero` 10회(가벼움, 로비는 가려진 상태). ⏸ 배치 Add API는 필요 시(§18).
 - 초기 지급(`EnsureInitialized`)은 구독자가 생기기 전(부트스트랩)이라 이벤트가 있어도 무해.
+- A5 `RecruitResultScreen`: 구독 없음(표시 전용, 생성 시 1회 바인딩). 닫기 3경로(확인 버튼 · 배경 클릭 · Esc→`UiRoot.HandleBack`)가 모두 같은 `Close`(pop) — 버튼 클릭은 `RegisterClick`(ctor↔Dispose 쌍).
 
 ## 14. 시스템 간 통신 (Checklist §3)
 
@@ -608,7 +641,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 |---|---|---|
 | 서비스 핸들 | `LobbyEntry` → 각 화면 | `GameServices`에서 꺼내 **ctor 주입**(화면은 로케이터 미접근) |
 | 뽑기/모집/교배 결과 | 서비스 → 화면 | **동기 반환값**(`*Outcome`) |
-| 결과 → 결과 화면 | 화면 → `AcquireResultScreen`/`HeroDetailScreen` | ctor 인자(`AcquiredHero` 목록 / HeroId) |
+| 결과 → 결과 화면 | 화면 → `AcquireResultScreen`(가챠) / `RecruitResultScreen`(영입, A5) / `HeroDetailScreen` | ctor 인자(`AcquiredHero` 목록 / `AcquiredHero` + 태그 문구 / HeroId) |
 | 부모 선택 | `CollectionScreen`(pick) → `BreedingScreen` | 콜백 `OnPicked(heroId)` |
 | 남은 시간·스킵 비용·자격 | 서비스(`IClock`) → 화면 | 조회 API(`GetSlot`/`EvaluateParent`) |
 | 재화 변화 | 지갑 → 재화 바/버튼 | C# 이벤트 |
@@ -626,7 +659,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 **B. 영입 → 스킵**
 1. 영입 → 태그 "전사"+"공격적" → 모집 시작(Gold 500) → `Start`: 슬롯0, 캐릭터 1(SSR, 태그 일치 ×3) 확정, 시간 버킷 SSR → 86400 → Save. 슬롯0 "모집 중 23:59:59 · 💎 240 즉시"(젬 0 → 비활성).
 2. DebugAcquisition Grant → 젬 1000 → `Changed(Gem)` → *wait, 행 버튼은 폴링 갱신 → 최대 0.5s 지연* → 허용(재화 이벤트로 즉시 재평가할 필요 없음, 폴링이 커버).
-3. 스킵 → `SkipAndClaim(0)`: 서비스가 비용 재계산 240 → Gem −240 → FinishNow → Claim → Add → Save → AcquireResultScreen(1명, NEW 여부).
+3. 스킵 → (수령 전 슬롯 태그 "전사 · 공격적" 계산) → `SkipAndClaim(0)`: 서비스가 비용 재계산 240 → Gem −240 → FinishNow → Claim → Add → Save → **RecruitResultScreen**(왼쪽 리빌 + "모집 태그: 전사 · 공격적", 오른쪽 능력치·인자, NEW 알약 = 처음 보는 캐릭터일 때만) → 확인 = pop → 영입 화면(슬롯0 빈 카드). *← "결과 화면에서 상세를 보려면?" → 능력치·인자가 이미 결과에 있음, 장비·가계도는 컬렉션에서(✅Q-A5-1).*
 4. *wait, 앱을 모집 중에 끄면?* → FinishTicks 저장, 재시작 후 남은 시간 이어짐 ✔︎.
 
 **C. 브리딩**
@@ -654,7 +687,8 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | 영입 팝업·카드 (A3.2) | 빈 카드 클릭 → onEmptyClicked(i) · 진행/완료 카드 본문 클릭 무동작 · 팝업 시작 성공 → 팝업 닫힘 + 그 슬롯 진행 중 · 실패 → 팝업 유지 + 사유 · 태그 선택이 다음 팝업에 유지 · `ClearBadge(heroId, New)` 단건 해제·다른 영웅/비트 보존 · 상세 열기 경로가 NEW 해제 + 저장 · "모두 확인" 버튼 표시 조건 |
 | `CollectionPickTests` | Exclude 제외 · DisabledReason 회색 카드 탭 무시 · OnPicked 1회 |
 | `GameBootstrapTests` | 신규 서비스 등록 · 기존 세이브(Wallet 없음) 초기 지급 |
-| `UxmlTemplateTests` | 신규 UXML 4 + 컴포넌트 1 파싱(비어 있지 않음) |
+| `UxmlTemplateTests` | 신규 UXML 4 + 컴포넌트 1 파싱(비어 있지 않음) · A5: `RecruitResult.uxml` |
+| `RecruitResultScreenTests` (A5) | 일반 `VisualElement` 트리로 바인딩: 이름·등급·G·Lv·클래스·태그 문구 채움 · `IsNew` false → NEW 알약 숨김 · 태그 0개 = "태그 없음" · 영웅이 Heroes에 없음 → 예외 없이 "?" + 경고 · 확인/배경 → `Close` 1회 · 능력치 행 4 + 클래스 보정 행 생성 · 풀 행 수 = 풀 엔트리 수(`HeroDetailSections.BuildPool` 공유 — 영웅 상세 기존 테스트 유지) |
 
 시간은 전부 가짜 `IClock`, 시드는 고정 — 실시간 의존 테스트 없음.
 
@@ -667,6 +701,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | **A3 영입** | `RecruitService` · `TimedSlotRow` · `RecruitScreen` · 로비 영입 버튼 | 태그 → 모집 → 타이머 → +24h → 수령 / 스킵 즉시 수령 · 재시작 후 타이머 유지 | Sonnet / Sonnet |
 | **A3.1 영입 UI 개정 + NEW 배지** (A3 스모크 피드백) | 영입 화면 좌우 2단(목업 10) · 슬롯 선택 + 우 상세 패널 · `Start(slot, tags)` · `RecruitSlotView.TagTokens` · `HeroBadge`/`ClearBadge`/`CountWithBadge` · 가챠·영입 커밋 NEW 부여 · 컬렉션 카드 NEW + 나갈 때 해제 · 로비 컬렉션 버튼 개수 배지 | 슬롯 클릭 선택·상태별 우 패널 · 선택 슬롯에 시작 · 가챠/영입 후 컬렉션 NEW 표시 → 나갔다 오면 해제 · 로비 배지 숫자 · 재시작 후 NEW 유지 | Sonnet / Sonnet |
 | **A3.2 영입 팝업 + NEW 해제 개정** (A3.1 스모크 피드백) | 영입 화면 = 슬롯 카드 3장(목업 06 틀) + `RecruitStartPopup`(overlay) · 슬롯 선택 제거 · `TimedSlotRowView` onEmptyClicked · `ClearBadge(heroId, badge)` · 상세 열기 시 NEW 해제(`LobbyEntry.OpenHeroDetail`) · 컬렉션 "NEW 모두 확인" · 나갈 때 일괄 해제 제거 · 카탈로그 += `RecruitStartPopup` | 빈 카드 → 팝업 → 시작 → 진행 카드 · 진행 카드에 고른 태그 · 상세 열면 그 영웅만 NEW 해제 · 모두 확인 · 컬렉션 닫아도 NEW 유지 | Sonnet / Sonnet |
+| **A5 영입 결과 리빌** (§10.4a, 리스킨 피드백 2026-10-20) | `RecruitResultScreen` + `RecruitResult.uxml` + 전용 USS 몇 개 · `HeroDetailSections.BuildPool` 추출(영웅 상세 공유) · `RecruitScreen` 수령/스킵 → 태그 문구 계산 후 새 화면 push · `RecruitScreenArgs`/`LobbyEntry`/`UiScreenCatalog` += `RecruitResult` 슬롯(사용자 Inspector 드래그) · 테스트 | 영입 수령 → 1명 리빌(왼쪽 그림·이름·태그, 오른쪽 능력치·인자, 스크롤 없음) → 확인 / 스킵도 같은 화면 · 가챠 1회·10회는 기존 그리드 · 영웅 상세 인자 풀 표시 그대로 | Sonnet / Sonnet |
 | **A4 브리딩** (§10.6~§10.8 A4 개정) | 카드 로직/템플릿 분리(`TimedSlotRow.uxml` → `RecruitSlotCard.uxml`, `BreedingSlotCard.uxml` 신규) · `BreedingResultScreen`(07b, 가계도 전면·상속 강조, 상세 섹션 빌드 헬퍼 추출) · `IBreedingSlots`/`BreedingSlotService`(`Start(slot, p1, p2)`, 부모 Id 저장, 커밋 예외 안전, 자식 NEW) · `BreedingDataValidator`(교배 상수·세대 시간·에센스 키 검증, §6.4 패턴) · `BreedingScreen`(슬롯 카드 — `TimedSlotRowView` 공용) + `BreedingStartPopup`(목업 07 가로 3분할) · `CollectionScreen` pick 모드(§10.9) · 로비 브리딩 버튼 · 카탈로그 += Breeding·BreedingSlotCard·BreedingStartPopup·BreedingResult (TimedSlotRow → RecruitSlotCard) | 빈 카드 → 편성 팝업 → 부모 칸 → 컬렉션 pick(회색 사유·다른 부모 제외) → 교배 시작 → 진행 카드(부모 이름) → 쿨다운 회색 확인 → +24h → 수령 → 교배 결과 화면(가계도·상속 태그) → 상세 보기 · 즉시 완료 · 재시작 유지 | Sonnet 구현 / **Opus 리뷰**(세이브 원자성·부모 객체 변경·교배 결정성 경로) |
 
 > 각 슬라이스 GO 시 모델 재확인. A1 착수 시 asmdef 변경(§2.2) 승인 필요.
@@ -688,6 +723,8 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 - ✅ **Q-A4-2 교배 팝업 부모 기억**(사용자 2026-10-13) — **기억**(화면 수명 동안, 시작 성공 시 비움 — 영입 태그 기억과 동일). 기억된 부모가 그새 자격을 잃으면 칸 유지 + 사유 + 시작 비활성.
 - ⏸ **Q10 영입 슬롯 저장된 CharacterId가 데이터에서 사라진 경우**(A3 리뷰 2026-10-13): 현재 = Claim/Skip이 `DataError`로 거부(상태 무변경) → 슬롯이 영구 점유되고 지불한 Gold 손실. 복구안 후보: 환불+슬롯 비우기 / 개발용 강제 비우기 → **decide-by**: 캐릭터 데이터 삭제·교체가 실제로 생기는 시점(v2 라이브 데이터 운영 전). 브리딩 슬롯의 손상 PendingChild(§8.4 = 슬롯 비움 + Error)와 정책 통일 검토.
 - ⏸ **Q9 에센스 종류별 색/아이콘** → **decide-by**: 두 번째 에센스 종류 추가 시(ADR 2026-10-12).
+- ✅ **Q-A5-1 영입 결과에 "상세 보기"·"다시"**(사용자 2026-10-20, 시안 N절) — **없음**. 확인 하나. 능력치·인자가 결과에 이미 있고, 장비·가계도는 컬렉션 → 상세에서.
+- ✅ **Q-A5-2 가챠 1회 결과 배치**(사용자 2026-10-20) — **기존 카드 그리드 유지**(10연과 같은 화면, "다시" 반복 흐름 유지). 1명 리빌은 영입만.
 - ✅ 슬라이스 = 기능 단위 4개(1A) · 스킵 통일 + 즉시 수령(2A) · 등급 단일 출처 = CharacterTable(3A) · 에센스 다종 데이터 정의(design 개정) — 사용자 2026-10-12.
 
 ## 19. Spec 동기화 대상 (같은 사이클 정정)
