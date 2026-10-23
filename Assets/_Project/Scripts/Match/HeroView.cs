@@ -43,6 +43,8 @@ namespace FantasyManager.Match
         private bool _isDead;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit/Unlit base color property
+        private const float AllyRingHeight = 0.02f;
+        private const float EnemyRingHeight = 0.03f;
 
         private void Awake()
         {
@@ -73,6 +75,15 @@ namespace FantasyManager.Match
             if (_hpBar != null) _hpBar.gameObject.SetActive(true);
 
             transform.position = SimWorld.ToWorld(combatant.Position, _simToWorldScale);
+            // Start facing the other side (team 0 → sim +X, team 1 → sim −X) instead of the prefab's north (V2 smoke).
+            transform.rotation = Quaternion.LookRotation(
+                SimWorld.ToWorld(new SimVec2(combatant.TeamId == 0 ? 1f : -1f, 0f), 1f), Vector3.up);
+            if (_teamRing != null)
+            {
+                // Per-team disc height: overlapping rings of the two teams z-fought (red/blue flicker).
+                Vector3 p = _teamRing.transform.localPosition;
+                _teamRing.transform.localPosition = new Vector3(p.x, combatant.TeamId == 0 ? AllyRingHeight : EnemyRingHeight, p.z);
+            }
 
             // Cached assets (boot preload) make this resolve in the same call: model appears, capsule hides.
             if (_model == null) _model = gameObject.AddComponent<HeroModel>(); // Bind before Awake (inactive prefab)
@@ -119,12 +130,29 @@ namespace FantasyManager.Match
                         _turnSpeedDegPerSec * Time.deltaTime);
                 }
             }
-            _facingFrom = pos; // stationary this frame -> facing simply holds (spec §7.2)
+            _facingFrom = pos;
 
             // hero-visuals §6.5: hold Move briefly after the last step so a kiting hero doesn't flicker Idle<->Move.
             if (movedThisFrame) _moveHold = _moveHoldSeconds;
             else _moveHold -= Time.deltaTime * timeScale;
             _model.SetMoving(_moveHold > 0f);
+
+            // Standing still (hold expired): turn toward the committed target so idle fighters — and the frozen
+            // TacticEdit / round-end field — face each other (V2 smoke). Read-only sim state (§2 P2).
+            if (_moveHold <= 0f)
+            {
+                HeroCombatant target = _combatant.CurrentTarget;
+                if (target != null && target.IsAlive)
+                {
+                    Vector3 toTarget = SimWorld.ToWorld(target.Position - pos, 1f);
+                    toTarget.y = 0f;
+                    if (toTarget.sqrMagnitude > 1e-6f)
+                    {
+                        transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                            Quaternion.LookRotation(toTarget, Vector3.up), _turnSpeedDegPerSec * Time.deltaTime);
+                    }
+                }
+            }
 
             if (_hpBar != null)
             {

@@ -1890,6 +1890,8 @@ MonoBehaviour:
   _activePriority: 20
   _inactivePriority: 0
   _enemyPreviewColor: {r: 1, g: 0.3, b: 0.3, a: 1}
+  _zoneIndicator: {fileID: 871453965}
+  _zoneIndicatorLift: 0.01
 --- !u!4 &1358567578
 Transform:
   m_ObjectHideFlags: 0

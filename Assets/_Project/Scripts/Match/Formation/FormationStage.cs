@@ -30,6 +30,10 @@ namespace FantasyManager.Match
         [SerializeField] private int _activePriority = 20;
         [SerializeField] private int _inactivePriority = 0;
         [SerializeField] private Color _enemyPreviewColor = new Color(1f, 0.3f, 0.3f); // = MatchLauncher Team1Color
+        [Tooltip("Zone indicator Quad — placed and sized from the PlayerZone data in SetZone (hero-visuals V2 smoke: " +
+                 "a hand-set indicator under a scaled parent drifted from the real zone). Null = leave it as authored.")]
+        [SerializeField] private Transform _zoneIndicator;
+        [SerializeField] private float _zoneIndicatorLift = 0.01f; // above the ground (z-fight)
 
         private readonly Dictionary<string, FormationPawn> _pawns = new();
         private readonly PawnRoster _roster = new();                // ally lineup pawns vs enemy previews (S5)
@@ -121,6 +125,39 @@ namespace FantasyManager.Match
         public void SetZone(PlayerZone zone)
         {
             if (_field != null) _field.SetZone(zone);
+            PlaceZoneIndicator(zone);
+        }
+
+        // The indicator is derived from the same zone + field mapping the drag check uses, so the drawn area can
+        // never drift from the real one (parent scale, ConstantTable edits). Quad lies flat: local X = sim X,
+        // local Y = sim Y (rotated 90° on X). Parent scale is divided out, so it may sit under a scaled Ground.
+        private void PlaceZoneIndicator(PlayerZone zone)
+        {
+            if (_zoneIndicator == null || _field == null) return;
+
+            float xMin = Mathf.Min(zone.XMin, zone.XMax), xMax = Mathf.Max(zone.XMin, zone.XMax);
+            float yMin = Mathf.Min(zone.YMin, zone.YMax), yMax = Mathf.Max(zone.YMin, zone.YMax);
+            Vector3 center = _field.SimToWorld(new SimVec2((xMin + xMax) * 0.5f, (yMin + yMax) * 0.5f));
+            Vector3 alongX = _field.SimToWorld(new SimVec2(xMax, yMin)) - _field.SimToWorld(new SimVec2(xMin, yMin));
+            Vector3 alongY = _field.SimToWorld(new SimVec2(xMin, yMax)) - _field.SimToWorld(new SimVec2(xMin, yMin));
+
+            _zoneIndicator.position = center + transform.up * _zoneIndicatorLift;
+            _zoneIndicator.rotation = transform.rotation * Quaternion.Euler(90f, 0f, 0f);
+            Vector3 parentScale = _zoneIndicator.parent != null ? _zoneIndicator.parent.lossyScale : Vector3.one;
+            _zoneIndicator.localScale = new Vector3(
+                alongX.magnitude / Mathf.Max(Mathf.Abs(parentScale.x), 1e-4f),
+                alongY.magnitude / Mathf.Max(Mathf.Abs(parentScale.z), 1e-4f),
+                1f);
+        }
+
+        // hero-visuals V2 smoke: models face the other side (allies → sim +X, enemy previews → sim −X) in the
+        // field's frame, so the formation reads as two lines facing each other. Spawn-time only (drag moves).
+        private void FaceOpponents(FormationPawn pawn, bool enemy)
+        {
+            if (pawn == null || _field == null) return;
+            Vector3 dir = _field.SimToWorld(new SimVec2(enemy ? -1f : 1f, 0f)) - _field.SimToWorld(default);
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 1e-8f) pawn.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
         }
 
         /// <summary>
@@ -149,7 +186,8 @@ namespace FantasyManager.Match
 
             Transform parent = _pawnRoot != null ? _pawnRoot : transform;
             FormationPawn pawn = Instantiate(_pawnPrefab, parent);
-            pawn.Init(entry.HeroId, ClassColorOf(data, hero));
+            pawn.Init(entry.HeroId, hero.Genetic.CharacterId, ClassColorOf(data, hero), GameServices.Assets, enemy: false);
+            FaceOpponents(pawn, enemy: false);
             _pawns[entry.HeroId] = pawn;
             _roster.Set(entry.HeroId, PawnRoster.AllyTeam);
 
@@ -182,7 +220,8 @@ namespace FantasyManager.Match
             {
                 EnemyPreviewSlot s = _enemySlots[i];
                 FormationPawn pawn = Instantiate(_pawnPrefab, parent);
-                pawn.Init(s.Id, _enemyPreviewColor);
+                pawn.Init(s.Id, s.CharacterId, _enemyPreviewColor, GameServices.Assets, enemy: true);
+                FaceOpponents(pawn, enemy: true);
                 _pawns[s.Id] = pawn;
                 _roster.Set(s.Id, PawnRoster.EnemyTeam);
                 _field.AddToken(s.Id, pawn.transform, draggable: false, selectable: false);
@@ -286,7 +325,8 @@ namespace FantasyManager.Match
 
             Transform parent = _pawnRoot != null ? _pawnRoot : transform;
             _preview = Instantiate(_pawnPrefab, parent);
-            _preview.Init(heroId, ClassColorOf(data, hero));
+            _preview.Init(heroId, hero.Genetic.CharacterId, ClassColorOf(data, hero), GameServices.Assets, enemy: false);
+            FaceOpponents(_preview, enemy: false);
             _preview.gameObject.SetActive(false);
             _previewHeroId = heroId;
             return true;
