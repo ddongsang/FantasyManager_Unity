@@ -266,7 +266,7 @@ public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale
 
 ## §8 `FormationPawn` 변경 (로비 편성 무대 · 매치 Setup)
 
-- `Init(heroId, classColor)` → `Init(heroId, characterId, IAssetService assets, bool enemy)`로 바꾼다. `FormationStage`는 `GameServices.Assets`를 넘긴다(씬 배선 추가 없음). 로드 경로는 §7.2와 같은 `HeroModel.Request`다.
+- `Init(heroId, classColor)` → `Init(heroId, characterId, classColor, IAssetService assets, bool enemy)`로 바꾼다(구현 2026-10-23). `classColor`는 **캡슐 fallback 전용**으로 남긴다(클래스색 / 적 미리보기 색 — 카탈로그가 없을 때 기존 화면 그대로). `FormationStage`는 `GameServices.Assets`를 넘긴다(씬 배선 추가 없음). 로드 경로는 §7.2와 같은 `HeroModel.Request`다.
   - 아군 = `hero.Genetic.CharacterId`
   - 적 미리보기 = `EnemyPreviewSlot.CharacterId`(이미 있음)
 - 모델은 Idle만 재생하고 `Moving`은 항상 false다. 드래그 중에도 Idle(v1).
@@ -274,9 +274,15 @@ public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale
   - 기본 = 흰색. 클래스는 모델로 구분되므로 클래스색 tint는 쓰지 않는다. 클래스색은 선택 링이나 팀 링에 쓰지 않고 HP바·UI에만 남는다.
   - `SetDimmed` = 회색 곱(`_dimBlend` 재사용)
   - `SetDropInvalid` = 어둡게 + 빨간 링(기존 규칙 유지). 알파는 Opaque라 무시된다(기존과 같음).
-- 팀 링: 아군은 파랑, 적 미리보기는 빨강(Match `Team0Color`/`Team1Color`와 같은 값). 로비에서는 아군만 보인다.
+- 팀 링: 아군은 파랑, 적 미리보기는 빨강(Match `Team0Color`/`Team1Color`와 같은 값, `FormationPawn`의 SerializeField). 로비에서는 아군만 보인다. 기존 `SelectionRing`(지름 1.1, 높이 0.02) 위를 덮지 않도록 **팀 링은 더 작고(0.9) 더 낮게(0.01)** 둔다 — 선택 링이 바깥 테두리로 보인다.
 - 카탈로그 miss·로드 전·로드 실패면 캡슐(기존 `_body` 경로 그대로). 로드 완료 시 모델로 교체되며, 그때 현재 dim/invalid/선택 상태를 다시 적용한다.
 - TacticEdit는 `HeroView` transform을 토큰으로 쓰므로(meta-ui §8.8) §7에서 자동으로 모델이 된다. 추가 작업 없음.
+- **V2 스모크 반영 (2026-10-23)**:
+  - **방향**: 폰 생성 시 아군은 sim +X, 적 미리보기는 sim −X를 보게 회전(필드 좌표계 기준, `FormationStage.FaceOpponents`). 매치 `HeroView`는 생성 시 팀별로 상대 진영을 보고, **멈춘 뒤(이동 hold 만료)에는 현재 타겟 쪽으로 회전**(sim `CurrentTarget` 읽기 전용) — 교전·TacticEdit에서 서로 마주봄.
+  - **팀 링 높이를 팀별로 다르게**(코드가 덮어씀): 편성 무대 아군 0.01 / 적 0.016, 매치 아군 0.02 / 적 0.03. 두 팀 링이 겹칠 때 z-fighting(빨↔파 깜빡임) 방지. 같은 팀끼리는 같은 색이라 무관.
+  - **팀 링 모양 = 납작한 원기둥**(Quad 사각형 → 원, 빌드시트 §14).
+  - **배치 구역 표시 자동 배치**: `FormationStage._zoneIndicator` 슬롯 → `SetZone(zone)` 때 구역 데이터 + 필드 좌표 변환으로 위치·크기·회전 계산(부모 배율 보정). 원인: Lobby 씬 `ZoneIndicator`가 배율 (2.4, 1, 1.6)인 `Ground`의 자식이라 표시가 실제 구역보다 왼쪽으로 밀리고 커져 있었음(S4부터). 손으로 맞춘 값이 판정과 어긋나는 일을 구조적으로 막음.
+  - `SetDimmed`는 현재 호출처가 없음(TacticEdit 사망 영웅은 토큰 제외 방식, meta-ui §8.8) — 기능만 유지.
 
 ## §9 투사체 (원거리)
 
