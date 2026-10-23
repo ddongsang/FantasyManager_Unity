@@ -2514,4 +2514,34 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **수용한 트레이드오프**: 결과 화면이 두 종류(가챠 그리드 / 영입 리빌)가 되고, `UiScreenCatalog` 슬롯 1개 추가(Inspector 수작업).
 
 ---
+
+## 2026-10-22: 영웅 3D 에셋 = Addressables 지금 도입 (직접 참조 단계 없음)
+**맥락**: 캡슐 placeholder를 KayKit 3D 캐릭터(CC0)로 교체(`hero-visuals.md`). CLAUDE.md는 "큰 에셋 직접 참조 금지 → Addressables `AssetReference`"인데 Addressables는 미설치. 캐릭터 5종 합계 약 3MB라 v1은 직접 참조(SO 카탈로그) 후 나중 전환을 추천했었다.
+**결정**: **지금 Addressables 도입**. `HeroVisualCatalog`(SO, 주소 `HeroVisualCatalog`)의 모델·AnimatorOverride·무기·투사체를 전부 `AssetReference`로 둔다. Core에 `IAssetService`/`AddressablesAssetService`(architecture.md의 계획된 `AssetPreloadService` 구체화) — 부팅 시 전체 비동기 프리로드, **v1은 영구 보유(해제 안 함)**, `WaitForCompletion` 금지. 로드 전에는 캡슐을 보이다가 완료 시 모델로 교체(로딩 화면 없음). Editor Play Mode Script = Use Asset Database, "Build Addressables on Player Build" 켬.
+**고려한 대안**: v1 직접 참조(`UiScreenCatalog` 선례) + 캐릭터 10종 초과/v2 원격 콘텐츠 때 전환 — 사용자 판단: 같은 구조를 두 번 만드는 비용이 중복, 처음부터 최종 형태로.
+**왜 이걸**: 전환 비용 제거, CLAUDE.md 에셋 규칙과 정합, v2 원격 카탈로그(캐릭터 추가 패치)로 바로 확장 가능, 학습 가치.
+**수용한 트레이드오프**: 패키지·Core/Match asmdef 참조 추가, 스폰 경로 비동기화(캡슐→모델 교체 처리, 파괴된 객체 콜백 가드), Player 빌드에 Addressables 빌드 단계 추가. 현재 규모에선 메모리·로딩 이득은 거의 없음.
+**관련**: `docs/specs/hero-visuals.md` §4.1 · `docs/architecture.md`(AssetPreloadService)
+
+---
+
+## 2026-10-22: 원거리 공격 = sim 안의 투사체 (도착 틱에 데미지) — UE "즉시 데미지 + 코스메틱 투사체" 대체
+**맥락**: 3D 비주얼에 화살·마법 구체를 붙이면, sim이 공격 순간 즉시 데미지를 주는 현재 구조(히트스캔)에서는 "HP가 먼저 깎이고 화살이 나중에 도착"한다. UE `combat-visuals.md` P1은 투사체가 월드 시간 Actor라 배속마다 결과가 갈릴까 봐 즉시 데미지를 고수했었다.
+**결정**: 원거리 클래스(`HeroClassTable.ProjectileSpeed > 0` = Archer·Mage·Healer)의 공격은 **sim 투사체**가 된다. 결과 롤(회피·크리·분산)은 **발사 시점**(RNG 순서 불변), 비행 틱은 발사 거리로 **고정**(`max(1, ceil(dist / (speed × dt)))`, 유도 — 반드시 도착), 데미지·타겟 AI 상태 갱신은 **도착 틱 시작 부분**(영웅 행동 전, 발사 순번 순), 비행 중 타겟 사망 = 헛방, 공격자 사망 후에도 도착, 라운드 종료 시 비행 중 투사체 소멸. 관찰자 이벤트를 `OnAttackStarted`(발사) / `OnAttackResolved`(실제 적용)로 분리. 근접은 비행 0 → 결과가 기존과 비트 단위 동일.
+**고려한 대안**: (A) UE 방식 유지 — 화면 불일치 / (B) 뷰에서만 피격 연출을 도착까지 지연 — sim과 화면이 어긋난 상태를 관리해야 함 / 결과 롤을 도착 시점에 — 결정적이지만 RNG 순서 추적이 어려움(사용자: "검증 쉬운 게 중요") / 매 틱 추적(타겟 이동 반영) — 차이 최대 약 0.1초, 이동 규칙과 얽힘 → V3 스모크에서 화면이 어색하면 재검토.
+**왜 이걸**: 화면과 규칙이 일치하고(화살이 닿는 순간 HP 감소), 헛방이라는 진짜 전투 규칙이 생긴다. 투사체가 sim 고정 틱 정수로만 처리되므로 배속·프레임 무관 결정성 유지(서버 재시뮬 포함).
+**수용한 트레이드오프**: 전투 규칙·밸런스 변경(원거리 유효 DPS 소폭 감소 — 헛방·라운드 끝 소멸). 원거리 포함 골든 테스트 기대값 갱신 필요(근접 전용은 불변이어야 함). 밸런스 조정(`ProjectileSpeed` 잠정값)은 스킬·팀 전술 이후로 미룸.
+**관련**: `docs/specs/combat-projectile.md` · `docs/specs/hero-visuals.md` §1·§9 · `docs/specs/combat-visuals.md`(UE, P1 대체)
+
+---
+
+## 2026-10-22: 3D 캐릭터 애니메이션 = Generic 리그 + AnimatorController/Override
+**맥락**: KayKit 캐릭터 6종과 애니메이션 팩이 같은 뼈대 `Rig_Medium`(뼈 이름·`handslot` 포함 동일, FBX 파싱 확인)을 쓴다. Generic(그대로 재생)과 Humanoid(표준 뼈대로 리타깃) 중 선택 필요.
+**결정**: **Generic**. 베이스 `AC_Hero` 1개 + 클래스별 `AnimatorOverrideController`(UE AnimBP Template + child 대응), 둘 다 Editor 스크립트(`HeroAnimatorBuilder`)가 클립 이름 표로 생성. 임포트 설정은 `KayKitImportPostprocessor`로 코드 고정.
+**고려한 대안**: Humanoid — 다른 뼈대 애니(Mixamo·Rig_Large 전용 동작) 혼용, Foot IK, Avatar Mask 가능. 대신 KayKit의 큰 머리 비율에서 리타깃으로 손·팔 위치가 어긋날 수 있고 지금 쓸 곳이 없다 / Playables API 코드 구동 — 상태를 Animator 창으로 디버깅할 수 없음.
+**왜 이걸**: 같은 뼈대라 모션이 제작 원본 그대로, 계산 최소(모바일), 설정 없음. 전환 비용이 임포트 설정 한 줄 + 재임포트라 필요할 때 바꿔도 손해가 없다.
+**수용한 트레이드오프**: 다른 뼈대 애니를 바로 못 씀(Rig_Large 동작을 Medium 캐릭터에 쓰려면 Humanoid 필요 — `hero-visuals.md` §17 재검토 트리거).
+**관련**: `docs/specs/hero-visuals.md` §3.2·§6·Q2
+
+---
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

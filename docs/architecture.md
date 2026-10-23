@@ -88,8 +88,8 @@
   - SeasonId(v1 = 1) / RP(시작 1000, 하한 0) + SeasonId 불일치 시 리셋. `ApplyDelta`는 **저장하지 않음**(정산·부트스트랩이 저장). 시즌 시작 시각 = 첫 실행 시 세이브에 고정, 길이 `Season_Length_Weeks`. v1 만료 = 표시만(롤오버·종료 보상 v2)
 - **`MatchSettlementService`** (`Meta`, `IMatchSettlement`@Data 구현) — 매치 정산. UE `UMatchSubsystem::HandleMatchEnded` 대체. **2026-10-15 구현** (10단계 R1, spec §5)
   - `MatchVerdict` 판정 → `RankPointFormula`(정규화 비율 차 + 전멸 ±2, ADR 2026-10-14) → `MatchRewardTable`(AsyncPvP, `EssenceKey`) → 지갑·RP → `Save()` 1회. 부팅 시 `RewardDataValidator`. `RewardTuning` 공유
-- **`AssetPreloadService`** — 비동기 자산 preload (Addressables). UE `UAssetPreloadSubsystem`
-  - `RequestPreload(keys, onComplete)` + `PreloadHeroes(heroes)`. v1 정책: 영구 보유(핸들 유지). **Addressables 미설치 → 자산 늘 때 도입**, 그전엔 직접 참조/Resources fallback
+- **`IAssetService`** (Core, 구현 `AddressablesAssetService`) — 구 `AssetPreloadService` 계획(UE `UAssetPreloadSubsystem`)을 구체화. **2026-10-22 구현**(Addressables 2.9.1, ADR 2026-10-22)
+  - `Load<T>` / `TryGet` / `Preload`, 같은 key는 핸들 하나 공유, 실패 = null + key당 Warn 1회(재시도 가능), v1 영구 보유, `WaitForCompletion` 금지. 영웅 비주얼은 부팅 시 `HeroVisualPreload`(Match)가 카탈로그 전체를 프리로드(spec `hero-visuals.md` §4.1)
 - **`MatchService`** — 매치 외부 오케스트레이션. UE `UMatchSubsystem`
   - `RequestMatchmaking(mode)` / `StartMatch(params)` / `HandleMatchEnded(result)` / `IsInMatch`
   - v1 stub: `Stub_RequestMatchmakingServer`(즉시 더미 상대) / `Stub_FetchDefenderSetup`(빈 setup). v2 HTTP/매칭 서버로 교체
