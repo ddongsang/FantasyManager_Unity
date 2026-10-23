@@ -4,70 +4,111 @@ using UnityEngine;
 namespace FantasyManager.Match
 {
     /// <summary>
-    /// Placeholder visual bound to one HeroCombatant (match-flow spec §7).
+    /// View bound to one HeroCombatant (match-flow spec §7, hero-visuals §7).
     /// Reads Position/CurrentHp from the shared combatant reference every
     /// LateUpdate (continuous state, spec §6.0) — discrete combat moments
-    /// (hit/death) instead arrive via MatchViewObserver's ISimObserver calls
-    /// (ShowHit/PlayDeath), never polled. Real mesh/animation is an art-stage
-    /// concern (spec §0) — this script only drives a capsule placeholder
-    /// authored by a human in the prefab.
+    /// (attack/hit/death) instead arrive via MatchViewObserver's ISimObserver calls
+    /// (ShowAttack/ShowHit/PlayDeath), never polled. The 3D model + animation are owned
+    /// by a HeroModel (added in Awake); the capsule authored in the prefab is the fallback
+    /// shown while the model is loading or when the catalog has no entry / load fails.
     /// </summary>
     public class HeroView : MonoBehaviour
     {
-        [SerializeField] private GameObject _visualRoot; // placeholder capsule root, hidden on death
-        [SerializeField] private Renderer _bodyRenderer; // tinted by team color, flashed on hit
+        [SerializeField] private GameObject _visualRoot; // fallback capsule root — hidden when the model appears / on death without a model
+        [SerializeField] private Renderer _bodyRenderer; // capsule tint (fallback), flashed on hit
+        [SerializeField] private Transform _modelAnchor; // HeroModel instantiates the model here (hero-visuals §7.1)
+        [SerializeField] private GameObject _teamRing;   // team-colored disc under the feet, hidden on death (Q6)
         [SerializeField] private float _hpBarHeightOffset = 2f;
-        [SerializeField] private Color _hitFlashColor = Color.white;
+        // TODO tune. NOTE: serialized prefab values win over this default — a prefab still holding white
+        // (the old default) shows no flash on a multiplied tint; set a light red there.
+        [SerializeField] private Color _hitFlashColor = new Color(1f, 0.55f, 0.55f);
         [SerializeField] private float _hitFlashSeconds = 0.12f;
+        [Tooltip("Keep the Move animation this long after the last position change (anti-flicker, hero-visuals §6.5).")]
+        [SerializeField] private float _moveHoldSeconds = 0.15f;
 
         private HeroCombatant _combatant;
         private HpBarView _hpBar;
+        private HeroModel _model;
+        private MatchController _clock;
+        private Renderer _teamRingRenderer;
         private float _simToWorldScale = 0.01f;
         private float _turnSpeedDegPerSec = 360f;
 
         private MaterialPropertyBlock _propertyBlock;
+        private MaterialPropertyBlock _ringBlock;
         private Color _baseColor = Color.white;
         private float _hitFlashRemaining;
+        private float _moveHold;
         private SimVec2 _facingFrom;
         private bool _isDead;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit/Unlit base color property
+
+        private void Awake()
+        {
+            // Added at runtime when the prefab has none — keeps prefab wiring to the two new slots only.
+            if (!TryGetComponent(out _model)) _model = gameObject.AddComponent<HeroModel>();
+            if (_teamRing != null) _teamRingRenderer = _teamRing.GetComponentInChildren<Renderer>();
+        }
 
         // Spawn-time bind (match-flow spec §7.3) — called once by MatchLauncher
         // right after Instantiate. simToWorldScale/turnSpeedDegPerSec are read
         // once from MatchController/ConstantTable by the caller so every view
-        // shares one tuning source.
-        public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale, float turnSpeedDegPerSec)
+        // shares one tuning source. ctx (hero-visuals §7.2) carries the asset service + match clock.
+        public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale, float turnSpeedDegPerSec,
+            HeroVisualContext ctx)
         {
             _combatant = combatant;
             _hpBar = hpBar;
             _simToWorldScale = simToWorldScale;
             _turnSpeedDegPerSec = turnSpeedDegPerSec;
+            _clock = ctx.Clock;
             _facingFrom = combatant.Position;
             _isDead = false;
             _hitFlashRemaining = 0f;
+            _moveHold = 0f;
 
             if (_visualRoot != null) _visualRoot.SetActive(true);
+            if (_teamRing != null) _teamRing.SetActive(true);
             if (_hpBar != null) _hpBar.gameObject.SetActive(true);
 
             transform.position = SimWorld.ToWorld(combatant.Position, _simToWorldScale);
+
+            // Cached assets (boot preload) make this resolve in the same call: model appears, capsule hides.
+            if (_model == null) _model = gameObject.AddComponent<HeroModel>(); // Bind before Awake (inactive prefab)
+            _model.Request(ctx.Assets, combatant.CharacterId, _modelAnchor, _visualRoot);
         }
 
-        // Team-color tint for the placeholder capsule (spec §0/§7 "캡슐 + 팀/클래스 색").
+        // Team color: the ring under the feet (hero-visuals Q6) + the fallback capsule tint.
         public void SetBodyColor(Color color)
         {
             _baseColor = color;
             ApplyColor(color);
+            ApplyRingColor(color);
         }
 
         private void LateUpdate()
         {
-            if (_combatant == null || _isDead) return;
+            if (_combatant == null) return;
+
+            float timeScale = _clock != null ? _clock.VisualTimeScale : 1f;
+            _model.SetTimeScale(timeScale); // no-op when unchanged
+
+            if (_hitFlashRemaining > 0f)
+            {
+                _hitFlashRemaining -= Time.deltaTime;
+                if (_hitFlashRemaining <= 0f) EndFlash();
+            }
+
+            if (_isDead) return;
 
             SimVec2 pos = _combatant.Position;
             Vector3 worldPos = SimWorld.ToWorld(pos, _simToWorldScale);
             transform.position = worldPos;
 
             SimVec2 delta = pos - _facingFrom;
-            if (delta.SqrMagnitude() > 1e-6f)
+            bool movedThisFrame = delta.SqrMagnitude() > 1e-6f;
+            if (movedThisFrame)
             {
                 Vector3 worldDir = SimWorld.ToWorld(delta, 1f); // direction only — scale-independent
                 worldDir.y = 0f;
@@ -80,48 +121,71 @@ namespace FantasyManager.Match
             }
             _facingFrom = pos; // stationary this frame -> facing simply holds (spec §7.2)
 
+            // hero-visuals §6.5: hold Move briefly after the last step so a kiting hero doesn't flicker Idle<->Move.
+            if (movedThisFrame) _moveHold = _moveHoldSeconds;
+            else _moveHold -= Time.deltaTime * timeScale;
+            _model.SetMoving(_moveHold > 0f);
+
             if (_hpBar != null)
             {
                 float ratio = _combatant.Stats.MaxHp > 0f ? _combatant.CurrentHp / _combatant.Stats.MaxHp : 0f;
                 _hpBar.SetFill(ratio);
                 _hpBar.transform.position = worldPos + Vector3.up * _hpBarHeightOffset;
             }
-
-            if (_hitFlashRemaining > 0f)
-            {
-                _hitFlashRemaining -= Time.deltaTime;
-                if (_hitFlashRemaining <= 0f) ApplyColor(_baseColor);
-            }
         }
 
-        // ISimObserver-driven discrete moment (spec §6.1/§14.2) — fires on
+        // ISimObserver-driven discrete moment (hero-visuals §6.6) — the attacker side. Snap-faces the target
+        // (a stationary shooter gets no delta-based rotation) and triggers the alternating attack motion.
+        public void ShowAttack(HeroView target)
+        {
+            if (_isDead) return;
+
+            if (target != null)
+            {
+                Vector3 dir = target.transform.position - transform.position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+            }
+            _model.PlayAttack();
+        }
+
+        // ISimObserver-driven discrete moment (spec §6.1/§14.2, hero-visuals §6.7) — the target side; fires on
         // EVERY attack, hit/crit/evade alike.
         public void ShowHit(in AttackResult result)
         {
             if (result.Evaded)
             {
-                // v1 placeholder: no dedicated "miss" visual yet.
-                // TODO: damage-number / miss-text popup — UI/art stage.
+                _model.PlayDodge();
+                // TODO: damage-number / miss-text popup — UI/art stage (hero-visuals §17).
                 return;
             }
 
             _hitFlashRemaining = _hitFlashSeconds;
+            _model.SetTint(_hitFlashColor);
             ApplyColor(_hitFlashColor);
+            _model.PlayHit();
             // TODO: damage-number popup (result.Damage / result.Critical) — UI/art stage.
         }
 
-        public void ShowAttackPose()
-        {
-            // Placeholder no-op — real attack animation is an art-stage concern (spec §0).
-        }
-
         // Idempotent (spec §7.2) — safe to call more than once (e.g. it is
-        // already hidden going into a new round; no revival in v1).
+        // already dead going into a new round; no revival in v1). The corpse stays (hero-visuals Q4).
         public void PlayDeath()
         {
             _isDead = true;
-            if (_visualRoot != null) _visualRoot.SetActive(false);
+            _model.SetDead();
             if (_hpBar != null) _hpBar.gameObject.SetActive(false);
+            if (_teamRing != null) _teamRing.SetActive(false);
+            // No model (fallback capsule): old behavior, hide it. With a model the corpse stays on screen.
+            if (!_model.HasModel && _visualRoot != null) _visualRoot.SetActive(false);
+            EndFlash(); // a killing hit must not leave a red corpse
+        }
+
+        // Flash over: model back to its original texture (white), capsule back to the team color.
+        private void EndFlash()
+        {
+            _hitFlashRemaining = 0f;
+            _model.SetTint(Color.white);
+            ApplyColor(_baseColor);
         }
 
         private void ApplyColor(Color color)
@@ -130,8 +194,18 @@ namespace FantasyManager.Match
 
             _propertyBlock ??= new MaterialPropertyBlock();
             _bodyRenderer.GetPropertyBlock(_propertyBlock);
-            _propertyBlock.SetColor("_BaseColor", color); // URP Lit/Unlit base color property
+            _propertyBlock.SetColor(BaseColorId, color);
             _bodyRenderer.SetPropertyBlock(_propertyBlock);
+        }
+
+        private void ApplyRingColor(Color color)
+        {
+            if (_teamRingRenderer == null) return;
+
+            _ringBlock ??= new MaterialPropertyBlock();
+            _teamRingRenderer.GetPropertyBlock(_ringBlock);
+            _ringBlock.SetColor(BaseColorId, color);
+            _teamRingRenderer.SetPropertyBlock(_ringBlock);
         }
     }
 }

@@ -206,6 +206,7 @@ namespace FantasyManager.Combat
                 TeamId = teamId,
                 ClassId = classId,
                 DisplayName = displayName,
+                CharacterId = hero.Genetic.CharacterId, // kept on the fallback path too (hero-visuals §5.1)
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = position,
@@ -256,6 +257,7 @@ namespace FantasyManager.Combat
                 TeamId = teamId,
                 ClassId = classId,
                 DisplayName = displayName,
+                CharacterId = characterId, // kept on the fallback path too (hero-visuals §5.1)
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = pos,

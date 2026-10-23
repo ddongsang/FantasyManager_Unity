@@ -2,6 +2,7 @@ using System;
 using FantasyManager.Core;
 using FantasyManager.Data;
 using FantasyManager.Hero;
+using FantasyManager.Match;
 using FantasyManager.Meta;
 using UnityEngine;
 
@@ -57,9 +58,17 @@ namespace FantasyManager.App
 
             var breeding = new BreedingSlotService(data, save, wallet, heroes, clock, seeds); // Meta — spec §8 (normalizes SaveData.BreedingSlots)
 
+            var assets = new AddressablesAssetService(); // Core — hero-visuals §4.1; lazy, touches Addressables only on first Load
+
             GameServices.Register(data, save, heroes, deckPresets, sceneFlow, clock, wallet, gacha, recruit, breeding,
-                season, settlement);
-            Log.Info("GameBootstrap: services ready."); // always-on milestone (visible for smoke test in any build)
+                season, settlement, assets);
+            Log.Info("GameBootstrap: services ready.");
+
+            // hero-visuals §4.1: start the visual preload without waiting for it. Skipped outside Play Mode —
+            // EditMode tests call InitializeServices and Addressables is not initialized there.
+            if (Application.isPlaying) HeroVisualPreload.Start(assets);
+            else Log.Info("GameBootstrap: hero visual preload skipped (not playing).");
+            Log.Info("GameBootstrap: asset service ready (Addressables)."); // hero-visuals V0 milestone // always-on milestone (visible for smoke test in any build)
             Log.Info($"GameBootstrap: game data loaded={data.IsLoaded} (Deck_MaxPresets={data.GetConstant("Deck_MaxPresets", -1)})."); // §2단계 data-pipeline milestone
             Log.Info($"GameBootstrap: heroes loaded={heroes.Count}."); // hero-data-model spec §1.5 milestone
             Log.Info($"GameBootstrap: wallet Gold={wallet.Get(CurrencyId.Gold)} Gem={wallet.Get(CurrencyId.Gem)} " +

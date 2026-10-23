@@ -59,6 +59,12 @@ namespace FantasyManager.Match
         public float SimToWorldScale => _simToWorldScale;
         public int Speed => _speed;
 
+        /// <summary>
+        /// Animation / projectile playback scale (hero-visuals §6.3): the match speed while the sim runs,
+        /// 1x otherwise (TacticEdit / RoundEnd: the sim is paused, idle plays at normal speed).
+        /// </summary>
+        public float VisualTimeScale => State == MatchState.RoundInProgress ? _speed : 1f;
+
         public float RoundTimeRemaining =>
             _sim != null ? Mathf.Max(0f, _setup.Config.RoundLengthSeconds - _sim.Elapsed) : 0f;
 

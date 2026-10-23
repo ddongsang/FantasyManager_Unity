@@ -1,0 +1,178 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a0f82aa6fc66114a9ec168201cdf3b8, type: 3}
+  m_Name: HeroVisualCatalog
+  m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.HeroVisualCatalog
+  _entries:
+  - CharacterId: 1
+    Model:
+      m_AssetGUID: 2add411fa3d767a4190ab09da4141b32
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: bdae5988e4ed9d94996eb419dd0c089f
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 0576a074e31bbd841b95e4efa2a9e91b
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 56ce627cac860ec4c9b8be2d11864f58
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+  - CharacterId: 2
+    Model:
+      m_AssetGUID: 465ec444ea6e889469ee4e3cc4bd0a17
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 4304e72ca7c4a1f449e0e4831558bf7e
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 070238c80d840704b88b24cd012c6956
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 180, z: 0}
+    Projectile: 0
+    ModelScale: 1
+  - CharacterId: 3
+    Model:
+      m_AssetGUID: ce9ca5794f9c07d46a8357c227d2efde
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 1baf0b0d7b2fc2b4dbd6121d0df55ef9
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: e0cacf2f35c50fd4591b9f954f848e06
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+  - CharacterId: 4
+    Model:
+      m_AssetGUID: d6ab4e6f056b48545894a8896889e6d1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 2e3deca5bcdb9dd49862d7c1ef6b1ec4
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: a859c50944f896d49855f21bf0550bcb
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: a859c50944f896d49855f21bf0550bcb
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+  - CharacterId: 5
+    Model:
+      m_AssetGUID: f6820c0291ec8554fbc1e7b9cadfa696
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 9661a52db53845843be168d3e00991ec
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 23b659dd34ef5234290ca2ca81918964
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 669ef8b625b67f1449b58d60ee18b612
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+  _arrowProjectile:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  _magicOrbProjectile:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  _lightOrbProjectile:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0

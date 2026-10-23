@@ -20,13 +20,16 @@ namespace FantasyManager.Match
         {
             // Unity-null checks: a view may have been destroyed (e.g. Scene
             // teardown mid-round) — skip rather than throw.
-            if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
-            {
-                targetView.ShowHit(in result);
-            }
+            // V1 (hero-visuals): attack motion + hit/dodge are both driven from this one event. combat-projectile P1
+            // later splits it into Started (attacker) / Resolved (target) for ranged flight time.
+            _views.TryGetValue(target, out HeroView targetView);
             if (_views.TryGetValue(attacker, out HeroView attackerView) && attackerView != null)
             {
-                attackerView.ShowAttackPose();
+                attackerView.ShowAttack(targetView); // may be null/destroyed — ShowAttack Unity-null checks it
+            }
+            if (targetView != null)
+            {
+                targetView.ShowHit(in result);
             }
         }
 

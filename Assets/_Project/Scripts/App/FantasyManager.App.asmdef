@@ -5,7 +5,8 @@
         "FantasyManager.Data",
         "FantasyManager.Hero",
         "FantasyManager.Genetics",
-        "FantasyManager.Meta"
+        "FantasyManager.Meta",
+        "FantasyManager.Match"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,7 +1,9 @@
 {
     "name": "FantasyManager.Core",
     "references": [
-        "FantasyManager.Data"
+        "FantasyManager.Data",
+        "Unity.Addressables",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

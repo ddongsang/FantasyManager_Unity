@@ -171,13 +171,14 @@ namespace FantasyManager.Match
         {
             float scale = _controller.SimToWorldScale;
             float turnSpeed = GameServices.Data.GetConstant("Hero_TurnSpeed_DegPerSec", 360f);
+            var visualCtx = new HeroVisualContext(GameServices.Assets, _controller); // built once per team spawn (hero-visuals §7.2)
 
             foreach (HeroCombatant combatant in team)
             {
                 HeroView view = Instantiate(_heroViewPrefab, _heroViewParent);
                 HpBarView hpBar = _hpBarPrefab != null ? Instantiate(_hpBarPrefab, _hpBarParent) : null;
 
-                view.Bind(combatant, hpBar, scale, turnSpeed);
+                view.Bind(combatant, hpBar, scale, turnSpeed, visualCtx);
                 ApplyColors(combatant, view, hpBar);
 
                 viewObserver.Register(combatant, view);

@@ -17,6 +17,7 @@ namespace FantasyManager.Combat
         public int TeamId; // 0 / 1
         public string ClassId; // three-tier AI targeting (HighestThreat class match) + view coloring
         public string DisplayName;
+        public int CharacterId; // view only — never read by the sim (hero-visuals §2/§5.1: model catalog lookup)
         public CombatStats Stats;
 
         // ── AI assembly data (combat-ai spec §3.1) — set at assembly, immutable
