@@ -221,7 +221,7 @@ public sealed class HeroVisualEntry
 - 관찰자 이벤트는 `combat-projectile.md` §4 기준으로 둘로 나뉜다: **Started**(공격 시작·발사) / **Resolved**(데미지가 실제로 들어가는 순간 — 근접은 같은 틱, 원거리는 도착 틱).
 - `MatchViewObserver.OnAttackStarted` → `attackerView.ShowAttack(targetView, flightSeconds)`(기존 `ShowAttackPose()`를 대체·개명). 공격자를 타겟 방향으로 **즉시 회전**시킨다. 정지 상태에서 쏘면 delta 기반 회전이 갱신되지 않기 때문이다.
 - 트리거는 `Attack`(교대)이고, `flightSeconds > 0`이면 투사체 뷰를 발사한다(§9).
-- **V1~V2 과도기**(P1 전): 관찰자에 Started가 아직 없으므로 `OnAttackResolved` 한 번에 공격자 `ShowAttack(targetView)` + 타겟 `ShowHit`을 같이 호출한다(구현됨, 2026-10-22). P1이 들어오면 공격자 쪽을 `OnAttackStarted`로 옮긴다.
+- **P1 반영 (2026-10-27)**: 공격자 `ShowAttack(targetView)`는 `OnAttackStarted`에서, 타겟 `ShowHit`은 `OnAttackResolved`에서 호출한다(V1~V2 과도기에는 둘 다 Resolved였음). `flightSeconds`를 받는 `ShowAttack` 오버로드와 투사체 뷰 발사는 V3.
 
 ### §6.7 피격 · 회피 (`OnAttackResolved` → 타겟)
 - 원거리는 이 이벤트가 **투사체 도착 틱**에 오므로 피격 연출·HP바 감소·사망 연출이 화살 도착과 함께 일어난다(Q7 = C).

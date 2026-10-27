@@ -187,6 +187,7 @@ class CombatSimulation:
 ```
 
 ### 6.2 틱 처리 순서 (한 틱)
+> **개정 (2026-10-27)**: 이후 단계가 이 루프를 바꿨다 — 6단계 3계층 AI(`combat-ai.md` §11.2)와 **원거리 투사체**(`combat-projectile.md` §3.2: 틱 시작에 `ResolveImpacts`로 도착분을 발사 순번 순으로 먼저 처리 → 영웅 루프 → 전멸 → 시간). 아래는 4단계 원형 기록.
 ```
 Tick():
     Elapsed += tickInterval
@@ -238,6 +239,7 @@ struct RoundResult:
 design §5.2/§5.3의 도트 누적기(`NextDotApplyTime`, 0.5s 간격 `Combat_DotInterval_Seconds`)는 **스킬/버프 소스가 생기는 단계**에서 이 틱 루프에 삽입한다. v1 sim 코어엔 DoT 소스가 없어 미구현. → §11 백로그.
 
 ### 6.6 이벤트 훅 (5단계 대비, 이 단계 미구현)
+> **개정 (2026-10-27)**: 5단계에서 생성자 주입 `ISimObserver`로 구현됐고, 투사체 도입으로 `OnAttackStarted`(발사, 근접은 비행 0) / `OnAttackResolved`(실제 적용, 헛방이면 없음) / `OnHeroDied` 3개가 됐다(`combat-projectile.md` §4).
 sim 코어는 이벤트를 **발행하지 않는다**(순수·헤드리스). 5단계가 `HeroView`/HP바/로그를 붙일 때, `Tick` 내부의 (a) 데미지 적용 (b) 사망 (c) 라운드 종료 지점에 콜백/이벤트를 주입할 수 있도록 자리를 문서화만. 결합 방식(C# event vs 콜백 인터페이스 vs 결과 폴링)은 5단계에서 결정 → §11.
 
 ### 6.7 행동 해결 모델 — 속도 기반 순차 (스냅샷 대안 기록)

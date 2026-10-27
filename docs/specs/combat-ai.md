@@ -533,6 +533,7 @@ Tick():
 - **이동 항상 호출**: 자세 교전거리(§6.3)가 모든 역할의 hold 거리를 좌우하므로 사거리 안에서도 위치 조정이 필요. `ApplyMovement`는 hold band(사거리 안) 안이면 이동 없음(공격만), 밖이면 접근/후퇴. 위치만 바꿔 RNG/데미지 무관 → 결정성 유지. 공격과 이동 같은 틱 병행(이미 해결된 공격에 위치 변화 무영향).
 
 ### 11.3 `Attack` — 피격/사망 추적 (결정 E2: 회피도 피격 기록)
+> **개정 (2026-10-27, `combat-projectile.md` §3.3·§3.4)**: 아래 의사코드는 투사체 도입 전 형태다. 지금은 `Attack` = 롤 → 쿨다운 → `RedecideBehavior` → `OnAttackStarted` → (근접) 곧바로 `ApplyHit` / (원거리) 투사체 큐에 넣고 도착 틱에 `ApplyHit`. `ApplyHit` = 아래의 피해·`LastAttackedBy`·`AttackedRecency`·`OnAttackResolved`·사망 블록(도착 시 타겟이 이미 죽었으면 헛방). 근접 결과는 이전과 비트 단위로 같다(공격 시점에 타겟은 항상 살아 있으므로 `wasAlive`는 늘 참이었다 — P1 Opus 리뷰 확인). 원거리는 타겟 쪽 AI 상태가 **도착 시점**에 갱신된다.
 ```
 Attack(c, target):
     bool wasAlive = target.IsAlive

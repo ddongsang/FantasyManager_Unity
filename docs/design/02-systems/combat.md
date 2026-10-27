@@ -433,6 +433,8 @@ struct FCombatPreset
 - **Healer** (힐러) — 회복 중심 + 약간의 신성 데미지. 중장거리
 
 > 초안의 "Tanker" / "Support" 폐기. 무기 계열 기반 표준 5종으로 정리.
+>
+> **원거리 공격 = 투사체** (2026-10-22, ADR): Archer·Mage·Healer의 공격은 투사체가 날아가 **도착한 순간** 데미지가 들어간다(비행 0.5~0.8초 수준). 날아가는 동안 타겟이 다른 공격에 죽으면 **헛방**, 쏜 영웅이 죽어도 이미 쏜 투사체는 도착. 라운드가 끝나면 날던 투사체는 사라진다. 근접(Warrior·Rogue)은 즉시. 구현 = `docs/specs/combat-projectile.md`.
 > "Defender" 역할은 **클래스가 아닌 영웅 역할 (Guardian)** 에 흡수됨 — Warrior 클래스가 Guardian 역할 맡으면 탱커처럼 작동.
 
 ### 9.2 ClassTable.csv (잠정)
