@@ -14,6 +14,14 @@ namespace FantasyManager.Match
         LightOrb = 3,
     }
 
+    /// <summary>Which hand slot a projectile launches from (hero-visuals §9, V3 smoke). None = body center + height.</summary>
+    public enum MuzzleHand
+    {
+        None = 0,
+        Right = 1, // handslot.r — staff / wand
+        Left = 2,  // handslot.l — bow
+    }
+
     /// <summary>
     /// CharacterId → model / animator override / hand props / projectile (hero-visuals §5.1).
     /// A small data ScriptableObject that is itself Addressable (address <see cref="Address"/>) and
@@ -125,11 +133,13 @@ namespace FantasyManager.Match
         public Vector3 LeftHandPropRotation;
         public ProjectileKind Projectile;                               // None / Arrow / MagicOrb / LightOrb (§9)
         public float ModelScale = 1f;                                   // TODO tune after first import
+        [Tooltip("Hand slot the projectile launches from (V3 smoke: orbs from the body center looked off). None = body center.")]
+        public MuzzleHand MuzzleHand;
 
         /// <summary>Plain-key view of this entry (null for empty references) — the testable seam of HeroModel.</summary>
         public HeroVisualKeys ToKeys() => new HeroVisualKeys(
             KeyOf(Model), KeyOf(Animator), KeyOf(RightHandProp), KeyOf(LeftHandProp), ModelScale,
-            RightHandPropRotation, LeftHandPropRotation);
+            RightHandPropRotation, LeftHandPropRotation, MuzzleHand);
 
         private static object KeyOf(AssetReference reference) =>
             reference != null && reference.RuntimeKeyIsValid() ? reference.RuntimeKey : null;

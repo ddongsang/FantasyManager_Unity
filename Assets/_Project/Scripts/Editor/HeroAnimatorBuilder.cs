@@ -38,9 +38,9 @@ namespace FantasyManager.Editor
         {
             new ClassClips("Warrior", "Idle_A", "Walking_A", "Melee_1H_Attack_Chop", "Melee_1H_Attack_Slice_Diagonal"),
             new ClassClips("Archer", "Ranged_Bow_Idle", "Walking_A", "Ranged_Bow_Release", "Ranged_Bow_Release"),
-            new ClassClips("Mage", "Idle_A", "Walking_A", "Ranged_Magic_Shoot", "Ranged_Magic_Raise"),
+            new ClassClips("Mage", "Idle_A", "Walking_A", "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"),
             new ClassClips("Rogue", "Idle_B", "Walking_A", "Melee_Dualwield_Attack_Stab", "Melee_Dualwield_Attack_Slice"),
-            new ClassClips("Healer", "Idle_A", "Walking_A", "Ranged_Magic_Spellcasting", "Ranged_Magic_Raise"),
+            new ClassClips("Healer", "Idle_A", "Walking_A", "Ranged_Magic_Spellcasting", "Ranged_Magic_Shoot"),
         };
 
         // Class-independent clips.

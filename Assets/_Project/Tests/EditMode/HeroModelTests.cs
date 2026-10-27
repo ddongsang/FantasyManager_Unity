@@ -308,6 +308,26 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0, _model.TriggerCount);
         }
 
+        [Test]
+        public void Muzzle_RightHand_ReturnsHandSlotPosition()
+        {
+            Request(new HeroVisualKeys("model", "aoc", null, null, 1f, muzzle: MuzzleHand.Right));
+
+            Transform hand = FindByName(_model.ModelInstance.transform, "handslot.r");
+            hand.position = new Vector3(1f, 2f, 3f);
+            Assert.IsTrue(_model.TryGetMuzzle(out Vector3 p));
+            Assert.AreEqual(hand.position, p);
+        }
+
+        [Test]
+        public void Muzzle_NoneOrNoModel_FallsBack()
+        {
+            Assert.IsFalse(_model.TryGetMuzzle(out _)); // nothing requested yet
+
+            Request(Keys());
+            Assert.IsFalse(_model.TryGetMuzzle(out _)); // MuzzleHand.None → caller uses the body fallback
+        }
+
         private static Transform FindByName(Transform root, string name)
         {
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))

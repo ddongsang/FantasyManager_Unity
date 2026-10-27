@@ -17,9 +17,10 @@ namespace FantasyManager.Match
         public readonly float Scale;
         public readonly Vector3 RightPropEuler; // local rotation of the prop under handslot.r (degrees)
         public readonly Vector3 LeftPropEuler;  // local rotation of the prop under handslot.l (degrees)
+        public readonly MuzzleHand Muzzle;      // projectile launch hand slot (None = body center)
 
         public HeroVisualKeys(object model, object animator, object rightProp, object leftProp, float scale,
-            Vector3 rightPropEuler = default, Vector3 leftPropEuler = default)
+            Vector3 rightPropEuler = default, Vector3 leftPropEuler = default, MuzzleHand muzzle = MuzzleHand.None)
         {
             Model = model;
             Animator = animator;
@@ -28,6 +29,7 @@ namespace FantasyManager.Match
             Scale = scale;
             RightPropEuler = rightPropEuler;
             LeftPropEuler = leftPropEuler;
+            Muzzle = muzzle;
         }
 
         /// <summary>A model and an animator override are the minimum for a usable visual.</summary>

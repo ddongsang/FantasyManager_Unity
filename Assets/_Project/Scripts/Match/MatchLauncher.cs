@@ -30,6 +30,8 @@ namespace FantasyManager.Match
         [SerializeField] private Transform _heroViewParent;
         [SerializeField] private Transform _hpBarParent;
         [SerializeField] private FormationStage _stage; // Match-map formation stage (meta-ui §8.6 / §15-4)
+        [SerializeField] private ProjectilePool _projectilePool; // ranged projectile views (hero-visuals §9); null = none
+        private MatchState _lastState = MatchState.Booting;
 
         private static readonly Color Team0Color = new Color(0.25f, 0.55f, 1f);
         private static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
@@ -50,6 +52,16 @@ namespace FantasyManager.Match
 
         /// <summary>The Match-map formation stage — single wiring point (MatchEntry reads it from here).</summary>
         public FormationStage Stage => _stage;
+
+        // Round-end cleanup by state pull (no event subscription): leaving RoundInProgress returns in-flight projectiles.
+        private void Update()
+        {
+            if (_controller == null) return;
+            MatchState state = _controller.State;
+            if (state == _lastState) return;
+            if (_lastState == MatchState.RoundInProgress && _projectilePool != null) _projectilePool.ReleaseAll();
+            _lastState = state;
+        }
 
         private void Start()
         {
@@ -147,6 +159,8 @@ namespace FantasyManager.Match
             try
             {
                 var viewObserver = new MatchViewObserver();
+                if (_projectilePool != null) _projectilePool.Init(GameServices.Assets, _controller);
+                else Log.Warn("MatchLauncher: no ProjectilePool assigned — ranged attacks show no projectile.");
                 SpawnTeam(setup.Team0, viewObserver);
                 SpawnTeam(setup.Team1, viewObserver);
                 // S6: data + the battle draft (deep copy) are kept by the controller for TacticEdit (§8.8).
@@ -171,7 +185,7 @@ namespace FantasyManager.Match
         {
             float scale = _controller.SimToWorldScale;
             float turnSpeed = GameServices.Data.GetConstant("Hero_TurnSpeed_DegPerSec", 360f);
-            var visualCtx = new HeroVisualContext(GameServices.Assets, _controller); // built once per team spawn (hero-visuals §7.2)
+            var visualCtx = new HeroVisualContext(GameServices.Assets, _controller, _projectilePool); // built once per team spawn (hero-visuals §7.2)
 
             foreach (HeroCombatant combatant in team)
             {

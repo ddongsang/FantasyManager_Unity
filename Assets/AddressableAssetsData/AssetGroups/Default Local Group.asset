@@ -60,6 +60,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4fefca7d4d3132e41adc5639907923c9
+    m_Address: Assets/_Project/Prefabs/Projectiles/PF_Arrow.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 56ce627cac860ec4c9b8be2d11864f58
     m_Address: Assets/_Project/Art/Characters/KayKit/Props/shield_round_barbarian.fbx
     m_ReadOnly: 0
@@ -80,6 +85,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b7b603bc7077a6c40918462cdfcbec6d
+    m_Address: Assets/_Project/Prefabs/Projectiles/PF_LightOrb.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bdae5988e4ed9d94996eb419dd0c089f
     m_Address: Assets/_Project/Art/Characters/KayKit/Animators/AOC_Warrior.overrideController
     m_ReadOnly: 0
@@ -97,6 +107,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e0cacf2f35c50fd4591b9f954f848e06
     m_Address: Assets/_Project/Art/Characters/KayKit/Props/staff.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef5f1443d2f29344686f7fc87761007f
+    m_Address: Assets/_Project/Prefabs/Projectiles/PF_MagicOrb.prefab
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

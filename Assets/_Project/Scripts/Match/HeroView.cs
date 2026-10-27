@@ -25,11 +25,16 @@ namespace FantasyManager.Match
         [SerializeField] private float _hitFlashSeconds = 0.12f;
         [Tooltip("Keep the Move animation this long after the last position change (anti-flicker, hero-visuals §6.5).")]
         [SerializeField] private float _moveHoldSeconds = 0.15f;
+        [Tooltip("Projectile launch height above the feet (hero-visuals §9).")]
+        [SerializeField] private float _muzzleHeight = 1.2f;  // TODO tune
+        [Tooltip("Projectile aim height above the target's feet (hero-visuals §9).")]
+        [SerializeField] private float _impactHeight = 1.0f;  // TODO tune
 
         private HeroCombatant _combatant;
         private HpBarView _hpBar;
         private HeroModel _model;
         private MatchController _clock;
+        private ProjectilePool _projectiles;
         private Renderer _teamRingRenderer;
         private float _simToWorldScale = 0.01f;
         private float _turnSpeedDegPerSec = 360f;
@@ -65,6 +70,7 @@ namespace FantasyManager.Match
             _simToWorldScale = simToWorldScale;
             _turnSpeedDegPerSec = turnSpeedDegPerSec;
             _clock = ctx.Clock;
+            _projectiles = ctx.Projectiles;
             _facingFrom = combatant.Position;
             _isDead = false;
             _hitFlashRemaining = 0f;
@@ -164,8 +170,8 @@ namespace FantasyManager.Match
 
         // ISimObserver-driven discrete moment (hero-visuals §6.6) — the attacker side, from OnAttackStarted (launch).
         // Snap-faces the target (a stationary shooter gets no delta-based rotation) and triggers the alternating
-        // attack motion.
-        public void ShowAttack(HeroView target)
+        // attack motion, then (ranged: flightSeconds > 0) launches the cosmetic projectile — regardless of hit/evade (§9).
+        public void ShowAttack(HeroView target, float flightSeconds)
         {
             if (_isDead) return;
 
@@ -176,6 +182,14 @@ namespace FantasyManager.Match
                 if (dir.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
             }
             _model.PlayAttack();
+
+            if (flightSeconds > 0f && _projectiles != null && target != null)
+            {
+                // Launch from the weapon hand when the catalog names one (V3 smoke), else body center + height.
+                Vector3 muzzle = _model.TryGetMuzzle(out Vector3 hand) ? hand : transform.position + Vector3.up * _muzzleHeight;
+                _projectiles.Launch(_combatant.CharacterId, muzzle,
+                    target.transform, Vector3.up * _impactHeight, flightSeconds);
+            }
         }
 
         // ISimObserver-driven discrete moment (spec §6.1/§14.2, hero-visuals §6.7) — the target side, from

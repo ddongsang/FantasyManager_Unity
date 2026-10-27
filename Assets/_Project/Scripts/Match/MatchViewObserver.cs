@@ -17,7 +17,7 @@ namespace FantasyManager.Match
         public void Register(HeroCombatant combatant, HeroView view) => _views[combatant] = view;
 
         // hero-visuals §6.6 / combat-projectile §4 — the attacker side, at launch: attack motion +
-        // snap-face the target. flightSeconds is unused until the projectile VIEW lands (hero-visuals V3).
+        // snap-face the target + (flightSeconds > 0, ranged) launch the projectile view (hero-visuals V3).
         public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
         {
             // Unity-null checks: a view may have been destroyed (e.g. Scene
@@ -25,7 +25,7 @@ namespace FantasyManager.Match
             if (_views.TryGetValue(attacker, out HeroView attackerView) && attackerView != null)
             {
                 _views.TryGetValue(target, out HeroView targetView);
-                attackerView.ShowAttack(targetView); // may be null/destroyed — ShowAttack Unity-null checks it
+                attackerView.ShowAttack(targetView, flightSeconds); // may be null/destroyed — ShowAttack Unity-null checks it
             }
         }
 

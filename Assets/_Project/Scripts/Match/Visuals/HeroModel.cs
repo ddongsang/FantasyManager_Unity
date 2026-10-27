@@ -64,6 +64,8 @@ namespace FantasyManager.Match
 
         // Spawned model
         private GameObject _instance;
+        private MuzzleHand _muzzleHand;
+        private Transform _muzzle; // hand slot of the spawned model, cached in Spawn (null = body fallback)
         private Animator _animator;
         private Renderer[] _renderers;
         private MaterialPropertyBlock _block;
@@ -89,6 +91,21 @@ namespace FantasyManager.Match
         /// <summary>True once the model is instantiated (capsule hidden).</summary>
         public bool HasModel => _instance != null;
         public GameObject ModelInstance => _instance;
+
+        /// <summary>
+        /// World position of the catalog's muzzle hand slot (hero-visuals §9) — false when the entry has
+        /// MuzzleHand None, there is no model yet, or the slot is missing; the caller then uses its body fallback.
+        /// </summary>
+        public bool TryGetMuzzle(out Vector3 position)
+        {
+            if (_muzzle != null)
+            {
+                position = _muzzle.position;
+                return true;
+            }
+            position = default;
+            return false;
+        }
         public bool IsDead => _dead;
 
         /// <summary>
@@ -151,6 +168,7 @@ namespace FantasyManager.Match
             _scale = keys.Scale > 0f ? keys.Scale : 1f;
             _rightPropEuler = keys.RightPropEuler;
             _leftPropEuler = keys.LeftPropEuler;
+            _muzzleHand = keys.Muzzle;
             _modelAsset = null;
             _controllerAsset = null;
             _rightPropAsset = null;
@@ -214,6 +232,9 @@ namespace FantasyManager.Match
 
             AttachProp(_rightPropAsset, RightHandName, _rightPropEuler);
             AttachProp(_leftPropAsset, LeftHandName, _leftPropEuler);
+            _muzzle = _muzzleHand == MuzzleHand.Right ? FindDeep(t, RightHandName)
+                : _muzzleHand == MuzzleHand.Left ? FindDeep(t, LeftHandName)
+                : null;
 
             _renderers = _instance.GetComponentsInChildren<Renderer>(true); // after props, once (not a hot path)
             if (_fallback != null) _fallback.SetActive(false);
