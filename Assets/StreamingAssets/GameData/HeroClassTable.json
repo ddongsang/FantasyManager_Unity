@@ -11,7 +11,8 @@
             "BaseClassId": "Warrior",
             "TierLevel": 1,
             "ClassColorHex": "#CC2626FF",
-            "ClassIconKey": "class-warrior"
+            "ClassIconKey": "class-warrior",
+            "ProjectileSpeed": 0.0
         },
         {
             "Id": 2,
@@ -24,7 +25,8 @@
             "BaseClassId": "Rogue",
             "TierLevel": 1,
             "ClassColorHex": "#803399FF",
-            "ClassIconKey": "class-rogue"
+            "ClassIconKey": "class-rogue",
+            "ProjectileSpeed": 0.0
         },
         {
             "Id": 3,
@@ -37,7 +39,8 @@
             "BaseClassId": "Archer",
             "TierLevel": 1,
             "ClassColorHex": "#339940FF",
-            "ClassIconKey": "class-archer"
+            "ClassIconKey": "class-archer",
+            "ProjectileSpeed": 1400.0
         },
         {
             "Id": 4,
@@ -50,7 +53,8 @@
             "BaseClassId": "Mage",
             "TierLevel": 1,
             "ClassColorHex": "#3366D9FF",
-            "ClassIconKey": "class-mage"
+            "ClassIconKey": "class-mage",
+            "ProjectileSpeed": 1000.0
         },
         {
             "Id": 5,
@@ -63,7 +67,8 @@
             "BaseClassId": "Healer",
             "TierLevel": 1,
             "ClassColorHex": "#E5CC33FF",
-            "ClassIconKey": "class-healer"
+            "ClassIconKey": "class-healer",
+            "ProjectileSpeed": 1000.0
         }
     ]
 }

@@ -61,6 +61,16 @@ namespace FantasyManager.Editor
                 }
             }
 
+            // combat-projectile §2: negative ProjectileSpeed → Error + written as 0 (melee). Never blocks JSON.
+            if (okHeroClass)
+            {
+                foreach (DataIssue issue in CsvTableValidator.SanitizeProjectileSpeeds(heroClassRows))
+                {
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
+                }
+            }
+
             // Acquisition spec §3.1: grade consistency + probability sum + pool references.
             if (okCharacter && okGachaBanner && okGachaBannerChar)
             {
@@ -218,7 +228,7 @@ namespace FantasyManager.Editor
         private static bool TryConvertHeroClassTable(string dataFolder, out List<HeroClassData> rows) =>
             TryConvertTable(
                 "HeroClassTable", dataFolder,
-                new[] { "---", "ClassId", "DisplayName", "BaseAttackRange", "BaseEvadeChance", "BaseCritChance", "BaseCritMultiplier", "BaseClassId", "TierLevel", "ClassColor", "ClassIcon" },
+                new[] { "---", "ClassId", "DisplayName", "BaseAttackRange", "BaseEvadeChance", "BaseCritChance", "BaseCritMultiplier", "BaseClassId", "TierLevel", "ClassColor", "ClassIcon", "ProjectileSpeed" },
                 (row, idx) => new HeroClassData
                 {
                     Id = Int(row, idx, "---"),
@@ -232,6 +242,7 @@ namespace FantasyManager.Editor
                     TierLevel = Int(row, idx, "TierLevel"),
                     ClassColorHex = CsvFieldReshape.LinearColorToHex(Str(row, idx, "ClassColor")),
                     ClassIconKey = CsvFieldReshape.AssetPathToLeafKey(Str(row, idx, "ClassIcon")),
+                    ProjectileSpeed = Float(row, idx, "ProjectileSpeed"), // combat-projectile §2 (negative -> Error + 0 below)
                 },
                 r => r.Id.ToString(),
                 out rows);

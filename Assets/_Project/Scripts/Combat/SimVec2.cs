@@ -34,7 +34,9 @@ namespace FantasyManager.Combat
         // Branch-safe distance comparison — no sqrt (spec §7.4).
         public static float SqrDistance(SimVec2 a, SimVec2 b) => (a - b).SqrMagnitude();
 
-        // Display/movement-finalization only — never in a branch comparison.
+        // Display/movement-finalization + magnitude inputs — never a range/nearest branch
+        // comparison. Also feeds the projectile flight-tick ceil (combat-projectile §3.3):
+        // Math.Sqrt is IEEE-754 correctly rounded, so that tick count stays deterministic.
         public static float Distance(SimVec2 a, SimVec2 b) => (float)Math.Sqrt(SqrDistance(a, b));
 
         // Straight-line approach toward tgt, advancing at most maxDelta;

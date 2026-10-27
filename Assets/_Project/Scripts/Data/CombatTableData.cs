@@ -27,6 +27,10 @@ namespace FantasyManager.Data
         public int TierLevel;
         public string ClassColorHex;      // UE FLinearColor "(R=..,G=..)" -> "#RRGGBBAA" (reshape, spec Q2)
         public string ClassIconKey;       // UE sprite path -> leaf key (reshape, spec Q3)
+
+        // combat-projectile §2 — sim units/second; 0 = melee (instant hit). Appended LAST; an older JSON
+        // without the field parses to 0 (JsonUtility default) -> every class melee until reimport (graceful).
+        public float ProjectileSpeed;
     }
 
     [Serializable]

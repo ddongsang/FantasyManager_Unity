@@ -72,6 +72,30 @@ namespace FantasyManager.Editor
             IReadOnlyList<EssenceTypeData> essenceTypes) =>
             RewardDataValidator.Validate(rewards, constants, essenceTypes);
 
+        /// <summary>
+        /// combat-projectile §2 — a negative HeroClassTable.ProjectileSpeed is an Error and is
+        /// corrected IN PLACE to 0 (melee) so the written JSON is sane. 0 (melee) and positive values
+        /// pass untouched. The importer logs the issues and never blocks writing JSON. (Runtime
+        /// CombatantFactory.BuildStats applies the same "&lt;= 0 → 0" floor for un-sanitized data.)
+        /// </summary>
+        public static List<DataIssue> SanitizeProjectileSpeeds(IReadOnlyList<HeroClassData> rows)
+        {
+            var issues = new List<DataIssue>();
+            if (rows == null) return issues;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                HeroClassData row = rows[i];
+                if (row == null || !(row.ProjectileSpeed < 0f)) continue;
+
+                issues.Add(new DataIssue(true,
+                    $"HeroClassTable: Id={row.Id} ({row.ClassId}) ProjectileSpeed={row.ProjectileSpeed} must be >= 0 (written as 0 = melee)."));
+                row.ProjectileSpeed = 0f;
+            }
+
+            return issues;
+        }
+
         public static bool TryFindDuplicate(IEnumerable<string> keys, out string duplicate)
         {
             var seen = new HashSet<string>();

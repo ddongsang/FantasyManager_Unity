@@ -120,6 +120,29 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(700f, archer.BaseAttackRange);
         }
 
+        // combat-projectile §2 — a pre-reimport JSON (no ProjectileSpeed field) parses to 0 (melee);
+        // a reimported one carries the value.
+        [Test]
+        public void Provider_HeroClass_ProjectileSpeed_OldJsonDefaultsToZero()
+        {
+            File.WriteAllText(Path.Combine(_fixtureFolder, "HeroClassTable.json"),
+                "{\"rows\":[" +
+                "{\"Id\":3,\"ClassId\":\"Archer\",\"DisplayName\":\"궁수\",\"BaseAttackRange\":700.0,\"BaseEvadeChance\":5.0," +
+                "\"BaseCritChance\":10.0,\"BaseCritMultiplier\":1.5,\"BaseClassId\":\"Archer\",\"TierLevel\":1," +
+                "\"ClassColorHex\":\"#33994DFF\",\"ClassIconKey\":\"class-archer\"}," +
+                "{\"Id\":4,\"ClassId\":\"Mage\",\"BaseAttackRange\":800.0,\"ProjectileSpeed\":1000.0}" +
+                "]}");
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            HeroClassData archer = provider.GetByKey<HeroClassData>("Archer");
+            Assert.IsNotNull(archer);
+            Assert.AreEqual(700f, archer.BaseAttackRange);
+            Assert.AreEqual(0f, archer.ProjectileSpeed, "field absent → JsonUtility default 0");
+            Assert.AreEqual(1000f, provider.GetByKey<HeroClassData>("Mage").ProjectileSpeed);
+        }
+
         [Test]
         public void Provider_GetCharacter_Missing()
         {

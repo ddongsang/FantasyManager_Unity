@@ -61,6 +61,38 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(CombatantFactory.FallbackAttackRange, stats.AttackRange);
         }
 
+        // combat-projectile §2 — ProjectileSpeed maps through; missing class / negative data = 0 (melee).
+        [Test]
+        public void Factory_ProjectileSpeed_MapsAndFallsBackToZero()
+        {
+            var character = new CharacterData
+            {
+                Id = 3, DisplayName = "Archer", BaseHP = 800, BaseAttack = 90, BaseDefense = 40, BaseSpeed = 100,
+                ClassId = "Archer", Grade = "N",
+            };
+
+            var archerClass = new HeroClassData { Id = 3, ClassId = "Archer", BaseAttackRange = 700f, BaseCritMultiplier = 1.5f, ProjectileSpeed = 1400f };
+            Assert.AreEqual(1400f, CombatantFactory.BuildStats(character, archerClass, 1f).ProjectileSpeed);
+
+            var meleeClass = new HeroClassData { Id = 1, ClassId = "Warrior", BaseAttackRange = 200f, BaseCritMultiplier = 1.5f, ProjectileSpeed = 0f };
+            Assert.AreEqual(0f, CombatantFactory.BuildStats(character, meleeClass, 1f).ProjectileSpeed);
+
+            var badClass = new HeroClassData { Id = 9, ClassId = "Bad", BaseAttackRange = 200f, BaseCritMultiplier = 1.5f, ProjectileSpeed = -50f };
+            Assert.AreEqual(0f, CombatantFactory.BuildStats(character, badClass, 1f).ProjectileSpeed, "negative floors to melee");
+
+            Assert.AreEqual(0f, CombatantFactory.BuildStats(character, cls: null, attackCooldown: 1f).ProjectileSpeed,
+                "missing class = melee");
+
+            var provider = new StubGameDataProvider(); // missing CharacterData → graceful fallback stats
+            var hero = new HeroInfo { HeroId = "hero-x" };
+            hero.Genetic.CharacterId = 999;
+            Assert.AreEqual(0f, CombatantFactory.Create(provider, hero, 0, new SimVec2(0f, 0f)).Stats.ProjectileSpeed);
+            Assert.AreEqual(0f, CombatantFactory.CreateFromCharacter(provider, 999, "E", 1, new SimVec2(0f, 0f)).Stats.ProjectileSpeed);
+
+            Assert.AreEqual(0f, new CombatStats(1f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 1f).ProjectileSpeed,
+                "pre-projectile ctor call sites default to melee");
+        }
+
         [Test]
         public void Factory_Create_MissingCharacter_GracefulNoThrow()
         {

@@ -1,6 +1,6 @@
----,ClassId,DisplayName,BaseAttackRange,BaseEvadeChance,BaseCritChance,BaseCritMultiplier,BaseClassId,TierLevel,ClassColor,ClassIcon
-1,Warrior,전사,200.0,0.0,5.0,1.5,Warrior,1,"(R=0.8,G=0.15,B=0.15,A=1.0)",/Game/UI/Sprites/ClassIcons/class-warrior.class-warrior
-2,Rogue,도적,150.0,5.0,15.0,1.5,Rogue,1,"(R=0.5,G=0.2,B=0.6,A=1.0)",/Game/UI/Sprites/ClassIcons/class-rogue.class-rogue
-3,Archer,궁수,700.0,5.0,10.0,1.5,Archer,1,"(R=0.2,G=0.6,B=0.25,A=1.0)",/Game/UI/Sprites/ClassIcons/class-archer.class-archer
-4,Mage,마법사,800.0,0.0,10.0,1.5,Mage,1,"(R=0.2,G=0.4,B=0.85,A=1.0)",/Game/UI/Sprites/ClassIcons/class-mage.class-mage
-5,Healer,힐러,500.0,0.0,5.0,2.0,Healer,1,"(R=0.9,G=0.8,B=0.2,A=1.0)",/Game/UI/Sprites/ClassIcons/class-healer.class-healer
+---,ClassId,DisplayName,BaseAttackRange,BaseEvadeChance,BaseCritChance,BaseCritMultiplier,BaseClassId,TierLevel,ClassColor,ClassIcon,ProjectileSpeed
+1,Warrior,전사,200.0,0.0,5.0,1.5,Warrior,1,"(R=0.8,G=0.15,B=0.15,A=1.0)",/Game/UI/Sprites/ClassIcons/class-warrior.class-warrior,0.0
+2,Rogue,도적,150.0,5.0,15.0,1.5,Rogue,1,"(R=0.5,G=0.2,B=0.6,A=1.0)",/Game/UI/Sprites/ClassIcons/class-rogue.class-rogue,0.0
+3,Archer,궁수,700.0,5.0,10.0,1.5,Archer,1,"(R=0.2,G=0.6,B=0.25,A=1.0)",/Game/UI/Sprites/ClassIcons/class-archer.class-archer,1400.0
+4,Mage,마법사,800.0,0.0,10.0,1.5,Mage,1,"(R=0.2,G=0.4,B=0.85,A=1.0)",/Game/UI/Sprites/ClassIcons/class-mage.class-mage,1000.0
+5,Healer,힐러,500.0,0.0,5.0,2.0,Healer,1,"(R=0.9,G=0.8,B=0.2,A=1.0)",/Game/UI/Sprites/ClassIcons/class-healer.class-healer,1000.0

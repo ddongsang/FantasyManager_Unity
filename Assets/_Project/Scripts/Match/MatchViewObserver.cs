@@ -16,18 +16,24 @@ namespace FantasyManager.Match
 
         public void Register(HeroCombatant combatant, HeroView view) => _views[combatant] = view;
 
-        public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
+        // hero-visuals §6.6 / combat-projectile §4 — the attacker side, at launch: attack motion +
+        // snap-face the target. flightSeconds is unused until the projectile VIEW lands (hero-visuals V3).
+        public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
         {
             // Unity-null checks: a view may have been destroyed (e.g. Scene
             // teardown mid-round) — skip rather than throw.
-            // V1 (hero-visuals): attack motion + hit/dodge are both driven from this one event. combat-projectile P1
-            // later splits it into Started (attacker) / Resolved (target) for ranged flight time.
-            _views.TryGetValue(target, out HeroView targetView);
             if (_views.TryGetValue(attacker, out HeroView attackerView) && attackerView != null)
             {
+                _views.TryGetValue(target, out HeroView targetView);
                 attackerView.ShowAttack(targetView); // may be null/destroyed — ShowAttack Unity-null checks it
             }
-            if (targetView != null)
+        }
+
+        // hero-visuals §6.7 — the target side, when the damage actually lands (melee: same tick as
+        // Started; ranged: impact tick). Never fired for a fizzle / round-end discard.
+        public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
+        {
+            if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
             {
                 targetView.ShowHit(in result);
             }

@@ -20,10 +20,13 @@ namespace FantasyManager.Combat
         public readonly float CritChance;      // percent, instigator-side roll
         public readonly float CritMultiplier;
         public readonly float AttackCooldown;  // seconds
+        public readonly float ProjectileSpeed; // sim units / second; <= 0 = melee instant hit (combat-projectile §2)
 
+        // projectileSpeed is the LAST parameter with default 0 (melee) so every pre-projectile
+        // call site / test fixture keeps building melee stats unchanged (combat-projectile §5).
         public CombatStats(float maxHp, float attack, float defense, float moveSpeed,
             float attackRange, float evadeChance, float critChance, float critMultiplier,
-            float attackCooldown)
+            float attackCooldown, float projectileSpeed = 0f)
         {
             MaxHp = maxHp;
             Attack = attack;
@@ -34,6 +37,7 @@ namespace FantasyManager.Combat
             CritChance = critChance;
             CritMultiplier = critMultiplier;
             AttackCooldown = attackCooldown;
+            ProjectileSpeed = projectileSpeed;
         }
     }
 }

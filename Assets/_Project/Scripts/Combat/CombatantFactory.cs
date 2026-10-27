@@ -160,8 +160,15 @@ namespace FantasyManager.Combat
                 evadeChance: cls != null ? cls.BaseEvadeChance : 0f,
                 critChance: cls != null ? cls.BaseCritChance : 0f,
                 critMultiplier: cls != null ? cls.BaseCritMultiplier : 1f,
-                attackCooldown: attackCooldown);
+                attackCooldown: attackCooldown,
+                projectileSpeed: SanitizeProjectileSpeed(cls));
         }
+
+        // combat-projectile §2: missing class = 0 (melee), same graceful-fallback rule as evade0/crit0.
+        // Negative (bad/unsanitized data — the importer already Errors + writes 0) or NaN also floors to
+        // 0 so CombatStats.ProjectileSpeed is always >= 0.
+        private static float SanitizeProjectileSpeed(HeroClassData cls) =>
+            cls != null && cls.ProjectileSpeed > 0f ? cls.ProjectileSpeed : 0f;
 
         public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position)
         {
@@ -186,7 +193,7 @@ namespace FantasyManager.Combat
                     $"(CharacterId={hero.Genetic.CharacterId}) — data integrity error; using graceful fallback stats.");
                 stats = new CombatStats(maxHp: 1f, attack: 0f, defense: 0f, moveSpeed: 0f,
                     attackRange: FallbackAttackRange, evadeChance: 0f, critChance: 0f, critMultiplier: 1f,
-                    attackCooldown: attackCooldown);
+                    attackCooldown: attackCooldown, projectileSpeed: 0f); // melee fallback (combat-projectile §2)
             }
 
             // Name fallback chain (project precedent): hero DisplayName → CharData
@@ -243,7 +250,7 @@ namespace FantasyManager.Combat
                     $"(combatantId='{combatantId}') — data integrity error; using graceful fallback stats.");
                 stats = new CombatStats(maxHp: 1f, attack: 0f, defense: 0f, moveSpeed: 0f,
                     attackRange: FallbackAttackRange, evadeChance: 0f, critChance: 0f, critMultiplier: 1f,
-                    attackCooldown: attackCooldown);
+                    attackCooldown: attackCooldown, projectileSpeed: 0f); // melee fallback (combat-projectile §2)
             }
 
             string displayName = !string.IsNullOrEmpty(ch?.DisplayName) ? ch.DisplayName : combatantId;

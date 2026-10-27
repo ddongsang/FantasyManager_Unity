@@ -41,9 +41,20 @@ namespace FantasyManager.Tests.EditMode
         {
             public readonly List<AttackResult> Attacks = new();
             public readonly List<HeroCombatant> DiedHeroes = new();
+            public readonly List<float> StartedFlightSeconds = new();   // combat-projectile §4
+            public readonly List<string> Events = new();                // "S:a>b" / "R:a>b" in call order
 
-            public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result) =>
+            public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
+            {
+                StartedFlightSeconds.Add(flightSeconds);
+                Events.Add($"S:{attacker.HeroId}>{target.HeroId}");
+            }
+
+            public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
+            {
                 Attacks.Add(result);
+                Events.Add($"R:{attacker.HeroId}>{target.HeroId}");
+            }
 
             public void OnHeroDied(HeroCombatant hero) => DiedHeroes.Add(hero);
         }
@@ -131,6 +142,40 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(withoutObserver.ElapsedSeconds, withObserver.ElapsedSeconds);
             Assert.AreEqual(withoutObserver.Team0SurvivingHp, withObserver.Team0SurvivingHp);
             Assert.AreEqual(withoutObserver.Team1SurvivingHp, withObserver.Team1SurvivingHp);
+        }
+
+        // combat-projectile §4/§7 — melee: every attack fires Started(flightSeconds 0) immediately
+        // followed by its Resolved (same attacker/target, same tick), and nothing is ever in flight.
+        [Test]
+        public void Observer_Melee_StartedThenResolved_SameCall_ZeroFlight()
+        {
+            CombatStats stats0 = MakeStats(300f, 60f, 10f, 120f, 200f, 15f, 20f, 1.5f, 1f);
+            CombatStats stats1 = MakeStats(300f, 55f, 15f, 100f, 250f, 10f, 25f, 1.5f, 1f);
+            var combatants = new List<HeroCombatant>
+            {
+                MakeCombatant("h-a1", 0, stats0, new SimVec2(0f, 0f)),
+                MakeCombatant("h-a2", 0, stats0, new SimVec2(0f, 50f)),
+                MakeCombatant("h-b1", 1, stats1, new SimVec2(300f, 0f)),
+                MakeCombatant("h-b2", 1, stats1, new SimVec2(300f, 50f)),
+            };
+            var observer = new RecordingObserver();
+            var sim = new CombatSimulation(combatants, CombatRng.ForRound(77, 1), TickInterval, RoundLength, observer);
+
+            while (!sim.Tick())
+            {
+                Assert.AreEqual(0, sim.InFlightCount, "melee never enqueues a projectile");
+            }
+
+            Assert.Greater(observer.StartedFlightSeconds.Count, 0);
+            Assert.AreEqual(observer.StartedFlightSeconds.Count, observer.Attacks.Count, "every melee Started resolves");
+            foreach (float flight in observer.StartedFlightSeconds) Assert.AreEqual(0f, flight);
+            Assert.AreEqual(observer.Events.Count, observer.StartedFlightSeconds.Count * 2);
+            for (int i = 0; i < observer.Events.Count; i += 2)
+            {
+                Assert.IsTrue(observer.Events[i].StartsWith("S:"), observer.Events[i]);
+                Assert.AreEqual("R:" + observer.Events[i].Substring(2), observer.Events[i + 1],
+                    "Resolved directly follows its own Started");
+            }
         }
 
         private static (List<HeroCombatant> combatants, CombatRng rng) MakeTimeExpireScenario()

@@ -33,6 +33,12 @@ namespace FantasyManager.Match
             }
         }
 
+        public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
+        {
+            // Not used: stats count only damage that actually lands (Resolved). A projectile that
+            // fizzles or is discarded at round end never reaches the totals (combat-projectile §4).
+        }
+
         public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
         {
             if (result.Evaded) return;

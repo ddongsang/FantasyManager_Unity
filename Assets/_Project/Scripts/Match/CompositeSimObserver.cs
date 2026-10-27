@@ -18,6 +18,12 @@ namespace FantasyManager.Match
             _second = second;
         }
 
+        public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
+        {
+            _first?.OnAttackStarted(attacker, target, flightSeconds);
+            _second?.OnAttackStarted(attacker, target, flightSeconds);
+        }
+
         public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
         {
             _first?.OnAttackResolved(attacker, target, in result);

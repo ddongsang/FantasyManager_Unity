@@ -162,8 +162,9 @@ namespace FantasyManager.Match
             }
         }
 
-        // ISimObserver-driven discrete moment (hero-visuals §6.6) — the attacker side. Snap-faces the target
-        // (a stationary shooter gets no delta-based rotation) and triggers the alternating attack motion.
+        // ISimObserver-driven discrete moment (hero-visuals §6.6) — the attacker side, from OnAttackStarted (launch).
+        // Snap-faces the target (a stationary shooter gets no delta-based rotation) and triggers the alternating
+        // attack motion.
         public void ShowAttack(HeroView target)
         {
             if (_isDead) return;
@@ -177,8 +178,10 @@ namespace FantasyManager.Match
             _model.PlayAttack();
         }
 
-        // ISimObserver-driven discrete moment (spec §6.1/§14.2, hero-visuals §6.7) — the target side; fires on
-        // EVERY attack, hit/crit/evade alike.
+        // ISimObserver-driven discrete moment (spec §6.1/§14.2, hero-visuals §6.7) — the target side, from
+        // OnAttackResolved: fires on every RESOLVED attack (hit/crit/evade alike) — melee in the launch tick,
+        // ranged at the impact tick. A fizzled projectile (target already dead) or one discarded at round end
+        // never fires it (combat-projectile §4/§7).
         public void ShowHit(in AttackResult result)
         {
             if (result.Evaded)

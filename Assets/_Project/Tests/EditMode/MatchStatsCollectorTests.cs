@@ -257,10 +257,72 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(2, second.Deaths);
         }
 
+        [Test]
+        public void Composite_ForwardsAttackStarted_AndSkipsNull()
+        {
+            var first = new CountingObserver();
+            var second = new CountingObserver();
+            HeroCombatant a = Hero("a", 0, default), e = Hero("e", 1, default);
+
+            new CompositeSimObserver(first, second).OnAttackStarted(a, e, 0.4f);
+            Assert.AreEqual(1, first.Started);
+            Assert.AreEqual(1, second.Started);
+            Assert.AreEqual(0.4f, second.LastFlightSeconds);
+
+            new CompositeSimObserver(null, second).OnAttackStarted(a, e, 0f);
+            Assert.AreEqual(2, second.Started);
+        }
+
+        // combat-projectile §4/§9 — a projectile that fizzles (target killed in flight) adds NO damage:
+        // the collector counts only Resolved, and a fizzle never fires Resolved.
+        [Test]
+        public void Fizzle_IsNotCounted()
+        {
+            // a-archer (Team0, ranged, slow) launches at t on tick 1; m-melee (Team0) then kills t the
+            // same tick (processing order: MoveSpeed tie → HeroId). The arrow lands on a corpse.
+            var archerStats = new CombatStats(1000f, 50f, 0f, 0f, 1000f, 0f, 0f, 1f, 1000f, projectileSpeed: 40f);
+            var meleeStats = new CombatStats(1000f, 1000f, 0f, 0f, 50f, 0f, 0f, 1f, 1000f);
+            var dummyStats = new CombatStats(10f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 1000f);
+            var farStats = new CombatStats(1000f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 1000f);
+            var archer = new HeroCombatant { HeroId = "a-archer", TeamId = 0, ClassId = "Test", DisplayName = "a", Stats = archerStats, CurrentHp = 1000f, Position = new SimVec2(0f, 0f) };
+            var melee = new HeroCombatant { HeroId = "m-melee", TeamId = 0, ClassId = "Test", DisplayName = "m", Stats = meleeStats, CurrentHp = 1000f, Position = new SimVec2(301f, 5f) };
+            var target = new HeroCombatant { HeroId = "t", TeamId = 1, ClassId = "Test", DisplayName = "t", Stats = dummyStats, CurrentHp = 10f, Position = new SimVec2(301f, 0f) };
+            var far = new HeroCombatant { HeroId = "x", TeamId = 1, ClassId = "Test", DisplayName = "x", Stats = farStats, CurrentHp = 1000f, Position = new SimVec2(5000f, 0f) };
+            var combatants = new List<HeroCombatant> { archer, melee, target, far };
+
+            var collector = new MatchStatsCollector(new[] { archer, melee });
+            var counter = new CountingObserver();
+            var sim = new CombatSimulation(combatants, CombatRng.ForRound(3, 1), TickInterval, RoundLength,
+                new CompositeSimObserver(counter, collector));
+            sim.RunToEnd();
+
+            Assert.IsFalse(target.IsAlive);
+            Assert.AreSame(melee, target.LastKilledBy);
+            Assert.AreEqual(2, counter.Started, "archer launch + melee swing");
+            Assert.AreEqual(1, counter.Attacks, "only the melee hit resolved — the arrow fizzled");
+            Assert.AreEqual(0, sim.InFlightCount, "the arrow was consumed at impact (fizzle), not discarded at round end");
+            MatchStatsSnapshot s = collector.Snapshot(1f, 1, 1);
+            Assert.AreEqual(counter.LastResolvedDamage, s.Team0DamageDealt, 1e-4f);
+            Assert.AreEqual("m-melee", s.MvpHeroId, "the archer dealt nothing");
+        }
+
         private sealed class CountingObserver : ISimObserver
         {
-            public int Attacks, Deaths;
-            public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result) => Attacks++;
+            public int Attacks, Deaths, Started;
+            public float LastFlightSeconds, LastResolvedDamage;
+
+            public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
+            {
+                Started++;
+                LastFlightSeconds = flightSeconds;
+            }
+
+            public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
+            {
+                Attacks++;
+                LastResolvedDamage = result.Damage;
+            }
+
             public void OnHeroDied(HeroCombatant hero) => Deaths++;
         }
     }
