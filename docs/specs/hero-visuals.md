@@ -1,6 +1,6 @@
 # 영웅 3D 비주얼 — 캐릭터 모델 · 애니메이션 · 투사체 (hero-visuals)
 
-> **상태**: 초안 r3 (2026-10-21) — Q1~Q7 전부 결정(Q2 = Generic, Q3 = **Addressables 지금 도입**, Q7 = **sim 투사체** → `combat-projectile.md`). 사용자 최종 검토 후 GO.
+> **상태**: **V0~V3 전부 구현 완료 (2026-10-27)** — V3 투사체 뷰(풀·진행률 이동·라운드 종료 정리·무기 손 발사·Raise 제외) EditMode 813 통과 + Play Mode 스모크 통과. (이력: 초안 r3 2026-10-21 — Q1~Q7 전부 결정, Q2 = Generic, Q3 = **Addressables 지금 도입**, Q7 = **sim 투사체** → `combat-projectile.md`.)
 > **범위**: 캡슐 placeholder → KayKit 3D 캐릭터 교체. 매치(`HeroView`) + 편성 무대(`FormationPawn`, 로비·Setup) + 원거리 투사체.
 > **UE 대응 spec**: `combat-visuals.md`(UE-era, AnimBP Template + 몽타주 + `ACombatProjectile`) — 대조표 §1.
 > **관련**: design `combat.md` §4.1("애니 동작 셋 최소화: 대기/이동/공격/스킬/사망"), `match-flow.md` §7(HeroView)·§549(아트 백로그), `meta-ui.md` §7(FormationPawn).
@@ -149,6 +149,7 @@ public sealed class HeroVisualEntry
     public Vector3 LeftHandPropRotation;
     public ProjectileKind Projectile;                               // None / Arrow / MagicOrb / LightOrb (§9)
     public float ModelScale = 1f;                                   // TODO 실측 튜닝
+    public MuzzleHand MuzzleHand;                                   // None / Right / Left — 투사체 발사 손 (§9, V3 스모크)
 }
 ```
 - 무거운 에셋은 전부 `AssetReference`로 둔다(Q3 ✅ Addressables, §4.1). 카탈로그 자체는 작은 데이터 SO이고 주소로 로드한다. 씬에는 카탈로그 참조가 없다(배선 칸이 줄어듦).
@@ -204,9 +205,9 @@ public sealed class HeroVisualEntry
 |---|---|---|---|---|
 | Warrior | Idle_A | Walking_A | Melee_1H_Attack_Chop / Melee_1H_Attack_Slice_Diagonal | 방패 |
 | Archer | Ranged_Bow_Idle | Walking_A | Ranged_Bow_Release / (동일) | TODO: Release 단독이 당기기를 포함하는지 확인. 아니면 Draw→Release 2단 |
-| Mage | Idle_A | Walking_A | Ranged_Magic_Shoot / Ranged_Magic_Raise | |
+| Mage | Idle_A | Walking_A | Ranged_Magic_Shoot / Ranged_Magic_Spellcasting | V3 스모크: Raise 제외 |
 | Rogue | Idle_B | Walking_A | Melee_Dualwield_Attack_Stab / Melee_Dualwield_Attack_Slice | |
-| Healer | Idle_A | Walking_A | Ranged_Magic_Spellcasting / Ranged_Magic_Raise | |
+| Healer | Idle_A | Walking_A | Ranged_Magic_Spellcasting / Ranged_Magic_Shoot | V3 스모크: Raise 제외 |
 | 공통 | — | — | — | Hit_A, Dodge_Left·Right, Death_A |
 
 - **Move = Walking**: sim 이동 속도(BaseSpeed 90~140 × 0.01 → 약 0.9~1.4 m/s)가 걷는 속도라서 Running을 쓰면 발이 미끄러진다. TODO: Move 상태의 speed 배수로 발 미끄러짐을 튜닝한다.
@@ -287,7 +288,7 @@ public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale
 ## §9 투사체 (원거리)
 
 - **`ProjectilePool`**(MonoBehaviour, Match 씬 1개): 종류별 `UnityEngine.Pool.ObjectPool<ProjectileView>`. 프리팹 3종(Arrow / MagicOrb / LightOrb)은 **카탈로그의 AssetReference**를 `IAssetService`로 받는다(부팅 프리로드에 포함). 프리팹이 아직 없으면(로드 전·실패) 그 발사는 건너뛴다(코스메틱, Warn 1회).
-- **`ProjectileView`**(MonoBehaviour): `Launch(Vector3 from, Transform target, Vector3 targetOffset, float flightSimSeconds, Func<float> timeScale)`.
+- **`ProjectileView`**(MonoBehaviour): 발사 진입점은 `ProjectilePool.Launch(characterId, from, target, targetOffset, flightSimSeconds)`이고, 풀이 꺼낸 뷰에 `Begin(owner, MatchController clock, …)`을 부른다(배속은 `clock.VisualTimeScale`을 매 프레임 pull — 할당 없음).
   - **속도가 아니라 진행률로 움직인다**: `progress += Time.deltaTime × timeScale() / flightSimSeconds`. 위치 = `Lerp(from, 타겟 현재 위치 + 가슴 높이, progress)`(유도탄처럼 타겟을 따라감). 진행 방향을 바라본다.
   - `progress ≥ 1`이면 풀로 반환한다. 이 시점이 sim 도착 틱(= 피격 연출이 나오는 순간)과 프레임 단위로 맞는다.
   - 타겟이 파괴됐으면(Unity null) 마지막 위치를 목표로 쓴다.
@@ -297,6 +298,16 @@ public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale
 - 에셋: Arrow = KayKit `arrow_bow.fbx`, MagicOrb·LightOrb = Sphere + URP Unlit 발광색(파랑/노랑) 머티리얼(placeholder).
 - **라운드 종료 정리**: sim이 비행 중 투사체를 버리므로(combat-projectile Q3), `ProjectilePool.ReleaseAll()`을 라운드 종료 시 부른다. `MatchLauncher`가 `MatchController` 상태가 `RoundInProgress`에서 벗어나는 것을 감지해 호출한다(HUD처럼 상태 pull, 이벤트 구독 없음).
 - 매치 종료는 씬 언로드로 일괄 소멸한다.
+- **V3 구현 세부 (2026-10-27)**:
+  - 풀은 `HeroVisualContext.Projectiles`로 각 `HeroView`에 전달한다(null 허용 = 투사체 없음, Warn 1회). `MatchLauncher`가 `Init(assets, clock)` 후 뷰 생성 전에 넣는다.
+  - 종류는 `catalog.Find(CharacterId).Projectile`로 정한다. `HeroView.ShowAttack(target, flightSeconds)`가 `flightSeconds > 0`일 때 `pool.Launch(characterId, 머즐, target, 피격 높이, flightSeconds)`를 부른다.
+  - 머즐 높이 1.2m, 피격 높이 1.0m는 `HeroView` 직렬화 값(TODO 튜닝).
+  - **`ProjectileView`는 풀이 생성 시 `AddComponent`로 붙인다** — 프리팹은 모양만 있다(+Z가 진행 방향).
+  - 프리팹이 캐시에 없으면 그 발사는 건너뛰고 `Load`로 데운다(Warn 1회/종류).
+  - 진행률 계산은 순수 static 헬퍼(`ProjectileMotion`)로 분리해 EditMode 테스트한다.
+- **V3 스모크 반영 (2026-10-27)**:
+  - **발사 위치 = 무기 손**: 오브가 몸 중앙에서 나와 어색했다. 카탈로그 엔트리 `MuzzleHand`(마법사·사제 Right, 궁수 Left)의 손 슬롯 월드 위치에서 발사한다(`HeroModel.TryGetMuzzle`). None이거나 모델이 없으면 몸 중앙 + `_muzzleHeight`.
+  - **`Ranged_Magic_Raise` 제외**: 손을 드는 준비 동작이 길어 모션 도중에 투사체가 나갔다. 발사는 sim 틱에 고정이라 뷰 지연으로 맞추기 어렵다(비행 0.3~0.8초) → 빨리 쏘는 클립 2개(Shoot / Spellcasting)를 교대한다. 공격 클립은 **동작 초반에 쏘는 것**만 쓴다.
 
 ## §10 라이프사이클 (체크리스트 1)
 
