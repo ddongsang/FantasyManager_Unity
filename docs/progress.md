@@ -4,7 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**영웅 3D 비주얼 트랙 V0~V3 완료** (2026-10-27) — KayKit 모델·애니(V1), 편성 무대(V2), sim 투사체(P1, 근접 비트 동일 실증), 투사체 뷰(V3: 풀·진행률 이동·라운드 종료 정리·무기 손 발사·Raise 제외). EditMode 813 통과 + 스모크 통과. **다음 = 첫 플레이어블 아트 트랙의 남은 항목(배경·2D 카드 아트) 또는 다음 기능 단계 결정.**
+**스킬 시스템 K1(데이터 + sim 스킬 코어) 완료** (2026-10-29) — design `skills.md` + spec `skills.md`. 영웅당 스킬 2칸(유전/클래스, 별도 쿨다운, 둘 다 가능하면 유전 우선) · 효과 부품 6종(피해·회복·DoT·보호막·상태·도발) · 투사체 스킬은 도착 시 항상 폭발 · 회피 = 그 스킬 효과 전부 무효 · 상태 개수 제한 없음 · 자동/작전 슬롯 발동(슬롯에 있으면 자동 끔) · 아군 대상은 사거리까지 접근. 관찰자 `ISkillObserver`(+ 실제 HP 감소 `OnDamageTaken`), 스킬·DoT 피해 매치 통계 포함. 데이터 `SkillTable` 19행 + `HeroClassTable.ClassSkillId` + 작전 행동 6행. 스킬 없는 매치 비트 동일(근접 골든 무수정 통과), 스킬 골든 지문 2개 캡처. Opus 구현·리뷰 → EditMode 910 통과 + 스모크 통과. **다음 = K2(Sonnet 제안)** — 영웅 상세 스킬 표시 · 신규 영웅 6/7/8 + 색 틴트 · 돌연변이 확률 0.4%.
+
+**(이전)** **영웅 3D 비주얼 트랙 V0~V3 완료** (2026-10-27) — KayKit 모델·애니(V1), 편성 무대(V2), sim 투사체(P1, 근접 비트 동일 실증), 투사체 뷰(V3: 풀·진행률 이동·라운드 종료 정리·무기 손 발사·Raise 제외). EditMode 813 통과 + 스모크 통과. **다음 = 첫 플레이어블 아트 트랙의 남은 항목(배경·2D 카드 아트) 또는 다음 기능 단계 결정.**
 
 **(이전)** **영웅 3D 비주얼 V0·V1·V2 완료** (2026-10-23) — spec `hero-visuals.md` + `combat-projectile.md`. KayKit(CC0) 캐릭터·애니 반입 → Addressables 2.9.1 도입(`IAssetService`, 부팅 프리로드·영구 보유) → 매치 `HeroView`가 3D 모델 + Generic Animator(공격 2종 교대·피격·회피·사망 시체 유지·배속 연동) + 팀 링 + 무기 부착. 카탈로그 `HeroVisualCatalog`(Addressable, 주소 `HeroVisualCatalog`). ADR 3건. 리뷰 H1(같은 틱 상호 공격 시 피격이 공격 끊음) 수정. EditMode 771 통과 + 스모크 통과. + **V2 편성 무대 모델**(로비·전투 준비·드래그 미리보기, 상대 진영 바라보기, 팀별 링 높이, 원형 링, 구역 표시 자동 배치 — 로비 표시가 배율 있는 Ground 아래라 어긋나 있던 S4 버그 해결). EditMode 778 통과 + 스모크 통과. + **P1 sim 투사체 완료(2026-10-27)** — 원거리 = `SimProjectile`(발사 시 판정 굴림·도착 틱 데미지·고정 비행 틱·사망 타겟 헛방·라운드 종료 소멸), 관찰자 `OnAttackStarted`/`OnAttackResolved` 분리, `HeroClassTable.ProjectileSpeed`. 근접 골든(HEAD 비트 지문) 일치 = 근접 비트 동일 실증. EditMode 803 통과 + 스모크 통과. **다음 = V3 투사체 뷰.**
 
@@ -233,6 +235,7 @@
 - 2026-10-23: **영웅 3D 비주얼 V2** — 편성 무대 모델 + 스모크 반영(방향, 링 z-fighting, 원형 링, `FormationStage` 구역 표시 자동 배치). Sonnet 구현·리뷰 → CLI 778 통과·스모크 통과
 - 2026-10-27: **P1 sim 투사체** — `SimProjectile` + `ResolveImpacts`(틱 시작, Seq 순) + 관찰자 Started/Resolved 분리 + CSV `ProjectileSpeed` 재임포트. 마지막 틱 도착 적용·동시 전멸 무승부 명문화. `MeleeGoldenTests`(HEAD에서 stash로 기대값 추출). Opus 구현·리뷰 → CLI 803 통과·스모크 통과
 - 2026-10-27: **V3 투사체 뷰** — `ProjectilePool`/`ProjectileView`/`ProjectileMotion` + 프리팹 3종(사용자) + 스모크 반영(`MuzzleHand` 무기 손 발사, 마법 교대 클립에서 Raise 제외). Sonnet 구현·리뷰 → CLI 813 통과·스모크 통과. SampleScene 제거
+- 2026-10-29: **스킬 시스템 K1** — design·spec 신규(클래스 스킬 추가, 도적 조건부 위력, 투사체 항상 폭발, 회피 시 효과 전부 무효, 상태 제한 없음). Opus 구현 → Opus 리뷰(Medium 4건 수정) → 재임포트 + EditMode 910 통과 → 스모크 통과. VFX 에셋 보류.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -245,6 +248,7 @@
 > - [x] **10단계 보상/시즌** (2026-10-15 완료) — spec `rewards-season.md` §16. [x] R1 정산 코어(Opus 구현·리뷰 → CLI·스모크 통과) → [x] R2 결과 화면·통계·로비(Sonnet 구현·리뷰 → CLI·스모크 통과)
 > - [~] **첫 플레이어블 프로토타입 통합 검증 (← 현재)** — spec `first-playable.md`. [x] 체크리스트 → [x] P0 → [x] 스모크 S1~S9 → [x] P-Visual(플랫 스포티: 방향안 → 스타일가이드 개정 → 전 화면 적용 + 영입 결과 리빌, 2026-10-20) → [x] 폴리시 범위 결정(Q3 종결, 2026-10-20) → [~] 캐릭터·배경 아트 확보(3D 캐릭터 = 아래 영웅 3D 비주얼 트랙, 배경·2D 카드 아트는 미착수)
 > - [x] **영웅 3D 비주얼** — spec `hero-visuals.md` §15. [x] V0 Addressables → [x] V1 매치 모델+애니 → [x] V2 편성 무대 모델(2026-10-23, + 방향·링 깜빡임·구역 표시 자동 배치) → [x] P1 sim 투사체(2026-10-27) → [x] V3 투사체 뷰(2026-10-27)
+> - [~] **스킬 시스템 (← 현재)** — spec `skills.md` §16. [x] K1 sim 코어(2026-10-29) → [ ] K2 데이터·UI·신규 영웅·돌연변이 → [ ] K3 애니(스킬별 AOC)·떠다니는 숫자·자리 표시 VFX
 > (이하 UE 시절 항목 — 참조용 히스토리, 전환으로 대부분 superseded)
 1. ~~🔴 v2 최우선 — Fixed-timestep 시뮬 loop~~ **쿨다운 시계 불일치는 v1에서 해결 (2026-07-06, ADR)**. 잔여: 라운드종료/wipe 체크를 fixed-timestep 누적 루프로 편입해야 완전 bit-identical (v2 서버 재시뮬 전제). combat.md §3 v2 백로그에 신규 행 추가 예정
 2. **매치 UI (B) 본격 FormationTacticSetup** — spec §12. ~~슬라이스 1(상태머신+라인업 드래그+Ready)~~ **완료** + ~~슬라이스 2(Hero Detail Panel + 작전/역할 편집)~~ **완료 2026-07-06** (팝업 위치 + 편집 PIE 확인). **(B) 사실상 완성.** 남은 폴리시: 빈 작전 슬롯 UX / 팀지침 실동작(v2). **드래그 배치(전장 위치 조정)는 (C)로 이동**
@@ -257,6 +261,7 @@
 7. **첫 플레이어블 프로토타입 (← 현재 다음 작업)** — 로비→덱 편성→매치 진입→전투→결과→로비 복귀 전체 루프 통합 검증 + UX 폴리시. 개별 시스템(자동전투 / 매치UI A·B·C / 가챠·영입 / 메타 사이클)은 다 자리잡음. 통합 시 드러나는 흐름 구멍·폴리시가 초점
 
 ## 막힘 / 미해결 질문
+- **스킬 VFX 에셋 보류** (2026-10-29) — Buff Collection은 사용 가능, Fire Ball 02는 VFX Graph 패키지 필요, Fab 2종은 Niagara 전용이라 불가. K3는 자리 표시 VFX로 진행(spec ⏸Q9).
 - **캐릭터·배경 아트 없음** (2026-10-20) — 로비·가챠 배경, 컬렉션 카드, 리빌 화면 모두 클래스색 + 실루엣 자리 표시. 게임처럼 보이는 데 가장 큰 영향(스타일가이드 §1·§12)
 - **가챠 배너 썸네일·`PICK UP` 캡션** (2026-10-20) — 배너 버튼이 이름만 가짐 → 배너 데이터 + C# 필요
 - **HUD 사선 모양** (2026-10-20) — uGUI는 SVG 불가라 직사각형. v2에서 Vector Graphics 패키지 또는 PNG 검토
@@ -318,9 +323,12 @@
 - `docs/specs/_archive/ui-reskin-§0-§19-implemented.md` — UI 재스킨 Phase 0~6 완결 milestone 불변 스냅샷 (2026-09-01)
 - `docs/specs/combat-visuals.md` — 전투 시각화(애니 + 프로젝타일) spec. 슬라이스 1+2 구현·빌드·PIE 완료 (2026-09-03), 미커밋
 - `docs/specs/hero-visuals.md` — 영웅 3D 비주얼(모델·애니·투사체 뷰). V0·V1 완료(2026-10-23)
-- `docs/specs/combat-projectile.md` — sim 투사체(도착 틱 데미지). 확정, 구현 전
+- `docs/specs/combat-projectile.md` — sim 투사체(도착 틱 데미지). P1 구현 완료(2026-10-27)
+- `docs/design/02-systems/skills.md` — 스킬 design (2026-10-29)
+- `docs/specs/skills.md` — 스킬 spec. K1 완료(2026-10-29)
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-10-29 K1 완료)**: ➡️ K2. 함정: 결과 화면은 피해 합계만 보여 줘 스킬 피해를 따로 볼 수 없음(테스트로 검증됨) · 스킬 골든은 재캡처 금지(어긋나면 스킬 동작이 바뀐 것) · K2 사용자 작업 = 카탈로그 항목 3개 + Rogue.fbx Addressable 지정.
 - **다음 세션 시작점 (2026-10-27 V3 완료)**: 영웅 3D 비주얼 트랙 종료. ➡️ 다음 방향 결정부터 — 후보: 배경·카드 2D 아트(first-playable 아트 항목 잔여) / 스킬·팀 전술(밸런스 판단 선행 조건) / hero-visuals §17 백로그(데미지 숫자 팝업 등). **함정**: 공격 클립은 동작 초반에 쏘는 것만(발사는 sim 틱 고정) / 투사체 프리팹은 루트 +Z = 진행 방향, `ProjectileView`는 풀이 자동 부착.
 - **(이전) 다음 세션 시작점 (2026-10-27 P1 완료)**: ➡️ **V3 투사체 뷰**(`hero-visuals.md` §9, Sonnet 제안). `ShowAttack(target, flightSeconds)` 오버로드 → `ProjectilePool`/`ProjectileView`가 진행률로 이동, 라운드 종료 `ReleaseAll`, 프리팹 3종(Arrow/MagicOrb/LightOrb) + 카탈로그 투사체 칸 + Match 씬 `ProjectilePool` 배선(사용자). **골든 테스트 기대값은 절대 현재 코드로 재생성 금지** — 불일치 = 근접 동작 변경. 기대값 재추출이 필요하면 `git stash` → batchmode `-testFilter` → `stash pop`.
 - **(이전) 다음 세션 시작점 (2026-10-23 V2 완료)**: ➡️ **P1 sim 투사체**(`combat-projectile.md`, **Opus 구현·리뷰, effort high**). 순서 = CSV `HeroClassTable.ProjectileSpeed` 열 → `CsvToJsonImporter` + DTO → batchmode 재임포트(`Logs/cli/import.log`) → sim(`SimProjectile`, 틱 시작 `ResolveImpacts`, `ApplyHit` 추출, 관찰자 `OnAttackStarted` 분리) → 테스트. **근접 전용 골든 테스트는 값이 그대로여야 함**, 원거리 포함 테스트 값 갱신은 원인 검토 필수. 그다음 V3(투사체 뷰는 `flightSeconds` 진행률로 이동, 라운드 종료 시 `ReleaseAll`). **추가 함정**: 프리팹을 Quad에서 Cylinder로 바꾸면 Rotation 90을 0으로 되돌려야 함 / 손으로 맞춘 씬 값은 부모 배율을 물려받음 → 가능하면 데이터에서 코드로 배치.

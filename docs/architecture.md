@@ -131,8 +131,7 @@
 - **`SimVec2`** (struct, 4단계) — 엔진비의존 2D 좌표/방향. **분기비교=제곱거리**(`SqrDistance`, sqrt 회피 = 서버 재시뮬 대비, ADR 2026-09-17). `MoveTowards`(직선 접근)
 - **`CombatantFactory`** (static, 4단계) — `CharacterData`+`HeroClassData` → `CombatStats`/`HeroCombatant`. `IGameDataProvider` 인자 주입(locator-free). 클래스 미스 시 인라인 fallback(회피/크리 0, 사거리 400)
 - **`RoundResult`** (struct, 4단계) + `RoundEndReason`{TimeExpired/TeamWiped} — 라운드 종료 결과(사유/Elapsed/틱수/팀별 생존 HP합; 승부·승점 정식은 10단계)
-- **`ICombatEffect`** — 버프/도트/힐/실드 확장. `OnApply(t)` / `Tick(t, dt)→bool(종료)`. 시뮬 dt 구동 → 결정성 유지. UE `UGameplayEffect` 대응(경량)
-- **`StatusFlags`** (`[Flags]` enum) — Alive/Dead/Stunned/Burning/OnCooldown/Retreating. UE `FCombatTags`(State) 대응
+- **스킬 (`Combat/Skills/`, K1 2026-10-29, spec `skills.md`)** — 계획했던 `ICombatEffect`/`StatusFlags`를 대체. `SkillCatalog`(`SkillTable` → `SkillDef`/`SkillEffectDef`, 매치당 1개) · `HeroCombatant.Skills`(고정 2칸 `SkillState[]`: 유전/클래스, 인덱스 = 우선순위) · 상태 효과 = `HeroCombatant` partial의 `List<StatusEffect>`(정수 틱 지속, 개수 제한 없음) · `SkillTargeting`/`SkillExecutor`(효과 부품 6종) · 투사체 스킬 = `SimProjectile` 확장(도착 시 항상 폭발). 관찰 = `ISkillObserver`(`ISimObserver`와 별개, sim ctor에서 1회 캐스트 — 미구현 관찰자도 동작). 스킬 없는 영웅은 기존과 비트 동일
 - **`CombatRng`** — 결정성 RNG (xorshift, 시드=`MatchSeed`). **모든 매치 난수 이 헬퍼 경유.** `UnityEngine.Random`/`System.Random` 금지. UE `FCombatRng` 대응
 - **사망 처리**(5단계): `HeroCombatant.CurrentHp ≤ 0` → `IsAlive=false`(sim 처리·타겟에서 제외) + `ISimObserver.OnHeroDied` → `MatchViewObserver` → `HeroView.PlayDeath`. 매치 종료까지 영구(부활 예외). 전멸 시 매치 즉시 종료. (`StatusFlags`는 6단계 계획)
 
