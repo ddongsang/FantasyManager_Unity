@@ -16,9 +16,13 @@ namespace FantasyManager.Combat
 
     public enum TacticTarget { Self, Ally, Enemy, AllAlly, AllEnemy }        // v1: Self/Ally/Enemy; All* -> null in ResolveTarget
 
-    public enum ActionCategory { None, Attack }                             // v2: Skill, Retreat
+    // skills §8.3: GeneticSkill / ClassSkill drive the matching skill slot (SkillTargeting.SlotTarget);
+    // ActionExecutor resolves only Attack, so skill slots never become WeightedPick candidates (S2).
+    public enum ActionCategory { None, Attack, GeneticSkill, ClassSkill }   // v2: Retreat, EquipmentSkill
 
-    public enum TargetSelector { None, Nearest, LowestHP, HighestHP }        // v2: PriorityTargetClass, InRange
+    // Default (skills §8.3) = skill-only "the skill's natural target"; on an Attack slot it is treated as
+    // None (+ assembly Warn in CombatantFactory.ResolveSlot). Appended LAST — ordinals unchanged.
+    public enum TargetSelector { None, Nearest, LowestHP, HighestHP, Default } // v2: PriorityTargetClass, InRange
 
     public enum PositionBehavior { None, HoldLine, Advance, Flank, Retreat, Roam }
 

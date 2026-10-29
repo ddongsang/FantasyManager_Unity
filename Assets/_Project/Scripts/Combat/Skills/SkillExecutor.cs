@@ -1,0 +1,332 @@
+using System.Collections.Generic;
+
+namespace FantasyManager.Combat
+{
+    /// <summary>
+    /// Skill cast + effect application + status ticking (skills spec §5–§7). Owned by one CombatSimulation
+    /// (round lifetime) and driven only from its Tick: Cast from the hero loop, ApplyAt for instant skills
+    /// and projectile arrivals (step ①), TickStatuses as step ①b. Every random draw goes through the
+    /// sim's CombatRng passed by ref (Damage parts only — Heal/Shield/StatMod/DoT/Taunt never roll).
+    /// Deaths go through the sim's shared kill helper (same writes/order as a basic-attack kill).
+    /// No per-tick allocation: the target buffer is sized once to the combatant count; status lists are
+    /// compacted in place.
+    /// </summary>
+    internal sealed class SkillExecutor
+    {
+        private readonly CombatSimulation _sim;
+        private readonly List<HeroCombatant> _processOrder;
+        private readonly ISkillObserver _observer;   // null-conditional everywhere (server re-sim: null)
+        private readonly CombatTuning _tuning;
+        private readonly float _dt;
+        private readonly int _dotIntervalTicks;
+        private readonly HeroCombatant[] _targets;   // reused per ApplyAt (single-threaded, never re-entered)
+
+        internal SkillExecutor(CombatSimulation sim, List<HeroCombatant> processOrder, ISkillObserver observer,
+            CombatTuning tuning, float tickInterval)
+        {
+            _sim = sim;
+            _processOrder = processOrder;
+            _observer = observer;
+            _tuning = tuning;
+            _dt = tickInterval;
+
+            // Degenerate tuning (e.g. default(CombatTuning)) → the spec §2.3 interval rather than a DoT every tick.
+            float interval = tuning.DotIntervalSeconds > 0f ? tuning.DotIntervalSeconds : CombatTuning.DefaultDotIntervalSeconds;
+            _dotIntervalTicks = StatusTicks.FromSeconds(interval, tickInterval);
+
+            _targets = new HeroCombatant[processOrder.Count > 0 ? processOrder.Count : 1];
+        }
+
+        // ── §7.1 Cast — the single site for auto and tactic-slot casts ───────────
+        /// <summary>
+        /// Common cast handling (§7.1): this slot's cooldown = Def.Cooldown (the other slot untouched), the
+        /// skill uses this action (AttackCooldownRemaining = EffectiveAttackCooldown), the behavior target is
+        /// re-drawn next canAct, OnSkillCast fires, then Instant → applied now (§6.3), Projectile → launched
+        /// (§6.4, no roll at launch — S4). Self skills always target the caster and resolve instantly.
+        /// </summary>
+        public void Cast(HeroCombatant c, SkillState s, HeroCombatant intent, ref CombatRng rng)
+        {
+            SkillDef def = s.Def;
+            HeroCombatant primary = def.TargetSide == SkillTargetSide.Self ? c : intent;
+
+            s.CooldownRemaining = def.Cooldown;
+            c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
+            c.RedecideBehavior = true;
+
+            if (def.Delivery == SkillDelivery.Projectile && !ReferenceEquals(primary, c))
+            {
+                // Flight time fixed from the LAUNCH distance, same arithmetic as a basic-attack projectile.
+                // Distance is a magnitude feeding the tick count, not a branch comparison (§7.4).
+                float speed = ResolveProjectileSpeed(c, def);
+                int flightTicks = CombatSimulation.ComputeFlightTicks(
+                    SimVec2.Distance(c.Position, primary.Position), speed, _dt);
+                _observer?.OnSkillCast(c, s.Kind, def, primary, flightTicks * _dt);
+                _sim.LaunchSkillProjectile(c, primary, def, flightTicks);
+                return;
+            }
+
+            _observer?.OnSkillCast(c, s.Kind, def, primary, 0f);
+            ApplyAt(c, primary, def, detonation: false, ref rng);
+        }
+
+        // §2.1: skill speed → caster class speed → Skill_DefaultProjectileSpeed (→ spec default if bad tuning).
+        private float ResolveProjectileSpeed(HeroCombatant c, SkillDef def)
+        {
+            if (def.ProjectileSpeed > 0f) return def.ProjectileSpeed;
+            if (c.Stats.ProjectileSpeed > 0f) return c.Stats.ProjectileSpeed;
+            if (_tuning.SkillDefaultProjectileSpeed > 0f) return _tuning.SkillDefaultProjectileSpeed;
+            return CombatTuning.DefaultSkillProjectileSpeed;
+        }
+
+        // ── §6.2/§6.3/§6.4 Effect application ──────────────────────────────
+        /// <summary>
+        /// Applies a skill at its resolution moment — instantly at cast, or at a projectile's impact tick
+        /// (<paramref name="detonation"/> = true). A detonation ALWAYS fires OnSkillDetonated first, centred
+        /// on the primary target's current position (its death spot if it died in flight, ✅Q5). Targets are
+        /// the LIVING heroes of the target set (§6.2) in processing order; each gets the Target-scope parts in
+        /// E1 → E2 order (an evaded Damage skips that target's remaining parts; a dead target gets nothing
+        /// more). Caster-scope parts then apply once — only if the caster is alive (it may have died while a
+        /// projectile flew; the Target parts still land, like a basic attack).
+        /// </summary>
+        public void ApplyAt(HeroCombatant caster, HeroCombatant primary, SkillDef skill, bool detonation, ref CombatRng rng)
+        {
+            bool area = skill.Radius > 0f;
+            SimVec2 center = area && skill.RadiusCenter == RadiusCenter.Caster ? caster.Position : primary.Position;
+            if (detonation) _observer?.OnSkillDetonated(caster, skill, center);
+
+            int n = CollectTargets(caster, primary, skill, area, center);
+            for (int i = 0; i < n; i++)
+            {
+                HeroCombatant t = _targets[i];
+                _targets[i] = null; // don't pin references past the call
+                ApplyEffects(caster, t, skill, EffectScope.Target, ref rng);
+            }
+
+            if (caster.IsAlive) ApplyEffects(caster, caster, skill, EffectScope.Caster, ref rng);
+        }
+
+        // §6.2 — single target: the primary (if alive). Area: every living hero of the radius side within
+        // SqrDistance <= Radius² of the centre (boundary inclusive), in processing order. Radius side:
+        // Enemy, or Self + radius → enemies (Self only means "centred on me"; the parts decide who is hit);
+        // Ally → allies including the caster.
+        private int CollectTargets(HeroCombatant caster, HeroCombatant primary, SkillDef skill, bool area, SimVec2 center)
+        {
+            if (!area)
+            {
+                if (primary == null || !primary.IsAlive) return 0;
+                _targets[0] = primary;
+                return 1;
+            }
+
+            bool allySide;
+            switch (skill.TargetSide)
+            {
+                case SkillTargetSide.Enemy:
+                case SkillTargetSide.Self:
+                    allySide = false;
+                    break;
+                case SkillTargetSide.Ally:
+                    allySide = true;
+                    break;
+                default:
+                    return 0; // TargetSide None (bad data) — nobody
+            }
+
+            float sqrRadius = skill.Radius * skill.Radius;
+            int n = 0;
+            for (int i = 0; i < _processOrder.Count && n < _targets.Length; i++)
+            {
+                HeroCombatant h = _processOrder[i];
+                if (!h.IsAlive || (h.TeamId == caster.TeamId) != allySide) continue;
+                if (SimVec2.SqrDistance(center, h.Position) <= sqrRadius) _targets[n++] = h;
+            }
+            return n;
+        }
+
+        private void ApplyEffects(HeroCombatant caster, HeroCombatant t, SkillDef skill, EffectScope scope, ref CombatRng rng)
+        {
+            SkillEffectDef[] fx = skill.Effects;
+            for (int e = 0; e < fx.Length; e++)
+            {
+                if (fx[e].Scope != scope) continue;
+                if (!ApplyEffect(caster, t, skill, in fx[e], ref rng)) return; // evaded → remaining parts skipped (design §3)
+                if (!t.IsAlive) return;                                        // never apply parts to a dead target
+            }
+        }
+
+        // One part on one target. false = the Damage roll was evaded.
+        private bool ApplyEffect(HeroCombatant caster, HeroCombatant t, SkillDef skill, in SkillEffectDef ef, ref CombatRng rng)
+        {
+            switch (ef.Type)
+            {
+                case SkillEffectType.Damage:
+                {
+                    // Conditional power from the target's HP right before the roll (no RNG), then the
+                    // basic-attack roll order (§6.1). Target side = RollStats (Defense StatMod).
+                    float power = ef.PowerAgainst(t);
+                    AttackResult r = CombatMath.ComputeSkillDamage(caster.Stats, t.RollStats, power, ref rng);
+                    if (!r.Evaded) ApplyDamageObserved(t, r.Damage);
+
+                    // Same target-side AI writes as a basic attack, evade included (decision E2).
+                    t.LastAttackedBy = caster;
+                    t.AttackedRecency = _tuning.ReactionTimeoutSeconds;
+
+                    _observer?.OnSkillHit(caster, t, skill, in r);
+                    if (!t.IsAlive) _sim.HandleKill(t, caster); // alive → dead (targets are alive on entry)
+                    return !r.Evaded;
+                }
+
+                case SkillEffectType.Heal:
+                {
+                    float amount = t.Heal(caster.Stats.Attack * ef.Power);
+                    _observer?.OnHealed(caster, t, skill, amount);
+                    return true;
+                }
+
+                case SkillEffectType.Shield:
+                {
+                    int ticks = StatusTicks.FromSeconds(ef.Duration, _dt);
+                    t.ApplyShield(caster.Stats.Attack * ef.Power, ticks);
+                    _observer?.OnStatusApplied(t, StatusKind.Shield, skill, ticks);
+                    return true;
+                }
+
+                case SkillEffectType.StatMod:
+                {
+                    if (ef.Stat == StatKind.None) return true; // no stat to modify (bad data) — nothing applied
+                    int ticks = StatusTicks.FromSeconds(ef.Duration, _dt);
+                    t.ApplyStatMod(skill.BaseSkillId, ef.Stat, ef.Mul, ticks);
+                    _observer?.OnStatusApplied(t, StatusKindOf(ef.Stat, ef.Mul), skill, ticks);
+                    return true;
+                }
+
+                case SkillEffectType.DoT:
+                {
+                    // Damage per hit fixed now: caster Attack × Power, defense ignored, no roll (§5).
+                    int ticks = StatusTicks.FromSeconds(ef.Duration, _dt);
+                    t.ApplyDot(skill.BaseSkillId, caster.Stats.Attack * ef.Power, ticks, _dotIntervalTicks, caster);
+                    _observer?.OnStatusApplied(t, StatusKind.Poison, skill, ticks);
+                    return true;
+                }
+
+                case SkillEffectType.Taunt:
+                {
+                    // A hero can't taunt itself (would make it target itself) — only reachable with bad data.
+                    if (ReferenceEquals(t, caster)) return true;
+                    int ticks = StatusTicks.FromSeconds(ef.Duration, _dt);
+                    t.ApplyTaunt(caster, ticks);
+                    _observer?.OnStatusApplied(t, StatusKind.Taunt, skill, ticks);
+                    return true;
+                }
+
+                default:
+                    return true; // None (already dropped at resolve)
+            }
+        }
+
+        // ── §7.1 ①b Status tick ──────────────────────────────────────────
+        /// <summary>
+        /// Step ①b (after projectile impacts, before the hero loop): processing order, living heroes only.
+        /// Per hero, statuses in list (application) order: DoT interval countdown → hit (Source credited,
+        /// shield absorbs, OnDamageTaken, OnDotTick, shared kill helper) → every status' TicksRemaining
+        /// countdown → expiry (OnStatusEnded, removed with order-preserving in-place compaction). Then the
+        /// shield ends (expired or drained) and the taunt ends (expired or taunter dead).
+        /// DoT hits do NOT touch LastAttackedBy / AttackedRecency (poison must not keep Protector reacting).
+        /// No-op for a hero with no status (skill-less matches: nothing happens here, §7.2).
+        /// </summary>
+        public void TickStatuses()
+        {
+            for (int h = 0; h < _processOrder.Count; h++)
+            {
+                HeroCombatant c = _processOrder[h];
+                if (!c.IsAlive) continue;
+
+                if (c.Statuses.Count > 0 && !TickStatusList(c)) continue; // died from a DoT hit — all cleared
+
+                // Shield ends when its ticks run out OR it was drained to 0 by damage (MED-4).
+                if (c.ShieldTicks > 0 && (c.ShieldHp <= 0f || --c.ShieldTicks == 0))
+                {
+                    c.ShieldTicks = 0;
+                    c.ShieldHp = 0f; // expired → leftover absorption gone (§5)
+                    _observer?.OnStatusEnded(c, StatusKind.Shield);
+                }
+
+                // Taunt ends on expiry OR as soon as the taunter is dead (MED-2) — the hero re-draws its
+                // behavior target on its next beat (LOW-4).
+                if (c.TauntTicks > 0 && (c.TauntedBy == null || !c.TauntedBy.IsAlive || --c.TauntTicks == 0))
+                {
+                    c.TauntTicks = 0;
+                    c.TauntedBy = null;
+                    c.RedecideBehavior = true;
+                    _observer?.OnStatusEnded(c, StatusKind.Taunt);
+                }
+            }
+        }
+
+        // Damage application + the observer-only OnDamageTaken (actual HP lost / shield absorbed, MED-1).
+        // ApplyDamage arithmetic is untouched; the shield read changes no state.
+        private float ApplyDamageObserved(HeroCombatant t, float damage)
+        {
+            float shieldBefore = t.ShieldHp;
+            float hpLost = t.ApplyDamage(damage);
+            _observer?.OnDamageTaken(t, hpLost, shieldBefore - t.ShieldHp);
+            return hpLost;
+        }
+
+        // false = the hero died from a DoT hit this tick (the kill helper already cleared every status).
+        private bool TickStatusList(HeroCombatant c)
+        {
+            List<StatusEffect> list = c.Statuses;
+            int count = list.Count;
+            int write = 0;
+
+            for (int read = 0; read < count; read++)
+            {
+                StatusEffect s = list[read];
+
+                if (s.Type == SkillEffectType.DoT && --s.IntervalRemaining <= 0)
+                {
+                    float damage = s.Value;
+                    ApplyDamageObserved(c, damage);
+                    _observer?.OnDotTick(s.Source, c, damage);
+                    if (!c.IsAlive)
+                    {
+                        _sim.HandleKill(c, s.Source); // clears the list — stop touching it
+                        return false;
+                    }
+                    s.IntervalRemaining = s.IntervalTicks;
+                }
+
+                if (--s.TicksRemaining <= 0)
+                {
+                    _observer?.OnStatusEnded(c, KindOf(in s));
+                    continue; // dropped by the compaction
+                }
+
+                list[write++] = s;
+            }
+
+            if (write < count) list.RemoveRange(write, count - write);
+            return true;
+        }
+
+        private static StatusKind KindOf(in StatusEffect s) =>
+            s.Type == SkillEffectType.DoT ? StatusKind.Poison : StatusKindOf(s.Stat, s.Value);
+
+        /// <summary>
+        /// StatMod → view display kind (§9.1 "(Stat, Mul &gt; 1?)"), by gameplay meaning: MoveSpeed up = Haste /
+        /// down = Slow; AttackCooldown DOWN (faster attacks) = Haste / up = Slow; Defense up = DefenseUp /
+        /// down = DefenseDown.
+        /// </summary>
+        public static StatusKind StatusKindOf(StatKind stat, float mul)
+        {
+            switch (stat)
+            {
+                case StatKind.MoveSpeed: return mul > 1f ? StatusKind.Haste : StatusKind.Slow;
+                case StatKind.AttackCooldown: return mul < 1f ? StatusKind.Haste : StatusKind.Slow;
+                case StatKind.Defense: return mul > 1f ? StatusKind.DefenseUp : StatusKind.DefenseDown;
+                default: return StatusKind.Haste; // unreachable — StatMod without a stat is never applied
+            }
+        }
+    }
+}

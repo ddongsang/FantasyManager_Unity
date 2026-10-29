@@ -73,6 +73,18 @@ namespace FantasyManager.Editor
             RewardDataValidator.Validate(rewards, constants, essenceTypes);
 
         /// <summary>
+        /// Skills spec §2.2 SkillTable checks — delegates to the shared Data-layer
+        /// <see cref="SkillDataValidator"/> (same rules as the shipped-data test). Alleles / classes may be
+        /// null (that table failed to convert) — their cross-checks are then skipped. The importer logs the
+        /// issues and never blocks writing JSON.
+        /// </summary>
+        public static List<DataIssue> ValidateSkills(
+            IReadOnlyList<SkillData> skills,
+            IReadOnlyList<SkillBasicAlleleData> alleles,
+            IReadOnlyList<HeroClassData> classes) =>
+            SkillDataValidator.Validate(skills, alleles, classes);
+
+        /// <summary>
         /// combat-projectile §2 — a negative HeroClassTable.ProjectileSpeed is an Error and is
         /// corrected IN PLACE to 0 (melee) so the written JSON is sane. 0 (melee) and positive values
         /// pass untouched. The importer logs the issues and never blocks writing JSON. (Runtime

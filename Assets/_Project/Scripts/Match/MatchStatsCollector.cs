@@ -10,8 +10,11 @@ namespace FantasyManager.Match
     /// state, so it cannot affect determinism (server re-sim runs with a null observer — display only).
     /// No per-attack allocation: the per-hero dictionary is pre-populated in the ctor, later writes
     /// only update existing keys.
+    /// Skills (skills spec §13.6, ✅Q3): skill Damage hits and DoT ticks count too, on the same basis as a
+    /// basic attack (raw damage, overkill included, evades excluded); a DoT tick is credited to its source.
+    /// Healing is not counted (v1).
     /// </summary>
-    public sealed class MatchStatsCollector : ISimObserver
+    public sealed class MatchStatsCollector : ISimObserver, ISkillObserver
     {
         private readonly List<HeroCombatant> _team0;                 // assembly order = MVP tie-break
         private readonly Dictionary<HeroCombatant, float> _dealt;    // Team0 heroes only
@@ -42,19 +45,50 @@ namespace FantasyManager.Match
         public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
         {
             if (result.Evaded) return;
-            float damage = result.Damage;
+            AddDamage(attacker, target, result.Damage);
+        }
 
+        public void OnHeroDied(HeroCombatant hero)
+        {
+            // Not used in v1 (per-hero death stats are a v2 item, spec §18).
+        }
+
+        // ── ISkillObserver (skills §13.6) ────────────────────────────────
+
+        public void OnSkillHit(HeroCombatant caster, HeroCombatant target, SkillDef skill, in AttackResult result)
+        {
+            if (result.Evaded) return;
+            AddDamage(caster, target, result.Damage);
+        }
+
+        public void OnDotTick(HeroCombatant source, HeroCombatant target, float damage) => AddDamage(source, target, damage);
+
+        public void OnSkillCast(HeroCombatant caster, SkillSlotKind kind, SkillDef skill, HeroCombatant primaryTarget,
+            float flightSeconds)
+        {
+            // Not used: only landed damage counts.
+        }
+
+        public void OnSkillDetonated(HeroCombatant caster, SkillDef skill, SimVec2 center) { }   // not used
+
+        public void OnHealed(HeroCombatant caster, HeroCombatant target, SkillDef skill, float amount) { } // healing stats: v2
+
+        public void OnStatusApplied(HeroCombatant target, StatusKind kind, SkillDef skill, int ticks) { } // not used
+
+        public void OnStatusEnded(HeroCombatant target, StatusKind kind) { }                     // not used
+
+        // Not used: stats keep the RAW damage (rewards-season Q3) — actual HP loss is a view concern.
+        public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed) { }
+
+        // Raw damage (overkill included) — the single accumulation path for basic attacks, skill hits and DoT.
+        private void AddDamage(HeroCombatant attacker, HeroCombatant target, float damage)
+        {
             if (attacker != null && attacker.TeamId == 0)
             {
                 _team0Dealt += damage;
                 if (_dealt.TryGetValue(attacker, out float dealt)) _dealt[attacker] = dealt + damage;
             }
             if (target != null && target.TeamId == 0) _team0Taken += damage;
-        }
-
-        public void OnHeroDied(HeroCombatant hero)
-        {
-            // Not used in v1 (per-hero death stats are a v2 item, spec §18).
         }
 
         /// <summary>Builds the display snapshot (called once at MatchEnd by MatchController).</summary>

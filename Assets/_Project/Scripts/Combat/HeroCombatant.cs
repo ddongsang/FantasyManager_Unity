@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FantasyManager.Combat
 {
@@ -9,8 +10,12 @@ namespace FantasyManager.Combat
     /// HeroInfo. CurrentHp starts at Stats.MaxHp at assembly time; carrying HP
     /// across rounds is match-flow's (5단계) responsibility — this type just
     /// plays out a round with whatever CurrentHp it's handed.
+    ///
+    /// Skills (skills spec §4): two fixed skill slots + status state. Status application rules live in
+    /// Skills/StatusEffect.cs (partial). A hero with both slots empty and no status behaves bit-identically
+    /// to the pre-skill sim (§7.2): every skill-aware member below falls through to the old arithmetic.
     /// </summary>
-    public class HeroCombatant
+    public partial class HeroCombatant
     {
         // Identity — set at assembly, read-only for the lifetime of the sim.
         public string HeroId;
@@ -22,8 +27,20 @@ namespace FantasyManager.Combat
 
         // ── AI assembly data (combat-ai spec §3.1) — set at assembly, immutable
         //    across rounds. TacticSlots is SlotIndex-ascending (may be empty).
+        //    Replacing it (TacticEdit) must be followed by RecomputeSkillAuto (skills §8.3).
         public TacticSlot[] TacticSlots;
         public HeroRoleAssignment Role;
+
+        // ── Skill slots (skills §4.1, S6) — always length 2, index = priority (Genetic first).
+        //    Created here so every construction path (factory, tests' object initializers) has them;
+        //    an empty slot has Def == null. Defs are set at assembly and immutable for the match.
+        public const int GeneticSkillIndex = 0;
+        public const int ClassSkillIndex = 1;
+        public readonly SkillState[] Skills =
+        {
+            new SkillState(SkillSlotKind.Genetic),
+            new SkillState(SkillSlotKind.Class),
+        };
 
         // Runtime state — mutated by CombatSimulation each tick.
         public float CurrentHp;
@@ -42,19 +59,88 @@ namespace FantasyManager.Combat
         public HeroCombatant LastKilledBy;          // killer (kept after death — Avenger)
         public float KilledRecency;                 // seconds left of "recently killed"; decays even while dead (§11.2)
 
+        // ── Skill runtime state (skills §4.1) — round-scoped (ResetRoundSkillState).
+        public HeroCombatant SkillApproachTarget;   // ally-skill approach target (§8.4); re-decided every tick (debug/view only)
+        private const int StatusInitialCapacity = 8;
+        public readonly List<StatusEffect> Statuses = new List<StatusEffect>(StatusInitialCapacity); // no cap (✅Q6); application order
+        public float ShieldHp;                      // remaining absorption (0 = none) — "only one" rule, dedicated field
+        public int ShieldTicks;                     // ticks left
+        public HeroCombatant TauntedBy;             // valid while TauntTicks > 0 && TauntedBy.IsAlive (checked at use)
+        public int TauntTicks;
+
         public bool IsAlive => CurrentHp > 0f;
 
-        public void ApplyDamage(float damage) => CurrentHp = Math.Max(0f, CurrentHp - damage);
+        public bool HasAnySkill => Skills[GeneticSkillIndex].Def != null || Skills[ClassSkillIndex].Def != null;
 
-        // Decrements all four countdown timers by dt (floor 0). Called every
+        public bool IsTaunted => TauntTicks > 0 && TauntedBy != null && TauntedBy.IsAlive;
+
+        /// <summary>
+        /// Shield first (skills §4.2): absorbed = min(ShieldHp, damage), the rest comes off HP. Returns the
+        /// ACTUAL HP lost (view numbers; existing callers ignore it). With no shield the HP arithmetic is
+        /// exactly the pre-skill <c>CurrentHp = Math.Max(0f, CurrentHp - damage)</c> (bit-identical, §7.2).
+        /// </summary>
+        public float ApplyDamage(float damage)
+        {
+            if (ShieldHp > 0f)
+            {
+                float absorbed = Math.Min(ShieldHp, damage);
+                ShieldHp -= absorbed;
+                damage -= absorbed;
+            }
+
+            float before = CurrentHp;
+            CurrentHp = Math.Max(0f, CurrentHp - damage);
+            return before - CurrentHp;
+        }
+
+        /// <summary>Heal capped at MaxHp (skills §4.2). Returns the actual HP restored (0 possible).</summary>
+        public float Heal(float amount)
+        {
+            float before = CurrentHp;
+            CurrentHp = Math.Min(Stats.MaxHp, CurrentHp + amount);
+            return CurrentHp - before;
+        }
+
+        // ── Effective stats (skills §4.3). StatMod multipliers of the same kind multiply in application
+        //    order; with no active StatMod the base Stats value is returned UNTOUCHED (no multiply → the
+        //    skill-less path stays bit-identical). Read at set time only — never retroactive.
+        public float EffectiveMoveSpeed => ApplyStatMods(StatKind.MoveSpeed, Stats.MoveSpeed);
+
+        public float EffectiveAttackCooldown => ApplyStatMods(StatKind.AttackCooldown, Stats.AttackCooldown);
+
+        /// <summary>
+        /// Target-side stats for a damage roll (skills §4.3): Defense multiplied when a Defense StatMod is
+        /// active (a struct copy — no allocation), otherwise Stats itself. The attacker side always passes
+        /// Stats (no attack buffs in v1).
+        /// </summary>
+        public CombatStats RollStats
+        {
+            get
+            {
+                if (!HasStatMod(StatKind.Defense)) return Stats;
+                CombatStats s = Stats;
+                return new CombatStats(s.MaxHp, s.Attack, ApplyStatMods(StatKind.Defense, s.Defense), s.MoveSpeed,
+                    s.AttackRange, s.EvadeChance, s.CritChance, s.CritMultiplier, s.AttackCooldown, s.ProjectileSpeed);
+            }
+        }
+
+        // Decrements all countdown timers by dt (floor 0). Called every
         // tick for EVERY combatant BEFORE the IsAlive gate (spec §11.2) so a
         // dead teammate's KilledRecency still expires (improvement I6).
+        // Skill cooldowns tick here too, per slot and independently (skills §4.2); status effects do NOT
+        // (they can deal DoT damage — CombatSimulation step ①b).
         public void TickTimers(float dt)
         {
             AttackCooldownRemaining = Math.Max(0f, AttackCooldownRemaining - dt);
             AttackedRecency = Math.Max(0f, AttackedRecency - dt);
             KilledRecency = Math.Max(0f, KilledRecency - dt);
             ReactionLockRemaining = Math.Max(0f, ReactionLockRemaining - dt);
+
+            SkillState[] skills = Skills;
+            for (int i = 0; i < skills.Length; i++)
+            {
+                skills[i].CooldownRemaining = Math.Max(0f, skills[i].CooldownRemaining - dt);
+            }
         }
 
         // Resets ONLY the AI runtime state at round start (spec §11.4, decision
@@ -72,6 +158,69 @@ namespace FantasyManager.Combat
             LastKilledBy = null;
             KilledRecency = 0f;
             AttackCooldownRemaining = 0f;   // everyone can act on round-start tick
+        }
+
+        /// <summary>
+        /// Round start (skills §4.2, called by the CombatSimulation ctor after ResetRoundAiState): each slot's
+        /// cooldown = Def.Cooldown × initialRatio (0 for an empty slot), all statuses / shield / taunt cleared,
+        /// no approach target. Skill Defs and AutoEnabled carry over (assembly data).
+        /// </summary>
+        public void ResetRoundSkillState(float initialRatio)
+        {
+            SkillState[] skills = Skills;
+            for (int i = 0; i < skills.Length; i++)
+            {
+                SkillState s = skills[i];
+                s.CooldownRemaining = s.Def != null ? s.Def.Cooldown * initialRatio : 0f;
+            }
+
+            Statuses.Clear();
+            ShieldHp = 0f;
+            ShieldTicks = 0;
+            TauntedBy = null;
+            TauntTicks = 0;
+            SkillApproachTarget = null;
+        }
+
+        /// <summary>
+        /// Per-slot auto-use flag (skills §8.3, ✅Q1): a slot auto-casts unless the tactic slots contain an
+        /// action of its category — Enabled or not (a disabled skill slot still means "the manager controls
+        /// this skill"). Call after assembly and after every TacticSlots replacement (TacticEdit). Silent —
+        /// the "skill slot with no skill equipped" Info is emitted once at assembly by CombatantFactory.
+        /// </summary>
+        public void RecomputeSkillAuto()
+        {
+            SkillState[] skills = Skills;
+            for (int i = 0; i < skills.Length; i++)
+            {
+                SkillState s = skills[i];
+                s.AutoEnabled = s.Def != null && !HasTacticSlotOf(s.Category);
+            }
+        }
+
+        public bool HasTacticSlotOf(ActionCategory category)
+        {
+            TacticSlot[] slots = TacticSlots;
+            if (slots == null) return false;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].ActionCategory == category) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Alive → dead transition (skills §4.2, shared death helper): statuses, shield and taunt cleared.
+        /// No observer event — the view turns status visuals off in its death handling (§9.2).
+        /// </summary>
+        public void ClearStatusesOnDeath()
+        {
+            Statuses.Clear();
+            ShieldHp = 0f;
+            ShieldTicks = 0;
+            TauntedBy = null;
+            TauntTicks = 0;
+            SkillApproachTarget = null;
         }
     }
 }

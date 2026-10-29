@@ -323,6 +323,24 @@
             "IntValue": 28800,
             "FloatValue": 0.0,
             "StringValue": ""
+        },
+        {
+            "Key": "Skill_InitialCooldown_Ratio",
+            "IntValue": 0,
+            "FloatValue": 0.5,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_DotInterval_Seconds",
+            "IntValue": 0,
+            "FloatValue": 0.5,
+            "StringValue": ""
+        },
+        {
+            "Key": "Skill_DefaultProjectileSpeed",
+            "IntValue": 0,
+            "FloatValue": 1000.0,
+            "StringValue": ""
         }
     ]
 }

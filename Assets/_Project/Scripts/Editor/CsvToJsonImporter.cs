@@ -49,6 +49,7 @@ namespace FantasyManager.Editor
             bool okRecruitTag = TryConvertRecruitTagTable(dataFolder, out var recruitTagRows);
             bool okRecruitTime = TryConvertRecruitTimeTable(dataFolder, out var recruitTimeRows);
             bool okEssenceType = TryConvertEssenceTypeTable(dataFolder, out var essenceTypeRows);
+            bool okSkill = TryConvertSkillTable(dataFolder, out var skillRows);
 
             // ── Phase 2: cross-table reference checks — warning only (spec §13 Q11) ──
             if (okCharacter && okHeroClass)
@@ -120,6 +121,17 @@ namespace FantasyManager.Editor
                 }
             }
 
+            // Skills spec §2.2: SkillTable rules + allele / class-skill references (shared SkillDataValidator; log only).
+            if (okSkill)
+            {
+                foreach (DataIssue issue in CsvTableValidator.ValidateSkills(skillRows,
+                             okSkillBasic ? skillBasicRows : null, okHeroClass ? heroClassRows : null))
+                {
+                    if (issue.IsError) Log.Error(issue.Message);
+                    else Log.Warn(issue.Message);
+                }
+            }
+
             // ── Phase 3: write (only for tables that passed Phase 1) ──
             int success = 0;
             success += WriteIfOk(okConstant, outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });
@@ -141,8 +153,9 @@ namespace FantasyManager.Editor
             success += WriteIfOk(okRecruitTag, outputFolder, "RecruitTagTable", new RecruitTagTable { rows = recruitTagRows });
             success += WriteIfOk(okRecruitTime, outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
             success += WriteIfOk(okEssenceType, outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
+            success += WriteIfOk(okSkill, outputFolder, "SkillTable", new SkillTable { rows = skillRows });
 
-            const int totalTables = 19;
+            const int totalTables = 20;
             Log.Info($"CsvToJsonImporter: converted {success}/{totalTables} tables (failed {totalTables - success}).");
 
             AssetDatabase.Refresh();
@@ -228,7 +241,7 @@ namespace FantasyManager.Editor
         private static bool TryConvertHeroClassTable(string dataFolder, out List<HeroClassData> rows) =>
             TryConvertTable(
                 "HeroClassTable", dataFolder,
-                new[] { "---", "ClassId", "DisplayName", "BaseAttackRange", "BaseEvadeChance", "BaseCritChance", "BaseCritMultiplier", "BaseClassId", "TierLevel", "ClassColor", "ClassIcon", "ProjectileSpeed" },
+                new[] { "---", "ClassId", "DisplayName", "BaseAttackRange", "BaseEvadeChance", "BaseCritChance", "BaseCritMultiplier", "BaseClassId", "TierLevel", "ClassColor", "ClassIcon", "ProjectileSpeed", "ClassSkillId" },
                 (row, idx) => new HeroClassData
                 {
                     Id = Int(row, idx, "---"),
@@ -243,6 +256,7 @@ namespace FantasyManager.Editor
                     ClassColorHex = CsvFieldReshape.LinearColorToHex(Str(row, idx, "ClassColor")),
                     ClassIconKey = CsvFieldReshape.AssetPathToLeafKey(Str(row, idx, "ClassIcon")),
                     ProjectileSpeed = Float(row, idx, "ProjectileSpeed"), // combat-projectile §2 (negative -> Error + 0 below)
+                    ClassSkillId = Int(row, idx, "ClassSkillId"),          // skills §2.5 (0 = no class skill)
                 },
                 r => r.Id.ToString(),
                 out rows);
@@ -364,6 +378,49 @@ namespace FantasyManager.Editor
                     Value = Str(row, idx, "Value"),
                     HoldMul = Float(row, idx, "HoldMul"),
                     DisplayName = Str(row, idx, "DisplayName"),
+                },
+                r => r.Id.ToString(),
+                out rows);
+
+        // Skills spec §2.1 — 25 columns + 4 trailing conditional-power columns. Enum-like columns stay string
+        // (validated as Warn by SkillDataValidator, parsed by Combat's SkillCatalog at assembly).
+        private static bool TryConvertSkillTable(string dataFolder, out List<SkillData> rows) =>
+            TryConvertTable(
+                "SkillTable", dataFolder,
+                new[]
+                {
+                    "---", "DisplayName", "Description", "BaseSkillId", "TargetSide", "Delivery", "Range", "ProjectileSpeed",
+                    "Radius", "RadiusCenter", "Cooldown", "AutoRule", "AutoParam",
+                    "E1_Type", "E1_Scope", "E1_Power", "E1_Duration", "E1_Stat", "E1_Mul",
+                    "E2_Type", "E2_Scope", "E2_Power", "E2_Duration", "E2_Stat", "E2_Mul",
+                    "E1_BonusHpBelow", "E1_BonusPower", "E2_BonusHpBelow", "E2_BonusPower",
+                },
+                (row, idx) => new SkillData
+                {
+                    Id = Int(row, idx, "---"),
+                    DisplayName = Str(row, idx, "DisplayName"),
+                    Description = Str(row, idx, "Description"),
+                    BaseSkillId = Int(row, idx, "BaseSkillId"),
+                    TargetSide = Str(row, idx, "TargetSide"),
+                    Delivery = Str(row, idx, "Delivery"),
+                    Range = Float(row, idx, "Range"),
+                    ProjectileSpeed = Float(row, idx, "ProjectileSpeed"),
+                    Radius = Float(row, idx, "Radius"),
+                    RadiusCenter = Str(row, idx, "RadiusCenter"),
+                    Cooldown = Float(row, idx, "Cooldown"),
+                    AutoRule = Str(row, idx, "AutoRule"),
+                    AutoParam = Float(row, idx, "AutoParam"),
+
+                    E1_Type = Str(row, idx, "E1_Type"), E1_Scope = Str(row, idx, "E1_Scope"),
+                    E1_Power = Float(row, idx, "E1_Power"), E1_Duration = Float(row, idx, "E1_Duration"),
+                    E1_Stat = Str(row, idx, "E1_Stat"), E1_Mul = Float(row, idx, "E1_Mul"),
+
+                    E2_Type = Str(row, idx, "E2_Type"), E2_Scope = Str(row, idx, "E2_Scope"),
+                    E2_Power = Float(row, idx, "E2_Power"), E2_Duration = Float(row, idx, "E2_Duration"),
+                    E2_Stat = Str(row, idx, "E2_Stat"), E2_Mul = Float(row, idx, "E2_Mul"),
+
+                    E1_BonusHpBelow = Float(row, idx, "E1_BonusHpBelow"), E1_BonusPower = Float(row, idx, "E1_BonusPower"),
+                    E2_BonusHpBelow = Float(row, idx, "E2_BonusHpBelow"), E2_BonusPower = Float(row, idx, "E2_BonusPower"),
                 },
                 r => r.Id.ToString(),
                 out rows);

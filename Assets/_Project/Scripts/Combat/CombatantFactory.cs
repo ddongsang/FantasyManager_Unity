@@ -132,6 +132,24 @@ namespace FantasyManager.Combat
             TacticConditionData cond = conditionId != 0 ? data.GetById<TacticConditionData>(conditionId) : null;
             TacticActionData act = actionId != 0 ? data.GetById<TacticActionData>(actionId) : null;
 
+            ActionCategory category = AiEnums.ParseEnum(act?.Category, ActionCategory.None);
+            TargetSelector selector = AiEnums.ParseEnum(act?.TargetSelector, TargetSelector.None);
+            if (category == ActionCategory.Attack && selector == TargetSelector.Default)
+            {
+                // skills §8.3: Default is a skill-only selector — on an Attack slot it means None.
+                Log.Warn($"[Combat] tactic action Id={actionId}: TargetSelector 'Default' is skill-only — treated as None on an Attack slot.");
+                selector = TargetSelector.None;
+            }
+            else if ((category == ActionCategory.GeneticSkill || category == ActionCategory.ClassSkill)
+                     && selector != TargetSelector.Default && selector != TargetSelector.LowestHP
+                     && selector != TargetSelector.Nearest)
+            {
+                // skills §8.3 selector table covers only Default / LowestHP / Nearest — anything else never
+                // yields a target (SkillTargeting.ResolveSelector → null), i.e. the slot is inert.
+                Log.Warn($"[Combat] tactic action Id={actionId}: {category} with TargetSelector '{selector}' is unsupported " +
+                    "(skills use Default / LowestHP / Nearest) — this slot never casts.");
+            }
+
             return new TacticSlot
             {
                 SlotIndex = slotIndex,
@@ -141,8 +159,8 @@ namespace FantasyManager.Combat
                 ConditionTarget = AiEnums.ParseEnum(conditionTarget, TacticTarget.Self),
                 ConditionParam = conditionParam,
                 ActionId = actionId,
-                ActionCategory = AiEnums.ParseEnum(act?.Category, ActionCategory.None),
-                ActionSelector = AiEnums.ParseEnum(act?.TargetSelector, TargetSelector.None),
+                ActionCategory = category,
+                ActionSelector = selector,
                 Enabled = enabled,
                 UtilityScore = utilityScore,
             };
@@ -170,7 +188,13 @@ namespace FantasyManager.Combat
         private static float SanitizeProjectileSpeed(HeroClassData cls) =>
             cls != null && cls.ProjectileSpeed > 0f ? cls.ProjectileSpeed : 0f;
 
-        public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position)
+        /// <summary>
+        /// Player hero → combatant. <paramref name="skills"/> (skills §3.4): genetic slot = the hero's
+        /// expressed basic skill, class slot = HeroClassData.ClassSkillId. null (old callers / tests) → both
+        /// slots empty → exactly the pre-skill behavior (the §14.1 bit-identity basis).
+        /// </summary>
+        public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position,
+            SkillCatalog skills = null)
         {
             CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
@@ -207,7 +231,7 @@ namespace FantasyManager.Combat
             string classId = ch?.ClassId ?? string.Empty;
             (TacticSlot[] slots, HeroRoleAssignment role) = LoadAiData(data, classId);
 
-            return new HeroCombatant
+            var combatant = new HeroCombatant
             {
                 HeroId = hero.HeroId,
                 TeamId = teamId,
@@ -221,6 +245,36 @@ namespace FantasyManager.Combat
                 TacticSlots = slots,
                 Role = role,
             };
+            AttachSkills(combatant, skills, hero.Genetic.ExpressedBasicSkill, cls);
+            return combatant;
+        }
+
+        // skills §3.4 — both slots from the shared per-match catalog, then the per-slot auto flag. Callers that
+        // later replace TacticSlots (MatchAssembler lineup / TacticEdit) recompute it again.
+        private static void AttachSkills(HeroCombatant combatant, SkillCatalog skills, int geneticSkillId, HeroClassData cls)
+        {
+            combatant.Skills[HeroCombatant.GeneticSkillIndex].Def = skills?.Find(geneticSkillId);
+            combatant.Skills[HeroCombatant.ClassSkillIndex].Def = skills?.Find(cls?.ClassSkillId ?? 0);
+            combatant.RecomputeSkillAuto();
+            ReportIgnoredSkillSlots(combatant);
+        }
+
+        /// <summary>
+        /// skills §8.3 — a GeneticSkill / ClassSkill tactic slot whose skill slot is empty (e.g. missing class
+        /// skill data) is simply ignored by the sim; reported once per assembly as Info (no Warn). Called at
+        /// attach time and by MatchAssembler when a lineup replaces the slots — NOT on TacticEdit.
+        /// </summary>
+        public static void ReportIgnoredSkillSlots(HeroCombatant combatant)
+        {
+            SkillState[] skills = combatant.Skills;
+            for (int i = 0; i < skills.Length; i++)
+            {
+                SkillState s = skills[i];
+                if (s.Def == null && combatant.HasTacticSlotOf(s.Category))
+                {
+                    Log.Info($"[Combat] {combatant.HeroId}: {s.Category} tactic slot ignored — no {s.Kind} skill equipped.");
+                }
+            }
         }
 
         /// <summary>
@@ -230,7 +284,8 @@ namespace FantasyManager.Combat
         /// BuildStats and the same graceful-fallback shape as Create() above
         /// (no duplication of the data-error defense).
         /// </summary>
-        public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos)
+        public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos,
+            SkillCatalog skills = null)
         {
             CharacterData ch = data.GetById<CharacterData>(characterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
@@ -258,7 +313,7 @@ namespace FantasyManager.Combat
             string classId = ch?.ClassId ?? string.Empty;
             (TacticSlot[] slots, HeroRoleAssignment role) = LoadAiData(data, classId);
 
-            return new HeroCombatant
+            var combatant = new HeroCombatant
             {
                 HeroId = combatantId,
                 TeamId = teamId,
@@ -272,6 +327,9 @@ namespace FantasyManager.Combat
                 TacticSlots = slots,
                 Role = role,
             };
+            // skills §3.4 — enemy presets carry both skills too: genetic = the character's initial skill.
+            AttachSkills(combatant, skills, ch?.InitialBasicSkillId ?? 0, cls);
+            return combatant;
         }
     }
 }

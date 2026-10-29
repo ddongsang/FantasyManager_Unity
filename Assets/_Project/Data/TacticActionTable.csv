@@ -2,3 +2,9 @@
 1,Attack,Nearest,Combat.Ability.BasicAttack,가장 가까운 적 공격
 2,Attack,LowestHP,Combat.Ability.BasicAttack,HP 낮은 적 공격
 3,Attack,HighestHP,Combat.Ability.BasicAttack,HP 높은 적 공격
+4,GeneticSkill,Default,Skill,유전 스킬 사용
+5,GeneticSkill,LowestHP,Skill,유전 스킬 사용 (HP 낮은 대상)
+6,GeneticSkill,Nearest,Skill,유전 스킬 사용 (가까운 대상)
+7,ClassSkill,Default,Skill,클래스 스킬 사용
+8,ClassSkill,LowestHP,Skill,클래스 스킬 사용 (HP 낮은 대상)
+9,ClassSkill,Nearest,Skill,클래스 스킬 사용 (가까운 대상)

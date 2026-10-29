@@ -17,7 +17,7 @@ namespace FantasyManager.Combat
     {
         public static void ApplyMovement(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float dt)
         {
-            float step = c.Stats.MoveSpeed * dt;
+            float step = c.EffectiveMoveSpeed * dt; // skills §4.3: = Stats.MoveSpeed exactly when no MoveSpeed StatMod
             float holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId); // stance engagement distance (§6.3)
             float hysteresis = ctx.Tuning.HoldHysteresis;
 

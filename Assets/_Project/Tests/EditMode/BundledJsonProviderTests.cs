@@ -200,7 +200,7 @@ namespace FantasyManager.Tests.EditMode
             }
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
-            Assert.AreEqual(19, registered.Count, "19 tables (18 core + TeamInstructionTable)");
+            Assert.AreEqual(20, registered.Count, "20 tables (18 core + graceful TeamInstructionTable + SkillTable)");
         }
 
         [Test]

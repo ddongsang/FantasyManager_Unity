@@ -23,9 +23,22 @@ namespace FantasyManager.Combat
         public readonly float FlankOffset;                  // Combat_Flank_Offset
         public readonly float HoldHysteresis;               // Combat_Hold_Hysteresis (x holdDist — Retreat back-off band lower bound)
 
+        // skills §2.3 — appended as trailing optional ctor params so every existing caller compiles unchanged.
+        public readonly float SkillInitialCooldownRatio;    // Skill_InitialCooldown_Ratio (round-start cooldown = Cooldown × this)
+        public readonly float DotIntervalSeconds;           // Combat_DotInterval_Seconds (DoT hit interval)
+        public readonly float SkillDefaultProjectileSpeed;  // Skill_DefaultProjectileSpeed (projectile skill on a melee class)
+
+        // Spec §2.3 fallback values (shared by the ctor defaults, Default and Resolve).
+        public const float DefaultSkillInitialCooldownRatio = 0.5f;
+        public const float DefaultDotIntervalSeconds = 0.5f;
+        public const float DefaultSkillProjectileSpeed = 1000f;
+
         public CombatTuning(float reactionTimeoutSeconds, float reactionLockDurationSeconds,
             float slotWeightBase, float slotWeightStep, float slotWeightMin, float roleWeight,
-            float holdLineOffset, float flankOffset, float holdHysteresis)
+            float holdLineOffset, float flankOffset, float holdHysteresis,
+            float skillInitialCooldownRatio = DefaultSkillInitialCooldownRatio,
+            float dotIntervalSeconds = DefaultDotIntervalSeconds,
+            float skillDefaultProjectileSpeed = DefaultSkillProjectileSpeed)
         {
             ReactionTimeoutSeconds = reactionTimeoutSeconds;
             ReactionLockDurationSeconds = reactionLockDurationSeconds;
@@ -36,6 +49,9 @@ namespace FantasyManager.Combat
             HoldLineOffset = holdLineOffset;
             FlankOffset = flankOffset;
             HoldHysteresis = holdHysteresis;
+            SkillInitialCooldownRatio = skillInitialCooldownRatio;
+            DotIntervalSeconds = dotIntervalSeconds;
+            SkillDefaultProjectileSpeed = skillDefaultProjectileSpeed;
         }
 
         // Spec §13 defaults — used by direct-construction sim callers (tests,
@@ -49,7 +65,10 @@ namespace FantasyManager.Combat
             roleWeight: 1f,
             holdLineOffset: 200f,
             flankOffset: 300f,
-            holdHysteresis: 0.9f);
+            holdHysteresis: 0.9f,
+            skillInitialCooldownRatio: DefaultSkillInitialCooldownRatio,
+            dotIntervalSeconds: DefaultDotIntervalSeconds,
+            skillDefaultProjectileSpeed: DefaultSkillProjectileSpeed);
 
         // Assembly-time resolve from static data (spec §13). Every key falls
         // back to its Default value, so a project that hasn't re-imported the
@@ -66,7 +85,10 @@ namespace FantasyManager.Combat
                 roleWeight: data.GetConstant("Combat_RoleWeight", d.RoleWeight),
                 holdLineOffset: data.GetConstant("Combat_HoldLine_Offset", d.HoldLineOffset),
                 flankOffset: data.GetConstant("Combat_Flank_Offset", d.FlankOffset),
-                holdHysteresis: data.GetConstant("Combat_Hold_Hysteresis", d.HoldHysteresis));
+                holdHysteresis: data.GetConstant("Combat_Hold_Hysteresis", d.HoldHysteresis),
+                skillInitialCooldownRatio: data.GetConstant("Skill_InitialCooldown_Ratio", d.SkillInitialCooldownRatio),
+                dotIntervalSeconds: data.GetConstant("Combat_DotInterval_Seconds", d.DotIntervalSeconds),
+                skillDefaultProjectileSpeed: data.GetConstant("Skill_DefaultProjectileSpeed", d.SkillDefaultProjectileSpeed));
         }
     }
 }

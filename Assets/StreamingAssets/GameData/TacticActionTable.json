@@ -20,6 +20,48 @@
             "TargetSelector": "HighestHP",
             "AbilityId": "BasicAttack",
             "DisplayName": "HP 높은 적 공격"
+        },
+        {
+            "Id": 4,
+            "Category": "GeneticSkill",
+            "TargetSelector": "Default",
+            "AbilityId": "Skill",
+            "DisplayName": "유전 스킬 사용"
+        },
+        {
+            "Id": 5,
+            "Category": "GeneticSkill",
+            "TargetSelector": "LowestHP",
+            "AbilityId": "Skill",
+            "DisplayName": "유전 스킬 사용 (HP 낮은 대상)"
+        },
+        {
+            "Id": 6,
+            "Category": "GeneticSkill",
+            "TargetSelector": "Nearest",
+            "AbilityId": "Skill",
+            "DisplayName": "유전 스킬 사용 (가까운 대상)"
+        },
+        {
+            "Id": 7,
+            "Category": "ClassSkill",
+            "TargetSelector": "Default",
+            "AbilityId": "Skill",
+            "DisplayName": "클래스 스킬 사용"
+        },
+        {
+            "Id": 8,
+            "Category": "ClassSkill",
+            "TargetSelector": "LowestHP",
+            "AbilityId": "Skill",
+            "DisplayName": "클래스 스킬 사용 (HP 낮은 대상)"
+        },
+        {
+            "Id": 9,
+            "Category": "ClassSkill",
+            "TargetSelector": "Nearest",
+            "AbilityId": "Skill",
+            "DisplayName": "클래스 스킬 사용 (가까운 대상)"
         }
     ]
 }

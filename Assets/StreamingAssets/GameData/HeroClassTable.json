@@ -12,7 +12,8 @@
             "TierLevel": 1,
             "ClassColorHex": "#CC2626FF",
             "ClassIconKey": "class-warrior",
-            "ProjectileSpeed": 0.0
+            "ProjectileSpeed": 0.0,
+            "ClassSkillId": 201
         },
         {
             "Id": 2,
@@ -26,7 +27,8 @@
             "TierLevel": 1,
             "ClassColorHex": "#803399FF",
             "ClassIconKey": "class-rogue",
-            "ProjectileSpeed": 0.0
+            "ProjectileSpeed": 0.0,
+            "ClassSkillId": 204
         },
         {
             "Id": 3,
@@ -40,7 +42,8 @@
             "TierLevel": 1,
             "ClassColorHex": "#339940FF",
             "ClassIconKey": "class-archer",
-            "ProjectileSpeed": 1400.0
+            "ProjectileSpeed": 1400.0,
+            "ClassSkillId": 202
         },
         {
             "Id": 4,
@@ -54,7 +57,8 @@
             "TierLevel": 1,
             "ClassColorHex": "#3366D9FF",
             "ClassIconKey": "class-mage",
-            "ProjectileSpeed": 1000.0
+            "ProjectileSpeed": 1000.0,
+            "ClassSkillId": 203
         },
         {
             "Id": 5,
@@ -68,7 +72,8 @@
             "TierLevel": 1,
             "ClassColorHex": "#E5CC33FF",
             "ClassIconKey": "class-healer",
-            "ProjectileSpeed": 1000.0
+            "ProjectileSpeed": 1000.0,
+            "ClassSkillId": 205
         }
     ]
 }

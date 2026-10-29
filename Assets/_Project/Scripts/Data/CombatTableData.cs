@@ -31,6 +31,10 @@ namespace FantasyManager.Data
         // combat-projectile §2 — sim units/second; 0 = melee (instant hit). Appended LAST; an older JSON
         // without the field parses to 0 (JsonUtility default) -> every class melee until reimport (graceful).
         public float ProjectileSpeed;
+
+        // skills §2.5 — the class skill (SkillTable Id, 201~). Appended LAST; an older JSON without the field
+        // parses to 0 (JsonUtility default) = no class skill until reimport (graceful).
+        public int ClassSkillId;
     }
 
     [Serializable]
@@ -72,6 +76,47 @@ namespace FantasyManager.Data
     public class TacticActionTable
     {
         public List<TacticActionData> rows;
+    }
+
+    // Skill static data (skills spec §2.1). Id ranges: genetic 1~7 / enhanced 101~107 (= base + 100, the
+    // genetics ApplyMutation rule) / class 201~205. Enum-like columns (TargetSide/Delivery/RadiusCenter/
+    // AutoRule/E*_Type/E*_Scope/E*_Stat) stay string — Data cannot reference Combat's skill enums
+    // (layering rule); Combat parses them once at assembly (SkillCatalog). Two flat effect slots (E1/E2)
+    // mirror the CSV so JsonUtility (de)serializes without a nested-array workaround; the four Bonus
+    // columns are appended LAST (conditional power, Damage only — design §5b).
+    [Serializable]
+    public class SkillData : IIntKeyedRow
+    {
+        int IIntKeyedRow.RowKey => Id;
+
+        public int Id;
+        public string DisplayName;
+        public string Description;
+        public int BaseSkillId;          // own Id for a base skill, original Id for an enhanced one
+        public string TargetSide;        // Enemy / Ally / Self
+        public string Delivery;          // Instant / Projectile
+        public float Range;              // 0 = caster's basic AttackRange
+        public float ProjectileSpeed;    // Projectile only; 0 = caster class → Skill_DefaultProjectileSpeed
+        public float Radius;             // > 0 = area
+        public string RadiusCenter;      // Target / Caster
+        public float Cooldown;           // seconds
+        public string AutoRule;
+        public float AutoParam;
+
+        public string E1_Type; public string E1_Scope; public float E1_Power; public float E1_Duration;
+        public string E1_Stat; public float E1_Mul;
+
+        public string E2_Type; public string E2_Scope; public float E2_Power; public float E2_Duration;
+        public string E2_Stat; public float E2_Mul;
+
+        public float E1_BonusHpBelow; public float E1_BonusPower;   // % (0 = none) / power used below it
+        public float E2_BonusHpBelow; public float E2_BonusPower;
+    }
+
+    [Serializable]
+    public class SkillTable
+    {
+        public List<SkillData> rows;
     }
 
     [Serializable]

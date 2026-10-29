@@ -1,0 +1,214 @@
+using System.Collections.Generic;
+
+namespace FantasyManager.Combat
+{
+    /// <summary>
+    /// Skill trigger decision (skills spec §8): per slot, either the skill's auto rule (§8.2) or — when the
+    /// tactic slots hold an action of that slot's category — the first satisfied such tactic slot (§8.3).
+    /// Returns the intended primary target (the caster for Self skills) or null (= do not use now).
+    /// Pure queries over ctx.Combatants (processing order, in place — no allocation), NO RNG draw on any
+    /// path, so adding skills never shifts BehaviorEvaluator's WeightedPick stream (S2). Ties: HeroId
+    /// ascending (the existing selector rule). Range branches use squared distance (spec §7.4 / I2).
+    /// </summary>
+    public static class SkillTargeting
+    {
+        public static HeroCombatant Decide(HeroCombatant c, SkillState s, ICombatContext ctx)
+        {
+            if (s == null || s.Def == null) return null;
+            return s.AutoEnabled ? AutoTarget(c, s.Def, ctx) : SlotTarget(c, s, ctx);
+        }
+
+        /// <summary>
+        /// §7.1 — Self skills are always "in range"; otherwise range = Def.Range, or the caster's basic
+        /// AttackRange when 0, compared squared.
+        /// </summary>
+        public static bool InSkillRange(HeroCombatant c, SkillDef def, HeroCombatant target)
+        {
+            if (def.TargetSide == SkillTargetSide.Self) return true;
+            if (target == null) return false;
+            float range = def.Range > 0f ? def.Range : c.Stats.AttackRange;
+            return SimVec2.SqrDistance(c.Position, target.Position) <= range * range;
+        }
+
+        // ── §8.2 Auto rules ──────────────────────────────────────────────
+        public static HeroCombatant AutoTarget(HeroCombatant c, SkillDef def, ICombatContext ctx)
+        {
+            switch (def.AutoRule)
+            {
+                case SkillAutoRule.TargetInRange:
+                {
+                    // The only rule with range in its condition — enemy skills never approach (§8.2).
+                    HeroCombatant t = c.CurrentTarget;
+                    if (t == null || !t.IsAlive || !InSkillRange(c, def, t)) return null;
+                    return PassesHealFilter(def, t) ? t : null;
+                }
+                case SkillAutoRule.AllyHpBelow:
+                {
+                    HeroCombatant t = LowestRatioAlly(c, ctx, def.HasHeal, recentlyAttackedOnly: false);
+                    return t != null && HpRatio(t) * 100f < def.AutoParam ? t : null;
+                }
+                case SkillAutoRule.AllyRecentlyAttacked:
+                    return LowestRatioAlly(c, ctx, def.HasHeal, recentlyAttackedOnly: true);
+                case SkillAutoRule.HasTarget:
+                    return c.CurrentTarget != null && c.CurrentTarget.IsAlive ? c : null;
+                case SkillAutoRule.EnemiesInRadius:
+                    return CountEnemiesInRadius(c, def.Radius, ctx) >= def.AutoParam ? c : null;
+                default:
+                    return null; // None — never auto-cast
+            }
+        }
+
+        // ── §8.3 Tactic-slot path ────────────────────────────────────────
+        /// <summary>
+        /// First (SlotIndex order) Enabled tactic slot of this skill slot's category whose condition holds
+        /// AND whose selector yields a target; a null target falls through to the next slot. Other slots'
+        /// skill actions are ignored. No RNG.
+        /// </summary>
+        public static HeroCombatant SlotTarget(HeroCombatant c, SkillState s, ICombatContext ctx)
+        {
+            TacticSlot[] slots = c.TacticSlots;
+            if (slots == null || s.Def == null) return null;
+
+            ActionCategory category = s.Category;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                ref TacticSlot slot = ref slots[i];
+                if (!slot.Enabled || slot.ActionCategory != category) continue;
+                if (!ConditionEvaluator.Eval(in slot, c, ctx)) continue;
+
+                HeroCombatant t = ResolveSelector(c, s.Def, slot.ActionSelector, ctx);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Selector table (§8.3), resolved on the SKILL's side. Enemy picks out of range → null (enemy skills
+        /// never approach); Ally picks may be out of range (→ approach, §8.4). Selectors outside the table
+        /// (None / HighestHP) → null.
+        /// </summary>
+        public static HeroCombatant ResolveSelector(HeroCombatant c, SkillDef def, TargetSelector sel, ICombatContext ctx)
+        {
+            bool known = sel == TargetSelector.Default || sel == TargetSelector.LowestHP || sel == TargetSelector.Nearest;
+            if (!known) return null;
+
+            switch (def.TargetSide)
+            {
+                case SkillTargetSide.Self:
+                    // An EnemiesInRadius skill (taunt) used from a slot still needs >= 1 enemy in radius
+                    // (no empty casts, §8.3).
+                    if (def.AutoRule == SkillAutoRule.EnemiesInRadius && CountEnemiesInRadius(c, def.Radius, ctx) < 1)
+                        return null;
+                    return c;
+
+                case SkillTargetSide.Enemy:
+                {
+                    HeroCombatant t;
+                    switch (sel)
+                    {
+                        case TargetSelector.Default: t = c.CurrentTarget; break; // engaged
+                        case TargetSelector.LowestHP: t = ctx.SelectEnemy(c, TargetSelector.LowestHP); break;
+                        default: t = ctx.NearestEnemy(c); break;                 // Nearest
+                    }
+                    if (t == null || !t.IsAlive || !InSkillRange(c, def, t)) return null;
+                    return PassesHealFilter(def, t) ? t : null;
+                }
+
+                case SkillTargetSide.Ally:
+                    switch (sel)
+                    {
+                        case TargetSelector.Default:
+                            // The auto rule's target-selection part, without its threshold (the slot
+                            // condition plays that role).
+                            return LowestRatioAlly(c, ctx, def.HasHeal,
+                                recentlyAttackedOnly: def.AutoRule == SkillAutoRule.AllyRecentlyAttacked);
+                        case TargetSelector.LowestHP:
+                            return LowestRatioAlly(c, ctx, def.HasHeal, recentlyAttackedOnly: false);
+                        default:
+                            return NearestAllyOrSelf(c, ctx, def.HasHeal);
+                    }
+
+                default:
+                    return null; // TargetSide None (bad data)
+            }
+        }
+
+        // ── Queries ──────────────────────────────────────────────────────
+
+        // Living ally (self included) with the lowest HP ratio; optionally only recently attacked ones
+        // (AttackedRecency > 0); full-HP heroes skipped for heal skills. Tie → HeroId ascending.
+        private static HeroCombatant LowestRatioAlly(HeroCombatant c, ICombatContext ctx, bool healFilter,
+            bool recentlyAttackedOnly)
+        {
+            IReadOnlyList<HeroCombatant> all = ctx.Combatants;
+            HeroCombatant best = null;
+            float bestRatio = 0f;
+
+            for (int i = 0; i < all.Count; i++)
+            {
+                HeroCombatant a = all[i];
+                if (a.TeamId != c.TeamId || !a.IsAlive) continue;
+                if (recentlyAttackedOnly && !(a.AttackedRecency > 0f)) continue;
+                if (healFilter && IsFullHp(a)) continue;
+
+                float ratio = HpRatio(a);
+                if (best == null || ratio < bestRatio || (ratio == bestRatio && IsHeroIdLess(a, best)))
+                {
+                    best = a;
+                    bestRatio = ratio;
+                }
+            }
+            return best;
+        }
+
+        // Nearest living ally excluding self; none → self (§8.3 Ally Nearest). Heal filter applies to both.
+        private static HeroCombatant NearestAllyOrSelf(HeroCombatant c, ICombatContext ctx, bool healFilter)
+        {
+            IReadOnlyList<HeroCombatant> all = ctx.Combatants;
+            HeroCombatant best = null;
+            float bestSqr = 0f;
+
+            for (int i = 0; i < all.Count; i++)
+            {
+                HeroCombatant a = all[i];
+                if (a.TeamId != c.TeamId || ReferenceEquals(a, c) || !a.IsAlive) continue;
+                if (healFilter && IsFullHp(a)) continue;
+
+                float sqr = SimVec2.SqrDistance(c.Position, a.Position);
+                if (best == null || sqr < bestSqr || (sqr == bestSqr && IsHeroIdLess(a, best)))
+                {
+                    best = a;
+                    bestSqr = sqr;
+                }
+            }
+
+            if (best != null) return best;
+            return healFilter && IsFullHp(c) ? null : c;
+        }
+
+        public static int CountEnemiesInRadius(HeroCombatant c, float radius, ICombatContext ctx)
+        {
+            if (!(radius > 0f)) return 0;
+            float sqrRadius = radius * radius;
+            IReadOnlyList<HeroCombatant> all = ctx.Combatants;
+            int n = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                HeroCombatant e = all[i];
+                if (e.TeamId == c.TeamId || !e.IsAlive) continue;
+                if (SimVec2.SqrDistance(c.Position, e.Position) <= sqrRadius) n++;
+            }
+            return n;
+        }
+
+        // §8.2 common filter — a Heal skill never picks a full-HP target (no wasted cast).
+        private static bool PassesHealFilter(SkillDef def, HeroCombatant t) => !def.HasHeal || !IsFullHp(t);
+
+        private static bool IsFullHp(HeroCombatant x) => x.CurrentHp >= x.Stats.MaxHp;
+
+        private static float HpRatio(HeroCombatant x) => x.Stats.MaxHp > 0f ? x.CurrentHp / x.Stats.MaxHp : 0f;
+
+        private static bool IsHeroIdLess(HeroCombatant candidate, HeroCombatant incumbent) =>
+            incumbent == null || string.CompareOrdinal(candidate.HeroId, incumbent.HeroId) < 0;
+    }
+}

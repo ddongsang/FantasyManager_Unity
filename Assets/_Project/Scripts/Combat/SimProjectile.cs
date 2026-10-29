@@ -13,7 +13,12 @@ namespace FantasyManager.Combat
         public int Seq;                 // per-round launch order (from 0) — impact ordering key
         public HeroCombatant Attacker;  // may be dead at impact — the hit still applies (§1)
         public HeroCombatant Target;
-        public AttackResult Result;     // rolled at launch (Q1) — RNG draw order unchanged
+        public AttackResult Result;     // rolled at launch (Q1) — RNG draw order unchanged; unused for a skill
         public int ImpactTick;          // resolved at the START of this tick, before hero actions (§3.2)
+
+        // skills §6.4 — null = basic attack (fizzles if Target died). Non-null = skill projectile: NOT rolled at
+        // launch (S4); at ImpactTick it always detonates at Target's position (dead or alive, ✅Q5) and rolls
+        // per living target then (SkillExecutor.ApplyAt). Attacker = caster, Target = primary target.
+        public SkillDef Skill;
     }
 }

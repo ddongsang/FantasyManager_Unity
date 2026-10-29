@@ -45,9 +45,12 @@ namespace FantasyManager.Match
             IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
             CombatStance playerStance = CombatStance.Balanced)
         {
+            // skills §3.4 — one catalog per match, shared by both teams (heroes share SkillDef instances).
+            SkillCatalog skills = SkillCatalog.Build(data);
+
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
-            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected);
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, out CombatStance enemyStance);
+            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills);
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, out CombatStance enemyStance);
 
             // Assembly-time AI resolution (combat-ai §4.3/§6.3/§13, I5): stance
             // engagement-distance multipliers + tuning read once here, forwarded
@@ -131,6 +134,8 @@ namespace FantasyManager.Match
 
         // Single lineup → combatant AI resolution shared by Build and ApplyTactics, so an
         // edit applied between rounds resolves exactly like the same draft assembled at start.
+        // Replacing TacticSlots re-derives the per-slot skill auto flag (skills §8.3 — a GeneticSkill /
+        // ClassSkill action slot turns that skill's auto use off), on both paths.
         private static void ApplyEntryAi(IGameDataProvider data, HeroCombatant combatant, LineupEntryData entry,
             TacticSlot[] defaultSlots, HeroRoleAssignment defaultRole)
         {
@@ -139,6 +144,7 @@ namespace FantasyManager.Match
                 : defaultSlots;
             combatant.Role = CombatantFactory.ResolveRole(entry.RolePosition, entry.RoleTarget, entry.RoleReaction,
                 defaultRole);
+            combatant.RecomputeSkillAuto();
         }
 
         private static bool IsDuplicateBefore(List<LineupEntryData> entries, int index)
@@ -161,7 +167,7 @@ namespace FantasyManager.Match
         }
 
         private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
-            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected)
+            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills)
         {
             var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
             if (lineup == null) return team0;
@@ -193,11 +199,15 @@ namespace FantasyManager.Match
                 }
 
                 var pos = new SimVec2(zone.ClampX(entry.PosX), zone.ClampY(entry.PosY));
-                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos);
+                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos, skills: skills);
 
                 // Override the class default (already resolved by Create) with the
                 // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
                 ApplyEntryAi(data, combatant, entry, combatant.TacticSlots, combatant.Role);
+                if (entry.TacticSlots != null && entry.TacticSlots.Count > 0)
+                {
+                    CombatantFactory.ReportIgnoredSkillSlots(combatant); // the lineup's own slots (once per assembly)
+                }
 
                 selected.Add(hero);
                 team0.Add(combatant);
@@ -208,13 +218,13 @@ namespace FantasyManager.Match
         // §3.3 — EnemyPreset consumption via PickEnemyPreset. Empty/failed
         // presets -> mirror fallback (safety net, enemy-preset.md §0).
         private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            out CombatStance enemyStance)
+            SkillCatalog skills, out CombatStance enemyStance)
         {
             EnemyPresetData picked = PickEnemyPreset(data, matchSeed);
             if (picked == null)
             {
                 enemyStance = CombatStance.Balanced; // mirror fallback = no preset stance
-                return BuildMirrorFallback(data, playerHeroes);
+                return BuildMirrorFallback(data, playerHeroes, skills);
             }
 
             enemyStance = AiEnums.ParseEnum(picked.EnemyStance, CombatStance.Balanced); // combat-ai §4.2
@@ -222,27 +232,30 @@ namespace FantasyManager.Match
             var team1 = new List<HeroCombatant>(5);
             // combat-ai §4.2 — enemy role is overridden per preset slot (Position/
             // Target/Reaction); tactic slots stay class-based (as for the player).
-            AddEnemySlot(data, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
+            AddEnemySlot(data, skills, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
                 picked.Slot0_Position, picked.Slot0_Target, picked.Slot0_Reaction);
-            AddEnemySlot(data, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
+            AddEnemySlot(data, skills, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
                 picked.Slot1_Position, picked.Slot1_Target, picked.Slot1_Reaction);
-            AddEnemySlot(data, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
+            AddEnemySlot(data, skills, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
                 picked.Slot2_Position, picked.Slot2_Target, picked.Slot2_Reaction);
-            AddEnemySlot(data, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
+            AddEnemySlot(data, skills, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
                 picked.Slot3_Position, picked.Slot3_Target, picked.Slot3_Reaction);
-            AddEnemySlot(data, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
+            AddEnemySlot(data, skills, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
                 picked.Slot4_Position, picked.Slot4_Target, picked.Slot4_Reaction);
 
             return team1;
         }
 
-        private static void AddEnemySlot(IGameDataProvider data, List<HeroCombatant> team1, int presetId, int slotIndex,
-            int charId, float posX, float posY, string posBehavior, string targetPriority, string reaction)
+        private static void AddEnemySlot(IGameDataProvider data, SkillCatalog skills, List<HeroCombatant> team1, int presetId,
+            int slotIndex, int charId, float posX, float posY, string posBehavior, string targetPriority, string reaction)
         {
             if (charId == 0) return; // empty slot -> skip
 
             string combatantId = $"E{presetId}_{slotIndex}";
-            HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1, new SimVec2(posX, posY));
+            // Enemy presets carry both skills too (skills §3.4); tactic slots stay class-default, so the auto
+            // flags computed by the factory stand (only the role is overridden below).
+            HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1,
+                new SimVec2(posX, posY), skills);
 
             // Override the class-default role with the preset slot's role (§4.2).
             // Fallback = the fixed FallbackRole (HoldLine/Nearest/Independent),
@@ -256,7 +269,8 @@ namespace FantasyManager.Match
         // Safety net when the EnemyPresetTable rows are empty/unloaded — mirrors Team0's
         // CharacterIds onto the opposite side (X sign flipped, "우측 배치")
         // so a match can still be assembled (enemy-preset.md §0).
-        private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes)
+        private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes,
+            SkillCatalog skills)
         {
             PlayerZone zone = PlayerZone.FromData(data);
             float mirroredX = -zone.XMax;
@@ -267,7 +281,8 @@ namespace FantasyManager.Match
                 float y = zone.EvenlySpacedY(i, playerHeroes.Count);
                 int characterId = playerHeroes[i].Genetic.CharacterId;
                 string combatantId = $"Mirror_{i}";
-                team1.Add(CombatantFactory.CreateFromCharacter(data, characterId, combatantId, teamId: 1, new SimVec2(mirroredX, y)));
+                team1.Add(CombatantFactory.CreateFromCharacter(data, characterId, combatantId, teamId: 1,
+                    new SimVec2(mirroredX, y), skills));
             }
             return team1;
         }

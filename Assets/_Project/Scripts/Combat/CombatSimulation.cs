@@ -13,16 +13,22 @@ namespace FantasyManager.Combat
     /// communication, spec §15.3). Ranged attacks are sim projectiles
     /// (combat-projectile §3): rolled at launch, damage applied at an integer
     /// impact tick — round-scoped, discarded with the instance at round end.
+    /// Skills (skills spec §7): status tick ①b, a per-hero skill decision over the two slots (genetic
+    /// first), Cast, ally-skill approach movement and skill projectiles — all skipped/no-op for a hero with
+    /// no skill and no status, so a skill-less match stays bit-identical (§7.2).
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
         // Processing order = Speed descending, tie-break HeroId ascending —
-        // immutable per match, sorted once at construction.
+        // immutable per match, sorted once at construction. Base MoveSpeed, never the effective one
+        // (a haste must not reshuffle the order — skills §4.3).
         private readonly List<HeroCombatant> _processOrder;
         private CombatRng _rng;
         private readonly float _tickInterval;
         private readonly float _roundLength;
         private readonly ISimObserver _observer; // side-channel only, never mutates sim state
+        private readonly ISkillObserver _skillObserver; // = observer as ISkillObserver, cast once (skills §9.1, S3)
+        private readonly SkillExecutor _skills;  // skill cast / effects / status tick (round lifetime)
 
         // Assembly-resolved AI inputs (combat-ai §6.3/§13, improvement I5) —
         // no per-tick data lookup. HoldMul = stance engagement-distance factor.
@@ -76,12 +82,17 @@ namespace FantasyManager.Combat
             _team0HoldMul = team0HoldMul;
             _team1HoldMul = team1HoldMul;
             _tuning = tuning;
+            _skillObserver = observer as ISkillObserver;
+            _skills = new SkillExecutor(this, _processOrder, _skillObserver, tuning, tickInterval);
 
             // Round start: reset AI runtime state only (spec §11.4, decision D).
             // HP/Position/Stats/Role/TacticSlots carry over (match-flow contract).
+            // Skills (§4.2): slot cooldowns = Cooldown × ratio, statuses/shield/taunt cleared (no events —
+            // the view resets its own status visuals at round start, §9.2). Skill Defs carry over.
             for (int i = 0; i < _processOrder.Count; i++)
             {
                 _processOrder[i].ResetRoundAiState();
+                _processOrder[i].ResetRoundSkillState(tuning.SkillInitialCooldownRatio);
             }
         }
 
@@ -102,31 +113,48 @@ namespace FantasyManager.Combat
             //    is in flight (melee-only matches).
             ResolveImpacts(_tickCount);
 
-            // ② Heroes (unchanged).
+            // ①b Status effects (skills §7.1): DoT hits, countdowns, natural expiry — processing order,
+            //    living heroes only. No-op for heroes without statuses (skill-less matches).
+            _skills.TickStatuses();
+
+            // ② Heroes.
             foreach (HeroCombatant c in _processOrder)
             {
                 // BEFORE the IsAlive gate: a dead teammate's KilledRecency must
                 // keep decaying so an Avenger eventually expires (improvement I6).
+                // Also the two skill-slot cooldowns (skills §4.2).
                 c.TickTimers(_tickInterval);
+                c.SkillApproachTarget = null; // re-decided every tick — only step 4) below sets it (§8.4)
                 if (!c.IsAlive) continue;
 
                 bool canAct = c.AttackCooldownRemaining <= 0f;
 
+                // Taunt (skills §5/§7.1): valid while ticks remain AND the taunter lives (use-time check).
+                bool taunted = c.IsTaunted;
+
                 // 1) Decide (only when able to act). Reaction is checked every
                 //    canAct tick (self-locking, §8.3); the behavior target is
                 //    committed and only re-drawn on RedecideBehavior (I1).
+                //    Taunted → the taunter, skipping Reaction and the behavior draw (no RNG consumed).
                 if (canAct)
                 {
-                    HeroCombatant reaction = HeroRoleEvaluator.GetReactionTarget(c, this);
-                    if (reaction != null)
+                    if (taunted)
                     {
-                        c.CurrentTarget = reaction; // override (no RNG draw)
+                        c.CurrentTarget = c.TauntedBy;
                     }
-                    else if (c.CurrentTarget == null || !c.CurrentTarget.IsAlive || c.RedecideBehavior)
+                    else
                     {
-                        HeroCombatant behaviorT = BehaviorEvaluator.EvaluateTarget(c, this, ref _rng);
-                        if (behaviorT != null) c.CurrentTarget = behaviorT;
-                        c.RedecideBehavior = false; // commit (I1)
+                        HeroCombatant reaction = HeroRoleEvaluator.GetReactionTarget(c, this);
+                        if (reaction != null)
+                        {
+                            c.CurrentTarget = reaction; // override (no RNG draw)
+                        }
+                        else if (c.CurrentTarget == null || !c.CurrentTarget.IsAlive || c.RedecideBehavior)
+                        {
+                            HeroCombatant behaviorT = BehaviorEvaluator.EvaluateTarget(c, this, ref _rng);
+                            if (behaviorT != null) c.CurrentTarget = behaviorT;
+                            c.RedecideBehavior = false; // commit (I1)
+                        }
                     }
                 }
 
@@ -142,18 +170,31 @@ namespace FantasyManager.Combat
                 bool inRange = SimVec2.SqrDistance(c.Position, engaged.Position)
                     <= c.Stats.AttackRange * c.Stats.AttackRange;
 
-                if (inRange && canAct)
+                // 3)–4) Skills (skills §7.1). One skill per action; skipped entirely for skill-less heroes.
+                bool cast = c.HasAnySkill && TryUseSkill(c, canAct, taunted);
+
+                // 5) Basic attack — only when no skill used this action.
+                if (!cast && inRange && canAct)
                 {
                     Attack(c, engaged);
                 }
 
-                // Movement runs EVERY tick (§11.2): stance engagement distance
+                // 6) Movement runs EVERY tick (§11.2): stance engagement distance
                 // (holdDist) governs every role, so position may need adjusting
                 // even while in range. ApplyMovement no-ops inside the hold band.
                 // Position-only -> no RNG/damage -> determinism intact; attack and
                 // move run in the same tick (a resolved attack is unaffected by
                 // the subsequent position change).
-                HeroAi.ApplyMovement(c, engaged, this, _tickInterval);
+                // An ally-skill approach (§8.4) replaces the role movement for this tick.
+                if (c.SkillApproachTarget != null)
+                {
+                    c.Position = SimVec2.MoveTowards(c.Position, c.SkillApproachTarget.Position,
+                        c.EffectiveMoveSpeed * _tickInterval);
+                }
+                else
+                {
+                    HeroAi.ApplyMovement(c, engaged, this, _tickInterval);
+                }
             }
 
             // ③ End checks (unchanged). Ending abandons _inFlight (combat-projectile §3.5).
@@ -227,10 +268,13 @@ namespace FantasyManager.Combat
         // target are always different objects (enemy target), so moving the attacker
         // writes ahead of the target writes changes no state, and Started is
         // observer-only → melee-only matches stay bit-identical (§9).
+        // Skills (§4.3): the target side rolls with RollStats (Defense StatMod) and the cooldown is set from
+        // EffectiveAttackCooldown — both return the plain Stats values when no StatMod is active, so a
+        // skill-less attack is bit-identical.
         private void Attack(HeroCombatant c, HeroCombatant target)
         {
-            AttackResult result = CombatMath.ComputeAttackResult(c.Stats, target.Stats, ref _rng);
-            c.AttackCooldownRemaining = c.Stats.AttackCooldown;
+            AttackResult result = CombatMath.ComputeAttackResult(c.Stats, target.RollStats, ref _rng);
+            c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true; // re-draw the behavior target next canAct (I1)
 
             float speed = c.Stats.ProjectileSpeed;
@@ -274,8 +318,17 @@ namespace FantasyManager.Combat
                 SimProjectile p = _inFlight[read];
                 if (p.ImpactTick <= tick)
                 {
-                    ApplyHit(p.Attacker, p.Target, in p.Result);
-                    continue; // consumed (applied or fizzled)
+                    if (p.Skill != null)
+                    {
+                        // Skill projectile (skills §6.4): always detonates at the primary's position — even a
+                        // dead primary's — and rolls per living target NOW (S4). Never appends to _inFlight.
+                        _skills.ApplyAt(p.Attacker, p.Target, p.Skill, detonation: true, ref _rng);
+                    }
+                    else
+                    {
+                        ApplyHit(p.Attacker, p.Target, in p.Result);
+                    }
+                    continue; // consumed (applied, detonated or fizzled)
                 }
 
                 if (write != read) _inFlight[write] = p;
@@ -300,7 +353,10 @@ namespace FantasyManager.Combat
 
             if (!result.Evaded)
             {
-                target.ApplyDamage(result.Damage);
+                // ApplyDamage arithmetic unchanged; the shield read + event are observer-only (skills §9 MED-1).
+                float shieldBefore = target.ShieldHp;
+                float hpLost = target.ApplyDamage(result.Damage);
+                _skillObserver?.OnDamageTaken(target, hpLost, shieldBefore - target.ShieldHp);
             }
 
             target.LastAttackedBy = attacker;
@@ -309,10 +365,74 @@ namespace FantasyManager.Combat
             _observer?.OnAttackResolved(attacker, target, in result);
             if (!target.IsAlive) // alive -> dead transition (guarded above)
             {
-                target.LastKilledBy = attacker;
-                target.KilledRecency = _tuning.ReactionTimeoutSeconds; // Avenger trigger (decays even while dead, §11.2)
-                _observer?.OnHeroDied(target);
+                HandleKill(target, attacker);
             }
+        }
+
+        /// <summary>
+        /// Shared alive → dead handling for every damage path — basic attack, skill Damage part, DoT hit
+        /// (skills §9.2: one helper, same writes in the same order). Callers guarantee the transition happened
+        /// on this call (the target was alive before the damage). The killer may already be dead (ranged /
+        /// projectile skill / DoT source) — Avenger skips dead killers via its IsAlive check.
+        /// </summary>
+        internal void HandleKill(HeroCombatant target, HeroCombatant killer)
+        {
+            target.LastKilledBy = killer;
+            target.KilledRecency = _tuning.ReactionTimeoutSeconds; // Avenger trigger (decays even while dead, §11.2)
+            target.ClearStatusesOnDeath();                         // skills §4.2 — no event (view clears on death)
+            _observer?.OnHeroDied(target);
+        }
+
+        // ── Skills (skills §7.1 steps 3–4) ───────────────────────────────
+        // Scans the two slots in priority order (0 genetic → 1 class). The first slot whose skill is ready,
+        // decided (SkillTargeting.Decide — no RNG) and in range wins; if it can't act yet the hero waits for
+        // the next beat and does NOT approach. With no castable slot, the highest-priority ally skill whose
+        // target is out of range sets the approach target (not while taunted). Returns true when a skill was
+        // cast (= this action is used — no basic attack this tick).
+        private bool TryUseSkill(HeroCombatant c, bool canAct, bool taunted)
+        {
+            SkillState[] skills = c.Skills;
+            HeroCombatant approach = null;
+
+            for (int i = 0; i < skills.Length; i++)
+            {
+                SkillState s = skills[i];
+                if (s.Def == null || s.CooldownRemaining > 0f) continue;
+
+                HeroCombatant intent = SkillTargeting.Decide(c, s, this);
+                if (intent == null) continue;
+
+                if (SkillTargeting.InSkillRange(c, s.Def, intent))
+                {
+                    // Earlier (higher-priority) castable slot wins; later slots no longer matter (no approach
+                    // when a skill is already in range — §7.1 4)).
+                    if (!canAct) return false; // wait for the next beat
+                    _skills.Cast(c, s, intent, ref _rng);
+                    return true;
+                }
+
+                if (approach == null && s.Def.TargetSide == SkillTargetSide.Ally && !taunted)
+                {
+                    approach = intent;
+                }
+            }
+
+            if (approach != null) c.SkillApproachTarget = approach; // §8.4
+            return false;
+        }
+
+        // Skill projectile launch (skills §6.4): same Seq ordering / ImpactTick arithmetic as a basic-attack
+        // projectile, but NO roll at launch (S4) — Result stays default; ApplyAt rolls at impact.
+        internal void LaunchSkillProjectile(HeroCombatant caster, HeroCombatant primary, SkillDef skill, int flightTicks)
+        {
+            _inFlight.Add(new SimProjectile
+            {
+                Seq = _seq++,
+                Attacker = caster,
+                Target = primary,
+                ImpactTick = _tickCount + flightTicks, // >= launch tick + 1
+                Skill = skill,
+            });
         }
 
         private bool IsTeamWiped(int teamId)

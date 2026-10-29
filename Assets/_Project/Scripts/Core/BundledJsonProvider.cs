@@ -14,7 +14,7 @@ namespace FantasyManager.Core
     /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 18 small JSON files read once at boot
+    /// load: v1 desktop only, 20 small JSON files read once at boot (18 core + 2 graceful)
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
     ///
@@ -150,9 +150,14 @@ namespace FantasyManager.Core
             var skillBasicTable = LoadTableOrNull<SkillBasicDominanceTable>("SkillBasicDominanceTable", ref allOk);
             Register(skillBasicTable?.rows, "skill-basic allele", "id");
 
+            // SkillTable is loaded GRACEFULLY too (skills §2.2) — before the CSV re-import the game must
+            // still boot and fight with no skills (every SkillCatalog.Find → null). Same Warn-not-Error rule.
+            int skillCount = LoadSkills();
+
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows; 19 tables total).");
+            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows, " +
+                $"{skillCount} skill rows; 20 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 
@@ -171,6 +176,24 @@ namespace FantasyManager.Core
             {
                 Log.Warn($"BundledJsonProvider: TeamInstructionTable.json unavailable ({path}) — combat stance ×1.0 fallback until CSV re-import. {e.Message}");
                 return Register(new List<TeamInstructionData>(), "team instruction", "id").Count;
+            }
+        }
+
+        // Graceful, non-gating load (skills §2.2) — same shape as LoadTeamInstructions: missing/failed file ->
+        // empty list + a Warn (never an Error), IsLoaded unaffected. Registered either way.
+        private int LoadSkills()
+        {
+            string path = Path.Combine(_gameDataFolder, "SkillTable.json");
+            try
+            {
+                string json = File.ReadAllText(path);
+                var table = JsonUtility.FromJson<SkillTable>(json);
+                return Register(table?.rows, "skill", "id", graceful: true).Count;
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"BundledJsonProvider: SkillTable.json unavailable ({path}) — heroes fight without skills until CSV re-import. {e.Message}");
+                return Register(new List<SkillData>(), "skill", "id").Count;
             }
         }
 
