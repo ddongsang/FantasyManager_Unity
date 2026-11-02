@@ -2,7 +2,7 @@
     "rows": [
         {
             "Id": 1,
-            "Slot0_CharId": 1,
+            "Slot0_CharId": 6,
             "Slot0_PosX": 1000.0,
             "Slot0_PosY": -400.0,
             "Slot0_Position": "HoldLine",

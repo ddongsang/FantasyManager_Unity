@@ -162,8 +162,15 @@ namespace FantasyManager.UI
             return null;
         }
 
+        /// <summary>
+        /// Skill name by id (skills §10): SkillTable.DisplayName first (covers enhanced 101+ and class 201+), then the
+        /// genetics allele name, else null.
+        /// </summary>
         public static string SkillNameOrNull(IGameDataProvider data, int id)
         {
+            SkillData skill = SkillDataOrNull(data, id);
+            if (skill != null && !string.IsNullOrEmpty(skill.DisplayName)) return skill.DisplayName;
+
             IReadOnlyList<SkillBasicAlleleData> table = data?.GetRows<SkillBasicAlleleData>();
             if (table == null) return null;
             for (int i = 0; i < table.Count; i++)
@@ -172,5 +179,31 @@ namespace FantasyManager.UI
             }
             return null;
         }
+
+        /// <summary>SkillTable row for an id; null for id 0, no provider or no row.</summary>
+        public static SkillData SkillDataOrNull(IGameDataProvider data, int id) =>
+            id == 0 ? null : data?.GetById<SkillData>(id);
+
+        /// <summary>First id of the enhanced range; enhanced id = base id + 100 (genetics ApplyMutation).</summary>
+        private const int EnhancedOffset = 100;
+        private const int ClassSkillMinId = 200;
+
+        /// <summary>
+        /// Original (un-enhanced) skill id: SkillTable BaseSkillId when the row exists, else the id-100 rule for the
+        /// 101~199 range (SkillTable not loaded / row missing), else the id itself. 0 stays 0.
+        /// </summary>
+        public static int BaseSkillIdOf(IGameDataProvider data, int id)
+        {
+            if (id == 0) return 0;
+            SkillData skill = SkillDataOrNull(data, id);
+            if (skill != null && skill.BaseSkillId != 0) return skill.BaseSkillId;
+            return id > EnhancedOffset && id < ClassSkillMinId ? id - EnhancedOffset : id;
+        }
+
+        public static bool IsEnhancedSkill(IGameDataProvider data, int id) => id != 0 && BaseSkillIdOf(data, id) != id;
+
+        /// <summary>"쿨다운 6초" / "쿨다운 2.5초" (invariant, no trailing zeros).</summary>
+        public static string SkillCooldownText(float seconds) =>
+            "쿨다운 " + seconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "초";
     }
 }

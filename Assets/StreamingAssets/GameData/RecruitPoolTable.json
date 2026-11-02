@@ -44,6 +44,33 @@
                 "Class_Healer",
                 "Pers_Kind"
             ]
+        },
+        {
+            "Id": 6,
+            "CharacterId": 6,
+            "Weight": 10,
+            "Tags": [
+                "Class_Warrior",
+                "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 7,
+            "CharacterId": 7,
+            "Weight": 10,
+            "Tags": [
+                "Class_Rogue",
+                "Pers_Aggressive"
+            ]
+        },
+        {
+            "Id": 8,
+            "CharacterId": 8,
+            "Weight": 10,
+            "Tags": [
+                "Class_Healer",
+                "Pers_Calm"
+            ]
         }
     ]
 }

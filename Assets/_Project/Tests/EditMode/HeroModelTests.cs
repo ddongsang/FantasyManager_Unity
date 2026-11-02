@@ -229,6 +229,57 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0.5f, block.GetColor("_BaseColor").g, 1e-5f);
         }
 
+        private static float BaseColorOf(HeroModel model, out Color color)
+        {
+            var block = new MaterialPropertyBlock();
+            model.ModelInstance.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
+            color = block.GetColor("_BaseColor");
+            return color.g;
+        }
+
+        [Test]
+        public void CatalogTint_AppliedOnSpawn_WithoutRuntimeTint()
+        {
+            var steel = new Color(0.55f, 0.6f, 0.7f);
+            Request(new HeroVisualKeys("model", "aoc", null, null, 1f, tint: steel));
+
+            BaseColorOf(_model, out Color c);
+            Assert.AreEqual(steel.r, c.r, 1e-5f);
+            Assert.AreEqual(steel.b, c.b, 1e-5f);
+        }
+
+        [Test]
+        public void CatalogTint_ComposesUnderRuntimeTint_AndSurvivesWhiteRestore()
+        {
+            var steel = new Color(0.5f, 0.5f, 0.5f);
+            Request(new HeroVisualKeys("model", "aoc", null, null, 1f, tint: steel));
+
+            _model.SetTint(new Color(1f, 0.5f, 0.5f)); // hit flash
+            BaseColorOf(_model, out Color flash);
+            Assert.AreEqual(0.25f, flash.g, 1e-5f);
+
+            _model.SetTint(Color.white); // flash ends — must return to the catalog tint, not pure white
+            BaseColorOf(_model, out Color restored);
+            Assert.AreEqual(0.5f, restored.g, 1e-5f);
+        }
+
+        [Test]
+        public void DefaultKeysTint_IsWhite()
+        {
+            Assert.AreEqual(Color.white, new HeroVisualKeys("m", "a", null, null, 1f).Tint);
+        }
+
+        [Test]
+        public void ComposeTint_IsComponentWise_AndResolveTint_TreatsUnsetAsWhite()
+        {
+            Color c = HeroModel.ComposeTint(new Color(1f, 0.5f, 1f), new Color(0.5f, 0.5f, 0.5f));
+            Assert.AreEqual(0.5f, c.r, 1e-5f);
+            Assert.AreEqual(0.25f, c.g, 1e-5f);
+
+            Assert.AreEqual(Color.white, HeroVisualEntry.ResolveTint(default), "(0,0,0,0) = serialized before the field existed");
+            Assert.AreEqual(new Color(0.2f, 0.3f, 0.4f, 1f), HeroVisualEntry.ResolveTint(new Color(0.2f, 0.3f, 0.4f, 1f)));
+        }
+
         [Test]
         public void Props_AreParentedToHandSlotsByName()
         {

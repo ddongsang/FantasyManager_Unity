@@ -68,6 +68,22 @@ namespace FantasyManager.UI
             return InheritSource.Pool;
         }
 
+        /// <summary>
+        /// Skill variant of <see cref="SourceOf"/> (skills §10): ids are compared by BASE skill id, because a mutated
+        /// child skill (101 = enhanced 1) never equals the parent pool's original (1). Id 0 never matches.
+        /// </summary>
+        public static InheritSource SkillSourceOf(IGameDataProvider data, int childSkillId, int parent1SkillId, int parent2SkillId) =>
+            SourceOf(HeroDetailSections.BaseSkillIdOf(data, childSkillId),
+                HeroDetailSections.BaseSkillIdOf(data, parent1SkillId),
+                HeroDetailSections.BaseSkillIdOf(data, parent2SkillId));
+
+        /// <summary>True when the child's expressed skill is an enhanced (mutated) one.</summary>
+        public static bool IsSkillMutation(IGameDataProvider data, int childSkillId) =>
+            HeroDetailSections.IsEnhancedSkill(data, childSkillId);
+
+        /// <summary>Mutation chip caption. TODO wording (skills §10).</summary>
+        public const string MutationText = "돌연변이";
+
         /// <summary>Tag caption: "부모1" / "부모2" / "부모1·2" / "풀에서 발현".</summary>
         public static string SourceText(InheritSource source) => source switch
         {

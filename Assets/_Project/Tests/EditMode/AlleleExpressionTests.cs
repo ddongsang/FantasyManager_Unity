@@ -128,7 +128,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void ExpressBasicSkill_RateZero_NeverMutates()
         {
-            // rate=0 (v1). Pool total 8 ≥ threshold, so only the rate guard keeps
+            // rate=0 (disabled). Pool total 8 ≥ threshold, so only the rate guard keeps
             // mutation off. A mutated result would be ≥ 100 (baseId+100).
             var dom = new Dictionary<int, AlleleDominance>
             {
@@ -143,6 +143,31 @@ namespace FantasyManager.Tests.EditMode
                 int r = AlleleExpression.ExpressBasicSkill(pool, dom, tuning, ref rng);
                 Assert.Less(r, 100, "rate=0 must never mutate (v1 disabled)");
             }
+        }
+
+        [Test]
+        public void ExpressBasicSkill_Mutation_ExpressesBasePlus100_PoolKeepsOriginalOnly()
+        {
+            // rate 100 / cap 100 = certain mutation (pool total 8 >= threshold 8, K2 §14).
+            var dom = new Dictionary<int, AlleleDominance> { { 1, AlleleDominance.Dominant } };
+            AllelePool pool = Pool((1, 8));
+            var tuning = new GeneticsTuning(3, 1, 8, 100f, 100f);
+            var rng = new GeneticsRng(5);
+
+            Assert.AreEqual(101, AlleleExpression.ExpressBasicSkill(pool, dom, tuning, ref rng));
+            Assert.AreEqual(8, pool.GetCount(1));
+            Assert.AreEqual(0, pool.GetCount(101), "the enhanced id is not carried into the pool");
+        }
+
+        [Test]
+        public void ExpressBasicSkill_BelowThreshold_NeverMutatesEvenWithRate()
+        {
+            var dom = new Dictionary<int, AlleleDominance> { { 1, AlleleDominance.Dominant } };
+            AllelePool pool = Pool((1, 7)); // total 7 < threshold 8
+            var tuning = new GeneticsTuning(3, 1, 8, 100f, 100f);
+            var rng = new GeneticsRng(5);
+
+            for (int i = 0; i < 200; i++) Assert.AreEqual(1, AlleleExpression.ExpressBasicSkill(pool, dom, tuning, ref rng));
         }
 
         [Test]

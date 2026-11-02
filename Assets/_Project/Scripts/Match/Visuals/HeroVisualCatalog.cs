@@ -135,11 +135,20 @@ namespace FantasyManager.Match
         public float ModelScale = 1f;                                   // TODO tune after first import
         [Tooltip("Hand slot the projectile launches from (V3 smoke: orbs from the body center looked off). None = body center.")]
         public MuzzleHand MuzzleHand;
+        [Tooltip("Color multiplied into every renderer's _BaseColor (MaterialPropertyBlock, skills §11.3). White = unchanged. " +
+                 "Lets one KayKit model look like another hero (e.g. steel-blue Knight).")]
+        public Color Tint = Color.white;
 
         /// <summary>Plain-key view of this entry (null for empty references) — the testable seam of HeroModel.</summary>
         public HeroVisualKeys ToKeys() => new HeroVisualKeys(
             KeyOf(Model), KeyOf(Animator), KeyOf(RightHandProp), KeyOf(LeftHandProp), ModelScale,
-            RightHandPropRotation, LeftHandPropRotation, MuzzleHand);
+            RightHandPropRotation, LeftHandPropRotation, MuzzleHand, ResolveTint(Tint));
+
+        /// <summary>
+        /// An entry serialized before the Tint field existed (or a slot added in the Inspector) can read as
+        /// (0,0,0,0) — fully transparent black is never a real tint, so treat it as "unset" = white.
+        /// </summary>
+        public static Color ResolveTint(Color tint) => tint.a <= 0f ? Color.white : tint;
 
         private static object KeyOf(AssetReference reference) =>
             reference != null && reference.RuntimeKeyIsValid() ? reference.RuntimeKey : null;

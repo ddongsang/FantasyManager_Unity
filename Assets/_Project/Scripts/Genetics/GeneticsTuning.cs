@@ -5,8 +5,8 @@ namespace FantasyManager.Genetics
     /// <summary>
     /// Weighting + mutation constants resolved once per breeding from
     /// <see cref="IGameDataProvider.GetConstant{T}"/> (ConstantTable, §7) —
-    /// same shape as CombatTuning. Tuned without a recompile; v1 ships with
-    /// mutation rate = 0 (disabled, §5.4). The generation cap N=4 is NOT here —
+    /// same shape as CombatTuning. Tuned without a recompile; shipped data sets
+    /// mutation rate = 0.4 (enabled 2026-10-30, skills §12; 0 disables, §5.4). The generation cap N=4 is NOT here —
     /// <c>HeroGeneticInfo.CanBecomeParent()</c> is its single source.
     /// </summary>
     public sealed class GeneticsTuning

@@ -42,15 +42,28 @@
                     </ui:VisualElement>
 
                     <ui:VisualElement class="detail-col">
+                        <!-- Skills: genetic skill on top, class skill below (hidden when the class has none). -->
+                        <ui:VisualElement class="panel detail-section">
+                            <ui:Label class="section-title" text="스킬" />
+                            <ui:VisualElement name="genetic-skill-block" class="skill-block">
+                                <ui:Label class="text-soft skill-heading" text="유전 스킬" />
+                                <ui:Label name="expressed-skill" class="skill-name" text="?" />
+                                <ui:Label name="skill-desc" class="skill-desc" text="" />
+                                <ui:Label name="skill-cooldown" class="skill-cooldown" text="" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="class-skill-block" class="skill-block">
+                                <ui:Label class="text-soft skill-heading" text="클래스 스킬" />
+                                <ui:Label name="class-skill" class="skill-name" text="?" />
+                                <ui:Label name="class-skill-desc" class="skill-desc" text="" />
+                                <ui:Label name="class-skill-cooldown" class="skill-cooldown" text="" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
                         <ui:VisualElement class="panel detail-section">
                             <ui:Label class="section-title" text="인자" />
                             <ui:VisualElement class="gene-line">
                                 <ui:Label class="text-soft gene-key" text="발현 성격" />
                                 <ui:Label name="expressed-personality" class="text-body gene-value" text="?" />
-                            </ui:VisualElement>
-                            <ui:VisualElement class="gene-line">
-                                <ui:Label class="text-soft gene-key" text="발현 기본 스킬" />
-                                <ui:Label name="expressed-skill" class="text-body gene-value" text="?" />
                             </ui:VisualElement>
                             <ui:Label class="text-soft pool-heading" text="성격 풀" />
                             <ui:VisualElement name="pool-personality" class="pool-list" />

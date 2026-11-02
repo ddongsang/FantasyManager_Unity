@@ -19,9 +19,14 @@ namespace FantasyManager.Match
         public readonly Vector3 LeftPropEuler;  // local rotation of the prop under handslot.l (degrees)
         public readonly MuzzleHand Muzzle;      // projectile launch hand slot (None = body center)
 
+        /// <summary>Catalog tint (skills §11.3): multiplied into _BaseColor. White = no change.</summary>
+        public readonly Color Tint;
+
         public HeroVisualKeys(object model, object animator, object rightProp, object leftProp, float scale,
-            Vector3 rightPropEuler = default, Vector3 leftPropEuler = default, MuzzleHand muzzle = MuzzleHand.None)
+            Vector3 rightPropEuler = default, Vector3 leftPropEuler = default, MuzzleHand muzzle = MuzzleHand.None,
+            Color? tint = null)
         {
+            Tint = tint ?? Color.white;
             Model = model;
             Animator = animator;
             RightProp = rightProp;

@@ -30,9 +30,9 @@ namespace FantasyManager.Genetics
             int expressed = ExpressFromPool(pool, dominance, tuning, ref rng);
             if (expressed == 0) return 0;
 
-            // Mutation (§5.4). With rate=0 (v1) the guard is false, so this block
+            // Mutation (§5.4). With rate=0 the guard is false, so this block
             // NEVER runs — no RollPercent, no extra draw, the rng stream is
-            // identical to the personality-only path. v2 sets rate=0.4 to enable.
+            // identical to the personality-only path. Shipped data uses rate=0.4 (skills §12).
             if (tuning.MutationRatePercent > 0f && pool.TotalCount() >= tuning.MutationThreshold)
             {
                 int count = pool.GetCount(expressed);

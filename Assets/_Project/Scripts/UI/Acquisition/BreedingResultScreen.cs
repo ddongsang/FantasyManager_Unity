@@ -139,10 +139,12 @@ namespace FantasyManager.UI
                 BreedingUiRules.SourceOf(genetic.ExpressedPersonality, p1?.ExpressedPersonality ?? 0, p2?.ExpressedPersonality ?? 0));
             AddInheritTag(container, "기본 스킬",
                 HeroDetailSections.SkillNameOrNull(_args.Data, genetic.ExpressedBasicSkill) ?? Unknown,
-                BreedingUiRules.SourceOf(genetic.ExpressedBasicSkill, p1?.ExpressedBasicSkill ?? 0, p2?.ExpressedBasicSkill ?? 0));
+                BreedingUiRules.SkillSourceOf(_args.Data, genetic.ExpressedBasicSkill, p1?.ExpressedBasicSkill ?? 0, p2?.ExpressedBasicSkill ?? 0),
+                BreedingUiRules.IsSkillMutation(_args.Data, genetic.ExpressedBasicSkill));
         }
 
-        private static void AddInheritTag(VisualElement container, string kind, string alleleName, InheritSource source)
+        private static void AddInheritTag(VisualElement container, string kind, string alleleName, InheritSource source,
+            bool mutation = false)
         {
             var row = new VisualElement();
             row.AddToClassList("inherit-tag");
@@ -167,6 +169,7 @@ namespace FantasyManager.UI
                     break;
                 default: row.Add(SourceChip(BreedingUiRules.SourceText(InheritSource.Pool), "inherit-src--pool")); break;
             }
+            if (mutation) row.Add(SourceChip(BreedingUiRules.MutationText, "inherit-src--mutation"));
             container.Add(row);
         }
 

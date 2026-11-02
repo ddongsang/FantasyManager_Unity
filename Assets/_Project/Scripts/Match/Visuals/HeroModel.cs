@@ -74,8 +74,9 @@ namespace FantasyManager.Match
         private bool _moving;
         private bool _dead;
         private float _timeScale = 1f;
-        private Color _tint = Color.white;
+        private Color _tint = Color.white;     // runtime tint (hit flash, formation dim) — SetTint
         private bool _hasTint;
+        private Color _baseTint = Color.white; // catalog tint (skills §11.3) — multiplied under every runtime tint
 
         // Visual clock: advances by deltaTime x animation speed so the Hit throttle follows the match speed (§6.7).
         private float _visualClock;
@@ -169,6 +170,7 @@ namespace FantasyManager.Match
             _rightPropEuler = keys.RightPropEuler;
             _leftPropEuler = keys.LeftPropEuler;
             _muzzleHand = keys.Muzzle;
+            _baseTint = keys.Tint;
             _modelAsset = null;
             _controllerAsset = null;
             _rightPropAsset = null;
@@ -277,7 +279,7 @@ namespace FantasyManager.Match
                 _animator.SetBool(DeadHash, true);
                 _animator.Play(DeathStateHash, 0, 1f); // already dead when the model arrived: jump to the last frame (§7.2)
             }
-            if (_hasTint) ApplyTint(_tint);
+            if (_hasTint || _baseTint != Color.white) ApplyTint(_tint);
         }
 
         private void Update()
@@ -357,7 +359,10 @@ namespace FantasyManager.Match
             if (_animator != null) _animator.SetBool(DeadHash, true);
         }
 
-        /// <summary>Multiplies the base color of every renderer via MaterialPropertyBlock (§7.3); white = original.</summary>
+        /// <summary>
+        /// Multiplies the base color of every renderer via MaterialPropertyBlock (§7.3); white = original (or the
+        /// catalog tint when the entry has one — the runtime tint is composed on top of it).
+        /// </summary>
         public void SetTint(Color color)
         {
             _tint = color;
@@ -365,8 +370,12 @@ namespace FantasyManager.Match
             if (_renderers != null) ApplyTint(color);
         }
 
-        private void ApplyTint(Color color)
+        /// <summary>Effective _BaseColor = runtime tint x catalog tint (component-wise). Pure — EditMode-testable.</summary>
+        internal static Color ComposeTint(Color runtime, Color catalogTint) => runtime * catalogTint;
+
+        private void ApplyTint(Color runtimeColor)
         {
+            Color color = ComposeTint(runtimeColor, _baseTint);
             _block ??= new MaterialPropertyBlock();
             for (int i = 0; i < _renderers.Length; i++)
             {

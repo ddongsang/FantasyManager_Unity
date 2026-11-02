@@ -4,3 +4,6 @@
 3,인간 마법사 칼,/Game/Blueprints/Characters/BP_HeroPawn_MagicTree.BP_HeroPawn_MagicTree_C,700,100,30,90,2,2,Mage,SR
 4,그림자 단검 시인,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,600,95,35,140,6,6,Rogue,R
 5,빛의 사제 엘렌,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,750,60,40,100,5,3,Healer,R
+6,강철 수호자 브론,/Game/Blueprints/Characters/BP_HeroPawn_Dragon.BP_HeroPawn_Dragon_C,1100,70,70,90,4,7,Warrior,SR
+7,바람 추적자 세라,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,650,85,30,160,6,5,Rogue,SR
+8,서약의 수호사제 이네스,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,800,55,45,95,5,4,Healer,SR

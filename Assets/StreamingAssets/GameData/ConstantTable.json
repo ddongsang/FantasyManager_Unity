@@ -297,7 +297,7 @@
         {
             "Key": "Genetics_Mutation_Rate_Percent",
             "IntValue": 0,
-            "FloatValue": 0.0,
+            "FloatValue": 0.4000000059604645,
             "StringValue": ""
         },
         {

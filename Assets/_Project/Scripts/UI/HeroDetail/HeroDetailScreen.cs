@@ -18,6 +18,7 @@ namespace FantasyManager.UI
     public sealed class HeroDetailScreen : ScreenController
     {
         private const string Unknown = HeroDetailSections.Unknown;
+        public const string SkillEnhancedClass = "skill-enhanced";
 
         private readonly IGameDataProvider _data;
         private readonly string _heroId;
@@ -50,6 +51,7 @@ namespace FantasyManager.UI
                 SetText("hd-grade", Unknown);
                 SetText("expressed-personality", Unknown);
                 SetText("expressed-skill", Unknown);
+                SetVisible("class-skill-block", false);
                 ShowFirstGen(false); // unknown hero — don't claim "1세대 (부모 없음)"
                 return;
             }
@@ -69,6 +71,7 @@ namespace FantasyManager.UI
             BuildHeader(hero, character, cls, classId);
             BuildStats(character, cls);
             BuildGenetics(hero.Genetic);
+            BuildSkills(hero.Genetic, cls);
             BuildLineage(hero.Genetic);
             // No role 3-axis section (user decision 2026-10-02, style-guide §10): roles belong to
             // a deck preset, not the hero — they are shown/edited only in the formation screen (S4).
@@ -122,14 +125,40 @@ namespace FantasyManager.UI
         private void BuildGenetics(HeroGeneticInfo genetic)
         {
             SetText("expressed-personality", PersonalityName(genetic.ExpressedPersonality));
-            SetText("expressed-skill", SkillName(genetic.ExpressedBasicSkill));
-
             HeroDetailSections.BuildPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
             HeroDetailSections.BuildPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);
 
             // No dominant/recessive tag (user decision 2026-10-02): dominance only matters when two pools
             // merge at breeding — that preview belongs to the breeding screen (9단계 / v2 교배 미리보기).
             SetText("pool-legend", "xN = 풀 보유 수");
+        }
+
+        // Two skill sections (skills spec §10): genetic (expressed basic skill, may be enhanced) on top, the class
+        // skill (HeroClassData.ClassSkillId) below. The class section is hidden when the class has none.
+        private void BuildSkills(HeroGeneticInfo genetic, HeroClassData cls)
+        {
+            int geneticId = genetic.ExpressedBasicSkill;
+            SkillData geneticSkill = HeroDetailSections.SkillDataOrNull(_data, geneticId);
+            SetText("expressed-skill", SkillName(geneticId));
+            SetText("skill-desc", geneticSkill?.Description ?? string.Empty);
+            SetText("skill-cooldown", geneticSkill != null ? HeroDetailSections.SkillCooldownText(geneticSkill.Cooldown) : string.Empty);
+            Label geneticName = Root.Q<Label>("expressed-skill");
+            geneticName?.EnableInClassList(SkillEnhancedClass, HeroDetailSections.IsEnhancedSkill(_data, geneticId));
+
+            int classId = cls != null ? cls.ClassSkillId : 0;
+            SkillData classSkill = HeroDetailSections.SkillDataOrNull(_data, classId);
+            SetVisible("class-skill-block", classSkill != null);
+            if (classSkill == null) return;
+
+            SetText("class-skill", HeroDetailSections.SkillNameOrNull(_data, classId) ?? Unknown);
+            SetText("class-skill-desc", classSkill.Description ?? string.Empty);
+            SetText("class-skill-cooldown", HeroDetailSections.SkillCooldownText(classSkill.Cooldown));
+        }
+
+        private void SetVisible(string elementName, bool visible)
+        {
+            VisualElement element = Root.Q(elementName);
+            if (element != null) element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private string PersonalityName(int id)

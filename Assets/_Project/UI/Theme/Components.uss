@@ -514,6 +514,15 @@
     font-size: 16px; -unity-font-style: bold;
 }
 .pool-list { margin-bottom: 4px; }
+
+/* Hero detail skill panel (skills spec 10): genetic block on top, class block below. */
+.skill-block { margin-bottom: 8px; }
+.skill-heading { margin-bottom: 4px; font-size: 16px; -unity-font-style: bold; }
+.skill-name { font-size: 20px; -unity-font-style: bold; color: var(--color-ink); }
+.skill-desc { margin-top: 2px; font-size: 16px; color: var(--color-ink-soft); white-space: normal; }
+.skill-cooldown { margin-top: 2px; font-size: 14px; color: var(--color-ink-faint); }
+/* Enhanced (mutated) skill: gold name. */
+.skill-enhanced { color: var(--color-gold); }
 .pool-row { flex-direction: row; align-items: center; min-height: 34px; margin-bottom: 4px; }
 .pool-name { width: 150px; margin: 0; padding: 0; font-size: 18px; -unity-text-align: middle-left; color: var(--color-ink); }
 /* "xN" count chip: same baseline as the name, condensed number (was small and sitting low, 2026-10-20). */
@@ -1285,6 +1294,7 @@
 .inherit-src--p1 { background-color: var(--color-accent); }
 .inherit-src--p2 { background-color: var(--color-primary); }
 .inherit-src--pool { background-color: var(--color-ink-faint); }
+.inherit-src--mutation { background-color: var(--color-gold); }
 
 /* Collection count pill on the lobby button (hero badges, spec §10.12). */
 .count-pill {

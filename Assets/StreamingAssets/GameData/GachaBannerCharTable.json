@@ -10,25 +10,43 @@
             "Id": 2,
             "BannerId": 1,
             "CharacterId": 2,
-            "Probability": 8.0
+            "Probability": 7.0
         },
         {
             "Id": 3,
             "BannerId": 1,
             "CharacterId": 3,
-            "Probability": 8.0
+            "Probability": 7.0
         },
         {
             "Id": 4,
             "BannerId": 1,
             "CharacterId": 4,
-            "Probability": 41.0
+            "Probability": 28.0
         },
         {
             "Id": 5,
             "BannerId": 1,
             "CharacterId": 5,
-            "Probability": 41.0
+            "Probability": 28.0
+        },
+        {
+            "Id": 6,
+            "BannerId": 1,
+            "CharacterId": 6,
+            "Probability": 10.0
+        },
+        {
+            "Id": 7,
+            "BannerId": 1,
+            "CharacterId": 7,
+            "Probability": 9.0
+        },
+        {
+            "Id": 8,
+            "BannerId": 1,
+            "CharacterId": 8,
+            "Probability": 9.0
         }
     ]
 }

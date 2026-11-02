@@ -55,6 +55,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 44fca7e0308936e4f83ba464d52800f3
+    m_Address: Assets/_Project/Art/Characters/KayKit/Props/shield_square.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 465ec444ea6e889469ee4e3cc4bd0a17
     m_Address: Assets/_Project/Art/Characters/KayKit/Models/Ranger.fbx
     m_ReadOnly: 0
@@ -85,6 +90,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b469f602bead9b046af463b6414dbc5a
+    m_Address: Assets/_Project/Art/Characters/KayKit/Models/Rogue.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b7b603bc7077a6c40918462cdfcbec6d
     m_Address: Assets/_Project/Prefabs/Projectiles/PF_LightOrb.prefab
     m_ReadOnly: 0
@@ -112,6 +122,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ef5f1443d2f29344686f7fc87761007f
     m_Address: Assets/_Project/Prefabs/Projectiles/PF_MagicOrb.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f64d87faded47e547bf025ef62008d1b
+    m_Address: Assets/_Project/Art/Characters/KayKit/Props/sword_1handed.fbx
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
