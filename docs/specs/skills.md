@@ -502,13 +502,13 @@ Match 씬 로드
 ## 10. 메뉴 (UI Toolkit)
 
 - **작전 편집**: §2.4 행 추가만으로 `FormationScreen` 행동 드롭다운에 노출. 코드 변경 없음(확인만).
-- **영웅 상세**(`HeroDetailScreen` + UXML) — 스킬 칸 **2개**(위 = 유전, 아래 = 클래스):
-  - 유전 칸: 기존 `expressed-skill` 라벨(이름 조회는 `SkillNameOrNull`, §10.1), 신규 `skill-desc`·`skill-cooldown`("쿨다운 6초"). 강화판이면 이름 뒤 강화 표시(`.skill-enhanced` 클래스 — 스타일가이드 강조색 USS 변수 재사용). 칸 머리글 "유전 스킬".
-  - 클래스 칸: 신규 `class-skill`·`class-skill-desc`·`class-skill-cooldown`. 칸 머리글 "클래스 스킬". 스킬 Id = 영웅 클래스의 `HeroClassData.ClassSkillId`(없으면 칸 숨김).
+- **영웅 상세**(`HeroDetailScreen` + UXML) — 오른쪽 열 맨 위에 새 "스킬" 패널, 안에 칸 **2개**(위 = 유전, 아래 = 클래스). 기존 인자 패널의 "발현 기본 스킬" 줄은 이 패널로 옮기면서 삭제(K2 구현):
+  - 유전 칸: 기존 `expressed-skill` 라벨(이름 조회는 `SkillNameOrNull`, §10.1), 신규 `skill-desc`·`skill-cooldown`("쿨다운 6초"). 강화판이면 `.skill-enhanced` 클래스로 **이름 색만** 금색(`--color-gold`) — 강화 이름이 이미 "+"로 끝나므로 접미사는 따로 붙이지 않음. 칸 머리글 "유전 스킬".
+  - 클래스 칸: 신규 `class-skill`·`class-skill-desc`·`class-skill-cooldown`. 칸 머리글 "클래스 스킬". 스킬 Id = 영웅 클래스의 `HeroClassData.ClassSkillId`. Id가 0이거나 `SkillTable`에 행이 없으면 칸 숨김(알 수 없는 영웅도 숨김).
   - UXML 주석에 `--` 금지(CLAUDE.md 함정). USS 변경 시 `+`·`:nth-child` 등 금지 선택자 주의 + 로그 확인.
 - 영입·브리딩 결과 화면은 유전 스킬만 계속 보여 준다(유전 결과 화면이라 — 클래스 스킬은 클래스로 이미 정해짐).
 - **`HeroDetailSections.SkillNameOrNull(data, id)`** 변경: `SkillData.DisplayName` 우선 → 없으면 기존 `SkillBasicAlleleData.AlleleName` → null. 영입·브리딩 결과 화면이 이 함수를 이미 쓰므로 강화 스킬 이름(101+)도 자동으로 표시된다(지금은 "알 수 없음"이 나옴).
-- 브리딩 결과의 "출처" 표시(`BreedingUiRules.SourceOf`)는 강화 Id(101)가 부모 풀의 원본(1)과 다르다 → **`BaseSkillId`로 비교**하도록 수정하고, 강화면 "돌연변이" 표시(`TODO` 문구).
+- 브리딩 결과의 "출처" 표시: 강화 Id(101)가 부모 풀의 원본(1)과 다르다 → 기존 `SourceOf`(성격 경로)는 그대로 두고, 스킬 전용 **`BreedingUiRules.SkillSourceOf(data, child, p1, p2)`**를 추가해 **base Id로 비교**(`SkillData.BaseSkillId`, 행이 없으면 101~199는 Id−100). 강화면 `IsSkillMutation` → "돌연변이" 칩(`.inherit-src--mutation`, 금색, `TODO` 문구).
 
 ---
 
@@ -520,26 +520,26 @@ Match 씬 로드
 7,바람 추적자 세라,…,650,85,30,160,6,5,Rogue,SR
 8,서약의 수호사제 이네스,…,800,55,45,95,5,4,Healer,SR
 ```
-- `SpawnClass` 열(UE 경로, Unity 미사용)은 빈칸 허용 여부를 확인하고 기존 행처럼 placeholder 문자열을 넣는다.
-- `InitialPersonalityId`는 클래스 성격과 맞춰 잠정(`TODO`).
+- `SpawnClass` 열(UE 경로, Unity 미사용)은 기존 UE placeholder 경로를 재사용(6 = Dragon, 7 = Snake, 8 = MoMo).
+- 성격/스킬 Id(잠정 `TODO`): 6 = (4, 7), 7 = (6, 5), 8 = (5, 4).
 - **파일 순서상 뒤에 붙인다** → `DebugStarterTeam`(앞에서 5행 지급)은 그대로 기존 5명을 준다.
 
 ### 11.2 획득 경로
 - `GachaBannerCharTable`: 6·7·8 행 추가. 확률 합 100 유지 — 잠정 재분배: 1=2, 2=7, 3=7, 4=28, 5=28, 6=10, 7=9, 8=9 (`TODO`). 검증기 Warn(합 ≠ 100)이 없어야 한다.
-- `RecruitPoolTable`: 6·7·8 행(Weight 10씩, 태그 `Class_*|Pers_*`). 태그 이름은 `RecruitTagTable`에 있는 것만.
+- `RecruitPoolTable`: 6·7·8 행(Weight 10씩). 태그 이름은 `RecruitTagTable`에 있는 것만 — 방어적·충동 태그가 없어서 `Class_Warrior|Pers_Calm`, `Class_Rogue|Pers_Aggressive`, `Class_Healer|Pers_Calm`(`TODO` 조정).
 - `EnemyPresetTable`: 프리셋 1에서 한 칸을 6(도발 전사)으로 바꿔 적이 도발을 쓰는 장면을 스모크에서 볼 수 있게(`TODO` — 프리셋 밸런스는 관찰 항목).
 
 ### 11.3 비주얼
 - `HeroVisualEntry.Tint`(Color, 기본 흰색 = 변화 없음) 추가. 새 직렬화 필드 — 기존 엔트리는 흰색으로 읽힘(데이터 손실 없음).
-- `HeroModel`: 모델 인스턴스화 직후, Tint가 흰색이 아니면 모든 `Renderer`에 `MaterialPropertyBlock`으로 `_BaseColor = Tint` 설정(머티리얼 복사 없음). 매치·편성 무대 모두 `HeroModel`을 지나므로 둘 다 적용된다(편성 무대가 별도 경로면 거기도 적용 — 구현 시 확인).
-- **카탈로그 엔트리 빌드 시트**(사용자 Inspector 작업):
-  | CharacterId | Model | Animator | Right / Left Prop | Projectile | Tint |
+- `HeroModel`: 카탈로그 Tint를 `_baseTint`로 기억하고, 모든 `Renderer`(소품 포함)에 `MaterialPropertyBlock`으로 `_BaseColor`를 설정(머티리얼 복사 없음). 피격 번쩍임·편성 흐림이 쓰는 기존 `SetTint`와 겹치므로 **실제 색 = 런타임 틴트 × 카탈로그 틴트**(성분별 곱) — 흰색 복원 시 카탈로그 틴트로 돌아간다. 알파 0 틴트(필드 추가 전 직렬화된 엔트리)는 흰색으로 읽는다. `FormationPawn`도 `HeroModel`을 지나므로 편성 무대에도 적용된다.
+- **카탈로그 엔트리 빌드 시트**(사용자 Inspector 작업, 경로 `Assets/_Project/Art/Characters/KayKit/`):
+  | CharacterId | Model | Animator | Right / Left Prop | Projectile | Tint (알파 1) |
   |---|---|---|---|---|---|
-  | 6 | Knight.fbx | AOC_Warrior | sword_1handed / shield_square(또는 팩에 있는 큰 방패) | None | (0.55, 0.6, 0.7) 강철 |
-  | 7 | Rogue.fbx | AOC_Rogue | dagger / dagger | None | 흰색 |
-  | 8 | Mage.fbx | AOC_Healer | staff / — | LightOrb | (1.0, 0.92, 0.7) 금빛 |
-  - 소품 이름은 KayKit 팩에 실제 있는 것으로 고른다(구현 시 목록 확인 후 빌드 시트 확정).
-  - `Rogue.fbx`는 아직 Addressable이 아닐 수 있다 → Addressable 체크(사용자).
+  | 6 | Models/Knight.fbx | AOC_Warrior | Props/sword_1handed / Props/shield_square | None | (0.55, 0.6, 0.7) 강철 |
+  | 7 | Models/Rogue.fbx | AOC_Rogue | Props/dagger / Props/dagger | None | 흰색 |
+  | 8 | Models/Mage.fbx | AOC_Healer | Props/staff / — | LightOrb (Muzzle Right) | (1.0, 0.92, 0.7) 금빛 |
+  - 틴트가 소품에도 곱해진다(강철 검·방패가 푸른 회색) — 스모크에서 어색하면 조정.
+  - Addressable 체크 필요(사용자): `Rogue.fbx`, `sword_1handed.fbx`, `shield_square.fbx`.
 
 ---
 
@@ -703,7 +703,7 @@ StatusVisualEntry
 - ✅ **Q5 투사체 스킬은 도착하면 무조건 터짐** — 주 대상이 죽었으면 죽은 자리에서 터지고, 살아있는 주변 대상에게 적용. 회피는 그 대상의 피해와 나머지 부품만 막는다(사용자 2026-10-29, §6.4).
 - ✅ **Q6 상태 개수 제한 없음** — 걸리는 대로 다 걸린다(사용자 2026-10-29). 처음 초안의 "6칸 고정 배열"은 할당을 피하려는 구현 방식이었을 뿐 게임 규칙이 아니었다 → 미리 크기를 잡은 `List`로 바꿔 제한을 없앰(§4.1·§5).
 - ⏸ **Q10 두 스킬 대기 중 손실** — 유전 스킬이 사거리 안에서 canAct를 기다리는 동안 클래스 아군 스킬 접근을 하지 않는다(§7.1 4)). 사제가 유전 강타(근접)를 들고 있으면 힐하러 못 가는 순간이 생길 수 있다. decide-by: K1 스모크 관찰.
-- ⏸ **Q7 신규 영웅 이름·스탯·확률·프리셋 배치** — 전부 잠정. decide-by: K2 스모크.
+- ⏸ **Q7 신규 영웅 이름·스탯·확률·프리셋 배치** — 전부 잠정. K2 스모크(2026-11-02)는 동작만 확인했고 값은 미정. decide-by: 팀 전술 이후 밸런스 조정 때.
 - ⏸ **Q9 VFX 에셋 연결**(design ⏸Q11) — 후보 4개 검토(2026-10-29):
   - **Game VFX - Buff Collection (URP)**(Eric VFX Studio, Asset Store $5.99, URP 호환, 4.9MB) — 사용 가능 후보. 상태 VFX(보호막·가속·방어 증가·독)에 맞는 버프 계열. 효과 목록·Particle System 여부는 페이지에 없음 → 구매 전 Package Content 탭 확인.
   - **VFX Graph - Fire Ball 02**(TwoUncles, Asset Store 무료, URP 전용) — **VFX Graph 기반** → `com.unity.visualeffectgraph` 패키지 추가 필요(manifest 변경 = 사용자 승인 대상, 새 기술 트레이드오프 검토 대상). 뷰는 `ParticleSystem`과 `VisualEffect` 두 종류를 재생할 수 있어야 함.
