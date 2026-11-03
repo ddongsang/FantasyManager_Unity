@@ -26,8 +26,14 @@ namespace FantasyManager.UI
         [SerializeField] private TMP_Text _speedButtonLabel; // shows current speed on the single cycle button
         [Tooltip("The speed cycle button's GameObject — hidden during Formation / MatchEnd (optional; falls back to the label).")]
         [SerializeField] private GameObject _speedButton;
+        [SerializeField] private SpectatorCameraRig _cameraRig;
+        [SerializeField] private TMP_Text _zoomButtonLabel; // shows the current camera mode on the toggle button
+        [Tooltip("The zoom toggle button's GameObject — hidden during Formation / MatchEnd (optional; falls back to the label).")]
+        [SerializeField] private GameObject _zoomButton;
 
         private const float SpeedLockedAlpha = 0.4f;
+        private const string ZoomOnLabel = "줌 ON";
+        private const string ZoomOffLabel = "줌 OFF";
 
         private bool _battleWidgetsShown = true;
         private bool _speedLocked;
@@ -52,6 +58,12 @@ namespace FantasyManager.UI
             _controller.SetSpeed(_controller.Speed >= 4 ? 1 : _controller.Speed * 2);
         }
 
+        // Full view <-> closer view (match-flow spec §9). Stays usable in TacticEdit: same spectator camera.
+        public void ToggleCameraZoom()
+        {
+            if (_cameraRig != null) _cameraRig.SetCloseUp(!_cameraRig.CloseUp);
+        }
+
         private void Update()
         {
             if (_controller == null) return;
@@ -72,6 +84,10 @@ namespace FantasyManager.UI
             }
             if (_stateText != null) _stateText.text = tacticEdit ? TacticEditStateLabel : state.ToString();
             if (_speedButtonLabel != null) _speedButtonLabel.text = $"{_controller.Speed}x";
+            if (_zoomButtonLabel != null && _cameraRig != null)
+            {
+                _zoomButtonLabel.text = _cameraRig.CloseUp ? ZoomOnLabel : ZoomOffLabel;
+            }
         }
 
         // Toggles only on change (no per-frame SetActive churn).
@@ -85,6 +101,8 @@ namespace FantasyManager.UI
             SetActive(_stateText, visible);
             if (_speedButton != null) _speedButton.SetActive(visible);
             else SetActive(_speedButtonLabel, visible);
+            if (_zoomButton != null) _zoomButton.SetActive(visible);
+            else SetActive(_zoomButtonLabel, visible);
         }
 
         // Greyed + non-interactable while locked; toggles only on change.

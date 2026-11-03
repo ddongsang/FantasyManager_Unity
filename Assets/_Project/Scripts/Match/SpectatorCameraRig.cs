@@ -1,3 +1,4 @@
+using FantasyManager.Core;
 using Unity.Cinemachine;
 using UnityEngine;
 
@@ -14,6 +15,39 @@ namespace FantasyManager.Match
         [SerializeField] private CinemachineTargetGroup _targetGroup;
         [SerializeField] private float _memberWeight = 1f;
         [SerializeField] private float _memberRadius = 1f;
+        [SerializeField] private CinemachineGroupFraming _framing;
+        [Tooltip("Zoom OFF: closest dolly from the vcam's start position (negative = pulled back). TODO tune")]
+        [SerializeField] private float _wideDolly = -10f;
+        [Tooltip("Zoom ON: closest dolly from the vcam's start position (negative = pulled back). TODO tune")]
+        [SerializeField] private float _closeDolly = -4f;
+        [Tooltip("Lowest FOV Group Framing may use; matches the vcam lens so framing moves the camera instead of zooming the lens.")]
+        [SerializeField] private float _minFov = 60f;
+
+        public bool CloseUp { get; private set; }
+
+        private void Awake()
+        {
+            if (_framing == null)
+            {
+                Log.Warn($"{name}: SpectatorCameraRig has no CinemachineGroupFraming assigned — camera zoom is unlimited.");
+                return;
+            }
+
+            _framing.FovRange.x = _minFov;
+            ApplyDollyLimit();
+        }
+
+        /// <summary>Switches between the full view and the closer view (match-flow spec §9).</summary>
+        public void SetCloseUp(bool closeUp)
+        {
+            CloseUp = closeUp;
+            ApplyDollyLimit();
+        }
+
+        private void ApplyDollyLimit()
+        {
+            if (_framing != null) _framing.DollyRange.y = CloseUp ? _closeDolly : _wideDolly;
+        }
 
         public void AddTarget(Transform target)
         {

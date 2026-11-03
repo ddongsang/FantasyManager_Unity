@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using FantasyManager.Combat;
 using FantasyManager.Core;
 using UnityEngine;
 
@@ -27,6 +29,15 @@ namespace FantasyManager.Match
         public const string TagAttack = "Attack";
         public const string TagReact = "React";
 
+        // Skills §13.1 — the two skill trigger/state pairs and the placeholder clip each state holds in the base
+        // controller (an AOC overrides by ORIGINAL clip, so each placeholder must be used by exactly one state).
+        public const string ParamSkillGenetic = "SkillGenetic";
+        public const string ParamSkillClass = "SkillClass";
+        public const string GeneticSkillBaseClipName = "Melee_Unarmed_Attack_Kick";
+        public const string ClassSkillBaseClipName = "Melee_Unarmed_Attack_Punch_A";
+
+        private static readonly int SkillGeneticHash = Animator.StringToHash(ParamSkillGenetic);
+        private static readonly int SkillClassHash = Animator.StringToHash(ParamSkillClass);
         private static readonly int MovingHash = Animator.StringToHash(ParamMoving);
         private static readonly int AttackHash = Animator.StringToHash(ParamAttack);
         private static readonly int Attack2Hash = Animator.StringToHash(ParamAttack2);
@@ -58,6 +69,11 @@ namespace FantasyManager.Match
         private AnimatorOverrideController _controllerAsset;
         private GameObject _rightPropAsset;
         private GameObject _leftPropAsset;
+        private int _geneticSkillBaseId;   // 0 = no skill override (formation stage / empty slot)
+        private int _classSkillBaseId;
+        private AnimatorOverrideController _skillAoc; // runtime clone, owned here (Destroy on re-spawn / OnDestroy)
+        private bool _hasSkillTriggers;    // the spawned Animator really has the two skill triggers
+        private bool _warnedSkillParams;
         private float _scale = 1f;
         private Vector3 _rightPropEuler;
         private Vector3 _leftPropEuler;
@@ -89,6 +105,9 @@ namespace FantasyManager.Match
         internal int LastTriggerHash { get; private set; }
         internal int TriggerCount { get; private set; }
 
+        /// <summary>The per-hero runtime AOC clone, or null when this hero uses the class AOC as is (EditMode seam).</summary>
+        internal AnimatorOverrideController SkillOverrideController => _skillAoc;
+
         /// <summary>True once the model is instantiated (capsule hidden).</summary>
         public bool HasModel => _instance != null;
         public GameObject ModelInstance => _instance;
@@ -113,8 +132,11 @@ namespace FantasyManager.Match
         /// Catalog route (§7.2): catalog (cached after boot preload) → entry for <paramref name="characterId"/> →
         /// <see cref="RequestKeys"/>. Missing catalog / entry: Warn once, capsule stays.
         /// </summary>
-        public void Request(IAssetService assets, int characterId, Transform anchor, GameObject fallbackCapsule)
+        public void Request(IAssetService assets, int characterId, Transform anchor, GameObject fallbackCapsule,
+            int geneticSkillBaseId = 0, int classSkillBaseId = 0)
         {
+            _geneticSkillBaseId = geneticSkillBaseId;
+            _classSkillBaseId = classSkillBaseId;
             _characterId = characterId;
             _assets = assets;
             _anchor = anchor;
@@ -142,8 +164,10 @@ namespace FantasyManager.Match
 
         /// <summary>Key route (internal: EditMode tests drive it with string keys and a fake IAssetService).</summary>
         internal void RequestKeys(IAssetService assets, HeroVisualKeys keys, Transform anchor, GameObject fallbackCapsule,
-            int characterId = 0)
+            int characterId = 0, int geneticSkillBaseId = 0, int classSkillBaseId = 0)
         {
+            _geneticSkillBaseId = geneticSkillBaseId;
+            _classSkillBaseId = classSkillBaseId;
             _characterId = characterId;
             _assets = assets;
             _anchor = anchor;
@@ -205,10 +229,11 @@ namespace FantasyManager.Match
             catch (System.Exception e)
             {
                 Log.Error($"HeroModel: spawning the model for characterId={_characterId} failed — keeping capsule. {e}");
-                if (_instance != null) Destroy(_instance);
+                if (_instance != null) DestroyObject(_instance);
                 _instance = null;
                 _animator = null;
                 _renderers = null;
+                DestroySkillController();
                 if (_fallback != null) _fallback.SetActive(true);
             }
         }
@@ -218,7 +243,7 @@ namespace FantasyManager.Match
             if (_instance != null)
             {
                 _instance.SetActive(false); // re-Request: hide now (Destroy is end-of-frame) — no double render (M4)
-                Destroy(_instance);
+                DestroyObject(_instance); // Destroy in play, DestroyImmediate in EditMode (tests)
             }
 
             Transform parent = _anchor != null ? _anchor : transform;
@@ -229,8 +254,12 @@ namespace FantasyManager.Match
             t.localScale = Vector3.one * _scale;
 
             if (!_instance.TryGetComponent(out _animator)) _animator = _instance.AddComponent<Animator>();
-            _animator.runtimeAnimatorController = _controllerAsset;
+            // Previous clone (re-Request) goes first: its old instance is already hidden/destroyed above.
+            DestroySkillController();
+            _skillAoc = BuildSkillController(_controllerAsset);
+            _animator.runtimeAnimatorController = _skillAoc != null ? _skillAoc : _controllerAsset;
             _animator.applyRootMotion = false; // the view moves the transform (sim position), never the clip
+            _hasSkillTriggers = HasParameter(_animator, SkillGeneticHash) && HasParameter(_animator, SkillClassHash);
 
             AttachProp(_rightPropAsset, RightHandName, _rightPropEuler);
             AttachProp(_leftPropAsset, LeftHandName, _leftPropEuler);
@@ -385,6 +414,125 @@ namespace FantasyManager.Match
                 _block.SetColor(BaseColorId, color);
                 r.SetPropertyBlock(_block);
             }
+        }
+
+        /// <summary>
+        /// Skill cast motion (skills §13.1): the SkillGenetic / SkillClass trigger by the slot the sim reports
+        /// (OnSkillCast.kind). Same guards as an attack — pending reactions are cancelled so a Hit queued this
+        /// frame cannot cut the cast, and reactions are skipped for a moment (H1). No-op before the model exists,
+        /// when dead, or when the base controller was not rebuilt yet (Warn once).
+        /// </summary>
+        public void PlaySkill(SkillSlotKind kind)
+        {
+            if (_animator == null || _dead) return;
+            if (!_hasSkillTriggers)
+            {
+                if (!_warnedSkillParams)
+                {
+                    _warnedSkillParams = true;
+                    Log.Warn("HeroModel: the animator has no SkillGenetic/SkillClass triggers — run " +
+                        "FantasyManager/Art/Build Hero Animators. Skill casts play no motion.");
+                }
+                return;
+            }
+            _animator.ResetTrigger(HitHash);
+            _animator.ResetTrigger(DodgeLHash);
+            _animator.ResetTrigger(DodgeRHash);
+            _attackGuardUntil = _visualClock + _attackReactGuard;
+            Fire(SkillTriggerHashFor(kind));
+        }
+
+        // ── Per-hero skill clips (skills §13.1) ──────────────────────────
+
+        /// <summary>Trigger parameter name of a skill slot — pure, EditMode-testable.</summary>
+        internal static string SkillParamFor(SkillSlotKind kind) =>
+            kind == SkillSlotKind.Genetic ? ParamSkillGenetic : ParamSkillClass;
+
+        internal static int SkillTriggerHashFor(SkillSlotKind kind) =>
+            kind == SkillSlotKind.Genetic ? SkillGeneticHash : SkillClassHash;
+
+        /// <summary>
+        /// Applies the two skill clips to an overrides list (from AnimatorOverrideController.GetOverrides): the
+        /// entry whose ORIGINAL clip is the genetic / class placeholder gets that slot's clip. A null clip
+        /// leaves the placeholder as it is. Returns true when anything changed. Pure — EditMode-testable.
+        /// </summary>
+        internal static bool ApplySkillClips(List<KeyValuePair<AnimationClip, AnimationClip>> overrides,
+            AnimationClip geneticClip, AnimationClip classClip)
+        {
+            if (overrides == null) return false;
+            bool changed = false;
+            for (int i = 0; i < overrides.Count; i++)
+            {
+                AnimationClip original = overrides[i].Key;
+                if (original == null) continue;
+
+                AnimationClip replacement = null;
+                if (geneticClip != null && original.name == GeneticSkillBaseClipName) replacement = geneticClip;
+                else if (classClip != null && original.name == ClassSkillBaseClipName) replacement = classClip;
+                if (replacement == null) continue;
+
+                overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(original, replacement);
+                changed = true;
+            }
+            return changed;
+        }
+
+        // Clone of the class AOC with this hero's skill clips, or null (= keep the class AOC as is): formation
+        // stage (no skill ids), no catalog yet, or neither slot has a clip. Built from the class AOC's BASE
+        // controller with the class overrides copied in, so no AOC-of-AOC nesting is relied on.
+        private AnimatorOverrideController BuildSkillController(AnimatorOverrideController classAoc)
+        {
+            if (classAoc == null || (_geneticSkillBaseId == 0 && _classSkillBaseId == 0)) return null;
+            if (_assets == null || !_assets.TryGet(SkillVisualCatalog.Address, out SkillVisualCatalog catalog) || catalog == null)
+                return null;
+
+            AnimationClip geneticClip = ClipOf(catalog, _geneticSkillBaseId);
+            AnimationClip classClip = ClipOf(catalog, _classSkillBaseId);
+            if (geneticClip == null && classClip == null) return null;
+            if (classAoc.runtimeAnimatorController == null) return null;
+
+            var overrides = new List<KeyValuePair<AnimationClip, AnimationClip>>(classAoc.overridesCount); // spawn-time, once per hero
+            classAoc.GetOverrides(overrides);
+            if (!ApplySkillClips(overrides, geneticClip, classClip)) return null;
+
+            var clone = new AnimatorOverrideController(classAoc.runtimeAnimatorController)
+            {
+                name = classAoc.name + "_Skills(runtime)",
+            };
+            clone.ApplyOverrides(overrides);
+            return clone;
+        }
+
+        private static AnimationClip ClipOf(SkillVisualCatalog catalog, int baseSkillId)
+        {
+            if (baseSkillId == 0) return null;
+            SkillVisualEntry entry = catalog.Find(baseSkillId); // enhanced ids resolve to their base entry
+            return entry != null ? entry.SkillClip : null;
+        }
+
+        private void DestroySkillController()
+        {
+            if (_skillAoc == null) return;
+            DestroyObject(_skillAoc);
+            _skillAoc = null;
+        }
+
+        private static bool HasParameter(Animator animator, int hash)
+        {
+            for (int i = 0; i < animator.parameterCount; i++)
+            {
+                if (animator.GetParameter(i).nameHash == hash) return true;
+            }
+            return false;
+        }
+
+        // The clone is a UnityEngine.Object that nothing else owns -> destroy it with the model (no leak).
+        private void OnDestroy() => DestroySkillController();
+
+        private static void DestroyObject(Object o)
+        {
+            if (Application.isPlaying) Destroy(o);
+            else DestroyImmediate(o);
         }
 
         private void Fire(int triggerHash)

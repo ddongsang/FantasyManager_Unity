@@ -15,6 +15,8 @@ namespace FantasyManager.Match
         {
             if (assets == null) return;
 
+            SkillVisualPreload.Start(assets); // skills §13.3 — same boot point
+
             assets.Load<HeroVisualCatalog>(HeroVisualCatalog.Address, catalog =>
             {
                 if (catalog == null)

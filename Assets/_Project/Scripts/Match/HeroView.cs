@@ -1,4 +1,5 @@
 using FantasyManager.Combat;
+using FantasyManager.Core;
 using UnityEngine;
 
 namespace FantasyManager.Match
@@ -29,8 +30,18 @@ namespace FantasyManager.Match
         [SerializeField] private float _muzzleHeight = 1.2f;  // TODO tune
         [Tooltip("Projectile aim height above the target's feet (hero-visuals §9).")]
         [SerializeField] private float _impactHeight = 1.0f;  // TODO tune
+        [Tooltip("Where floating text spawns above the feet (skills §13.2) — just over the HP bar.")]
+        [SerializeField] private float _floatingTextHeight = 2.4f; // TODO tune
+        [Tooltip("Extra height of the skill-name popup over the number popups.")]
+        [SerializeField] private float _skillNameExtraHeight = 0.5f;
+        [Tooltip("Height of the looping status aura above the feet (skills §13.5).")]
+        [SerializeField] private float _statusVfxHeight = 0.9f;
 
         private HeroCombatant _combatant;
+        private FloatingTextPool _floatingText;
+        private PlaceholderVfxPool _vfx;
+        private IAssetService _assets;
+        private StatusVfxView _statusVfx;
         private HpBarView _hpBar;
         private HeroModel _model;
         private MatchController _clock;
@@ -55,6 +66,7 @@ namespace FantasyManager.Match
         {
             // Added at runtime when the prefab has none — keeps prefab wiring to the two new slots only.
             if (!TryGetComponent(out _model)) _model = gameObject.AddComponent<HeroModel>();
+            if (!TryGetComponent(out _statusVfx)) _statusVfx = gameObject.AddComponent<StatusVfxView>();
             if (_teamRing != null) _teamRingRenderer = _teamRing.GetComponentInChildren<Renderer>();
         }
 
@@ -71,6 +83,9 @@ namespace FantasyManager.Match
             _turnSpeedDegPerSec = turnSpeedDegPerSec;
             _clock = ctx.Clock;
             _projectiles = ctx.Projectiles;
+            _floatingText = ctx.FloatingText;
+            _vfx = ctx.Vfx;
+            _assets = ctx.Assets;
             _facingFrom = combatant.Position;
             _isDead = false;
             _hitFlashRemaining = 0f;
@@ -93,7 +108,27 @@ namespace FantasyManager.Match
 
             // Cached assets (boot preload) make this resolve in the same call: model appears, capsule hides.
             if (_model == null) _model = gameObject.AddComponent<HeroModel>(); // Bind before Awake (inactive prefab)
-            _model.Request(ctx.Assets, combatant.CharacterId, _modelAnchor, _visualRoot);
+            if (_statusVfx == null) _statusVfx = gameObject.AddComponent<StatusVfxView>();
+            _statusVfx.Init(_vfx, SkillCatalogOrNull(), _statusVfxHeight);
+
+            // Skills §13.1: the two slots' base skill ids pick this hero's per-skill clips (0 = empty slot).
+            _model.Request(ctx.Assets, combatant.CharacterId, _modelAnchor, _visualRoot,
+                BaseSkillIdOf(combatant, HeroCombatant.GeneticSkillIndex),
+                BaseSkillIdOf(combatant, HeroCombatant.ClassSkillIndex));
+        }
+
+        private static int BaseSkillIdOf(HeroCombatant combatant, int slotIndex)
+        {
+            SkillState[] skills = combatant.Skills;
+            SkillDef def = skills != null && slotIndex < skills.Length ? skills[slotIndex].Def : null;
+            return def != null ? def.BaseSkillId : 0;
+        }
+
+        // Boot-preloaded catalog (cache lookup only — never starts a load, so a missing catalog warns once at boot).
+        private SkillVisualCatalog SkillCatalogOrNull()
+        {
+            if (_assets != null && _assets.TryGet(SkillVisualCatalog.Address, out SkillVisualCatalog catalog)) return catalog;
+            return null;
         }
 
         // Team color: the ring under the feet (hero-visuals Q6) + the fallback capsule tint.
@@ -118,6 +153,8 @@ namespace FantasyManager.Match
             }
 
             if (_isDead) return;
+
+            ReconcileStatusAuras();
 
             SimVec2 pos = _combatant.Position;
             Vector3 worldPos = SimWorld.ToWorld(pos, _simToWorldScale);
@@ -196,12 +233,20 @@ namespace FantasyManager.Match
         // OnAttackResolved: fires on every RESOLVED attack (hit/crit/evade alike) — melee in the launch tick,
         // ranged at the impact tick. A fizzled projectile (target already dead) or one discarded at round end
         // never fires it (combat-projectile §4/§7).
-        public void ShowHit(in AttackResult result)
+        public void ShowHit(in AttackResult result) => ShowHit(in result, false);
+
+        /// <param name="fullyAbsorbed">
+        /// A shield took the whole hit (no HP lost, "흡수" shown): no red flash / Hit motion, which would
+        /// contradict the popup. Ignored for an evade.
+        /// </param>
+        public void ShowHit(in AttackResult result, bool fullyAbsorbed)
         {
+            if (!result.Evaded && fullyAbsorbed) return;
+
             if (result.Evaded)
             {
                 _model.PlayDodge();
-                // TODO: damage-number / miss-text popup — UI/art stage (hero-visuals §17).
+                ShowText(FloatingTextKind.Miss, FloatingTextRules.MissText, 0f); // skills §13.2 — basic and skill evades alike
                 return;
             }
 
@@ -209,7 +254,118 @@ namespace FantasyManager.Match
             _model.SetTint(_hitFlashColor);
             ApplyColor(_hitFlashColor);
             _model.PlayHit();
-            // TODO: damage-number popup (result.Damage / result.Critical) — UI/art stage.
+            // The damage number is NOT shown here: it needs the real HP loss (OnDamageTaken), which
+            // MatchViewObserver pairs with this event and passes to ShowDamageNumber (one event = one number).
+        }
+
+        // ── Skills (spec §13) — discrete moments from MatchViewObserver's ISkillObserver calls ──
+
+        /// <summary>
+        /// OnSkillCast, the caster side: snap-face the primary target, the slot's cast animation, the skill name
+        /// above the head, a cast burst, then by delivery — a flying projectile (flightSeconds &gt; 0, to the
+        /// target's last position even if it dies on the way) or the instant area ring / impact burst.
+        /// Placeholder VFX only (catalog VFX references stay empty until real assets exist, spec §17 Q9).
+        /// </summary>
+        public void ShowSkillCast(SkillSlotKind kind, SkillDef skill, HeroView primaryTarget, float flightSeconds)
+        {
+            if (_isDead || skill == null) return;
+
+            if (primaryTarget != null && primaryTarget != this)
+            {
+                Vector3 dir = primaryTarget.transform.position - transform.position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+            }
+            _model.PlaySkill(kind);
+            ShowText(FloatingTextKind.SkillName, skill.DisplayName, _skillNameExtraHeight);
+
+            SkillVisualCatalog catalog = SkillCatalogOrNull();
+            Color color = SkillVisualCatalog.ResolveColor(catalog, skill.Id);
+            float vfxScale = SkillVisualCatalog.ResolveScale(catalog, skill);
+            Vector3 feet = transform.position;
+            PlayVfx(PlaceholderVfxKind.Burst, feet + Vector3.up * _muzzleHeight, color, vfxScale);
+
+            bool projectile = flightSeconds > 0f && primaryTarget != null;
+            if (projectile)
+            {
+                if (_projectiles != null)
+                {
+                    Vector3 muzzle = _model.TryGetMuzzle(out Vector3 hand) ? hand : feet + Vector3.up * _muzzleHeight;
+                    _projectiles.LaunchSkill(_combatant.CharacterId, muzzle, primaryTarget.transform,
+                        Vector3.up * _impactHeight, flightSeconds);
+                }
+                return; // area ring + impact burst come with OnSkillDetonated
+            }
+
+            if (skill.Radius > 0f)
+            {
+                // Instant area: centred on the caster or on the primary target (same rule as the sim).
+                Vector3 center = skill.RadiusCenter == RadiusCenter.Caster || primaryTarget == null
+                    ? feet : primaryTarget.transform.position;
+                PlayVfx(PlaceholderVfxKind.Ring, center + Vector3.up * 0.05f, color, skill.Radius * _simToWorldScale);
+            }
+            else if (primaryTarget != null && primaryTarget != this)
+            {
+                PlayVfx(PlaceholderVfxKind.Burst, primaryTarget.transform.position + Vector3.up * _impactHeight, color, vfxScale);
+            }
+        }
+
+        /// <summary>OnSkillDetonated: the impact VFX at the sim's center (always, even for a dead primary target).</summary>
+        public void ShowDetonation(SkillDef skill, SimVec2 center)
+        {
+            if (skill == null) return;
+            SkillVisualCatalog catalog = SkillCatalogOrNull();
+            Color color = SkillVisualCatalog.ResolveColor(catalog, skill.Id);
+            float vfxScale = SkillVisualCatalog.ResolveScale(catalog, skill);
+            Vector3 world = SimWorld.ToWorld(center, _simToWorldScale);
+
+            PlayVfx(PlaceholderVfxKind.Burst, world + Vector3.up * _impactHeight, color, vfxScale);
+            if (skill.Radius > 0f)
+            {
+                PlayVfx(PlaceholderVfxKind.Ring, world + Vector3.up * 0.05f, color, skill.Radius * _simToWorldScale);
+            }
+        }
+
+        /// <summary>The one number of one damage event (kind decided by FloatingTextRules.DecideDamage).</summary>
+        public void ShowDamageNumber(FloatingTextKind kind, float hpLost)
+        {
+            if (kind == FloatingTextKind.None) return;
+            ShowText(kind, FloatingTextRules.Format(kind, hpLost), 0f);
+        }
+
+        /// <summary>OnHealed: green "+N" (skipped when nothing was restored).</summary>
+        public void ShowHeal(float amount)
+        {
+            if (!FloatingTextRules.ShouldShowHeal(amount)) return;
+            ShowText(FloatingTextKind.Heal, FloatingTextRules.Format(FloatingTextKind.Heal, amount), 0f);
+        }
+
+        // Skills §13.5: auras follow the combatant's read-only status state (an aura stays while ANY status of its
+        // kind remains). Only while a round runs — between rounds the sim is frozen, so auras are off, and the next
+        // round's reset (no events) is picked up here too. Allocation-free; never writes sim state.
+        private void ReconcileStatusAuras()
+        {
+            if (_statusVfx == null) return;
+            bool running = _clock == null || _clock.State == MatchState.RoundInProgress;
+            if (running) _statusVfx.SetCatalog(SkillCatalogOrNull());
+            _statusVfx.Reconcile(running ? StatusVfxView.ComputeMask(_combatant) : 0u);
+        }
+
+        /// <summary>Death: all auras off. (Live auras are reconciled from the combatant's status state in LateUpdate.)</summary>
+        public void ClearStatusVisuals()
+        {
+            if (_statusVfx != null) _statusVfx.ClearAll();
+        }
+
+        private void ShowText(FloatingTextKind kind, string text, float extraHeight)
+        {
+            if (_floatingText == null) return;
+            _floatingText.Show(kind, text, transform.position + Vector3.up * (_floatingTextHeight + extraHeight));
+        }
+
+        private void PlayVfx(PlaceholderVfxKind kind, Vector3 position, Color color, float scale)
+        {
+            if (_vfx != null) _vfx.PlayAt(kind, position, color, scale);
         }
 
         // Idempotent (spec §7.2) — safe to call more than once (e.g. it is
@@ -218,6 +374,7 @@ namespace FantasyManager.Match
         {
             _isDead = true;
             _model.SetDead();
+            ClearStatusVisuals(); // no OnStatusEnded fires on death (skills §9.2)
             if (_hpBar != null) _hpBar.gameObject.SetActive(false);
             if (_teamRing != null) _teamRing.SetActive(false);
             // No model (fallback capsule): old behavior, hide it. With a model the corpse stays on screen.

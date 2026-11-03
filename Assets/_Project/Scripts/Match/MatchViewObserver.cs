@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using FantasyManager.Combat;
-using FantasyManager.Core;
 
 namespace FantasyManager.Match
 {
@@ -11,13 +10,18 @@ namespace FantasyManager.Match
     /// observer — no subscribe/unsubscribe lifecycle to manage (ctor
     /// injection, spec §6.0).
     ///
-    /// ISkillObserver (skills spec §9/§13.6): K1 = verbose Console logging only (Log.Combat — compiled out
-    /// of release builds) so the Play Mode smoke can follow casts / effects / status expiry. K3 replaces
-    /// these bodies with HeroView routing (animation, floating text, VFX).
+    /// ISkillObserver (skills spec §9/§13.6): every skill event is routed to a HeroView method (cast motion,
+    /// floating text, VFX, status auras). The observer never mutates sim state.
+    ///
+    /// One damage event = one number (§13.2): the sim fires OnDamageTaken(hpLost, absorbed) first and then
+    /// the event that names the source (OnAttackResolved / OnSkillHit / OnDotTick). OnDamageTaken only records
+    /// into the <see cref="DamageNumberGate"/>; the source event takes it and shows the number with the right
+    /// style. An evade has no OnDamageTaken, so it shows MISS (from HeroView.ShowHit) and no number.
     /// </summary>
     public class MatchViewObserver : ISimObserver, ISkillObserver
     {
         private readonly Dictionary<HeroCombatant, HeroView> _views = new();
+        private readonly DamageNumberGate _damageGate = new();
 
         public void Register(HeroCombatant combatant, HeroView view) => _views[combatant] = view;
 
@@ -38,9 +42,11 @@ namespace FantasyManager.Match
         // Started; ranged: impact tick). Never fired for a fizzle / round-end discard.
         public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
         {
+            bool hasNumber = TakeNumber(target, in result, DamageSource.Basic, out FloatingTextKind kind, out float hpLost);
             if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
             {
-                targetView.ShowHit(in result);
+                targetView.ShowHit(in result, kind == FloatingTextKind.Absorb);
+                if (hasNumber) targetView.ShowDamageNumber(kind, hpLost);
             }
         }
 
@@ -52,56 +58,90 @@ namespace FantasyManager.Match
             }
         }
 
-        // ── ISkillObserver — K1 logging only (K3: route to HeroView) ─────
+        // ── ISkillObserver (skills §9.1 / §13.6) ─────────────────────────
 
         public void OnSkillCast(HeroCombatant caster, SkillSlotKind kind, SkillDef skill, HeroCombatant primaryTarget,
             float flightSeconds)
         {
-            Log.Combat($"skill cast: {caster?.HeroId} [{kind}] {skill} → {primaryTarget?.HeroId}" +
-                (flightSeconds > 0f ? $" (flight {flightSeconds:0.00}s)" : string.Empty));
+            if (!_views.TryGetValue(caster, out HeroView casterView) || casterView == null) return;
+            HeroView targetView = null;
+            if (primaryTarget != null) _views.TryGetValue(primaryTarget, out targetView); // may be null/destroyed — ShowSkillCast Unity-null checks it
+            casterView.ShowSkillCast(kind, skill, targetView, flightSeconds);
         }
 
+        // The impact VFX at the sim's center. Drawn through the caster's view (it only needs the pools + scale);
+        // a dead caster's view still exists (corpse stays), so a caster killed mid-flight does not lose it.
         public void OnSkillDetonated(HeroCombatant caster, SkillDef skill, SimVec2 center)
         {
-            Log.Combat($"skill detonated: {caster?.HeroId} {skill} at ({center.X:0},{center.Y:0})");
+            if (_views.TryGetValue(caster, out HeroView view) && view != null)
+            {
+                view.ShowDetonation(skill, center);
+            }
         }
 
         public void OnSkillHit(HeroCombatant caster, HeroCombatant target, SkillDef skill, in AttackResult result)
         {
-            Log.Combat(result.Evaded
-                ? $"skill hit: {caster?.HeroId} {skill} → {target?.HeroId} EVADED"
-                : $"skill hit: {caster?.HeroId} {skill} → {target?.HeroId} {result.Damage:0.0}{(result.Critical ? " CRIT" : string.Empty)} " +
-                  $"(hp {target?.CurrentHp:0}, shield {target?.ShieldHp:0})");
+            bool hasNumber = TakeNumber(target, in result, DamageSource.Skill, out FloatingTextKind kind, out float hpLost);
+            if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
+            {
+                targetView.ShowHit(in result, kind == FloatingTextKind.Absorb); // flash + hit / dodge motion, MISS on an evade
+                if (hasNumber) targetView.ShowDamageNumber(kind, hpLost);
+            }
         }
 
         public void OnHealed(HeroCombatant caster, HeroCombatant target, SkillDef skill, float amount)
         {
-            Log.Combat($"skill heal: {caster?.HeroId} {skill} → {target?.HeroId} +{amount:0.0} (hp {target?.CurrentHp:0})");
+            if (_views.TryGetValue(target, out HeroView view) && view != null)
+            {
+                view.ShowHeal(amount);
+            }
         }
 
+        // Status auras are NOT driven by these two events: HeroView reconciles them every LateUpdate from the
+        // combatant's read-only status state (an aura stays while any status of its kind remains; death and round
+        // resets fire no end event). One path only, so the two can never disagree (§9.2 / §13.5).
         public void OnStatusApplied(HeroCombatant target, StatusKind kind, SkillDef skill, int ticks)
         {
-            Log.Combat($"status on: {target?.HeroId} {kind} from {skill} ({ticks} ticks)");
         }
 
         public void OnStatusEnded(HeroCombatant target, StatusKind kind)
         {
-            Log.Combat($"status off: {target?.HeroId} {kind}");
         }
 
         public void OnDotTick(HeroCombatant source, HeroCombatant target, float damage)
         {
-            Log.Combat($"dot tick: {source?.HeroId} → {target?.HeroId} {damage:0.0} (hp {target?.CurrentHp:0})");
+            // DoT has no evade and no crit: the pending OnDamageTaken always belongs to this tick.
+            bool hasNumber = _damageGate.TryTake(target, out float hpLost, out float absorbed);
+            if (!hasNumber) return;
+            FloatingTextKind kind = FloatingTextRules.DecideDamage(hpLost, absorbed, DamageSource.Dot, false);
+            if (_views.TryGetValue(target, out HeroView view) && view != null)
+            {
+                view.ShowDamageNumber(kind, hpLost);
+            }
         }
 
-        // Fires for every hit incl. basic attacks — logged only when a shield absorbed something, to keep the
-        // Console readable. K3: floating damage numbers ("흡수" when hpLost == 0) come from here.
+        // Records only (see the class summary): the number is shown by the source event that follows.
         public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed)
         {
-            if (absorbed > 0f)
+            _damageGate.Record(target, hpLost, absorbed);
+        }
+
+        // Pairs the source event with the pending OnDamageTaken. An evade (no OnDamageTaken) takes nothing; any
+        // stale record is dropped so it can never leak into a later event.
+        private bool TakeNumber(HeroCombatant target, in AttackResult result, DamageSource source,
+            out FloatingTextKind kind, out float hpLost)
+        {
+            kind = FloatingTextKind.None;
+            hpLost = 0f;
+            if (result.Evaded)
             {
-                Log.Combat($"shield absorbed: {target?.HeroId} -{hpLost:0.0} hp, {absorbed:0.0} absorbed (shield left {target?.ShieldHp:0})");
+                _damageGate.Discard();
+                return false;
             }
+            if (!_damageGate.TryTake(target, out hpLost, out float absorbed)) return false;
+
+            kind = FloatingTextRules.DecideDamage(hpLost, absorbed, source, result.Critical);
+            return kind != FloatingTextKind.None;
         }
     }
 }

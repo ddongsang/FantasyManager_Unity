@@ -45,7 +45,33 @@ namespace FantasyManager.Match
             HeroVisualEntry entry = catalog.Find(characterId);
             if (entry == null || entry.Projectile == ProjectileKind.None) return null;
 
-            ProjectileKind kind = entry.Projectile;
+            return LaunchKind(catalog, entry.Projectile, from, target, targetOffset, flightSimSeconds);
+        }
+
+        /// <summary>
+        /// Skill projectile (skills §13.6): the caster's own projectile look when it has one (archer arrow,
+        /// mage orb), else the MagicOrb (a melee caster's ranged skill). Same flight rules as a basic attack.
+        /// The target transform may belong to a dead hero — the corpse stays, so the projectile still flies to
+        /// the target's last position (✅Q5); a destroyed target falls back to the last known position.
+        /// </summary>
+        public ProjectileView LaunchSkill(int characterId, Vector3 from, Transform target, Vector3 targetOffset,
+            float flightSimSeconds)
+        {
+            if (_assets == null) return null;
+            if (!_assets.TryGet(HeroVisualCatalog.Address, out HeroVisualCatalog catalog) || catalog == null) return null;
+
+            HeroVisualEntry entry = catalog.Find(characterId);
+            ProjectileKind kind = SkillProjectileKind(entry != null ? entry.Projectile : ProjectileKind.None);
+            return LaunchKind(catalog, kind, from, target, targetOffset, flightSimSeconds);
+        }
+
+        /// <summary>None (melee caster) -> MagicOrb, otherwise the caster's own kind. Pure.</summary>
+        internal static ProjectileKind SkillProjectileKind(ProjectileKind casterKind) =>
+            casterKind == ProjectileKind.None ? ProjectileKind.MagicOrb : casterKind;
+
+        private ProjectileView LaunchKind(HeroVisualCatalog catalog, ProjectileKind kind, Vector3 from, Transform target,
+            Vector3 targetOffset, float flightSimSeconds)
+        {
             var reference = catalog.ProjectileRef(kind);
             if (reference == null || !reference.RuntimeKeyIsValid())
             {

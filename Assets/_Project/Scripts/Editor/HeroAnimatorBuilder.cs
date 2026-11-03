@@ -62,6 +62,15 @@ namespace FantasyManager.Editor
         public const string TagAttack = "Attack";
         public const string TagReact = "React";
 
+        // Skills spec §13.1: the two skill trigger/state pairs. The state holds a placeholder clip that NO other
+        // base state uses (an AOC overrides by original clip); HeroModel replaces it per hero at runtime.
+        public const string ParamSkillGenetic = "SkillGenetic";
+        public const string ParamSkillClass = "SkillClass";
+        public const string StateSkillGenetic = "SkillGenetic";
+        public const string StateSkillClass = "SkillClass";
+        public const string GeneticSkillBaseClipName = "Melee_Unarmed_Attack_Kick";
+        public const string ClassSkillBaseClipName = "Melee_Unarmed_Attack_Punch_A";
+
         public const string AnimatorFolder = KayKitImportPostprocessor.Root + "Animators";
         public const string ControllerPath = AnimatorFolder + "/AC_Hero.controller";
 
@@ -86,7 +95,37 @@ namespace FantasyManager.Editor
                 Add(c.Idle); Add(c.Move); Add(c.Attack); Add(c.Attack2);
             }
             Add(HitClip); Add(DodgeLeftClip); Add(DodgeRightClip); Add(DeathClip);
+            Add(GeneticSkillBaseClipName); Add(ClassSkillBaseClipName);
             return names;
+        }
+
+        /// <summary>
+        /// Skill placeholder clips (§13.1) that collide with another base state's clip, or with each other.
+        /// An AOC override is keyed by the ORIGINAL clip, so a shared clip would silently swap another state
+        /// too. Empty = safe. Build() refuses to write while this is non-empty (Error).
+        /// </summary>
+        public static List<string> FindSkillClipOverlaps()
+        {
+            var problems = new List<string>();
+            var used = new Dictionary<string, string>(); // clip name -> first state using it
+            void Use(string clip, string state)
+            {
+                if (used.TryGetValue(clip, out string first)) problems.Add($"clip '{clip}' used by both '{first}' and '{state}'");
+                else used.Add(clip, state);
+            }
+
+            ClassClips baseRow = Classes[0];
+            Use(baseRow.Idle, "Idle");
+            if (baseRow.Move != baseRow.Idle) Use(baseRow.Move, "Move");
+            Use(baseRow.Attack, "Attack");
+            Use(baseRow.Attack2, "Attack2");
+            Use(HitClip, "Hit");
+            Use(DodgeLeftClip, "DodgeL");
+            Use(DodgeRightClip, "DodgeR");
+            Use(DeathClip, StateDeath);
+            Use(GeneticSkillBaseClipName, StateSkillGenetic);
+            Use(ClassSkillBaseClipName, StateSkillClass);
+            return problems;
         }
 
         /// <summary>Clip sub-assets of the animation FBXs by name (previews skipped; first FBX wins on duplicates).</summary>
@@ -128,6 +167,13 @@ namespace FantasyManager.Editor
                 return;
             }
 
+            List<string> overlaps = FindSkillClipOverlaps();
+            if (overlaps.Count > 0)
+            {
+                Log.Error($"HeroAnimatorBuilder: skill placeholder clip overlap — nothing written. {string.Join("; ", overlaps)}");
+                return;
+            }
+
             EnsureFolder();
             AnimatorController controller = BuildController(clips);
             foreach (ClassClips cls in Classes) BuildOverride(cls, controller, clips);
@@ -162,6 +208,8 @@ namespace FantasyManager.Editor
             controller.AddParameter(ParamDodgeL, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(ParamDodgeR, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(ParamDead, AnimatorControllerParameterType.Bool);
+            controller.AddParameter(ParamSkillGenetic, AnimatorControllerParameterType.Trigger);
+            controller.AddParameter(ParamSkillClass, AnimatorControllerParameterType.Trigger);
 
             // Base clips = the Warrior row; each AOC swaps them per class (override is keyed by original clip).
             ClassClips baseRow = Classes[0];
@@ -173,6 +221,8 @@ namespace FantasyManager.Editor
             AnimatorState dodgeL = sm.AddState("DodgeL", new Vector3(300, 320));
             AnimatorState dodgeR = sm.AddState("DodgeR", new Vector3(300, 380));
             AnimatorState death = sm.AddState(StateDeath, new Vector3(300, 440));
+            AnimatorState skillGenetic = sm.AddState(StateSkillGenetic, new Vector3(300, 500));
+            AnimatorState skillClass = sm.AddState(StateSkillClass, new Vector3(300, 560));
 
             idle.motion = clips[baseRow.Idle];
             move.motion = clips[baseRow.Move];
@@ -182,9 +232,13 @@ namespace FantasyManager.Editor
             dodgeL.motion = clips[DodgeLeftClip];
             dodgeR.motion = clips[DodgeRightClip];
             death.motion = clips[DeathClip];
+            skillGenetic.motion = clips[GeneticSkillBaseClipName];
+            skillClass.motion = clips[ClassSkillBaseClipName];
 
             attack.tag = TagAttack;
             attack2.tag = TagAttack;
+            skillGenetic.tag = TagAttack; // a cast is not interrupted by Hit / Dodge (HeroModel.CanReact skips Attack-tagged states)
+            skillClass.tag = TagAttack;
             hit.tag = TagReact;
             dodgeL.tag = TagReact;
             dodgeR.tag = TagReact;
@@ -203,7 +257,10 @@ namespace FantasyManager.Editor
             AddAnyStateTrigger(sm, hit, ParamHit, selfReentry: true);
             AddAnyStateTrigger(sm, dodgeL, ParamDodgeL, selfReentry: true);
             AddAnyStateTrigger(sm, dodgeR, ParamDodgeR, selfReentry: true);
-            foreach (AnimatorState s in new[] { attack, attack2, hit, dodgeL, dodgeR }) AddExitToLocomotion(s, idle, move);
+            AddAnyStateTrigger(sm, skillGenetic, ParamSkillGenetic, selfReentry: true); // same rules as Attack (§13.1)
+            AddAnyStateTrigger(sm, skillClass, ParamSkillClass, selfReentry: true);
+            foreach (AnimatorState s in new[] { attack, attack2, hit, dodgeL, dodgeR, skillGenetic, skillClass })
+                AddExitToLocomotion(s, idle, move);
 
             // Death: Any State + Dead=true, single entry, no exit (last frame holds).
             AnimatorStateTransition toDeath = sm.AddAnyStateTransition(death);

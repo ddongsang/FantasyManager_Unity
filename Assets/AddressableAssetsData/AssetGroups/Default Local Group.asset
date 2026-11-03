@@ -45,6 +45,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e05dac6a568f2b4c9ac764b7a968933
+    m_Address: SkillVisualCatalog
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2e3deca5bcdb9dd49862d7c1ef6b1ec4
     m_Address: Assets/_Project/Art/Characters/KayKit/Animators/AOC_Rogue.overrideController
     m_ReadOnly: 0

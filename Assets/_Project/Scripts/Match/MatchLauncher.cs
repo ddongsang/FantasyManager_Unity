@@ -31,7 +31,12 @@ namespace FantasyManager.Match
         [SerializeField] private Transform _hpBarParent;
         [SerializeField] private FormationStage _stage; // Match-map formation stage (meta-ui §8.6 / §15-4)
         [SerializeField] private ProjectilePool _projectilePool; // ranged projectile views (hero-visuals §9); null = none
+        [Tooltip("Floating combat text (skills §13.2) — place one in the Match scene and assign its font. Null = no popups.")]
+        [SerializeField] private FloatingTextPool _floatingText;
+        [Tooltip("Optional: a material using URP Particles/Unlit. Keeps the shader in a Player build for the placeholder VFX (skills §13.4).")]
+        [SerializeField] private Material _placeholderVfxMaterial;
         private MatchState _lastState = MatchState.Booting;
+        private PlaceholderVfxPool _vfxPool;     // runtime-created in StartBattle (no scene placement)
 
         private static readonly Color Team0Color = new Color(0.25f, 0.55f, 1f);
         private static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
@@ -60,6 +65,8 @@ namespace FantasyManager.Match
             MatchState state = _controller.State;
             if (state == _lastState) return;
             if (_lastState == MatchState.RoundInProgress && _projectilePool != null) _projectilePool.ReleaseAll();
+            // (Status auras need no clear here: HeroView reconciles them from the combatant state, and only while
+            // a round is in progress — skills §13.5.)
             _lastState = state;
         }
 
@@ -161,6 +168,13 @@ namespace FantasyManager.Match
                 var viewObserver = new MatchViewObserver();
                 if (_projectilePool != null) _projectilePool.Init(GameServices.Assets, _controller);
                 else Log.Warn("MatchLauncher: no ProjectilePool assigned — ranged attacks show no projectile.");
+                if (_floatingText != null) _floatingText.Init(_controller);
+                else Log.Warn("MatchLauncher: no FloatingTextPool assigned — no floating combat text (skills §13.2).");
+                if (_vfxPool == null)
+                {
+                    _vfxPool = new GameObject("PlaceholderVfxPool").AddComponent<PlaceholderVfxPool>(); // scene-scoped, dies with the scene
+                    _vfxPool.Init(_controller, _placeholderVfxMaterial);
+                }
                 SpawnTeam(setup.Team0, viewObserver);
                 SpawnTeam(setup.Team1, viewObserver);
                 // S6: data + the battle draft (deep copy) are kept by the controller for TacticEdit (§8.8).
@@ -185,7 +199,8 @@ namespace FantasyManager.Match
         {
             float scale = _controller.SimToWorldScale;
             float turnSpeed = GameServices.Data.GetConstant("Hero_TurnSpeed_DegPerSec", 360f);
-            var visualCtx = new HeroVisualContext(GameServices.Assets, _controller, _projectilePool); // built once per team spawn (hero-visuals §7.2)
+            var visualCtx = new HeroVisualContext(GameServices.Assets, _controller, _projectilePool,
+                _floatingText, _vfxPool); // built once per team spawn (hero-visuals §7.2, skills §13)
 
             foreach (HeroCombatant combatant in team)
             {

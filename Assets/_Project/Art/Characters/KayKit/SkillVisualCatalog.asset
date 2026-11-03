@@ -1,0 +1,336 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f418a8218d105034eaa47b3a1ea092f1, type: 3}
+  m_Name: SkillVisualCatalog
+  m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.SkillVisualCatalog
+  _skills:
+  - _baseSkillId: 1
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 4995259511414573042, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 1, g: 0.6, b: 0.2, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 2
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 5420664022460959746, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 1, g: 0.4, b: 0.1, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 3
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: -4515646335448768399, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 0.4, g: 1, b: 0.5, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 4
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 5428728673001133709, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 0.5, g: 0.8, b: 1, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 5
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 7719806121101089419, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 1, g: 1, b: 0.4, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 6
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: -4620666395454361804, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 0.6, g: 0.3, b: 0.9, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 7
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: -302032850544529770, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 201
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 4710205103915999847, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 202
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 1020120997136478934, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 0.9, g: 0.8, b: 0.3, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 203
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 4467039709948147482, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 204
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 7499313430951911929, guid: 068618dae9fa13c49873f327acdc96c8, type: 3}
+    _placeholderColor: {r: 0.75, g: 0.1, b: 0.3, a: 1}
+    _enhancedScale: 1.3
+  - _baseSkillId: 205
+    _castVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _impactVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _projectileVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _skillClip: {fileID: 3076280148986900518, guid: fde75836ddf723d479ab4d82a129f9a0, type: 3}
+    _placeholderColor: {r: 1, g: 1, b: 0.7, a: 1}
+    _enhancedScale: 1.3
+  _statuses:
+  - _kind: 0
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 0.5, g: 0.8, b: 1, a: 1}
+  - _kind: 1
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+  - _kind: 2
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 1, g: 1, b: 0.4, a: 1}
+  - _kind: 3
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 0.4, g: 0.6, b: 1, a: 1}
+  - _kind: 4
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 0.8, g: 0.8, b: 0.85, a: 1}
+  - _kind: 5
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 0.6, g: 0.3, b: 0.9, a: 1}
+  - _kind: 6
+    _loopVfx:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    _placeholderColor: {r: 0.85, g: 0.45, b: 0.15, a: 1}
