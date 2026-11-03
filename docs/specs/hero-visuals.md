@@ -434,7 +434,7 @@ public void Bind(HeroCombatant combatant, HpBarView hpBar, float simToWorldScale
 - **스킬 애니** — 스킬 시스템 도입 시(design combat §4.1 "스킬"). `Ranged_Magic_Summon`, `Melee_2H_Attack_Spin` 등 여분 클립 활용.
 - **사제 힐 모션** — 힐 기능 도입 시 `Ranged_Magic_Spellcasting` + 아군 대상 빛 효과.
 - **머즐 = `handslot` 뼈** — 지금은 위치 + 높이. 활·지팡이 끝에서 발사.
-- **impact VFX, 데미지 숫자 팝업, 회피 "MISS" 텍스트, 근접 슬래시 트레일.**
+- **impact VFX(자리 표시 완료 — skills K3, 실제 에셋은 ⏸Q9), 데미지 숫자 팝업(완료 — skills K3), 회피 "MISS" 텍스트(완료 — skills K3), 근접 슬래시 트레일.**
 - **Addressables 해제 정책** — v1은 영구 보유. 캐릭터 수가 늘어 메모리가 문제되면 씬/화면 단위 Release, v2 원격 카탈로그(서버 다운로드 캐릭터 패치).
 - **Rig_Large** (애니 팩에 포함, 이번 반입 제외) — 덩치 큰 체형용 뼈대다. 뼈 이름은 Medium과 같고 비율만 다르다(2026-10-21 마네킹 비교). ① **보스·탱커 체형 캐릭터 도입 시** 해당 모델(다른 KayKit 팩)에 그대로 사용한다(Generic 가능). ② Large 전용 동작(`Melee_Unarmed_Smash`, `Melee_2H_Slam`, `Melee_Dualwield_SlashCombo`, `Flexing` 등)을 **Medium 캐릭터에 쓰려면 Humanoid 리타깃이 필요**하다(Generic은 비율이 덮어써져 체형이 왜곡됨) → 스킬 애니 도입 시 Q2 재검토.
 - **캐릭터 추가 시** KayKit 다른 무료 팩(Skeletons 등, 같은 `Rig_Medium`) — 카탈로그 엔트리 + 빌더 표 한 줄 추가로 확장.

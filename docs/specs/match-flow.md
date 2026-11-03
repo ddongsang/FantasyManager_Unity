@@ -282,6 +282,15 @@ transform.position = SimWorld.ToWorld(_combatant.Position)
 ## 9. 관전 카메라 (`SpectatorCameraRig`, Cinemachine + Group Framing)
 
 - **v1 = Cinemachine Group Framing 쿼터뷰**(사용자 결정 2026-09-17): 하나의 vcam이 **영웅 전원(Target Group)**을 담도록 자동 프레이밍 — 유닛이 흩어지면 줌아웃, 뭉치면 줌인해 **전투 전체가 항상 화면에 유지**된다. 고정 샷보다 v1부터 관전감이 낫다.
+- **줌 토글 + 접근 한계**(사용자 결정 2026-11-02, K3 스모크): 범위 제한 없는 Group Framing은 막판에 영웅이 모이면 화면이 끝까지 당겨져 전체가 안 보인다. 그래서 카메라가 **가까이 갈 수 있는 한계를 항상 두고**, HUD 버튼으로 두 한계 사이를 바꾼다.
+  - **줌 OFF(기본)**: 전체 보기. 넓은 거리 한계(`_wideDolly` = -10, TODO 튜닝)보다 가까이 가지 않는다.
+  - **줌 ON**: 가까이 보기. 가까운 거리 한계(`_closeDolly` = -4, TODO 튜닝)까지만 다가간다.
+  - 두 상태 모두 유닛이 더 넓게 퍼지면 줌아웃하고, 그룹 중심을 따라 좌우로 움직인다. 상태 전환은 Group Framing의 Damping으로 부드럽게 이어진다.
+  - FOV는 좁히지 않는다: `FovRange.x`를 렌즈값 60으로 고정해 거리로만 프레이밍한다.
+  - 구현: `SpectatorCameraRig.SetCloseUp(bool)`이 `CinemachineGroupFraming.DollyRange.y`를 바꾸고, `Awake`에서 `FovRange.x`와 OFF 한계를 적용한다. 값의 소유자는 Rig이므로 Match 씬의 Group Framing 수치는 손대지 않는다. (`DollyRange`의 양수 = 시작 위치보다 앞으로. 시작 위치는 원점에서 10유닛.)
+  - 입력: `MatchHud.ToggleCameraZoom()`(공개, 버튼 OnClick에 연결)이 Rig를 호출하고, 라벨은 `줌 OFF`/`줌 ON`으로 매 프레임 갱신한다. 버튼은 배속 버튼과 같은 경로로 Formation/MatchEnd에 숨긴다. TacticEdit에서는 잠그지 않는다(관전 카메라 그대로, 조작 가능).
+  - 수명: 상태는 Rig 인스턴스에만 있고 저장하지 않는다. 매치를 새로 시작하면 OFF로 돌아온다. (⏸ 저장 여부: 매치마다 다시 켜는 게 번거롭다는 피드백이 나오면 그때 결정.)
+  - 씬 작업(사용자): `SpectatorCameraRig._framing` ← SpectatorVCam, `MatchHud._cameraRig` ← SpectatorCameraRig, `MatchHud._zoomButton`/`_zoomButtonLabel` ← 배속 버튼을 복제한 `Btn_Zoom`/`Txt_Zoom`, 버튼 OnClick ← `MatchHud.ToggleCameraZoom`.
 - 구성: Main Camera(+ CinemachineBrain) + Group Framing vcam(쿼터뷰 각도) + `CinemachineTargetGroup`(멤버 = spawn된 HeroView 전원). `SpectatorCameraRig`가 spawn 시 타깃그룹 멤버를 채우고, 사망 시 제외(선택 — v1은 유지해도 무방).
 - 패키지: `com.unity.cinemachine`(설치됨 3.1.7). Match asmdef가 Cinemachine asmdef 참조.
 - **트레이드오프**(CLAUDE.md 신규기술 규칙, 사용자와 합의): Group Framing은 자동전투처럼 유닛이 퍼지는 판에서 **v1부터 실효** + v2 추종/줌/킬캠 확장 시 재작업 없음 + 학습가치. 비용 = 패키지 의존 1개(이미 설치)·러닝커브 소. 순수 Camera 1개(정적 고정샷) 대비 이 값어치로 채택.
@@ -472,6 +481,8 @@ Match (Scene)
 │  ├─ Btn_Speed                  Button 1개 (하단), 자식 TMP=Txt_Speed("1x")
 │  │                               OnClick → MatchSystem.MatchHud.CycleSpeed
 │  │                               (_speedButtonLabel ← Txt_Speed — 라벨이 매 프레임 현재 배속 표시)
+│  ├─ Btn_Zoom                   Btn_Speed 복제, 자식 TMP=Txt_Zoom("줌 OFF")
+│  │                               OnClick → MatchHud.ToggleCameraZoom
 │  └─ MatchEndPanel              Panel(기본 비활성) + 자식 TMP(Txt_MatchEnd, "Team0 HP … - Team1 HP …")
 └─ EventSystem                   (버튼 입력용, GO 우클릭 > UI > Event System)
 ```
@@ -509,10 +520,12 @@ HpBar (root)                     Canvas(Render Mode=**World Space**) + HpBarView
 | 컴포넌트 | 슬롯 | ← 드롭 |
 |---|---|---|
 | MatchLauncher | _controller / _cameraRig / _heroViewPrefab / _hpBarPrefab / _heroViewParent / _hpBarParent | MatchController / SpectatorCameraRig / HeroView.prefab / HpBar.prefab / HeroViews / HpBars |
-| SpectatorCameraRig | _targetGroup | SpectatorTargetGroup |
+| SpectatorCameraRig | _targetGroup / _framing | SpectatorTargetGroup / SpectatorVCam |
 | SpectatorVCam | Tracking Target | SpectatorTargetGroup |
 | MatchHud | _controller / _roundText / _timerText / _stateText / _speedButtonLabel / _matchEndPanel / _matchEndText | MatchController / Txt_Round / Txt_Timer / Txt_State / Txt_Speed / MatchEndPanel / Txt_MatchEnd |
 | Btn_Speed OnClick | — | MatchHud.CycleSpeed |
+| MatchHud (줌 토글) | _cameraRig / _zoomButton / _zoomButtonLabel | SpectatorCameraRig / Btn_Zoom / Txt_Zoom |
+| Btn_Zoom OnClick | — | MatchHud.ToggleCameraZoom |
 | HeroView(프리팹) | _visualRoot / _bodyRenderer | Visual / Visual.MeshRenderer |
 | HpBarView(프리팹) | _fill / _teamTint / _classTint | Fill / TeamTint / ClassTint |
 

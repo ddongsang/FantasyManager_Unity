@@ -2,7 +2,7 @@
 
 > design: `docs/design/02-systems/skills.md` (2026-10-28 승인). 이 spec은 그 설계를 코드 구조로 옮긴다.
 > 관련 spec: `combat-sim-core.md`(틱 루프)·`combat-ai.md`(3계층 AI·작전 슬롯)·`combat-projectile.md`(sim 투사체)·`genetics-breeding.md` §5(돌연변이)·`hero-visuals.md`(모델·애니·카탈로그).
-> 작성 2026-10-28, Q1~Q3 결정 반영 2026-10-29, **클래스 스킬 반영 개정 2026-10-29**(영웅 1명 = 유전 스킬 + 클래스 스킬). 상태: **승인 대기(K1 GO 전)**.
+> 작성 2026-10-28, Q1~Q3 결정 반영 2026-10-29, **클래스 스킬 반영 개정 2026-10-29**(영웅 1명 = 유전 스킬 + 클래스 스킬). 상태: **K1~K3 구현 완료(2026-11-02)**.
 
 ## 0. 범위
 
@@ -477,7 +477,7 @@ Match 씬 로드
  └ MatchLauncher: MatchViewObserver(ISimObserver+ISkillObserver) 생성, MatchStatsCollector 생성 → Composite
  └ MatchAssembler: SkillCatalog.Build(data) 1회 → CombatantFactory.Create(..., skills) → HeroCombatant.Skills[0 유전, 1 클래스] 부착 (매치 동안 불변) → RecomputeSkillAuto
  └ 라운드 N 시작: new CombatSimulation(...)  → ResetRoundAiState + ResetRoundSkillState (상태 비움, 쿨 = Cooldown×0.5)
-                  MatchController: 각 HeroView.ClearStatusVisuals() 호출 (뷰 쪽 리셋, 이벤트 없음)
+                  뷰 쪽 리셋 호출 없음: HeroView.LateUpdate가 상태 오라를 sim 상태에서 맞추므로(§13.5) 자동으로 꺼진다
      틱마다: 상태 틱 → 스킬 결정·시전 → 관찰자 이벤트 → 뷰가 다음 프레임 연출
  └ 라운드 종료: CombatSimulation 폐기 (비행 중 스킬 투사체·상태는 다음 ctor에서 리셋)
      TacticEdit: 슬롯 교체 → RecomputeSkillAuto (칸별 자동 여부, §8.3)
@@ -565,7 +565,7 @@ Match 씬 로드
 - **베이스 컨트롤러**(`HeroAnimatorBuilder`): 트리거·상태 **2쌍** 추가 — `SkillGenetic`, `SkillClass`(공격 상태와 같은 전이 규칙). 각 상태의 기본 클립 = 서로 다른 자리 표시 클립(상수): `GeneticSkillBaseClipName = "Melee_Unarmed_Attack_Kick"`, `ClassSkillBaseClipName = "Melee_Unarmed_Attack_Punch_A"`.
   - 자리 표시 클립은 **다른 어떤 베이스 상태도 쓰지 않는 클립**이어야 한다(AOC override는 원본 클립 단위라 겹치면 엉뚱한 상태까지 바뀜). 위 두 클립은 지금 아무 데서도 안 쓴다. 빌더가 겹침을 검사해 Error로 멈춘다.
   - 클래스 AOC는 두 칸을 **덮어쓰지 않는다**(클래스 표에 열 추가 없음). 빌더 재실행(사용자 Editor 메뉴) 필요.
-- **영웅별 런타임 override**(`HeroModel`): 컨트롤러를 꽂을 때 두 칸 중 클립이 있는 칸이 하나라도 있으면 `new AnimatorOverrideController(클래스 AOC)`로 복제하고, `GetOverrides`로 원본 이름이 각 자리 표시 이름인 칸을 그 칸 스킬 클립으로 교체한 뒤 `runtimeAnimatorController`에 꽂는다. 둘 다 없으면 클래스 AOC를 그대로 쓴다(복제 없음).
+- **영웅별 런타임 override**(`HeroModel`): 컨트롤러를 꽂을 때 두 칸 중 클립이 있는 칸이 하나라도 있으면 클래스 AOC의 베이스 컨트롤러로 새 AOC를 만들어 클래스 override를 복사하고(AOC 중첩을 피함), 원본 이름이 각 자리 표시 이름인 칸을 그 칸 스킬 클립으로 교체한 뒤 `runtimeAnimatorController`에 꽂는다. 둘 다 없으면 클래스 AOC를 그대로 쓴다(복제 없음).
   - 복제한 AOC는 `UnityEngine.Object`라 **`HeroModel.OnDestroy`에서 `Destroy`**한다(누수 방지 — 영웅 1명당 최대 1개).
   - 두 칸의 `BaseSkillId`를 `Bind` 시점에 넘긴다. 편성 무대 모델(스킬 연출 없음)은 override하지 않는다.
   - 시전 시 `OnSkillCast`의 `kind`로 `SkillGenetic`/`SkillClass` 트리거를 고른다.
@@ -579,12 +579,12 @@ Match 씬 로드
   | Melee_2H_Attack_Spinning | Ranged_Bow_Release | Ranged_Magic_Shoot | Melee_Dualwield_Attack_Chop | Ranged_Magic_Summon |
   - 화염구·약점 사격·서리 폭발은 투사체가 시전 틱에 나가므로 **동작 초반에 쏘는 클립**만 쓴다(hero-visuals V3 교훈 — `Raise`는 준비 동작이 길어 투사체 스킬에는 부적합. 가속은 투사체가 없어 괜찮다).
   - 강화판(101~107)은 원본 `BaseSkillId`의 클립을 쓴다.
-- 감수하는 점: 손에 든 소품과 동작이 안 맞을 수 있다(활 든 궁수가 한손 찍기). ⏸Q2b.
+- 감수하는 점: 손에 든 소품과 동작이 안 맞을 수 있다(활 든 궁수가 한손 찍기). ✅Q2b.
 - Editor 테스트: 카탈로그의 `SkillClip`이 비어 있지 않은 칸은 `Rig_Medium` FBX의 클립인지(뼈대 호환), 빌더의 두 자리 표시 클립이 FBX에 존재하고 다른 상태와 겹치지 않는지.
 
 ### 13.2 떠다니는 글자 (`FloatingTextPool`)
 - 씬 배치 MonoBehaviour(Match 씬, 사용자가 배치 + `[SerializeField] TMP_FontAsset _font` = `NotoSansKR-Black TMP SDF`). 3D `TextMeshPro`를 코드로 만들어 풀링(프리팹 불필요), 카메라를 향해 billboard, 위로 떠오르며 0.8초 페이드.
-- 종류: 스킬 이름(흰색, 크게, 영웅 머리 위), 회복(초록 "+120"), 스킬 피해·DoT 피해(주황/보라 숫자), **기본 공격 피해 숫자(흰색, 치명은 크게 — ✅Q1)**, 회피("MISS"). 기본 공격 숫자는 `HeroView.ShowHit`의 기존 TODO 자리에서 띄운다.
+- 종류: 스킬 이름(흰색, 크게, 영웅 머리 위), 회복(초록 "+120"), 스킬 피해·DoT 피해(주황/보라 숫자), **기본 공격 피해 숫자(흰색, 치명은 크게 — ✅Q1)**, 회피("MISS"). 숫자는 `MatchViewObserver`가 `DamageNumberGate`로 `OnDamageTaken`과 원 이벤트를 짝지어 `HeroView.ShowDamageNumber`로 띄운다(이벤트 1건당 1개). `ShowHit`은 피격 연출과 MISS만 맡는다.
 - 숫자는 **실제 HP 감소량**(`OnDamageTaken.hpLost` — 보호막 흡수분 제외)을 쓴다. 보호막이 다 막으면 "0" 대신 "흡수"(하늘색). 회피("MISS")는 기존 `OnAttackResolved`/`OnSkillHit`의 `Evaded`로.
 - 연출 시간은 매치 배속을 따른다(기존 애니 배속 연동과 같은 시간 스케일).
 
@@ -594,7 +594,7 @@ SkillVisualEntry
     int BaseSkillId                       // 유전 1~7 + 클래스 201~205 = 12칸 (강화 101~107은 원본 칸 사용)
     AssetReferenceGameObject CastVfx      // 시전자 위치
     AssetReferenceGameObject ImpactVfx    // 대상(또는 광역 중심) 위치
-    AssetReferenceGameObject ProjectileVfx// 투사체 스킬 (비면 기존 ProjectileKind.MagicOrb)
+    AssetReferenceGameObject ProjectileVfx// 투사체 스킬 (비면 시전자의 ProjectileKind, 그것도 없으면 MagicOrb)
     AnimationClip SkillClip               // 시전 애니 (직접 참조, §13.1). 비면 Skill 상태의 자리 표시 클립
     Color PlaceholderColor                // 에셋이 비었을 때 자리 표시 색
     float EnhancedScale = 1.3             // 강화판은 같은 VFX를 키워서
@@ -605,17 +605,17 @@ StatusVisualEntry
 - 사용자가 VFX 에셋을 받으면 칸만 채운다(⏸Q11). 에셋 조건(URP 호환·라이선스·`Assets/_Project/Art/VFX/`)은 design §9.
 
 ### 13.4 자리 표시 VFX (`PlaceholderVfx`)
-- 코드로 `ParticleSystem`을 만든다(URP `Particles/Unlit` 셰이더 머티리얼 1개를 런타임 생성·캐시). 종류 3가지: 터짐(시전·착탄, 0.4초), 고리(광역 반경 표시 — 반경 크기에 맞춤), 지속(상태 — 영웅에 붙어 반복).
+- 코드로 `ParticleSystem`을 만든다(파티클 셰이더를 `Shader.Find`로 찾아 머티리얼 1개를 런타임 생성·캐시한다. 셰이더가 빌드에서 빠지는 Player 빌드는 `MatchLauncher._placeholderVfxMaterial`로 머티리얼을 넣는다). 종류 3가지: 터짐(시전·착탄, 0.4초), 고리(광역 반경 표시 — 반경 크기에 맞춤), 지속(상태 — 영웅에 붙어 반복).
 - 색 = 카탈로그 `PlaceholderColor`(없으면 스킬별 기본색 표 — 코드 상수 `TODO`).
 - 풀링(스킬 VFX는 라운드당 수십 번).
 
 ### 13.5 상태 지속 VFX (`StatusVfxView`)
 - `HeroView`의 자식 컴포넌트. `StatusKind`별로 지속 VFX 1개를 켜고 끈다(같은 종류 재적용 = 유지).
-- `OnStatusApplied` → 켜기, `OnStatusEnded` → 끄기, `PlayDeath`·`ClearStatusVisuals` → 전부 끄기(§9.2).
+- **이벤트가 아니라 상태에서 맞춘다**(K3 구현, 리뷰 반영): `HeroView.LateUpdate`가 `StatusVfxView.ComputeMask`(영웅의 `Statuses`·`ShieldTicks`·`IsTaunted`를 읽기 전용, 할당 없음)로 원하는 종류 집합을 만들어 `Reconcile`한다. 이벤트로 켜고 끄면 같은 종류가 두 출처에서 걸렸을 때 먼저 끝난 쪽이 오라를 꺼 버리고, 갱신은 Applied만 나와 개수를 셀 수도 없기 때문이다. `RoundInProgress`가 아니면 0으로 맞춰 라운드 사이엔 꺼진다. `OnStatusApplied`/`OnStatusEnded`의 뷰 처리는 비워 두었고, `PlayDeath`는 `ClearStatusVisuals`로 전부 끈다. `StatusKind` 매핑은 `SkillExecutor`가 Combat internal이라 `StatusVfxView.KindOfStatMod`에 중복(테스트로 고정).
 - HP바 프리팹은 **바꾸지 않는다**(빌드 시트 작업 회피). 상태는 VFX로만 표시.
 
 ### 13.6 `MatchViewObserver` / 통계
-- `MatchViewObserver : ISimObserver, ISkillObserver` — 각 이벤트를 `HeroView` 메서드로 라우팅(`ShowSkillCast`, `ShowSkillHit`, `ShowHeal`, `ShowStatus`, `HideStatus`, `ShowDotTick`). Unity-null 확인은 기존과 같은 방식.
+- `MatchViewObserver : ISimObserver, ISkillObserver` — 각 이벤트를 `HeroView` 메서드로 라우팅(`ShowSkillCast`, `ShowDetonation`, `ShowHit`, `ShowDamageNumber`, `ShowHeal`). 상태 이벤트는 라우팅하지 않는다(§13.5). Unity-null 확인은 기존과 같은 방식.
 - `CompositeSimObserver`: 두 자식 중 `ISkillObserver`인 쪽에 전달하도록 `ISkillObserver` 구현.
 - `MatchStatsCollector : ISkillObserver` — **스킬 피해·DoT 피해도 팀 피해 통계·영웅별 피해(MVP)에 넣는다**(✅Q3). 기본 공격과 같은 기준(원시 피해량, 오버킬 포함, 회피 제외 — rewards-season Q3). DoT는 `source` 영웅의 기여로 센다. 회복은 통계 밖(v1).
 - 피해 숫자 표시와 통계는 서로 다른 값이다(숫자 = 실제 HP 감소, 통계 = 원시 피해 — 기존 통계 기준 유지). 보호막 때문에 둘이 달라질 수 있으며 의도한 차이다.
@@ -685,7 +685,7 @@ StatusVisualEntry
 |---|---|---|
 | **K1 sim 스킬 코어** | §2(데이터 전부 — SkillTable 19행·`ClassSkillId`·TacticAction 6행)·§3~§9(두 칸 sim·발동·관찰자 인터페이스)·§14.1~14.2 sim 테스트. 뷰는 로그만(`Log.Combat`) | **Opus** (결정성 핵심 — CLAUDE.md 승격 기준) |
 | **K2 콘텐츠·메뉴** | §10 영웅 상세(스킬 2칸)·이름 조회·출처, §11 신규 영웅·획득 경로·Tint, §12 돌연변이 활성 | Sonnet |
-| **K3 매치 연출** | §13 애니·떠다니는 글자·VFX 카탈로그·자리 표시·상태 VFX·통계 | Sonnet |
+| **K3 매치 연출** ✅ 완료(2026-11-02) | §13 애니·떠다니는 글자·VFX 카탈로그·자리 표시·상태 VFX·통계 | Sonnet |
 - K1 스모크: 매치에서 Console 로그로 시전·효과·상태 만료가 보이는지, 기존 매치 흐름이 안 깨지는지.
 - K3 다음에 사용자 VFX 에셋이 오면 카탈로그 칸 채우기 + 스모크(별도 소작업).
 
@@ -697,7 +697,7 @@ StatusVisualEntry
 
 - ✅ **Q1 기본 공격 피해 숫자** — 띄운다(사용자 2026-10-29, §13.2). 화면이 시끄러우면 스모크 후 조정.
 - ✅ **Q2 스킬 애니** — **스킬별**. 같은 `Rig_Medium` 뼈대라 클래스와 무관하게 공유 가능(사용자 지적 2026-10-29). 영웅별 런타임 AOC override로 구현(§13.1).
-- ⏸ **Q2b 소품과 스킬 동작 불일치**(활 든 궁수가 한손 찍기 등) — decide-by: K3 스모크. 어색하면 스킬 클립을 "무기 무관" 동작(Spellcasting·Raise 계열) 위주로 바꾸거나, 무기 계열별 클립 2종을 둔다.
+- ✅ **Q2b 소품과 스킬 동작 불일치**(활 든 궁수가 한손 찍기 등) — K3 스모크 통과, 현재 클립 유지(2026-11-02). 나중에 어색하면 스킬 클립을 "무기 무관" 동작(Spellcasting·Raise 계열) 위주로 바꾸거나, 무기 계열별 클립 2종을 둔다.
 - ✅ **Q3 스킬·DoT 피해 통계** — 넣는다(사용자 2026-10-29, §13.6). 회복량 통계는 ⏸(v2 결과 화면 개편 때).
 - ⏸ **Q4 슬롯 조건 대상과 스킬 대상이 다를 수 있음** — 조건 `Ally` = 가장 가까운 아군, 스킬 `Default`/`LowestHP` = HP 비율 최저 아군. decide-by: 스모크에서 매니저 입장에서 헷갈리면 조건 대상에 `LowestHpAlly` 추가(combat-ai 조건 확장과 함께).
 - ✅ **Q5 투사체 스킬은 도착하면 무조건 터짐** — 주 대상이 죽었으면 죽은 자리에서 터지고, 살아있는 주변 대상에게 적용. 회피는 그 대상의 피해와 나머지 부품만 막는다(사용자 2026-10-29, §6.4).
