@@ -23,17 +23,20 @@ namespace FantasyManager.Tests.EditMode
         // Captured 2026-10-29 on the K1 implementation (skills spec, after review fixes; uncommitted on top of
         // 8206b2d) by the first batchmode EditMode run. Never regenerate from later code: a mismatch means
         // skill behavior changed. Placeholder stays as the "not captured" marker for future scenarios.
+        // RECAPTURED 2026-11-09 for the intentional Flank side change (combat-ai §10.3, ADR 2026-11-09). Before
+        // recapturing, forcing the legacy fixed-right side reproduced the 2026-10-29 values bit-exactly, so the
+        // Flank side is the only behavior delta. The same "never regenerate" rule applies from here on.
         private const string Placeholder = "TODO_CAPTURE_ON_FIRST_RUN";
         private const string ExpectedSkill77 =
-            "reason=TimeExpired;ticks=1801;a-war:0,1091785508,1115974136;b-arc:1158420865,-992440651,-1017121112;" +
-            "c-mag:1151237141,-988454332,-1018513107;d-rog:0,1107508048,-1035498767;e-hea:0,-991775902,-1010973646;" +
-            "f-war:0,-991073072,-1003623200;g-arc:0,-997236920,-1004380627;h-mag:1145180349,-990463746,1133272062;" +
-            "i-rog:0,-1000709948,-1027859894;j-hea:0,-989415894,-1006216324;t0=1163614092;t1=1145180349";
+            "reason=TimeExpired;ticks=1801;a-war:0,-995702663,1142310018;b-arc:1150745868,-996046124,-1001276365;" +
+            "c-mag:0,-997085696,1151987264;d-rog:0,1114472225,1078154276;e-hea:0,-1003561834,1143570747;" +
+            "f-war:1141289538,-998515164,-1009319781;g-arc:0,-1003131726,1136506347;h-mag:1155275717,-1003781415,1133551246;" +
+            "i-rog:0,-1004053326,-1010836121;j-hea:1155342550,-998120862,-1010233253;t0=1150745868;t1=1165904606";
         private const string ExpectedSkill1234 =
-            "reason=TeamWiped;ticks=1786;a-war:0,1091785508,1115974136;b-arc:0,-1013069791,1151372686;" +
-            "c-mag:0,-995481830,-1001442001;d-rog:0,1107508048,-1035498767;e-hea:0,-1011556161,-1015841837;" +
-            "f-war:1140948410,-1012403520,1149659430;g-arc:1127884228,-1010165900,1144899415;h-mag:1151742801,-1006160727,1141435029;" +
-            "i-rog:0,-1001887691,-1032088928;j-hea:1154553597,-1010460775,1146147004;t0=0;t1=1164420850";
+            "reason=TimeExpired;ticks=1801;a-war:0,-997825581,1135571342;b-arc:1152749739,-1005524114,1138037835;" +
+            "c-mag:0,-1009048128,1154619586;d-rog:0,1114554607,-1077927236;e-hea:0,-1006775257,1148088958;" +
+            "f-war:1144274657,-1005876937,1139930299;g-arc:0,-1004926116,1142294931;h-mag:1138520443,-1005061115,1150849065;" +
+            "i-rog:0,-1001678688,1155298791;j-hea:1149727890,-1003769671,1144748192;t0=1152749739;t1=1158436912";
 
         private static TacticSlot AttackSlot(int index, int conditionId, ConditionCategory category, Comparator comparator,
             TacticTarget target, int param, TargetSelector selector, float utility) =>

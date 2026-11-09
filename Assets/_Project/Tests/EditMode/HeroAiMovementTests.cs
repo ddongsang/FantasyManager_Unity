@@ -82,6 +82,67 @@ namespace FantasyManager.Tests.EditMode
             Assert.Greater(c.Position.X, 0f);
         }
 
+        // §10.3 (2026-11-09) — flankers detour around the side they already stand on.
+        // Team0 at x≈0 faces an enemy at (1000,0); allies at y=0 put the centroid near the axis.
+        [Test]
+        public void Flank_GoesAroundOwnSide()
+        {
+            HeroCombatant up = Combatant("up", 0, new SimVec2(0, 200), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant down = Combatant("down", 0, new SimVec2(0, -200), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant mid = Combatant("mid", 0, new SimVec2(0, 0), MoveStats());
+            HeroCombatant enemy = Combatant("e", 1, new SimVec2(1000, 0), MoveStats());
+            var ctx = new FakeCombatContext(up, down, mid, enemy);
+
+            HeroAi.ApplyMovement(up, enemy, ctx, Dt);
+            HeroAi.ApplyMovement(down, enemy, ctx, Dt);
+
+            Assert.Greater(up.Position.Y, 200f, "flanker above the axis detours further up (its own side)");
+            Assert.Less(down.Position.Y, -200f, "flanker below the axis detours further down (its own side)");
+        }
+
+        [Test]
+        public void Flank_SideIsMirrorSymmetric()
+        {
+            // Same relative setup, X-mirrored (team1 on the right attacking leftwards).
+            // The old fixed-RightPerp rule detoured to opposite relative sides here.
+            HeroCombatant l = Combatant("l", 0, new SimVec2(-500, 200), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant lMate = Combatant("lm", 0, new SimVec2(-500, -200), MoveStats());
+            HeroCombatant lTarget = Combatant("lt", 1, new SimVec2(500, 0), MoveStats());
+            HeroCombatant r = Combatant("r", 1, new SimVec2(500, 200), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant rMate = Combatant("rm", 1, new SimVec2(500, -200), MoveStats());
+            HeroCombatant rTarget = Combatant("rt", 0, new SimVec2(-500, 0), MoveStats());
+
+            var ctxL = new FakeCombatContext(l, lMate, lTarget);
+            var ctxR = new FakeCombatContext(r, rMate, rTarget);
+            HeroAi.ApplyMovement(l, lTarget, ctxL, Dt);
+            HeroAi.ApplyMovement(r, rTarget, ctxR, Dt);
+
+            Assert.AreEqual(l.FlankSide, -r.FlankSide, "mirroring flips the right/left label");
+            Assert.AreEqual(l.Position.Y, r.Position.Y, 1e-3f, "but both detour to the same screen side (mirror image)");
+            Assert.AreEqual(l.Position.X, -r.Position.X, 1e-3f);
+        }
+
+        [Test]
+        public void Flank_SideLatchedUntilRoundReset()
+        {
+            HeroCombatant c = Combatant("c", 0, new SimVec2(0, 200), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant mate = Combatant("m", 0, new SimVec2(0, 0), MoveStats());
+            HeroCombatant enemy = Combatant("e", 1, new SimVec2(1000, 0), MoveStats());
+            var ctx = new FakeCombatContext(c, mate, enemy);
+
+            HeroAi.ApplyMovement(c, enemy, ctx, Dt);
+            int side = c.FlankSide;
+            Assert.AreNotEqual(0, side);
+
+            // Centroid swings across the axis — latched side must not flip mid-round.
+            mate.Position = new SimVec2(0, 2000);
+            HeroAi.ApplyMovement(c, enemy, ctx, Dt);
+            Assert.AreEqual(side, c.FlankSide);
+
+            c.ResetRoundAiState();
+            Assert.AreEqual(0, c.FlankSide);
+        }
+
         [Test]
         public void HoldLine_ProtectsFrontAlly()
         {

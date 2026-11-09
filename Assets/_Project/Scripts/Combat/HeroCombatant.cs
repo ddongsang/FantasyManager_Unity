@@ -58,6 +58,7 @@ namespace FantasyManager.Combat
         public float AttackedRecency;               // seconds left of "recently attacked"; > 0 = recent
         public HeroCombatant LastKilledBy;          // killer (kept after death — Avenger)
         public float KilledRecency;                 // seconds left of "recently killed"; decays even while dead (§11.2)
+        public int FlankSide;                       // Flank detour side (§10.3): 0 = undecided, +1 = right, -1 = left; latched per round
 
         // ── Skill runtime state (skills §4.1) — round-scoped (ResetRoundSkillState).
         public HeroCombatant SkillApproachTarget;   // ally-skill approach target (§8.4); re-decided every tick (debug/view only)
@@ -157,6 +158,7 @@ namespace FantasyManager.Combat
             AttackedRecency = 0f;
             LastKilledBy = null;
             KilledRecency = 0f;
+            FlankSide = 0;                  // re-resolved from this round's positions (§10.3)
             AttackCooldownRemaining = 0f;   // everyone can act on round-start tick
         }
 

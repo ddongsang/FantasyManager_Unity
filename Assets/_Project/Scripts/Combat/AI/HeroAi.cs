@@ -70,17 +70,45 @@ namespace FantasyManager.Combat
             // else hold band -> no move (in range, sim attacks).
         }
 
-        // §10.3 — approach a point offset to the engaged target's right, but only
-        // while outside holdDist; inside, hold and let the sim attack.
+        // §10.3 — approach a point offset to the engaged target's side, but only
+        // while outside holdDist; inside, hold and let the sim attack. The side is
+        // the one the flanker already stands on (relative to the own-team centroid →
+        // target axis), latched per round. A fixed RightPerp side was rotation-
+        // symmetric while lineups are X-mirrored, which favoured one team (2026-11-09).
         private static void FlankMove(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float holdDist, float step)
         {
             float sqrDist = SimVec2.SqrDistance(c.Position, engaged.Position);
             if (sqrDist > holdDist * holdDist)
             {
+                if (c.FlankSide == 0) c.FlankSide = ResolveFlankSide(c, engaged, ctx);
                 SimVec2 dir = Normalize(engaged.Position - c.Position);
-                SimVec2 flankPos = engaged.Position + SimVec2.RightPerp(dir) * ctx.Tuning.FlankOffset;
+                SimVec2 flankPos = engaged.Position + SimVec2.RightPerp(dir) * (ctx.Tuning.FlankOffset * c.FlankSide);
                 c.Position = SimVec2.MoveTowards(c.Position, flankPos, step);
             }
+        }
+
+        // +1 = right of the (own living-team centroid → target) axis, -1 = left.
+        // Exactly on the axis (e.g. a lone flanker: centroid == self) -> +1 (legacy right).
+        // In-place iteration, no allocation; position math only (no RNG).
+        internal static int ResolveFlankSide(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx)
+        {            float sumX = 0f, sumY = 0f;
+            int n = 0;
+            var all = ctx.Combatants;
+            for (int i = 0; i < all.Count; i++)
+            {
+                HeroCombatant a = all[i];
+                if (a.TeamId != c.TeamId || !a.IsAlive) continue;
+                sumX += a.Position.X;
+                sumY += a.Position.Y;
+                n++;
+            }
+            if (n == 0) return 1;
+
+            float cx = sumX / n, cy = sumY / n;
+            float axX = engaged.Position.X - cx, axY = engaged.Position.Y - cy;
+            float relX = c.Position.X - cx, relY = c.Position.Y - cy;
+            float cross = axX * relY - axY * relX;
+            return cross > 0f ? -1 : 1;
         }
 
         // §10.5 — screen a frontmost recently-attacked ally (protection outranks

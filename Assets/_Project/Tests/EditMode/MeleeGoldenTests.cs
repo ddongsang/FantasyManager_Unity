@@ -29,14 +29,17 @@ namespace FantasyManager.Tests.EditMode
         // Captured on HEAD 86088fb (pre-projectile sim) with this exact file, 2026-10-27 — P1 changes stashed,
         // batchmode -testFilter MeleeGoldenTests. Melee-only fights must stay bit-identical (combat-projectile §5).
         // Never regenerate these from the current code: a mismatch means melee behaviour changed.
+        // RECAPTURED 2026-11-09 for the intentional Flank side change (combat-ai §10.3, ADR 2026-11-09). Before
+        // recapturing, forcing the legacy fixed-right side reproduced the 86088fb values bit-exactly, so the
+        // Flank side is the only behavior delta. The same "never regenerate" rule applies from here on.
         private const string Expected77 =
-            "reason=TeamWiped;ticks=319;a-war:0,1112188099,1110976558;b-rog:0,1119770076,-1032227914;" +
-            "c-brd:0,1126756201,-1045572442;d-orc:1127464892,1126111466,-1052516114;" +
-            "e-gob:1106313812,1112188099,1110976558;f-trl:1131424978,1133728436,-1022430526;t0=0;t1=1138820716";
+            "reason=TeamWiped;ticks=379;a-war:0,1114837779,1125068103;b-rog:0,1114304392,1126206435;" +
+            "c-brd:0,1117094178,1108116434;d-orc:1126425714,1117094178,1108116434;" +
+            "e-gob:0,1112875921,1125970115;f-trl:1136702886,1130305182,-1026282688;t0=0;t1=1141462000";
         private const string Expected1234 =
-            "reason=TeamWiped;ticks=298;a-war:0,1112188099,1110976558;b-rog:0,1119304038,-1031617182;" +
-            "c-brd:0,1102378132,1123331304;d-orc:1124828526,1102378132,1123331304;" +
-            "e-gob:1110670032,1112188099,1110976558;f-trl:1140457472,1129620877,1086871856;t0=0;t1=1143675144";
+            "reason=TeamWiped;ticks=409;a-war:0,1113447092,1126427316;b-rog:0,1113447092,1126427316;" +
+            "c-brd:0,1140453894,1133935943;d-orc:1114310080,1139551661,1133044236;" +
+            "e-gob:0,1111623671,1126545865;f-trl:1125473681,1142691972,1137994293;t0=0;t1=1129324289";
 
         private static TacticSlot Slot(int index, int conditionId, ConditionCategory category, Comparator comparator,
             TacticTarget conditionTarget, int param, TargetSelector selector, float utility)
