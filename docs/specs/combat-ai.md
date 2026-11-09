@@ -131,11 +131,12 @@ class HeroCombatant:
     float AttackedRecency               // 피격 후 남은 최근성(초). 피격 시 =ReactionTimeout, 매 틱 −dt. >0 = "최근 피격"
     HeroCombatant LastKilledBy          // 나를 죽인 적(사망 후에도 유지 — Avenger)
     float KilledRecency                 // 사망 후 남은 최근성(초). 사망 시 =ReactionTimeout, 매 틱 −dt(사망해도 감소, §11.2)
+    int FlankSide                       // Flank 우회 방향(§10.3): 0=미결정, +1=우측(RightPerp), −1=좌측. 라운드 첫 우회 접근 때 위치로 결정·래치
 
     // 기존 TickCooldown을 TickTimers로 확장 — 4개 타이머 일괄 −dt(floor 0).
     void TickTimers(float dt)           // AttackCooldownRemaining/AttackedRecency/KilledRecency/ReactionLockRemaining
                                         //   ★ 살아있든 죽었든 매 틱 호출(§11.2 — Avenger 위해 사망 개체 KilledRecency도 감소, 개선 I6)
-    void ResetRoundAiState()            // CurrentTarget=null, RedecideBehavior=true, 4개 타이머·lock 대상 0/null 정리(§11.4)
+    void ResetRoundAiState()            // CurrentTarget=null, RedecideBehavior=true, 4개 타이머·lock 대상 0/null 정리, FlankSide=0(§11.4)
                                         //   ※ 카운트다운이라 리셋은 '정확성 필수' 아닌 '깔끔한 시작'용(개선 I4). HP/Position/Stats/TacticSlots/Role 불변
 ```
 - 참조 필드 기본 `null`, 타이머 0. `LastAttackedBy`/`LastKilledBy`는 **직접 참조**(POCO). "살아있는지"는 사용처에서 `IsAlive` 확인. **AI는 `Elapsed`(절대 시각) 미참조** — 최근성/lock 전부 카운트다운(개선 I4).
@@ -416,6 +417,7 @@ GetDefaultTarget(c, ctx): switch c.Role.Target:
 static SimVec2 MoveAwayFrom(cur, from, maxDelta)   // from 반대 방향 maxDelta 전진
 static SimVec2 RightPerp(dir)                        // (dir.Y, -dir.X) 90° 우측 수직
 ```
+- 좌측 수직은 별도 헬퍼 없이 `RightPerp(dir) * -1`(§10.3 `FlankSide` 부호 곱).
 
 ### 10.2 공유 hold 로직 + 5 분기
 ```
@@ -444,16 +446,30 @@ HoldAtDistance(c, targetPos, holdDist, step, backoff):
 - **backoff=true**(Retreat): 원거리 kiting — 너무 가까우면 후퇴, 자세대로 거리 유지.
 - **Advance**: 자세 무시, 항상 돌격(공격적 정체성). 사거리 안이면 계속 붙어(위치 겹침 허용, v1 물리 없음).
 
-### 10.3 Flank (self→target 우측 수직으로 `Target.Right` 대체)
+### 10.3 Flank (자기 쪽 측면으로 우회 — 위치 기반 방향, 2026-11-09 정정)
 ```
-FlankMove(c, engaged, holdDist, step):
+FlankMove(c, engaged, ctx, holdDist, step):
     sqrDist = SqrDistance(c.Position, engaged.Position)
     if sqrDist > holdDist*holdDist:                                  // 아직 멀음 → 측면점으로 우회 접근
+        if c.FlankSide == 0: c.FlankSide = ResolveFlankSide(c, engaged, ctx)   // 라운드당 1회 래치
         dir = normalize(engaged.Position - c.Position)
-        flankPos = engaged.Position + RightPerp(dir) * FlankOffset   // FlankOffset=300(§13)
+        flankPos = engaged.Position + RightPerp(dir) * (FlankOffset * c.FlankSide)   // FlankOffset=300(§13)
         c.Position = MoveTowards(c.Position, flankPos, step)
     // else holdDist 안(측면에서 교전) → 유지, sim이 공격
+
+// 아군 대열 중심→목표 축의 어느 쪽에 내가 서 있는지로 우회 방향 결정 = "내가 있는 쪽 측면으로 돈다".
+ResolveFlankSide(c, engaged, ctx):
+    centroid = 살아있는 같은 팀(자신 포함) Position 평균        // ctx.Combatants 제자리 순회, 할당 없음
+    axis = engaged.Position - centroid
+    rel  = c.Position - centroid
+    cross = axis.X*rel.Y - axis.Y*rel.X                         // < 0 = 축의 우측(RightPerp 쪽)
+    return cross < 0 ? +1 : (cross > 0 ? -1 : +1)                // 정확히 축 위(단독 Flank 등) = 우측(구 동작)
 ```
+- **왜 바꿨나(진영 편향, 2026-11-09)**: 구 규칙은 항상 진행 방향 우측(`RightPerp`) 우회 = **회전 대칭**인데, 실제 배치는 좌우 거울(**반사 대칭**)이라 두 팀의 같은 자리 Flank 유닛이 서로 다른 쪽(한쪽은 자기 바깥, 한쪽은 아군 앞을 가로질러)으로 돌았다. 거울 매치업에서 team1이 구조적으로 유리 — HP×3(시간종료 위주)에서 team0 승률 31~34%. `SideBiasExperiment`가 처리 순서는 무관, 점대칭 배치·Flank 제거 시 해소됨을 확인.
+- **새 규칙의 대칭성**: 반사(x 또는 y 반전)하면 `cross` 부호와 우/좌 수직이 함께 뒤집혀 같은 상대 위치 → 같은 상대 우회. 거울 배치 공정.
+- **래치 이유**: 우회 중 아군 이동·사망으로 중심이 흔들려도 방향이 매 틱 뒤집히지(지터) 않게. 목표가 바뀌어도 유지("내 측면 레인"). 라운드 시작 `ResetRoundAiState`가 0으로 리셋 → 다음 라운드 위치로 재결정.
+- **결정성**: 위치 연산만(RNG 미소비). 입력(위치·처리 순서)이 같으면 결과 동일.
+- **테스트 영향**: 단독 Flank(중심=자신 → cross 0 → 우측)는 구 동작 그대로라 기존 `Flank_ApproachesSideOffset` 유지.
 
 ### 10.4 Retreat = `HoldAtDistance(backoff:true)` (제곱거리, 자세 교전거리)
 - §10.2 공유 로직에 흡수. hold band = `[holdDist×Hysteresis, holdDist]`(둘 다 사거리 안). Aggressive면 holdDist 작아 근접 kiting, Defensive면 holdDist=range라 max kiting.
@@ -625,6 +641,7 @@ Attack(c, target):
 1. `Advance_ClosesDistance` — 자세 무시, 항상 접근
 2. `Retreat_HoldBand_NoMove` / `_TooClose_MovesAway`(backoff) / `_TooFar_MovesToward`(제곱거리)
 3. `Flank_ApproachesSideOffset` / `HoldLine_ProtectsFrontAlly`
+3a. **`Flank_GoesAroundOwnSide`**(2026-11-09) — 아군 중심 축의 좌측에 선 Flank 유닛은 좌측으로, 우측은 우측으로 우회. **`Flank_SideIsMirrorSymmetric`** — 같은 배치를 x 반전하면 우회 쪽도 거울로 뒤집힘(구 규칙이면 실패). **`Flank_SideLatchedUntilRoundReset`** — 결정 후 중심이 축을 넘어가도 유지, `ResetRoundAiState` 후 0.
 4. **`Stance_Aggressive_HoldsCloser`** — 같은 Retreat 유닛, HoldMul 0.5 vs 1.0 → hold 수렴 거리 0.5×range vs 1.0×range. Aggressive가 더 앞(작은 holdDist)에서 유지.
 5. `ApproachRole_NoBackoff_WhenTooClose` — Roam/Flank/HoldLine(backoff:false)은 holdDist보다 가까워도 후퇴 안 함(근접 유닛 뒷걸음 방지).
 
@@ -676,6 +693,7 @@ Attack(c, target):
 - [x] **D**: 라운드 시작 시 AI 런타임 상태 리셋(HP/위치 제외), sim 생성자가 처리(§11.4). **+ 사용자 개선(2026-09-18)**: 최근성을 절대시각→**카운트다운 타이머**(개선 I4)로 바꿔 음수 델타 버그 구조적 제거 → 리셋은 정확성 필수 아닌 위생용으로 강등.
 - [x] **E**: `LastAttackedBy`를 **회피 포함** 갱신(§11.3). (E2)
 - [x] **F**: Reaction = 타겟 override만, 이동은 Position이 지배(§11.2). (F1)
+- ✅ **G (2026-11-09 사용자)**: Flank 우회 방향 = 고정 우측 → **아군 중심 축 기준 자기 쪽 측면, 라운드당 래치**(§10.3). 진영 편향 수정.
 
 **v2+ 백로그:** 스킬/후퇴 액션 · EnemyCount/EnemyClass 조건 · `PriorityTargetClass`/`InRange` 셀렉터 · 팀 지침 3축 + `TeamInstructionTable` 확장 · ~~30초 전술편집 UI~~(8단계 S6 구현, meta-ui §8.8) · 매니저 override + SaveGame · UtilityScore 인자 강도(design §8.2) · HighestThreat 위협도 점수화 · HoldLine 후방 보호(지형/차단) · Data-driven AI 그래프(Unity Behavior vs 커스텀) · NavMesh + 크로스플랫폼 bit-identical 하드닝.
 
@@ -684,4 +702,5 @@ Attack(c, target):
 ## 구현 상태
 - **구현 완료**(implementer Opus) + **리뷰 통과**(reviewer Opus, BLOCKER/HIGH 0). 리뷰어가 **전투 자세 무효** 규명 → 자세를 **교전거리 레버**로 재설계(§6.3·§10, 사용자 "실효화" 결정 2026-09-18). 자세 재구현 델타 진행 중.
 - **명세 위치**: `docs/specs/combat-ai.md`
-- **마지막 업데이트**: 2026-09-18 (자세 메커니즘: utility 곱 → 교전거리 `HoldMul`. §5.1/§6.1/§6.3/§10/§11.2/§13/§14/§15 갱신)
+- **마지막 업데이트**: 2026-11-09 (Flank 우회 방향 위치 기반 + 래치 — 진영 편향 수정. §3.1/§10.1/§10.3/§14 G/§15.5 G. 코드 반영: `HeroAi.FlankMove`/`ResolveFlankSide`, `HeroCombatant.FlankSide`)
+- 이전: 2026-09-18 (자세 메커니즘: utility 곱 → 교전거리 `HoldMul`. §5.1/§6.1/§6.3/§10/§11.2/§13/§14/§15 갱신)
