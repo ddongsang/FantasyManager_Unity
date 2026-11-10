@@ -36,6 +36,13 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(HeroAnimatorBuilder.StateDeath, HeroModel.StateDeath);
             Assert.AreEqual(HeroAnimatorBuilder.TagAttack, HeroModel.TagAttack);
             Assert.AreEqual(HeroAnimatorBuilder.TagReact, HeroModel.TagReact);
+            // combat-baseline §13: speed params, basic-attack state names (builder state names are literals), Hit clip.
+            Assert.AreEqual(HeroAnimatorBuilder.ParamAttackSpeed, HeroModel.ParamAttackSpeed);
+            Assert.AreEqual(HeroAnimatorBuilder.ParamHitSpeed, HeroModel.ParamHitSpeed);
+            Assert.AreEqual(HeroAnimatorBuilder.HitClip, HeroModel.HitClipName);
+            Assert.AreEqual(HeroAnimatorBuilder.ParamAttack, HeroModel.StateAttack, "state 'Attack' is named like its trigger");
+            Assert.AreEqual(HeroAnimatorBuilder.ParamAttack2, HeroModel.StateAttack2);
+            Assert.AreEqual(HeroAnimatorBuilder.ParamHit, HeroModel.StateHit);
         }
 
         [TestCase("Idle_A", true)]

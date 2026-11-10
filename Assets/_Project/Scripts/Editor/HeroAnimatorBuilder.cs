@@ -58,6 +58,9 @@ namespace FantasyManager.Editor
         public const string ParamDodgeL = "DodgeL";
         public const string ParamDodgeR = "DodgeR";
         public const string ParamDead = "Dead";
+        // combat-baseline §13: float speed multipliers (default 1) wired to the Attack/Attack2 and Hit states.
+        public const string ParamAttackSpeed = "AttackSpeed";
+        public const string ParamHitSpeed = "HitSpeed";
         public const string StateDeath = "Death";
         public const string TagAttack = "Attack";
         public const string TagReact = "React";
@@ -210,6 +213,14 @@ namespace FantasyManager.Editor
             controller.AddParameter(ParamDead, AnimatorControllerParameterType.Bool);
             controller.AddParameter(ParamSkillGenetic, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(ParamSkillClass, AnimatorControllerParameterType.Trigger);
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = ParamAttackSpeed, type = AnimatorControllerParameterType.Float, defaultFloat = 1f,
+            });
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = ParamHitSpeed, type = AnimatorControllerParameterType.Float, defaultFloat = 1f,
+            });
 
             // Base clips = the Warrior row; each AOC swaps them per class (override is keyed by original clip).
             ClassClips baseRow = Classes[0];
@@ -234,6 +245,14 @@ namespace FantasyManager.Editor
             death.motion = clips[DeathClip];
             skillGenetic.motion = clips[GeneticSkillBaseClipName];
             skillClass.motion = clips[ClassSkillBaseClipName];
+
+            // §13.3/§13.5: per-state playback speed from float parameters (default 1 = natural speed).
+            attack.speedParameterActive = true;
+            attack.speedParameter = ParamAttackSpeed;
+            attack2.speedParameterActive = true;
+            attack2.speedParameter = ParamAttackSpeed;
+            hit.speedParameterActive = true;
+            hit.speedParameter = ParamHitSpeed;
 
             attack.tag = TagAttack;
             attack2.tag = TagAttack;

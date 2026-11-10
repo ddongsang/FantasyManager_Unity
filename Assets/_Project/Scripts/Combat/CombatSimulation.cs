@@ -36,6 +36,12 @@ namespace FantasyManager.Combat
         private readonly float _team1HoldMul;
         private readonly CombatTuning _tuning;
 
+        // Arena half extents (combat-baseline §4), resolved once from the tuning. A non-positive value
+        // (degenerate tuning, e.g. default(CombatTuning)) falls back to the spec default rather than
+        // collapsing every hero onto the origin — the bounds are always on.
+        private readonly float _arenaHalfX;
+        private readonly float _arenaHalfY;
+
         private int _tickCount;
         private RoundEndReason _endReason;
         private bool _ended;
@@ -82,6 +88,8 @@ namespace FantasyManager.Combat
             _team0HoldMul = team0HoldMul;
             _team1HoldMul = team1HoldMul;
             _tuning = tuning;
+            _arenaHalfX = tuning.ArenaHalfX > 0f ? tuning.ArenaHalfX : CombatTuning.DefaultArenaHalfX;
+            _arenaHalfY = tuning.ArenaHalfY > 0f ? tuning.ArenaHalfY : CombatTuning.DefaultArenaHalfY;
             _skillObserver = observer as ISkillObserver;
             _skills = new SkillExecutor(this, _processOrder, _skillObserver, tuning, tickInterval);
 
@@ -125,6 +133,7 @@ namespace FantasyManager.Combat
                 // Also the two skill-slot cooldowns (skills §4.2).
                 c.TickTimers(_tickInterval);
                 c.SkillApproachTarget = null; // re-decided every tick — only step 4) below sets it (§8.4)
+                c.IsBackpedaling = false;     // view-only; only a Retreat back-off this tick raises it (combat-baseline §3)
                 if (!c.IsAlive) continue;
 
                 bool canAct = c.AttackCooldownRemaining <= 0f;
@@ -164,7 +173,12 @@ namespace FantasyManager.Combat
                 HeroCombatant engaged = (c.CurrentTarget != null && c.CurrentTarget.IsAlive)
                     ? c.CurrentTarget
                     : NearestEnemy(c);
-                if (engaged == null) continue;
+                if (engaged == null)
+                {
+                    ClampToArena(c); // bounds hold every tick for every living hero (combat-baseline §4)
+                    c.TickHitStun(_tickInterval); // after the (skipped) movement step, §12.1
+                    continue;
+                }
                 c.CurrentTarget = engaged;
 
                 bool inRange = SimVec2.SqrDistance(c.Position, engaged.Position)
@@ -186,15 +200,23 @@ namespace FantasyManager.Combat
                 // move run in the same tick (a resolved attack is unaffected by
                 // the subsequent position change).
                 // An ally-skill approach (§8.4) replaces the role movement for this tick.
-                if (c.SkillApproachTarget != null)
+                // Move lock (combat-baseline §2): an attack/cast (steps 3–5 above, so the lock already
+                // covers this tick) skips the WHOLE movement step while it runs; targeting and attack
+                // decisions above are unaffected. Hit stun (§12.1) gates the same step the same way (OR).
+                // Then the arena clamp (§4), moved or not.
+                bool moveLocked = c.MoveLockRemaining > 0f || c.HitStunRemaining > 0f;
+                if (!moveLocked && c.SkillApproachTarget != null)
                 {
                     c.Position = SimVec2.MoveTowards(c.Position, c.SkillApproachTarget.Position,
                         c.EffectiveMoveSpeed * _tickInterval);
                 }
-                else
+                else if (!moveLocked)
                 {
                     HeroAi.ApplyMovement(c, engaged, this, _tickInterval);
                 }
+
+                ClampToArena(c);
+                c.TickHitStun(_tickInterval); // after the movement step, so the hit tick is always blocked (§12.1)
             }
 
             // ③ End checks (unchanged). Ending abandons _inFlight (combat-projectile §3.5).
@@ -276,6 +298,7 @@ namespace FantasyManager.Combat
             AttackResult result = CombatMath.ComputeAttackResult(c.Stats, target.RollStats, ref _rng);
             c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true; // re-draw the behavior target next canAct (I1)
+            c.MoveLockRemaining = _tuning.ActionMoveLockSeconds; // no movement while swinging/shooting (combat-baseline §2)
 
             float speed = c.Stats.ProjectileSpeed;
             if (!(speed > 0f)) // <= 0 (or NaN) = melee: zero flight, damage now
@@ -356,7 +379,9 @@ namespace FantasyManager.Combat
                 // ApplyDamage arithmetic unchanged; the shield read + event are observer-only (skills §9 MED-1).
                 float shieldBefore = target.ShieldHp;
                 float hpLost = target.ApplyDamage(result.Damage);
-                _skillObserver?.OnDamageTaken(target, hpLost, shieldBefore - target.ShieldHp);
+                float absorbed = shieldBefore - target.ShieldHp;
+                _skillObserver?.OnDamageTaken(target, hpLost, absorbed);
+                ApplyHitStunIfLanded(target, attacker, hpLost, absorbed); // combat-baseline §12.1
             }
 
             target.LastAttackedBy = attacker;
@@ -367,6 +392,36 @@ namespace FantasyManager.Combat
             {
                 HandleKill(target, attacker);
             }
+        }
+
+        /// <summary>
+        /// combat-baseline §12.1 — hit stun for a hit whose damage was actually applied (callers: basic-attack
+        /// ApplyHit, melee instant and projectile arrival alike; the skill Damage part — never DoT, heal, shield or
+        /// a status). Callers have already excluded an evade and a dead-on-arrival target. Skipped here: a hit the
+        /// shield took whole (no HP lost but something absorbed — the same test the view uses for its "흡수"
+        /// popup, FloatingTextRules.DecideDamage) and a killing hit (a corpse doesn't move; no motion request).
+        /// Timers only, no RNG → determinism intact.
+        /// </summary>
+        internal void ApplyHitStunIfLanded(HeroCombatant target, HeroCombatant attacker, float hpLost, float absorbed)
+        {
+            if (hpLost <= 0f && absorbed > 0f) return; // fully absorbed by the shield
+            if (!target.IsAlive) return;               // killing hit
+            ApplyHitStun(target, attacker);
+        }
+
+        /// <summary>
+        /// The §12.1 rule: length by the ATTACKER's kind (ProjectileSpeed &gt; 0 → ranged, else melee — basic attack
+        /// and skill alike); restarts only when longer than what remains (a shorter stun neither shortens nor
+        /// stacks), and each restart bumps HitStunSerial + records HitStunDuration for the view.
+        /// </summary>
+        internal void ApplyHitStun(HeroCombatant target, HeroCombatant attacker)
+        {
+            float dur = attacker.Stats.ProjectileSpeed > 0f ? _tuning.HitStunRangedSeconds : _tuning.HitStunMeleeSeconds;
+            if (!(dur > target.HitStunRemaining)) return;
+
+            target.HitStunRemaining = dur;
+            target.HitStunDuration = dur;
+            target.HitStunSerial++;
         }
 
         /// <summary>
@@ -433,6 +488,17 @@ namespace FantasyManager.Combat
                 ImpactTick = _tickCount + flightTicks, // >= launch tick + 1
                 Skill = skill,
             });
+        }
+
+        // combat-baseline §4 — symmetric arena bounds, applied to every living hero right after its
+        // movement step, every tick (moved or not). Position-only, no RNG → determinism intact.
+        // Projectiles are not clamped (they home on a target that is itself inside the bounds).
+        private void ClampToArena(HeroCombatant c)
+        {
+            SimVec2 p = c.Position;
+            float x = Math.Min(Math.Max(p.X, -_arenaHalfX), _arenaHalfX);
+            float y = Math.Min(Math.Max(p.Y, -_arenaHalfY), _arenaHalfY);
+            if (x != p.X || y != p.Y) c.Position = new SimVec2(x, y);
         }
 
         private bool IsTeamWiped(int teamId)

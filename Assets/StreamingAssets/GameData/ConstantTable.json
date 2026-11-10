@@ -103,12 +103,6 @@
             "StringValue": ""
         },
         {
-            "Key": "Reaction_Lock_Duration_Seconds",
-            "IntValue": 0,
-            "FloatValue": 1.0,
-            "StringValue": ""
-        },
-        {
             "Key": "Combat_BasicAttack_Cooldown_Seconds",
             "IntValue": 0,
             "FloatValue": 1.0,
@@ -274,6 +268,42 @@
             "Key": "Combat_Hold_Hysteresis",
             "IntValue": 0,
             "FloatValue": 0.8999999761581421,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Action_MoveLock_Seconds",
+            "IntValue": 0,
+            "FloatValue": 0.6000000238418579,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Backpedal_SpeedMul",
+            "IntValue": 0,
+            "FloatValue": 0.6000000238418579,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Arena_HalfX",
+            "IntValue": 0,
+            "FloatValue": 1100.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Arena_HalfY",
+            "IntValue": 0,
+            "FloatValue": 700.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_HitStun_Melee_Seconds",
+            "IntValue": 0,
+            "FloatValue": 0.25,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_HitStun_Ranged_Seconds",
+            "IntValue": 0,
+            "FloatValue": 0.10000000149011612,
             "StringValue": ""
         },
         {

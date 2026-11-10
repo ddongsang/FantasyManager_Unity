@@ -68,9 +68,9 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual(attacker, HeroRoleEvaluator.GetReactionTarget(self, ctx));
 
-            // Recency counted down to 0 (>5s elapsed) -> no longer "recent".
+            // Recency counted down to 0 (>5s elapsed) -> no longer "recent". (Lock cleared by hand —
+            // it would otherwise hold until the attacker dies, combat-baseline §5.)
             self.ReactionLockedTarget = null;
-            self.ReactionLockRemaining = 0f;
             ally.AttackedRecency = 0f;
             Assert.IsNull(HeroRoleEvaluator.GetReactionTarget(self, ctx));
         }
@@ -128,29 +128,32 @@ namespace FantasyManager.Tests.EditMode
             // No enemy below 30% -> null.
             weak.CurrentHp = 50f;
             self.ReactionLockedTarget = null;
-            self.ReactionLockRemaining = 0f;
             Assert.IsNull(HeroRoleEvaluator.GetReactionTarget(self, ctx));
         }
 
+        // combat-baseline §5 (replaces the 1 s ReactionLock_HoldsUntilExpiry): the lock has no duration.
         [Test]
-        public void ReactionLock_HoldsUntilExpiry()
+        public void ReactionLock_HoldsUntilTargetDies()
         {
             HeroCombatant self = Combatant("self", 0, new SimVec2(0, 0), Stats(), role: Role(reaction: ReactionPattern.Opportunist));
             HeroCombatant weak = Combatant("weak", 1, new SimVec2(100, 0), Stats(maxHp: 100f), currentHp: 10f);
-            var ctx = new FakeCombatContext(self, weak);
+            HeroCombatant other = Combatant("other", 1, new SimVec2(50, 0), Stats(maxHp: 100f), currentHp: 90f);
+            var ctx = new FakeCombatContext(self, weak, other);
 
-            HeroCombatant first = HeroRoleEvaluator.GetReactionTarget(self, ctx);
-            Assert.AreEqual(weak, first);
-            Assert.Greater(self.ReactionLockRemaining, 0f); // lock set
+            Assert.AreEqual(weak, HeroRoleEvaluator.GetReactionTarget(self, ctx));
+            Assert.AreSame(weak, self.ReactionLockedTarget, "lock set");
 
-            // While locked, re-evaluation returns the SAME locked target even if
-            // the enemy's HP rose above the opportunist threshold.
+            // Far beyond the old 1 s: the timers tick, the enemy's HP rises above the threshold and a weaker
+            // enemy appears — the lock still returns the SAME target.
+            for (int i = 0; i < 300; i++) self.TickTimers(1f / 30f); // 10 s
             weak.CurrentHp = 90f;
+            other.CurrentHp = 5f;
             Assert.AreEqual(weak, HeroRoleEvaluator.GetReactionTarget(self, ctx));
 
-            // Lock expired -> re-evaluate; no qualifying enemy now -> null.
-            self.ReactionLockRemaining = 0f;
-            Assert.IsNull(HeroRoleEvaluator.GetReactionTarget(self, ctx));
+            // Locked target dies -> re-evaluate: the now-weak "other" qualifies.
+            weak.CurrentHp = 0f;
+            Assert.AreEqual(other, HeroRoleEvaluator.GetReactionTarget(self, ctx));
+            Assert.AreSame(other, self.ReactionLockedTarget);
         }
 
         // Builds a team0 self at origin with the given role target, plus the

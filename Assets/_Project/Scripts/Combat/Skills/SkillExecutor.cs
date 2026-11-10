@@ -52,6 +52,9 @@ namespace FantasyManager.Combat
             s.CooldownRemaining = def.Cooldown;
             c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true;
+            // Move lock (combat-baseline §2) — set before OnSkillCast on BOTH branches below (Instant and
+            // Projectile); the sim skips this tick's movement step and the next ones while it runs.
+            c.MoveLockRemaining = _tuning.ActionMoveLockSeconds;
 
             if (def.Delivery == SkillDelivery.Projectile && !ReferenceEquals(primary, c))
             {
@@ -165,7 +168,11 @@ namespace FantasyManager.Combat
                     // basic-attack roll order (§6.1). Target side = RollStats (Defense StatMod).
                     float power = ef.PowerAgainst(t);
                     AttackResult r = CombatMath.ComputeSkillDamage(caster.Stats, t.RollStats, power, ref rng);
-                    if (!r.Evaded) ApplyDamageObserved(t, r.Damage);
+                    if (!r.Evaded)
+                    {
+                        float hpLost = ApplyDamageObserved(t, r.Damage, out float absorbed);
+                        _sim.ApplyHitStunIfLanded(t, caster, hpLost, absorbed); // combat-baseline §12.1 — caster's kind
+                    }
 
                     // Same target-side AI writes as a basic attack, evade included (decision E2).
                     t.LastAttackedBy = caster;
@@ -265,11 +272,15 @@ namespace FantasyManager.Combat
 
         // Damage application + the observer-only OnDamageTaken (actual HP lost / shield absorbed, MED-1).
         // ApplyDamage arithmetic is untouched; the shield read changes no state.
-        private float ApplyDamageObserved(HeroCombatant t, float damage)
+        private float ApplyDamageObserved(HeroCombatant t, float damage) => ApplyDamageObserved(t, damage, out _);
+
+        // Same, also reporting the shield absorption (the skill Damage part's hit-stun test, combat-baseline §12.1).
+        private float ApplyDamageObserved(HeroCombatant t, float damage, out float absorbed)
         {
             float shieldBefore = t.ShieldHp;
             float hpLost = t.ApplyDamage(damage);
-            _observer?.OnDamageTaken(t, hpLost, shieldBefore - t.ShieldHp);
+            absorbed = shieldBefore - t.ShieldHp;
+            _observer?.OnDamageTaken(t, hpLost, absorbed);
             return hpLost;
         }
 

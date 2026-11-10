@@ -84,7 +84,7 @@ namespace FantasyManager.Match
             bool hasNumber = TakeNumber(target, in result, DamageSource.Skill, out FloatingTextKind kind, out float hpLost);
             if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
             {
-                targetView.ShowHit(in result, kind == FloatingTextKind.Absorb); // flash + hit / dodge motion, MISS on an evade
+                targetView.ShowHit(in result, kind == FloatingTextKind.Absorb); // flash / dodge motion, MISS on an evade (Hit motion = stun serial)
                 if (hasNumber) targetView.ShowDamageNumber(kind, hpLost);
             }
         }

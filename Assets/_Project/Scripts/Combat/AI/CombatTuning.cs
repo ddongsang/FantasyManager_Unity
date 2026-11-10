@@ -14,7 +14,6 @@ namespace FantasyManager.Combat
     public readonly struct CombatTuning
     {
         public readonly float ReactionTimeoutSeconds;       // Combat_Reaction_Timeout_Seconds (Protector/Avenger recency window)
-        public readonly float ReactionLockDurationSeconds;  // Reaction_Lock_Duration_Seconds (Reaction target anti-jitter lock)
         public readonly float SlotWeightBase;               // Tactic_Slot_Weight_Base
         public readonly float SlotWeightStep;               // Tactic_Slot_Weight_Step
         public readonly float SlotWeightMin;                // Tactic_Slot_Weight_Min
@@ -28,20 +27,47 @@ namespace FantasyManager.Combat
         public readonly float DotIntervalSeconds;           // Combat_DotInterval_Seconds (DoT hit interval)
         public readonly float SkillDefaultProjectileSpeed;  // Skill_DefaultProjectileSpeed (projectile skill on a melee class)
 
+        // combat-baseline §7 — trailing optional ctor params as well.
+        public readonly float ActionMoveLockSeconds;        // Combat_Action_MoveLock_Seconds (no movement after an attack/cast, §2)
+        public readonly float BackpedalSpeedMul;            // Combat_Backpedal_SpeedMul (Retreat back-off speed factor, §3)
+        public readonly float ArenaHalfX;                   // Combat_Arena_HalfX (sim bound |X| <= this, §4)
+        public readonly float ArenaHalfY;                   // Combat_Arena_HalfY (sim bound |Y| <= this, §4)
+
+        // combat-baseline §12.4 — hit stun (trailing optional ctor params as well).
+        public readonly float HitStunMeleeSeconds;          // Combat_HitStun_Melee_Seconds (stun from a melee attacker's hit)
+        public readonly float HitStunRangedSeconds;         // Combat_HitStun_Ranged_Seconds (stun from a ranged attacker's hit)
+
         // Spec §2.3 fallback values (shared by the ctor defaults, Default and Resolve).
         public const float DefaultSkillInitialCooldownRatio = 0.5f;
         public const float DefaultDotIntervalSeconds = 0.5f;
         public const float DefaultSkillProjectileSpeed = 1000f;
 
-        public CombatTuning(float reactionTimeoutSeconds, float reactionLockDurationSeconds,
+        // combat-baseline §7 fallback values. TODO: provisional (combat-baseline Q3 — re-tune after the
+        // team-tactics lever prototype).
+        public const float DefaultActionMoveLockSeconds = 0.6f; // 0.4 -> 0.6 (combat-baseline §13.2, 2026-11-10)
+        public const float DefaultBackpedalSpeedMul = 0.6f;
+        public const float DefaultArenaHalfX = 1100f;
+        public const float DefaultArenaHalfY = 700f;
+
+        // combat-baseline §12.4 fallback values. TODO: provisional (measured in §12.3 — re-tune after the
+        // team-tactics lever prototype / Play Mode feel check, ⏸ Q6).
+        public const float DefaultHitStunMeleeSeconds = 0.25f;
+        public const float DefaultHitStunRangedSeconds = 0.1f;
+
+        public CombatTuning(float reactionTimeoutSeconds,
             float slotWeightBase, float slotWeightStep, float slotWeightMin, float roleWeight,
             float holdLineOffset, float flankOffset, float holdHysteresis,
             float skillInitialCooldownRatio = DefaultSkillInitialCooldownRatio,
             float dotIntervalSeconds = DefaultDotIntervalSeconds,
-            float skillDefaultProjectileSpeed = DefaultSkillProjectileSpeed)
+            float skillDefaultProjectileSpeed = DefaultSkillProjectileSpeed,
+            float actionMoveLockSeconds = DefaultActionMoveLockSeconds,
+            float backpedalSpeedMul = DefaultBackpedalSpeedMul,
+            float arenaHalfX = DefaultArenaHalfX,
+            float arenaHalfY = DefaultArenaHalfY,
+            float hitStunMeleeSeconds = DefaultHitStunMeleeSeconds,
+            float hitStunRangedSeconds = DefaultHitStunRangedSeconds)
         {
             ReactionTimeoutSeconds = reactionTimeoutSeconds;
-            ReactionLockDurationSeconds = reactionLockDurationSeconds;
             SlotWeightBase = slotWeightBase;
             SlotWeightStep = slotWeightStep;
             SlotWeightMin = slotWeightMin;
@@ -52,13 +78,18 @@ namespace FantasyManager.Combat
             SkillInitialCooldownRatio = skillInitialCooldownRatio;
             DotIntervalSeconds = dotIntervalSeconds;
             SkillDefaultProjectileSpeed = skillDefaultProjectileSpeed;
+            ActionMoveLockSeconds = actionMoveLockSeconds;
+            BackpedalSpeedMul = backpedalSpeedMul;
+            ArenaHalfX = arenaHalfX;
+            ArenaHalfY = arenaHalfY;
+            HitStunMeleeSeconds = hitStunMeleeSeconds;
+            HitStunRangedSeconds = hitStunRangedSeconds;
         }
 
         // Spec §13 defaults — used by direct-construction sim callers (tests,
         // role-less scenarios) and as the per-key fallback in Resolve().
         public static CombatTuning Default => new CombatTuning(
             reactionTimeoutSeconds: 5f,
-            reactionLockDurationSeconds: 1f,
             slotWeightBase: 1.5f,
             slotWeightStep: -0.1f,
             slotWeightMin: 0.1f,
@@ -68,7 +99,13 @@ namespace FantasyManager.Combat
             holdHysteresis: 0.9f,
             skillInitialCooldownRatio: DefaultSkillInitialCooldownRatio,
             dotIntervalSeconds: DefaultDotIntervalSeconds,
-            skillDefaultProjectileSpeed: DefaultSkillProjectileSpeed);
+            skillDefaultProjectileSpeed: DefaultSkillProjectileSpeed,
+            actionMoveLockSeconds: DefaultActionMoveLockSeconds,
+            backpedalSpeedMul: DefaultBackpedalSpeedMul,
+            arenaHalfX: DefaultArenaHalfX,
+            arenaHalfY: DefaultArenaHalfY,
+            hitStunMeleeSeconds: DefaultHitStunMeleeSeconds,
+            hitStunRangedSeconds: DefaultHitStunRangedSeconds);
 
         // Assembly-time resolve from static data (spec §13). Every key falls
         // back to its Default value, so a project that hasn't re-imported the
@@ -78,7 +115,6 @@ namespace FantasyManager.Combat
             CombatTuning d = Default;
             return new CombatTuning(
                 reactionTimeoutSeconds: data.GetConstant("Combat_Reaction_Timeout_Seconds", d.ReactionTimeoutSeconds),
-                reactionLockDurationSeconds: data.GetConstant("Reaction_Lock_Duration_Seconds", d.ReactionLockDurationSeconds),
                 slotWeightBase: data.GetConstant("Tactic_Slot_Weight_Base", d.SlotWeightBase),
                 slotWeightStep: data.GetConstant("Tactic_Slot_Weight_Step", d.SlotWeightStep),
                 slotWeightMin: data.GetConstant("Tactic_Slot_Weight_Min", d.SlotWeightMin),
@@ -88,7 +124,13 @@ namespace FantasyManager.Combat
                 holdHysteresis: data.GetConstant("Combat_Hold_Hysteresis", d.HoldHysteresis),
                 skillInitialCooldownRatio: data.GetConstant("Skill_InitialCooldown_Ratio", d.SkillInitialCooldownRatio),
                 dotIntervalSeconds: data.GetConstant("Combat_DotInterval_Seconds", d.DotIntervalSeconds),
-                skillDefaultProjectileSpeed: data.GetConstant("Skill_DefaultProjectileSpeed", d.SkillDefaultProjectileSpeed));
+                skillDefaultProjectileSpeed: data.GetConstant("Skill_DefaultProjectileSpeed", d.SkillDefaultProjectileSpeed),
+                actionMoveLockSeconds: data.GetConstant("Combat_Action_MoveLock_Seconds", d.ActionMoveLockSeconds),
+                backpedalSpeedMul: data.GetConstant("Combat_Backpedal_SpeedMul", d.BackpedalSpeedMul),
+                arenaHalfX: data.GetConstant("Combat_Arena_HalfX", d.ArenaHalfX),
+                arenaHalfY: data.GetConstant("Combat_Arena_HalfY", d.ArenaHalfY),
+                hitStunMeleeSeconds: data.GetConstant("Combat_HitStun_Melee_Seconds", d.HitStunMeleeSeconds),
+                hitStunRangedSeconds: data.GetConstant("Combat_HitStun_Ranged_Seconds", d.HitStunRangedSeconds));
         }
     }
 }

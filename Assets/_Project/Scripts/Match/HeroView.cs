@@ -9,7 +9,8 @@ namespace FantasyManager.Match
     /// Reads Position/CurrentHp from the shared combatant reference every
     /// LateUpdate (continuous state, spec §6.0) — discrete combat moments
     /// (attack/hit/death) instead arrive via MatchViewObserver's ISimObserver calls
-    /// (ShowAttack/ShowHit/PlayDeath), never polled. The 3D model + animation are owned
+    /// (ShowAttack/ShowHit/PlayDeath), never polled — except the Hit MOTION, which follows the polled
+    /// HitStunSerial (combat-baseline §12.2; ShowHit keeps the flash / dodge only). The 3D model + animation are owned
     /// by a HeroModel (added in Awake); the capsule authored in the prefab is the fallback
     /// shown while the model is loading or when the catalog has no entry / load fails.
     /// </summary>
@@ -57,6 +58,7 @@ namespace FantasyManager.Match
         private float _moveHold;
         private SimVec2 _facingFrom;
         private bool _isDead;
+        private HitStunWatcher _hitStun; // combat-baseline §12.2 — Hit motion source = the sim's stun serial
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit/Unlit base color property
         private const float AllyRingHeight = 0.02f;
@@ -90,6 +92,7 @@ namespace FantasyManager.Match
             _isDead = false;
             _hitFlashRemaining = 0f;
             _moveHold = 0f;
+            _hitStun.Reset(combatant.HitStunSerial); // first frame must not replay a stun from before the bind
 
             if (_visualRoot != null) _visualRoot.SetActive(true);
             if (_teamRing != null) _teamRing.SetActive(true);
@@ -154,6 +157,10 @@ namespace FantasyManager.Match
 
             if (_isDead) return;
 
+            // combat-baseline §12.2: every stun (re)start replays the Hit motion from the start, sized to the stun.
+            // Polled like Position/HP (read-only sim state, hero-visuals §2 P2); HeroModel applies the dead/attack guards.
+            if (_hitStun.Poll(_combatant.HitStunSerial)) _model.PlayStunHit(_combatant.HitStunDuration);
+
             ReconcileStatusAuras();
 
             SimVec2 pos = _combatant.Position;
@@ -162,7 +169,15 @@ namespace FantasyManager.Match
 
             SimVec2 delta = pos - _facingFrom;
             bool movedThisFrame = delta.SqrMagnitude() > 1e-6f;
-            if (movedThisFrame)
+            HeroCombatant facingTarget = _combatant.CurrentTarget;
+            // combat-baseline §3.3: a backpedaling Retreat hero keeps facing its target (walks backward, Move clip
+            // kept) instead of turning to the movement direction. Read-only sim flag (hero-visuals §2 P2).
+            bool backpedalFacing = _combatant.IsBackpedaling && facingTarget != null && facingTarget.IsAlive;
+            if (movedThisFrame && backpedalFacing)
+            {
+                RotateTowardTarget(facingTarget, pos);
+            }
+            else if (movedThisFrame)
             {
                 Vector3 worldDir = SimWorld.ToWorld(delta, 1f); // direction only — scale-independent
                 worldDir.y = 0f;
@@ -182,19 +197,9 @@ namespace FantasyManager.Match
 
             // Standing still (hold expired): turn toward the committed target so idle fighters — and the frozen
             // TacticEdit / round-end field — face each other (V2 smoke). Read-only sim state (§2 P2).
-            if (_moveHold <= 0f)
+            if (_moveHold <= 0f && facingTarget != null && facingTarget.IsAlive)
             {
-                HeroCombatant target = _combatant.CurrentTarget;
-                if (target != null && target.IsAlive)
-                {
-                    Vector3 toTarget = SimWorld.ToWorld(target.Position - pos, 1f);
-                    toTarget.y = 0f;
-                    if (toTarget.sqrMagnitude > 1e-6f)
-                    {
-                        transform.rotation = Quaternion.RotateTowards(transform.rotation,
-                            Quaternion.LookRotation(toTarget, Vector3.up), _turnSpeedDegPerSec * Time.deltaTime);
-                    }
-                }
+                RotateTowardTarget(facingTarget, pos);
             }
 
             if (_hpBar != null)
@@ -202,6 +207,19 @@ namespace FantasyManager.Match
                 float ratio = _combatant.Stats.MaxHp > 0f ? _combatant.CurrentHp / _combatant.Stats.MaxHp : 0f;
                 _hpBar.SetFill(ratio);
                 _hpBar.transform.position = worldPos + Vector3.up * _hpBarHeightOffset;
+            }
+        }
+
+        // Smooth turn toward a living target (turn-speed capped) — shared by the standing-still facing and the
+        // backpedal facing (combat-baseline §3.3).
+        private void RotateTowardTarget(HeroCombatant target, SimVec2 pos)
+        {
+            Vector3 toTarget = SimWorld.ToWorld(target.Position - pos, 1f);
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > 1e-6f)
+            {
+                transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                    Quaternion.LookRotation(toTarget, Vector3.up), _turnSpeedDegPerSec * Time.deltaTime);
             }
         }
 
@@ -233,11 +251,13 @@ namespace FantasyManager.Match
         // OnAttackResolved: fires on every RESOLVED attack (hit/crit/evade alike) — melee in the launch tick,
         // ranged at the impact tick. A fizzled projectile (target already dead) or one discarded at round end
         // never fires it (combat-projectile §4/§7).
+        // combat-baseline §12.2: this path no longer triggers the Hit MOTION — only the tint flash (and Dodge / MISS on
+        // an evade). The Hit motion's single source is the stun serial polled in LateUpdate.
         public void ShowHit(in AttackResult result) => ShowHit(in result, false);
 
         /// <param name="fullyAbsorbed">
-        /// A shield took the whole hit (no HP lost, "흡수" shown): no red flash / Hit motion, which would
-        /// contradict the popup. Ignored for an evade.
+        /// A shield took the whole hit (no HP lost, "흡수" shown): no red flash, which would contradict the popup
+        /// (the sim gives no stun either, so no Hit motion — combat-baseline §12.1). Ignored for an evade.
         /// </param>
         public void ShowHit(in AttackResult result, bool fullyAbsorbed)
         {
@@ -253,7 +273,7 @@ namespace FantasyManager.Match
             _hitFlashRemaining = _hitFlashSeconds;
             _model.SetTint(_hitFlashColor);
             ApplyColor(_hitFlashColor);
-            _model.PlayHit();
+            // No _model.PlayHit() here (combat-baseline §12.2) — the motion comes from HitStunSerial.
             // The damage number is NOT shown here: it needs the real HP loss (OnDamageTaken), which
             // MatchViewObserver pairs with this event and passes to ShowDamageNumber (one event = one number).
         }

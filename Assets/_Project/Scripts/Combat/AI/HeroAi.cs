@@ -17,6 +17,7 @@ namespace FantasyManager.Combat
     {
         public static void ApplyMovement(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx, float dt)
         {
+            c.IsBackpedaling = false; // view-only flag (combat-baseline §3): only the Retreat back-off branch raises it
             float step = c.EffectiveMoveSpeed * dt; // skills §4.3: = Stats.MoveSpeed exactly when no MoveSpeed StatMod
             float holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId); // stance engagement distance (§6.3)
             float hysteresis = ctx.Tuning.HoldHysteresis;
@@ -32,8 +33,9 @@ namespace FantasyManager.Combat
                     FlankMove(c, engaged, ctx, holdDist, step);
                     break;
                 case PositionBehavior.Retreat:
-                    // Only role allowed to back off (ranged kiting).
-                    HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: true);
+                    // Only role allowed to back off (ranged kiting) — at the backpedal speed (combat-baseline §3).
+                    HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: true,
+                        backpedalMul: ctx.Tuning.BackpedalSpeedMul);
                     break;
                 case PositionBehavior.HoldLine:
                     HoldLineMove(c, engaged, ctx, holdDist, step, hysteresis);
@@ -51,8 +53,10 @@ namespace FantasyManager.Combat
         // Shared: keep holdDist from targetPos (spec §10.2). holdDist <= range
         // (HoldMul <= 1.0) so the hold band is always inside attack range -> a
         // holding hero always attacks -> no deadlock. Squared distance (I2).
+        // Back-off = backpedal (combat-baseline §3): step × backpedalMul, and the
+        // view-only IsBackpedaling flag is raised (ApplyMovement cleared it first).
         private static void HoldAtDistance(HeroCombatant c, SimVec2 targetPos, float holdDist, float step,
-            float hysteresis, bool backoff)
+            float hysteresis, bool backoff, float backpedalMul = 1f)
         {
             float sqrDist = SimVec2.SqrDistance(c.Position, targetPos);
             float holdSqr = holdDist * holdDist;
@@ -65,7 +69,11 @@ namespace FantasyManager.Combat
             {
                 float lower = holdDist * hysteresis;
                 if (sqrDist < lower * lower)
-                    c.Position = SimVec2.MoveAwayFrom(c.Position, targetPos, step);  // too close -> back off (Retreat only)
+                {
+                    // too close -> back off facing the target (Retreat only)
+                    c.Position = SimVec2.MoveAwayFrom(c.Position, targetPos, step * backpedalMul);
+                    c.IsBackpedaling = true;
+                }
             }
             // else hold band -> no move (in range, sim attacks).
         }

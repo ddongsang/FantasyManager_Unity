@@ -70,6 +70,7 @@ namespace FantasyManager.Tests.EditMode
         [SetUp]
         public void SetUp()
         {
+            AttackMotionSettings.ResetToDefaults();
             _assets = new FakeAssets();
             _anchor = Track(new GameObject("Anchor"));
             _capsule = Track(new GameObject("Capsule"));
@@ -96,6 +97,7 @@ namespace FantasyManager.Tests.EditMode
         {
             foreach (UnityEngine.Object o in _made) if (o != null) UnityEngine.Object.DestroyImmediate(o);
             _made.Clear();
+            AttackMotionSettings.ResetToDefaults(); // static settings must not leak into other fixtures
         }
 
         private T Track<T>(T o) where T : UnityEngine.Object
@@ -106,7 +108,7 @@ namespace FantasyManager.Tests.EditMode
 
         // In-memory stand-in for AC_Hero (§6.1 params + a Death state). An override with no base controller makes
         // Unity log an Error on assignment, so the fixture needs a real one.
-        private static UnityEditor.Animations.AnimatorController MakeBaseController()
+        private UnityEditor.Animations.AnimatorController MakeBaseController()
         {
             var ac = new UnityEditor.Animations.AnimatorController { name = "AC_HeroTest" };
             ac.AddLayer("Base Layer");
@@ -118,8 +120,20 @@ namespace FantasyManager.Tests.EditMode
             ac.AddParameter(HeroModel.ParamDodgeL, AnimatorControllerParameterType.Trigger);
             ac.AddParameter(HeroModel.ParamDodgeR, AnimatorControllerParameterType.Trigger);
             UnityEditor.Animations.AnimatorStateMachine sm = ac.layers[0].stateMachine;
+            // combat-baseline §13: float speed params + a Hit state holding a 0.67 s clip (HeroModel finds it by name).
+            ac.AddParameter(new AnimatorControllerParameter
+            {
+                name = HeroModel.ParamAttackSpeed, type = AnimatorControllerParameterType.Float, defaultFloat = 1f,
+            });
+            ac.AddParameter(new AnimatorControllerParameter
+            {
+                name = HeroModel.ParamHitSpeed, type = AnimatorControllerParameterType.Float, defaultFloat = 1f,
+            });
             sm.AddState("Idle");
             sm.AddState(HeroModel.StateDeath);
+            var hitClip = Track(new AnimationClip { name = HeroModel.HitClipName });
+            hitClip.SetCurve("", typeof(Transform), "localPosition.x", AnimationCurve.Linear(0f, 0f, 0.67f, 1f));
+            sm.AddState(HeroModel.StateHit).motion = hitClip;
             return ac;
         }
 
@@ -334,6 +348,146 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(HeroModel.DodgeLTriggerHash, _model.LastTriggerHash);
             Assert.IsTrue(_model.PlayDodge(3f));
             Assert.AreEqual(HeroModel.DodgeRTriggerHash, _model.LastTriggerHash);
+        }
+
+        // combat-baseline §12.2 — the stun-driven Hit is the match's only Hit motion source: never throttled by
+        // HitReactMinInterval (every stun restart replays it), but still skipped when dead / attacking.
+        [Test]
+        public void StunHit_NotThrottledByMinInterval()
+        {
+            Request(Keys());
+
+            Assert.IsTrue(_model.PlayHit(1f));
+            Assert.IsTrue(_model.PlayStunHit(0.1f, 1.05f), "within 0.3s of the last reaction — still fires");
+            Assert.IsTrue(_model.PlayStunHit(0.25f, 1.06f), "a restart fires again");
+            Assert.AreEqual(HeroModel.HitTriggerHash, _model.LastTriggerHash);
+            Assert.AreEqual(3, _model.TriggerCount);
+        }
+
+        [Test]
+        public void StunHit_SkippedWhenDeadOrRightAfterAttack_OrBeforeModel()
+        {
+            Assert.IsFalse(_model.PlayStunHit(0.25f, 1f), "no model yet");
+
+            Request(Keys());
+            _model.PlayAttack();
+            Assert.IsFalse(_model.PlayStunHit(0.25f, 10f), "does not cut the attack (§6.7 guard kept)");
+            Assert.AreEqual(HeroModel.AttackTriggerHash, _model.LastTriggerHash);
+
+            _model.SetDead();
+            Assert.IsFalse(_model.PlayStunHit(0.25f, 20f));
+            Assert.AreEqual(1, _model.TriggerCount);
+        }
+
+        [Test]
+        public void HitStunWatcher_RequestsOncePerSerialChange()
+        {
+            var w = new HitStunWatcher();
+            w.Reset(3); // bind: a stun from before the view existed must not fire
+
+            Assert.IsFalse(w.Poll(3), "no change → no request");
+            Assert.IsTrue(w.Poll(4), "change → one request");
+            Assert.IsFalse(w.Poll(4), "same serial next frame → none");
+            Assert.IsTrue(w.Poll(6), "two restarts within one frame → one request");
+            Assert.IsFalse(w.Poll(6));
+        }
+
+        // ── combat-baseline §13 — attack motion fit ───────────────────────
+
+        [TestCase(AttackMotionMode.None, 1f)]
+        [TestCase(AttackMotionMode.CutToMove, 1f)]
+        [TestCase(AttackMotionMode.SpeedUp, 1.3f)]
+        [TestCase(AttackMotionMode.SpeedUpAndCut, 1.3f)]
+        public void AttackSpeedFor_FollowsMode(AttackMotionMode mode, float expected)
+        {
+            Assert.AreEqual(expected, AttackMotionSettings.AttackSpeedFor(mode, 1.3f), 1e-6f);
+        }
+
+        [Test]
+        public void AttackMotionSettings_DefaultsAndReset()
+        {
+            Assert.AreEqual(AttackMotionMode.CutToMove, AttackMotionSettings.Mode);
+            Assert.AreEqual(1.3f, AttackMotionSettings.AttackSpeedMul);
+            Assert.AreEqual(0.15f, AttackMotionSettings.CutBlendSeconds);
+            Assert.AreEqual(0.45f, AttackMotionSettings.AttackProtectFraction);
+            Assert.AreEqual(2f, AttackMotionSettings.HitSpeedMax);
+
+            AttackMotionSettings.Mode = AttackMotionMode.SpeedUp;
+            AttackMotionSettings.HitSpeedMax = 5f;
+            AttackMotionSettings.ResetToDefaults();
+            Assert.AreEqual(AttackMotionMode.CutToMove, AttackMotionSettings.Mode);
+            Assert.AreEqual(2f, AttackMotionSettings.HitSpeedMax);
+        }
+
+        [Test]
+        public void ModeFlags_SpeedUpAndCut()
+        {
+            Assert.IsFalse(AttackMotionSettings.UsesSpeedUp(AttackMotionMode.None));
+            Assert.IsFalse(AttackMotionSettings.UsesCut(AttackMotionMode.None));
+            Assert.IsTrue(AttackMotionSettings.UsesSpeedUp(AttackMotionMode.SpeedUp));
+            Assert.IsFalse(AttackMotionSettings.UsesCut(AttackMotionMode.SpeedUp));
+            Assert.IsFalse(AttackMotionSettings.UsesSpeedUp(AttackMotionMode.CutToMove));
+            Assert.IsTrue(AttackMotionSettings.UsesCut(AttackMotionMode.CutToMove));
+            Assert.IsTrue(AttackMotionSettings.UsesSpeedUp(AttackMotionMode.SpeedUpAndCut));
+            Assert.IsTrue(AttackMotionSettings.UsesCut(AttackMotionMode.SpeedUpAndCut));
+        }
+
+        [Test]
+        public void PlayAttack_SetsAttackSpeedByMode()
+        {
+            Request(Keys());
+            Assert.IsTrue(_model.HasAttackSpeedParam, "fixture controller has the AttackSpeed float");
+
+            AttackMotionSettings.Mode = AttackMotionMode.SpeedUpAndCut;
+            _model.PlayAttack();
+            Assert.AreEqual(1.3f, _model.LastAttackSpeedSet, 1e-6f);
+
+            AttackMotionSettings.Mode = AttackMotionMode.CutToMove;
+            _model.PlayAttack();
+            Assert.AreEqual(1f, _model.LastAttackSpeedSet, 1e-6f, "mode without SpeedUp -> natural speed");
+
+            AttackMotionSettings.Mode = AttackMotionMode.SpeedUp;
+            AttackMotionSettings.AttackSpeedMul = 1.5f;
+            _model.PlayAttack();
+            Assert.AreEqual(1.5f, _model.LastAttackSpeedSet, 1e-6f);
+        }
+
+        [TestCase(0.67f, 0.25f, 2f, 2f)]    // 2.68 -> clamped to max
+        [TestCase(0.67f, 0.5f, 2f, 1.34f)]  // within range
+        [TestCase(0.67f, 1.0f, 2f, 1f)]     // stun longer than clip -> never slower than natural
+        [TestCase(0.67f, 0.1f, 3f, 3f)]
+        [TestCase(0f, 0.25f, 2f, 1f)]       // unknown clip length -> no scaling
+        [TestCase(0.67f, 0f, 2f, 1f)]       // no stun window -> no scaling
+        [TestCase(0.67f, 0.25f, 0.5f, 1f)]  // max below 1 is treated as 1
+        public void HitSpeedFor_ClampsToOneAndMax(float clip, float stun, float max, float expected)
+        {
+            Assert.AreEqual(expected, AttackMotionSettings.HitSpeedFor(clip, stun, max), 1e-5f);
+        }
+
+        [Test]
+        public void IsAttackProtected_OnlyBeforeFraction()
+        {
+            Assert.IsTrue(AttackMotionSettings.IsAttackProtected(0f, 0.45f));
+            Assert.IsTrue(AttackMotionSettings.IsAttackProtected(0.44f, 0.45f));
+            Assert.IsFalse(AttackMotionSettings.IsAttackProtected(0.45f, 0.45f), "at the fraction the tail can be cut");
+            Assert.IsFalse(AttackMotionSettings.IsAttackProtected(0.9f, 0.45f));
+            Assert.IsFalse(AttackMotionSettings.IsAttackProtected(0.1f, 0f), "fraction 0 = never protected");
+        }
+
+        [Test]
+        public void StunHit_FindsHitClipLength_AndSetsHitSpeed()
+        {
+            Request(Keys());
+            Assert.IsTrue(_model.HasHitSpeedParam);
+            Assert.AreEqual(0.67f, _model.HitClipLength, 1e-3f, "found by clip name in the controller");
+
+            Assert.IsTrue(_model.PlayStunHit(0.25f, 5f));
+            Assert.AreEqual(2f, _model.LastHitSpeedSet, 1e-5f, "0.67 / 0.25 clamped to HitSpeedMax");
+            Assert.IsTrue(_model.PlayStunHit(0.5f, 6f));
+            Assert.AreEqual(0.67f / 0.5f, _model.LastHitSpeedSet, 1e-4f);
+
+            Assert.IsTrue(_model.PlayHit(10f));
+            Assert.AreEqual(1f, _model.LastHitSpeedSet, 1e-6f, "legacy non-stun Hit resets to natural speed");
         }
 
         [Test]

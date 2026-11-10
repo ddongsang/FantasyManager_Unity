@@ -28,6 +28,17 @@ namespace FantasyManager.Match
         public const string StateDeath = "Death";
         public const string TagAttack = "Attack";
         public const string TagReact = "React";
+        // State names of AC_Hero used by the hit-stun cut (combat-baseline §12.2). They mirror the literal state
+        // names HeroAnimatorBuilder.BuildController creates ("Hit", "Move").
+        public const string StateHit = "Hit";
+        public const string StateMove = "Move";
+        // combat-baseline §13: basic-attack state names (skill states share TagAttack, so identity is by name) and
+        // the float speed parameters + Hit clip name, mirroring HeroAnimatorBuilder.
+        public const string StateAttack = "Attack";
+        public const string StateAttack2 = "Attack2";
+        public const string ParamAttackSpeed = "AttackSpeed";
+        public const string ParamHitSpeed = "HitSpeed";
+        public const string HitClipName = "Hit_A";
 
         // Skills §13.1 — the two skill trigger/state pairs and the placeholder clip each state holds in the base
         // controller (an AOC overrides by ORIGINAL clip, so each placeholder must be used by exactly one state).
@@ -46,6 +57,12 @@ namespace FantasyManager.Match
         private static readonly int DodgeRHash = Animator.StringToHash(ParamDodgeR);
         private static readonly int DeadHash = Animator.StringToHash(ParamDead);
         private static readonly int DeathStateHash = Animator.StringToHash(StateDeath);
+        private static readonly int HitStateHash = Animator.StringToHash(StateHit);
+        private static readonly int MoveStateHash = Animator.StringToHash(StateMove);
+        private static readonly int AttackStateHash = Animator.StringToHash(StateAttack);
+        private static readonly int Attack2StateHash = Animator.StringToHash(StateAttack2);
+        private static readonly int AttackSpeedHash = Animator.StringToHash(ParamAttackSpeed);
+        private static readonly int HitSpeedHash = Animator.StringToHash(ParamHitSpeed);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         private const string RightHandName = "handslot.r";
@@ -56,6 +73,8 @@ namespace FantasyManager.Match
         [Tooltip("Visual seconds after an Attack trigger during which Hit/Dodge are skipped — covers the frames before " +
                  "the Animator has actually entered the Attack state (V1 review H1). TODO tune.")]
         [SerializeField] private float _attackReactGuard = 0.2f;
+        [Tooltip("Blend into Move when a stun-driven Hit is cut short because the hero walks again (combat-baseline §12.2). TODO tune.")]
+        [SerializeField] private float _stunCutBlendSeconds = 0.1f;
 
         // Request state
         private IAssetService _assets;
@@ -101,9 +120,30 @@ namespace FantasyManager.Match
         private bool _nextAttackIsSecond;
         private bool _nextDodgeIsRight;
 
+        // Stun-driven Hit (combat-baseline §12.2, ⏸Q5 → "cut to locomotion"): after a stun Hit fired, once the stun
+        // window is over (visual clock) and the hero walks again while the Animator is still in Hit, blend to Move.
+        private bool _stunCutPending;
+        private float _stunEndsAt;
+        private bool _stunStatesChecked;
+        private bool _hasStunStates; // the spawned controller really has the Hit / Move states (test fixtures may not)
+
+        // Basic-attack cut (combat-baseline §13.3 C): set when an Attack/Attack2 fires; Update blends a still-running
+        // basic attack to Move once the hero walks again (mode permitting). Cleared when the attack state is left.
+        private bool _attackCutPending;
+
+        // Speed parameters (§13.3 B / §13.5), resolved once per spawn. Missing params (animators not rebuilt) = ignored.
+        private bool _hasAttackSpeed;
+        private bool _hasHitSpeed;
+        private float _hitClipLength; // 0 = unknown -> no Hit speed scaling
+
         // EditMode seam: the Animator cannot be observed without a player loop.
         internal int LastTriggerHash { get; private set; }
         internal int TriggerCount { get; private set; }
+        internal bool HasAttackSpeedParam => _hasAttackSpeed;
+        internal bool HasHitSpeedParam => _hasHitSpeed;
+        internal float HitClipLength => _hitClipLength;
+        internal float LastAttackSpeedSet { get; private set; } = float.NaN; // NaN = never set
+        internal float LastHitSpeedSet { get; private set; } = float.NaN;
 
         /// <summary>The per-hero runtime AOC clone, or null when this hero uses the class AOC as is (EditMode seam).</summary>
         internal AnimatorOverrideController SkillOverrideController => _skillAoc;
@@ -260,6 +300,10 @@ namespace FantasyManager.Match
             _animator.runtimeAnimatorController = _skillAoc != null ? _skillAoc : _controllerAsset;
             _animator.applyRootMotion = false; // the view moves the transform (sim position), never the clip
             _hasSkillTriggers = HasParameter(_animator, SkillGeneticHash) && HasParameter(_animator, SkillClassHash);
+            _stunStatesChecked = false; // resolved lazily on the first cut check (HasState needs an initialised Animator)
+            _stunCutPending = false;
+            _attackCutPending = false;
+            ResolveSpeedSupport();
 
             AttachProp(_rightPropAsset, RightHandName, _rightPropEuler);
             AttachProp(_leftPropAsset, LeftHandName, _leftPropEuler);
@@ -311,9 +355,117 @@ namespace FantasyManager.Match
             if (_hasTint || _baseTint != Color.white) ApplyTint(_tint);
         }
 
+        // Once per spawn (allocation here is fine): which speed params the controller has, and the Hit clip length.
+        private void ResolveSpeedSupport()
+        {
+            _hasAttackSpeed = HasParameter(_animator, AttackSpeedHash);
+            _hasHitSpeed = HasParameter(_animator, HitSpeedHash);
+            _hitClipLength = 0f;
+            LastAttackSpeedSet = float.NaN;
+            LastHitSpeedSet = float.NaN;
+            RuntimeAnimatorController rac = _animator.runtimeAnimatorController;
+            if (rac == null) return;
+            AnimationClip[] clips = rac.animationClips; // AOC returns the effective (overridden) clips; Hit is not overridden
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null && clips[i].name == HitClipName)
+                {
+                    _hitClipLength = clips[i].length;
+                    break;
+                }
+            }
+        }
+
+        private void EnsureStunStates()
+        {
+            if (_stunStatesChecked) return;
+            _stunStatesChecked = true;
+            _hasStunStates = _animator.HasState(0, HitStateHash) && _animator.HasState(0, MoveStateHash);
+        }
+
         private void Update()
         {
             _visualClock += Time.deltaTime * _timeScale;
+            if (_stunCutPending) UpdateStunCut();
+            if (_attackCutPending) UpdateAttackCut();
+        }
+
+        // combat-baseline §13.3 C: a basic attack motion is longer than the sim move lock. Once the hero walks again
+        // (_moving, i.e. the lock is over) while the Animator still plays Attack/Attack2, blend to Move so it does not
+        // slide. Standing heroes finish the swing. Not inside the attack-trigger guard window (the AnyState -> Attack
+        // transition must take over first). One state query per frame only while pending and moving; no allocation.
+        private void UpdateAttackCut()
+        {
+            if (_animator == null || _dead)
+            {
+                _attackCutPending = false;
+                return;
+            }
+            if (!_moving) return;
+            if (_visualClock < _attackGuardUntil) return;
+            if (!AttackMotionSettings.UsesCut(AttackMotionSettings.Mode)) return; // mode may be switched back on in Play
+
+            EnsureStunStates();
+            if (!_hasStunStates)
+            {
+                _attackCutPending = false;
+                return;
+            }
+
+            // In a transition the NEXT state decides: Attack → Hit/Dodge/skill (the §13.4 tail interrupt) must not be
+            // overridden by a crossfade to Move — the current state still reads Attack during that 0.05 s blend
+            // (review 2026-11-10 MED-1). Only an incoming basic attack (self re-entry) keeps the cut pending.
+            bool inAttack = _animator.IsInTransition(0)
+                ? IsBasicAttack(_animator.GetNextAnimatorStateInfo(0))
+                : IsBasicAttack(_animator.GetCurrentAnimatorStateInfo(0));
+            if (!inAttack)
+            {
+                _attackCutPending = false; // attack over / replaced (skill, hit, dodge, death)
+                return;
+            }
+
+            _attackCutPending = false;
+            _animator.CrossFadeInFixedTime(MoveStateHash, AttackMotionSettings.CutBlendSeconds, 0);
+        }
+
+        private static bool IsBasicAttack(AnimatorStateInfo info) =>
+            info.shortNameHash == AttackStateHash || info.shortNameHash == Attack2StateHash;
+
+        // combat-baseline §12.2 (⏸Q5 → cut): AC_Hero has no Hit speed parameter, so the Hit clip keeps its natural
+        // length. Once the stun window is over, a hero that walks again must not keep playing Hit (it would slide):
+        // blend straight to Move. A hero that stays put finishes the clip (no slide). Ends when Hit is left.
+        // No allocation; one state query per frame only while a stun Hit is pending.
+        private void UpdateStunCut()
+        {
+            if (_animator == null || _dead)
+            {
+                _stunCutPending = false;
+                return;
+            }
+            if (_visualClock < _stunEndsAt) return; // still stunned — the Hit motion is correct
+
+            EnsureStunStates();
+            if (!_hasStunStates)
+            {
+                _stunCutPending = false;
+                return;
+            }
+
+            bool inHit = _animator.GetCurrentAnimatorStateInfo(0).shortNameHash == HitStateHash
+                || (_animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == HitStateHash);
+            if (!inHit)
+            {
+                _stunCutPending = false; // Hit already over / replaced (attack, dodge, death)
+                return;
+            }
+            if (!_moving) return; // standing still: let the clip finish; re-checked if the hero starts walking
+            // An Attack trigger fired this frame/guard window: let the AnyState → Attack transition take over instead
+            // of crossfading to Move (a crossfade would delay the attack motion up to the blend time — review 2026-11-10).
+            if (_visualClock < _attackGuardUntil) return;
+
+            _stunCutPending = false;
+            _animator.ResetTrigger(HitHash);
+            _animator.CrossFadeInFixedTime(MoveStateHash, _stunCutBlendSeconds, 0);
         }
 
         // ── Commands (cosmetic; before the model exists they only record state) ──
@@ -341,19 +493,62 @@ namespace FantasyManager.Match
             _animator.ResetTrigger(DodgeLHash);
             _animator.ResetTrigger(DodgeRHash);
             _attackGuardUntil = _visualClock + _attackReactGuard;
+            if (_hasAttackSpeed)
+            {
+                // §13.3 B: set before the trigger so the state starts at this speed (1 when SpeedUp is not in the mode).
+                float speed = AttackMotionSettings.AttackSpeedFor(AttackMotionSettings.Mode, AttackMotionSettings.AttackSpeedMul);
+                LastAttackSpeedSet = speed;
+                _animator.SetFloat(AttackSpeedHash, speed);
+            }
+            _attackCutPending = true;
             Fire(_nextAttackIsSecond ? Attack2Hash : AttackHash);
             _nextAttackIsSecond = !_nextAttackIsSecond;
         }
 
-        /// <summary>Hit reaction with the §6.7 guards. Returns true when the trigger fired.</summary>
+        /// <summary>
+        /// Throttled Hit reaction with the §6.7 guards. Returns true when the trigger fired. The match no longer
+        /// calls this (Hit's single source is the stun serial → <see cref="PlayStunHit(float)"/>, combat-baseline §12.2);
+        /// kept for non-sim callers / tests.
+        /// </summary>
         public bool PlayHit() => PlayHit(_visualClock);
 
         internal bool PlayHit(float now)
         {
             if (!CanReact(now)) return false;
             _lastReactTime = now;
+            SetHitSpeed(1f); // non-stun Hit plays at its natural speed
             Fire(HitHash);
             return true;
+        }
+
+        /// <summary>
+        /// Stun-driven Hit (combat-baseline §12.2) — the ONLY Hit motion source in a match (HeroView, on a
+        /// HitStunSerial change). Skipped when dead or attacking (same guards as §6.7) but NOT throttled by
+        /// HitReactMinInterval: every stun (re)start plays Hit again from the start (the Any State → Hit transition
+        /// re-enters itself, so the trigger restarts it even mid-Hit). The clip is not shortened; once
+        /// <paramref name="stunSeconds"/> of visual time pass, Update cuts a still-running Hit to Move as soon as
+        /// the hero walks (⏸Q5). Returns true when the trigger fired.
+        /// </summary>
+        public bool PlayStunHit(float stunSeconds) => PlayStunHit(stunSeconds, _visualClock);
+
+        internal bool PlayStunHit(float stunSeconds, float now)
+        {
+            if (!CanReactIgnoringInterval()) return false;
+            _lastReactTime = now; // a Dodge right after still respects the shared throttle
+            _stunEndsAt = now + (stunSeconds > 0f ? stunSeconds : 0f);
+            _stunCutPending = true;
+            // §13.5: play Hit faster so the motion fits the stun window (clip length / stun, 1..HitSpeedMax).
+            if (_hasHitSpeed && _hitClipLength > 0f)
+                SetHitSpeed(AttackMotionSettings.HitSpeedFor(_hitClipLength, stunSeconds, AttackMotionSettings.HitSpeedMax));
+            Fire(HitHash);
+            return true;
+        }
+
+        private void SetHitSpeed(float speed)
+        {
+            if (!_hasHitSpeed) return;
+            LastHitSpeedSet = speed;
+            _animator.SetFloat(HitSpeedHash, speed);
         }
 
         /// <summary>Dodge reaction (DodgeL / DodgeR alternate) with the same guards as Hit. Returns true when fired.</summary>
@@ -371,13 +566,25 @@ namespace FantasyManager.Match
         // §6.7: skip when dead, while attacking, or within HitReactMinInterval of the last reaction. "Attacking" =
         // an Attack trigger fired within _attackReactGuard (the Animator has not evaluated it yet — same-frame
         // mutual attacks, review H1), the current state is Attack-tagged, or a transition INTO Attack is blending.
-        private bool CanReact(float now)
+        private bool CanReact(float now) => CanReactIgnoringInterval() && now - _lastReactTime >= _hitReactMinInterval;
+
+        // Dead / attacking guards only (the stun Hit skips the interval, combat-baseline §12.2).
+        private bool CanReactIgnoringInterval()
         {
             if (_animator == null || _dead) return false;
             if (_visualClock < _attackGuardUntil) return false;
-            if (_animator.GetCurrentAnimatorStateInfo(0).IsTag(TagAttack)) return false;
-            if (_animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).IsTag(TagAttack)) return false;
-            return now - _lastReactTime >= _hitReactMinInterval;
+            if (BlocksReaction(_animator.GetCurrentAnimatorStateInfo(0))) return false;
+            if (_animator.IsInTransition(0) && BlocksReaction(_animator.GetNextAnimatorStateInfo(0))) return false;
+            return true;
+        }
+
+        // Attack-tagged states shield against Hit/Dodge. Skill states always do; a basic Attack/Attack2 only until
+        // its normalized time reaches AttackProtectFraction (combat-baseline §13.4) — the finishing tail can be cut.
+        private static bool BlocksReaction(AnimatorStateInfo info)
+        {
+            if (!info.IsTag(TagAttack)) return false;
+            if (!IsBasicAttack(info)) return true;
+            return AttackMotionSettings.IsAttackProtected(info.normalizedTime, AttackMotionSettings.AttackProtectFraction);
         }
 
         /// <summary>Idempotent. Corpse stays (Q4): Death plays and holds its last frame.</summary>

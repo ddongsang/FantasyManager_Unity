@@ -50,8 +50,9 @@ namespace FantasyManager.Tests.EditMode
         }
 
         // Spec §13 defaults + the three skill keys (ratio configurable: 0 → skills ready on tick 1).
+        // combat-baseline keys (move lock / backpedal / arena) take the CombatTuning defaults.
         public static CombatTuning Tuning(float initialRatio = 0f, float dotInterval = 0.5f) =>
-            new CombatTuning(5f, 1f, 1.5f, -0.1f, 0.1f, 1f, 200f, 300f, 0.9f, initialRatio, dotInterval, 1000f);
+            new CombatTuning(5f, 1.5f, -0.1f, 0.1f, 1f, 200f, 300f, 0.9f, initialRatio, dotInterval, 1000f);
 
         public static CombatSimulation Sim(List<HeroCombatant> units, ISimObserver obs = null, int seed = 1,
             float initialRatio = 0f, float roundLength = RoundLength, float team0HoldMul = 1f, float team1HoldMul = 1f) =>

@@ -52,13 +52,21 @@ namespace FantasyManager.Combat
         //    references; "still alive?" is checked at the use site via IsAlive.
         public HeroCombatant CurrentTarget;         // committed decision target (spec I1); invalid once it dies
         public bool RedecideBehavior = true;        // next canAct tick re-draws the behavior target (spec I1)
-        public HeroCombatant ReactionLockedTarget;  // anti-jitter Reaction lock (§8.3)
-        public float ReactionLockRemaining;         // seconds left on the lock; > 0 holds
-        public HeroCombatant LastAttackedBy;        // last attacker (set even on evade — decision E2)
+        public HeroCombatant ReactionLockedTarget;  // Reaction lock (§8.3): held until this target dies or round reset (combat-baseline §5)
+        public HeroCombatant LastAttackedBy;       // last attacker (set even on evade — decision E2)
         public float AttackedRecency;               // seconds left of "recently attacked"; > 0 = recent
         public HeroCombatant LastKilledBy;          // killer (kept after death — Avenger)
         public float KilledRecency;                 // seconds left of "recently killed"; decays even while dead (§11.2)
         public int FlankSide;                       // Flank detour side (§10.3): 0 = undecided, +1 = right, -1 = left; latched per round
+
+        // ── Movement state (combat-baseline §2/§3) — round-scoped (ResetRoundAiState).
+        public float MoveLockRemaining;             // seconds; > 0 skips this tick's whole movement step (set by attack/cast)
+        public bool IsBackpedaling;                 // VIEW-ONLY: true only on a tick the Retreat back-off branch moved; never read by the sim
+
+        // ── Hit stun (combat-baseline §12.1) — set only by CombatSimulation.ApplyHitStun.
+        public float HitStunRemaining;              // seconds; > 0 skips the whole movement step (OR'd with MoveLockRemaining). Round-scoped
+        public int HitStunSerial;                   // VIEW-ONLY: +1 every time a stun starts/restarts; never reset (view compares it)
+        public float HitStunDuration;               // VIEW-ONLY: length of the last (re)started stun; never reset
 
         // ── Skill runtime state (skills §4.1) — round-scoped (ResetRoundSkillState).
         public HeroCombatant SkillApproachTarget;   // ally-skill approach target (§8.4); re-decided every tick (debug/view only)
@@ -135,13 +143,22 @@ namespace FantasyManager.Combat
             AttackCooldownRemaining = Math.Max(0f, AttackCooldownRemaining - dt);
             AttackedRecency = Math.Max(0f, AttackedRecency - dt);
             KilledRecency = Math.Max(0f, KilledRecency - dt);
-            ReactionLockRemaining = Math.Max(0f, ReactionLockRemaining - dt);
+            MoveLockRemaining = Math.Max(0f, MoveLockRemaining - dt);
 
             SkillState[] skills = Skills;
             for (int i = 0; i < skills.Length; i++)
             {
                 skills[i].CooldownRemaining = Math.Max(0f, skills[i].CooldownRemaining - dt);
             }
+        }
+
+        // Hit stun counts down AFTER this hero's movement step (combat-baseline §12.1), not in TickTimers: a stun
+        // set earlier in the tick (projectile arrival in step ①, or an attacker processed before this hero) must
+        // block this tick's movement too, so a stun of d seconds always blocks round-up(d / dt) movement steps
+        // (0.25 → 8, 0.1 → 3 at 30 Hz) regardless of processing order. In TickTimers it lost one tick (review 2026-11-10).
+        public void TickHitStun(float dt)
+        {
+            HitStunRemaining = Math.Max(0f, HitStunRemaining - dt);
         }
 
         // Resets ONLY the AI runtime state at round start (spec §11.4, decision
@@ -153,13 +170,15 @@ namespace FantasyManager.Combat
             CurrentTarget = null;
             RedecideBehavior = true;
             ReactionLockedTarget = null;
-            ReactionLockRemaining = 0f;
             LastAttackedBy = null;
             AttackedRecency = 0f;
             LastKilledBy = null;
             KilledRecency = 0f;
             FlankSide = 0;                  // re-resolved from this round's positions (§10.3)
             AttackCooldownRemaining = 0f;   // everyone can act on round-start tick
+            MoveLockRemaining = 0f;         // combat-baseline §2
+            IsBackpedaling = false;         // combat-baseline §3
+            HitStunRemaining = 0f;          // combat-baseline §12.1 — Serial/Duration are view comparison values, kept
         }
 
         /// <summary>

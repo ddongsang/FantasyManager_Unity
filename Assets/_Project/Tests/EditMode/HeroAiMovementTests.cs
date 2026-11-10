@@ -50,7 +50,55 @@ namespace FantasyManager.Tests.EditMode
             var ctx = new FakeCombatContext(c, enemy);
 
             HeroAi.ApplyMovement(c, enemy, ctx, Dt);
-            Assert.AreEqual(200f, c.Position.X, 1e-3f);
+            // combat-baseline §3: back-off is a backpedal at step × BackpedalSpeedMul (0.6) → 100 + 60.
+            Assert.AreEqual(100f + 100f * ctx.Tuning.BackpedalSpeedMul, c.Position.X, 1e-3f);
+            Assert.IsTrue(c.IsBackpedaling);
+        }
+
+        // ── combat-baseline §3 — backpedal ───────────────────────────────
+
+        [Test]
+        public void Backpedal_RetreatBackoff_UsesReducedSpeed()
+        {
+            HeroCombatant c = Combatant("c", 0, new SimVec2(100, 50), MoveStats(range: 200f), role: Role(position: PositionBehavior.Retreat));
+            HeroCombatant enemy = Combatant("e", 1, new SimVec2(0, 50), MoveStats());
+            var ctx = new FakeCombatContext(c, enemy);
+            ctx.TuningValue = new CombatTuning(5f, 1.5f, -0.1f, 0.1f, 1f, 200f, 300f, 0.9f, backpedalSpeedMul: 0.5f);
+
+            HeroAi.ApplyMovement(c, enemy, ctx, Dt);
+
+            Assert.AreEqual(150f, c.Position.X, 1e-3f, "step 100 × 0.5 away from the enemy");
+            Assert.AreEqual(50f, c.Position.Y, 1e-3f);
+            Assert.IsTrue(c.IsBackpedaling);
+        }
+
+        [Test]
+        public void Backpedal_Approach_FullSpeedAndFlagFalse()
+        {
+            // Too far → close in at full speed; the flag left over from an earlier back-off is cleared.
+            HeroCombatant c = Combatant("c", 0, new SimVec2(400, 0), MoveStats(range: 200f), role: Role(position: PositionBehavior.Retreat));
+            HeroCombatant enemy = Combatant("e", 1, new SimVec2(0, 0), MoveStats());
+            var ctx = new FakeCombatContext(c, enemy);
+            c.IsBackpedaling = true;
+
+            HeroAi.ApplyMovement(c, enemy, ctx, Dt);
+
+            Assert.AreEqual(300f, c.Position.X, 1e-3f, "approach is not slowed");
+            Assert.IsFalse(c.IsBackpedaling);
+
+            // Hold band and non-Retreat roles never raise it either.
+            c.Position = new SimVec2(195, 0);
+            c.IsBackpedaling = true;
+            HeroAi.ApplyMovement(c, enemy, ctx, Dt);
+            Assert.IsFalse(c.IsBackpedaling, "hold band");
+
+            foreach (PositionBehavior pos in new[] { PositionBehavior.Advance, PositionBehavior.Roam, PositionBehavior.Flank, PositionBehavior.HoldLine })
+            {
+                HeroCombatant m = Combatant("m", 0, new SimVec2(50, 0), MoveStats(range: 200f), role: Role(position: pos));
+                m.IsBackpedaling = true;
+                HeroAi.ApplyMovement(m, enemy, new FakeCombatContext(m, enemy), Dt);
+                Assert.IsFalse(m.IsBackpedaling, $"{pos}");
+            }
         }
 
         [Test]

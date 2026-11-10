@@ -16,8 +16,9 @@ namespace FantasyManager.Combat
             if (c.Role.Reaction == ReactionPattern.None || c.Role.Reaction == ReactionPattern.Independent)
                 return null;
 
-            // Lock still held (anti-jitter, spec §8.3) — countdown, no wall clock.
-            if (c.ReactionLockedTarget != null && c.ReactionLockedTarget.IsAlive && c.ReactionLockRemaining > 0f)
+            // Lock held until the locked target dies (combat-baseline §5, replaces the 1 s lock of §8.3).
+            // No time escape; released only by the target's death or the round reset (ResetRoundAiState).
+            if (c.ReactionLockedTarget != null && c.ReactionLockedTarget.IsAlive)
                 return c.ReactionLockedTarget;
 
             HeroCombatant t;
@@ -33,7 +34,6 @@ namespace FantasyManager.Combat
             if (t == null) return null;
 
             c.ReactionLockedTarget = t;
-            c.ReactionLockRemaining = ctx.Tuning.ReactionLockDurationSeconds;  // TickTimers counts this down (§11.2)
             return t;
         }
 

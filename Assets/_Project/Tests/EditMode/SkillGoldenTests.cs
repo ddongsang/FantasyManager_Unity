@@ -26,17 +26,47 @@ namespace FantasyManager.Tests.EditMode
         // RECAPTURED 2026-11-09 for the intentional Flank side change (combat-ai §10.3, ADR 2026-11-09). Before
         // recapturing, forcing the legacy fixed-right side reproduced the 2026-10-29 values bit-exactly, so the
         // Flank side is the only behavior delta. The same "never regenerate" rule applies from here on.
+        // RECAPTURED 2026-11-09 for the intentional combat-baseline rules (move lock §2, backpedal §3, arena
+        // bounds §4, Reaction lock until death §5) from the first batchmode run after the change. No legacy-
+        // equivalence check (the until-death Reaction lock has no off switch); every other EditMode test passed.
+        // RECAPTURED 2026-11-10 for the intentional hit stun (combat-baseline §12 — basic-attack and skill Damage
+        // hits stop the target's movement) from the first batchmode run after the change (all other EditMode tests
+        // passed; stun tuning 0 is a no-op by construction). Same "never regenerate" rule afterwards.
         private const string Placeholder = "TODO_CAPTURE_ON_FIRST_RUN";
+        // RECAPTURED 2026-11-10 (first batchmode run, all other tests passed) for the intentional move lock 0.4 -> 0.6 (combat-baseline §13.2);
+        // Same "never regenerate" rule afterwards.
         private const string ExpectedSkill77 =
-            "reason=TimeExpired;ticks=1801;a-war:0,-995702663,1142310018;b-arc:1150745868,-996046124,-1001276365;" +
-            "c-mag:0,-997085696,1151987264;d-rog:0,1114472225,1078154276;e-hea:0,-1003561834,1143570747;" +
-            "f-war:1141289538,-998515164,-1009319781;g-arc:0,-1003131726,1136506347;h-mag:1155275717,-1003781415,1133551246;" +
-            "i-rog:0,-1004053326,-1010836121;j-hea:1155342550,-998120862,-1010233253;t0=1150745868;t1=1165904606";
+            "reason=TeamWiped;ticks=1792;a-war:0,-1045359736,1087456150;b-arc:0,-997820236,1128034938;c-mag:0,-1002940254,-1004641350;d-rog:0,1114919198,1076070178;e-hea:0,-1008443611,-1011487617;f-war:0,-1002609847,-1007141608;g-arc:0,-1005358662,-1019469518;h-mag:1156188786,-1011138210,1117841235;i-rog:0,-1035501495,-1037687522;j-hea:1144169254,-1004255609,-1044481772;t0=0;t1=1159835138";
         private const string ExpectedSkill1234 =
-            "reason=TimeExpired;ticks=1801;a-war:0,-997825581,1135571342;b-arc:1152749739,-1005524114,1138037835;" +
-            "c-mag:0,-1009048128,1154619586;d-rog:0,1114554607,-1077927236;e-hea:0,-1006775257,1148088958;" +
-            "f-war:1144274657,-1005876937,1139930299;g-arc:0,-1004926116,1142294931;h-mag:1138520443,-1005061115,1150849065;" +
-            "i-rog:0,-1001678688,1155298791;j-hea:1149727890,-1003769671,1144748192;t0=1152749739;t1=1158436912";
+            "reason=TeamWiped;ticks=1646;a-war:0,1117659644,-1050267222;b-arc:0,-998187713,1130484356;c-mag:0,-1000328222,-1005179292;d-rog:0,1114253547,1099439444;e-hea:0,-1005669376,-1027794015;f-war:1131459764,-1000895251,-1007110747;g-arc:1139058531,-1003365420,-1012051402;h-mag:1157840896,-1008221116,-1044711026;i-rog:0,-1014022765,-1018711598;j-hea:1138725332,-1002705921,-1021416170;t0=0;t1=1162531442";
+        // hit-stun era (lock 0.4) values:
+        // 77:   "reason=TimeExpired;ticks=1801;a-war:0,-1035507573,1085057109;b-arc:1153042886,-1002287647,1137297629;" +
+        //       "c-mag:0,-997621760,-1014002030;d-rog:0,1114365736,1081079790;e-hea:1131580390,-1005949254,1101385977;" +
+        //       "f-war:0,-998342506,1091006783;g-arc:0,-1005015670,1114266570;h-mag:1144023112,-1016522174,1133188848;" +
+        //       "i-rog:0,-1010104930,-1015394583;j-hea:0,-1001362928,1135223895;t0=1155029827;t1=1144023112"
+        // 1234: "reason=TeamWiped;ticks=1688;a-war:0,-1051633220,-1052343864;b-arc:0,-997621760,1143463947;" +
+        //       "c-mag:0,-997621760,-1016232850;d-rog:0,1114886412,-1091752288;e-hea:0,-1000782706,1139787290;" +
+        //       "f-war:1147881616,-1000782706,1139787290;g-arc:0,-1000971740,1134483916;h-mag:1157840896,-1012494085,1122215520;" +
+        //       "i-rog:0,-1006134610,-1013951939;j-hea:1126574604,-1004190119,1124274834;t0=0;t1=1162376389"
+        // combat-baseline §2–§5 era (pre hit stun) values:
+        // 77:   "reason=TimeExpired;ticks=1801;a-war:0,1122680285,-1035228997;b-arc:1132756651,-1000763484,1098950690;" +
+        //       "c-mag:0,-997621760,-1003552768;d-rog:0,1114554607,-1077927236;e-hea:0,-1005337320,-1013972752;" +
+        //       "f-war:0,-997622425,-1005040294;g-arc:0,-1001408891,-1017388044;h-mag:1154059434,-1009591956,-1011756636;" +
+        //       "i-rog:0,1085674476,1102671750;j-hea:0,-1007368283,1121097643;t0=1132756651;t1=1154059434"
+        // 1234: "reason=TeamWiped;ticks=1531;a-war:0,1122679717,-1035206600;b-arc:0,-997621760,1128546051;" +
+        //       "c-mag:0,-997886917,-1003552768;d-rog:0,1114554607,-1077927236;e-hea:0,-1002292229,1099000457;" +
+        //       "f-war:1153539092,-1002292229,1099000457;g-arc:1137947814,-1002292229,1099000457;" +
+        //       "h-mag:1157840896,-1009086762,-1015623550;i-rog:0,1085710630,1102661098;j-hea:1133123236,-1000514271,-1009712364;" +
+        //       "t0=0;t1=1166533562"
+        // Flank-era (pre combat-baseline) values:
+        // 77:   "reason=TimeExpired;ticks=1801;a-war:0,-995702663,1142310018;b-arc:1150745868,-996046124,-1001276365;" +
+        //       "c-mag:0,-997085696,1151987264;d-rog:0,1114472225,1078154276;e-hea:0,-1003561834,1143570747;" +
+        //       "f-war:1141289538,-998515164,-1009319781;g-arc:0,-1003131726,1136506347;h-mag:1155275717,-1003781415,1133551246;" +
+        //       "i-rog:0,-1004053326,-1010836121;j-hea:1155342550,-998120862,-1010233253;t0=1150745868;t1=1165904606"
+        // 1234: "reason=TimeExpired;ticks=1801;a-war:0,-997825581,1135571342;b-arc:1152749739,-1005524114,1138037835;" +
+        //       "c-mag:0,-1009048128,1154619586;d-rog:0,1114554607,-1077927236;e-hea:0,-1006775257,1148088958;" +
+        //       "f-war:1144274657,-1005876937,1139930299;g-arc:0,-1004926116,1142294931;h-mag:1138520443,-1005061115,1150849065;" +
+        //       "i-rog:0,-1001678688,1155298791;j-hea:1149727890,-1003769671,1144748192;t0=1152749739;t1=1158436912"
 
         private static TacticSlot AttackSlot(int index, int conditionId, ConditionCategory category, Comparator comparator,
             TacticTarget target, int param, TargetSelector selector, float utility) =>
