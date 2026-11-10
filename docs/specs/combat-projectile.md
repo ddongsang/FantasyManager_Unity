@@ -98,6 +98,7 @@ target.LastAttackedBy = attacker; target.AttackedRecency = ReactionTimeout   // 
 observer?.OnAttackResolved(attacker, target, result)
 if !target.IsAlive: target.LastKilledBy = attacker; target.KilledRecency = ReactionTimeout; observer?.OnHeroDied(target)
 ```
+- **피격 경직 (2026-11-10, `combat-baseline.md` §12)**: 회피가 아니고 피해가 실제로 들어간 명중이면(보호막이 전부 흡수 = `hpLost == 0 && absorbed > 0` 제외, 그 타격으로 죽은 경우 제외) 피해 직후 `ApplyHitStun(target, attacker)` — 공격자 `ProjectileSpeed > 0`이면 0.1초, 아니면 0.25초, 남은 시간보다 길 때만 재시작. 근접 즉시·투사체 도착 공통. 헛방(위 첫 줄)은 경직 없음.
 - 근접 경로는 이 함수를 같은 틱에 바로 부르므로 **근접만 있는 전투의 결과는 비트 단위로 지금과 같다**(§9 테스트로 고정).
 - 공격자가 이미 죽었어도 처리한다(§1). `LastKilledBy`가 죽은 공격자를 가리킬 수 있다. Avenger 반응은 이미 `IsAlive` 검사로 죽은 대상을 건너뛴다(combat-ai §8). 구현 시 재확인한다.
 

@@ -439,13 +439,15 @@ Editor MCP 없음(CLAUDE.md) → Scene/프리팹 GameObject는 **빌드시트로
 
 ### 15.0 좌표/스케일 참고 (Play Mode 감 잡기용)
 - `SimToWorldScale=0.01` 기준: 플레이어 구역(sim X[-1000,-200]) → world X[-10,-2] / 적(preset X~800~1100) → world X[+8,+11] / Y[-700,700] → world Z[-7,7].
-- **아레나 월드 범위 ≈ X[-10,+11], Z[-7,+7]** (중심 ~ (0.5,0,0)). Ground/카메라는 이걸 담게. 화면이 너무 작/크면 `MatchController._simToWorldScale`를 Play 중 조정.
+- ~~**아레나 월드 범위 ≈ X[-10,+11], Z[-7,+7]**~~ (이건 영웅이 **배치되는** 범위였다). **정정 2026-11-09 (`combat-baseline.md` §4)**: sim에 대칭 맵 경계가 생겼다 — sim X ±1100 / Y ±700 → **월드 X[−11, +11]·Z[−7, +7]**(중심 (0,0,0)). 영웅은 이 밖으로 못 나간다. 화면이 너무 작/크면 `MatchController._simToWorldScale`를 Play 중 조정.
 
 ### 15.1 Scene: `Assets/_Project/Scenes/Match.unity` (신규)
 ```
 Match (Scene)
 ├─ Directional Light            (기본, 회전 ~ (50,-30,0))
-├─ Ground                        Plane, Transform pos(0,0,0) scale(3,1,2)  [≈30×20 유닛]
+├─ Ground                        Plane, Transform pos(0,0,0) scale(2.4,1,1.6)  [≈24×16 유닛 = 경계 + 여유 1]
+│                                (2026-11-09 정정, combat-baseline §4.2 — 이전 scale(3,1,2) 30×20은 경계보다 넓어
+│                                 바닥 가운데서 보이지 않는 벽에 막혀 보였다. Editor 작업 = 사용자)
 │                                MeshRenderer material = URP 아무 바닥재(어두운 무채색 권장)
 ├─ Main Camera                   Camera + CinemachineBrain
 │                                (Transform은 Brain이 vcam 따라 덮어씀 — 값 무관)

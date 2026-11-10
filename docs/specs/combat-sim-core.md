@@ -188,6 +188,7 @@ class CombatSimulation:
 
 ### 6.2 틱 처리 순서 (한 틱)
 > **개정 (2026-10-27)**: 이후 단계가 이 루프를 바꿨다 — 6단계 3계층 AI(`combat-ai.md` §11.2)와 **원거리 투사체**(`combat-projectile.md` §3.2: 틱 시작에 `ResolveImpacts`로 도착분을 발사 순번 순으로 먼저 처리 → 영웅 루프 → 전멸 → 시간). 아래는 4단계 원형 기록.
+> **개정 (2026-11-09, `combat-baseline.md` §2·§4)**: 공격·스킬 후 0.4초 이동 잠금, 그리고 각 영웅의 이동 단계 직후 위치를 **대칭 맵 경계**(X ±1100, Y ±700 = `Combat_Arena_HalfX/HalfY`)로 clamp한다 — 이동 유무와 무관하게 매 틱, 살아 있는 모든 개체. 투사체는 clamp 안 함. 위치 연산만이라 RNG·결정성 무영향.
 ```
 Tick():
     Elapsed += tickInterval

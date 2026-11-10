@@ -217,11 +217,13 @@ public sealed class HeroVisualEntry
 ### §6.5 이동 판정 (hold 타이머)
 - `HeroView.LateUpdate`가 이미 위치 delta를 계산한다. delta가 있으면 `_moveHold = MoveHoldSeconds`(0.15s, TODO 튜닝), 없으면 `_moveHold -= Time.deltaTime × VisualTimeScale`. `Moving = _moveHold > 0`.
 - 카이팅하는 영웅이 한 틱마다 움직였다 멈췄다 해도 Idle↔Move가 떨리지 않는다. sim은 건드리지 않는다(뷰 시간).
+- **이동 중 회전 (2026-11-09, `combat-baseline.md` §3.3)**: 평소엔 이동 방향으로 회전한다. 단 sim `IsBackpedaling`(Retreat 뒷걸음질)이 true이고 `CurrentTarget`이 살아 있으면 **표적을 향해** 회전한다(정지 시 표적 바라보기와 같은 `RotateTowards`). 애니메이션은 기존 Move 클립 그대로 — 뒷걸음 전용 클립은 v2 backlog. sim 읽기 전용(§2 P2).
 
 ### §6.6 공격 (`OnAttackStarted` → 공격자)
 - 관찰자 이벤트는 `combat-projectile.md` §4 기준으로 둘로 나뉜다: **Started**(공격 시작·발사) / **Resolved**(데미지가 실제로 들어가는 순간 — 근접은 같은 틱, 원거리는 도착 틱).
 - `MatchViewObserver.OnAttackStarted` → `attackerView.ShowAttack(targetView, flightSeconds)`(기존 `ShowAttackPose()`를 대체·개명). 공격자를 타겟 방향으로 **즉시 회전**시킨다. 정지 상태에서 쏘면 delta 기반 회전이 갱신되지 않기 때문이다.
 - 트리거는 `Attack`(교대)이고, `flightSeconds > 0`이면 투사체 뷰를 발사한다(§9).
+- **정정 (2026-11-10, `combat-baseline.md` §13.3) — 평타 모션 맞춤**: sim 이동 잠금(0.6s)보다 평타 모션이 길어 꼬리에서 미끄러지므로 `AttackMotionSettings`(Match 정적 설정, `DebugMatch` Inspector로 Play 중 변경)의 `Mode`로 처리한다. `SpeedUp`(B): 빌더가 만든 float 파라미터 `AttackSpeed`를 `Attack`/`Attack2` 상태 speed로 연결, `PlayAttack`이 트리거 직전 `AttackSpeedMul`(1.3) 세팅. `CutToMove`(C): 평타 상태(이름 해시 `Attack`/`Attack2` — 스킬 상태와 태그를 공유하므로 이름으로 구분) 재생 중 `_moving`이 되면 `CrossFadeInFixedTime(Move, CutBlendSeconds 0.15)`(트리거 직후 보호 안에서는 생략). 서 있으면 끝까지 재생. 스킬 시전 모션은 대상 아님. 파라미터가 없으면(애니메이터 미재생성) B는 무시.
 - **P1 반영 (2026-10-27)**: 공격자 `ShowAttack(targetView)`는 `OnAttackStarted`에서, 타겟 `ShowHit`은 `OnAttackResolved`에서 호출한다(V1~V2 과도기에는 둘 다 Resolved였음). `flightSeconds`를 받는 `ShowAttack` 오버로드와 투사체 뷰 발사는 V3.
 
 ### §6.7 피격 · 회피 (`OnAttackResolved` → 타겟)
@@ -230,8 +232,10 @@ public sealed class HeroVisualEntry
 - **명중**: 틴트 플래시(§7.3)는 **항상** 재생한다. `Hit` 애니는 다음 조건일 때 **건너뛴다**.
   - 사망 상태일 때
   - 공격 중일 때(공격 모션을 끊지 않음): 현재 상태 태그가 `Attack`이거나, Attack으로 전환 중이거나, **Attack 트리거 후 `_attackReactGuard`(0.2s) 이내**(같은 틱 상호 공격 — Animator가 아직 Attack에 들어가기 전, V1 리뷰 H1). 공격 트리거를 쏠 때 대기 중인 Hit/Dodge 트리거는 리셋한다.
-  - 마지막 Hit 이후 `HitReactMinInterval`(0.3s × 배속 반영, TODO 튜닝) 이내일 때(연타 떨림 방지)
+  - 마지막 Hit 이후 `HitReactMinInterval`(0.3s × 배속 반영, TODO 튜닝) 이내일 때(연타 떨림 방지) — **2026-11-10부터 Dodge에만 적용, 경직 Hit에는 미적용(아래 정정)**. 경직 Hit도 이 간격 시계를 갱신하므로 경직 Hit 직후 0.3s 안의 Dodge는 생략된다.
 - **회피**(`result.Evaded`): `DodgeL`/`DodgeR` 트리거를 교대로 쓴다(결정적). 사망·공격 중 skip 규칙은 Hit과 같다. 기존 TODO "miss 표시"를 대체한다.
+- **정정 (2026-11-10, `combat-baseline.md` §12.2) — Hit 모션 출처 = 경직 Serial**: 위 "명중" 항의 `Hit` 애니는 더 이상 `OnAttackResolved`/`OnSkillHit` → `ShowHit`에서 트리거하지 않는다(`ShowHit`은 틴트 플래시·회피·흡수 처리만). `HeroView`가 매 프레임 `HeroCombatant.HitStunSerial`을 폴링해(바인드 때 현재 값으로 초기화) 바뀌면 `HeroModel.PlayStunHit(HitStunDuration)`을 부른다 → 경직이 (재)시작될 때마다 Hit을 처음부터 다시 재생(Any State 자기 재진입 트리거). 사망·공격 중 skip은 유지, **`HitReactMinInterval`은 경직 모션에 적용하지 않는다**(Dodge에는 계속 적용). **모션 길이 = 경직 길이(⏸Q5 결정: 이동 모션으로 전환)**: AC_Hero에 Hit 속도 파라미터가 없어 클립 길이는 그대로 두고, 경직 시간(시각 시계)이 지난 뒤 영웅이 다시 걷는데 아직 Hit이면 즉시 Move로 블렌드(0.1s)한다. 서 있으면 클립을 끝까지 둔다(미끄러짐 없음).
+- **정정 (2026-11-10, `combat-baseline.md` §13.4–§13.5) — 평타 보호 비율 + Hit 배속**: 위 "공격 중 skip" 중 **평타(`Attack`/`Attack2`) 상태**는 `normalizedTime < AttackProtectFraction`(0.45)일 때만 Hit/Dodge를 막는다(그 뒤 마무리 구간은 피격 모션이 끊을 수 있음). 스킬 시전 상태는 전부 보호, Attack 트리거 직후 `_attackReactGuard`·전환 중 Attack 보호는 유지. Hit 속도: 빌더의 float `HitSpeed`를 `Hit` 상태 speed로 연결, `PlayStunHit(duration)`이 `Clamp(Hit 클립 길이 ÷ duration, 1, HitSpeedMax 2.0)`을 세팅(클립 길이는 컨트롤러 `animationClips`에서 `Hit_A`를 스폰 시 1회 조회, 모르면/파라미터 없으면 무시). 경직 후 Move 전환(⏸Q5)은 그대로 남아 잔여 구간을 처리한다.
 - 데미지 숫자 팝업은 이번 범위가 아니다(§17).
 
 ### §6.8 사망 (`OnHeroDied`)

@@ -22,7 +22,7 @@
 - **전투 자세(팀 지침 v1)** — 정식 `TeamInstructionTable`(신규 CSV/DTO/게터). 플레이어=디버그 세팅, 적=프리셋 컬럼 (§6.3)
 - **Reaction 우선 override** + Reaction target lock(진동 방지) (§8)
 - **Position 5종 이동 패턴**: HoldLine / Advance / Flank / Retreat / Roam (§10)
-- **결정성**: Reaction 최근성/lock = 카운트다운 타이머(절대시각/월드시계 미참조), RNG는 `CombatRng`만, 분기 비교 sqrt 제거 (§11)
+- **결정성**: Reaction 최근성·이동 잠금 = 카운트다운 타이머, Reaction lock = 표적 사망까지(시간 없음, 2026-11-09 combat-baseline §5)(절대시각/월드시계 미참조), RNG는 `CombatRng`만, 분기 비교 sqrt 제거 (§11)
 - 결정성 재현 + 각 계층 단위 테스트 (§14)
 
 ### ❌ 범위 밖 (v2+)
@@ -37,7 +37,7 @@
 ### 0.1 아카이브 대비 개선 (단순 포팅 아님)
 | # | 개선 | 아카이브(UE) | 이 spec(Unity) | 이득 |
 |---|---|---|---|---|
-| I1 | **행동 타겟 커밋** | 추격 중 매 sim 틱 WeightedPick 재추첨 → 타겟 33ms 진동 | 행동 타겟을 **커밋**(대상 사망/공격 완료 전까지 유지), 공격 주기(~1s)마다만 재추첨. Reaction은 매 틱 체크(자체 1s lock) | 이동 지터 제거, RNG draw 급감, design §7.3 "다양성"은 공격 주기로 보장 |
+| I1 | **행동 타겟 커밋** | 추격 중 매 sim 틱 WeightedPick 재추첨 → 타겟 33ms 진동 | 행동 타겟을 **커밋**(대상 사망/공격 완료 전까지 유지), 공격 주기(~1s)마다만 재추첨. Reaction은 매 틱 체크(자체 lock — 2026-11-09부터 대상 사망까지, §8.3) | 이동 지터 제거, RNG draw 급감, design §7.3 "다양성"은 공격 주기로 보장 |
 | I2 | **분기 sqrt 제거** | `FVector::Dist`(sqrt)로 사거리·거리조건·Retreat zone 비교 | 분기 비교는 **제곱거리**(`SqrDistance`, 경계값 제곱). sqrt는 이동 벡터 마무리에만 | 크로스플랫폼 결정성↑(v2 서버 재시뮬), 성능↑ |
 | I3 | **파싱 조립 시 캐시** | 틱마다 `UGameDataSubsystem` 조회 + enum 변환 | 조립 시 슬롯/역할 enum까지 구움 → 틱 평가기는 리플렉션·데이터 조회 0 | hot path 할당/조회 제거 |
 | I4 | **Reaction 최근성 = 카운트다운 타이머(절대시각 제거)** | `World->GetTimeSeconds()` 절대시각 저장 후 `now - stored` 뺄셈 | **남은 최근성**을 카운트다운(피격 시 =timeout, 매 틱 −dt, `>0`이면 최근). 절대 시각 저장·뺄셈 없음 | 라운드 경계 음수 델타 버그 **구조적 불가**, AI가 `Elapsed`에서 분리, 기존 `AttackCooldownRemaining`과 일관 |
@@ -125,16 +125,18 @@ class HeroCombatant:
     // AI 런타임 상태 (sim이 틱마다 변이 — 카운트다운 타이머 방식, 개선 I4/I6)
     HeroCombatant CurrentTarget         // 마지막 결정 타겟(커밋, 쿨다운 중 이동에 재사용). 죽으면 무효
     bool RedecideBehavior               // true면 다음 canAct 틱에 행동 재추첨(개선 I1). 기본 true
-    HeroCombatant ReactionLockedTarget  // Reaction 진동 방지 lock 대상 (§8.3)
-    float ReactionLockRemaining         // 남은 lock 시간(초). >0이면 lock 유지. 매 틱 −dt(floor 0)
+    HeroCombatant ReactionLockedTarget  // Reaction lock 대상 — 죽을 때까지 유지 (§8.3, 2026-11-09: ReactionLockRemaining 삭제)
     HeroCombatant LastAttackedBy        // 마지막으로 나를 공격한 적(회피 포함, 결정 E2)
     float AttackedRecency               // 피격 후 남은 최근성(초). 피격 시 =ReactionTimeout, 매 틱 −dt. >0 = "최근 피격"
     HeroCombatant LastKilledBy          // 나를 죽인 적(사망 후에도 유지 — Avenger)
     float KilledRecency                 // 사망 후 남은 최근성(초). 사망 시 =ReactionTimeout, 매 틱 −dt(사망해도 감소, §11.2)
     int FlankSide                       // Flank 우회 방향(§10.3): 0=미결정, +1=우측(RightPerp), −1=좌측. 라운드 첫 우회 접근 때 위치로 결정·래치
+    float MoveLockRemaining             // 공격·시전 후 이동 잠금(초), >0이면 이동 단계 생략 (2026-11-09, combat-baseline §2)
+    bool IsBackpedaling                 // View 전용: 이번 틱 Retreat 후퇴 분기로 움직였나 (combat-baseline §3)
+    float HitStunRemaining              // 피격 경직(초), >0이면 이동 단계 생략. HitStunSerial/HitStunDuration = View 전용 (2026-11-10, combat-baseline §12)
 
     // 기존 TickCooldown을 TickTimers로 확장 — 4개 타이머 일괄 −dt(floor 0).
-    void TickTimers(float dt)           // AttackCooldownRemaining/AttackedRecency/KilledRecency/ReactionLockRemaining
+    void TickTimers(float dt)           // AttackCooldownRemaining/AttackedRecency/KilledRecency/MoveLockRemaining (+스킬 쿨다운)
                                         //   ★ 살아있든 죽었든 매 틱 호출(§11.2 — Avenger 위해 사망 개체 KilledRecency도 감소, 개선 I6)
     void ResetRoundAiState()            // CurrentTarget=null, RedecideBehavior=true, 4개 타이머·lock 대상 0/null 정리, FlankSide=0(§11.4)
                                         //   ※ 카운트다운이라 리셋은 '정확성 필수' 아닌 '깔끔한 시작'용(개선 I4). HP/Position/Stats/TacticSlots/Role 불변
@@ -367,15 +369,15 @@ ActionExecutor.ResolveTarget(in slot, self, ctx):   // 행동(Attack) 타겟
 ```
 static HeroCombatant GetReactionTarget(HeroCombatant c, ICombatContext ctx):
     if c.Role.Reaction is None or Independent: return null
-    if c.ReactionLockedTarget != null and c.ReactionLockedTarget.IsAlive and c.ReactionLockRemaining > 0:
-        return c.ReactionLockedTarget                 // lock 유지(진동 방지, §8.3)
+    if c.ReactionLockedTarget != null and c.ReactionLockedTarget.IsAlive:
+        return c.ReactionLockedTarget                 // lock 유지 — 시간 제한 없음, 죽을 때까지(§8.3, 2026-11-09)
     HeroCombatant t = switch c.Role.Reaction:
         Protector   → FindProtector(c, ctx)
         Assistant   → FindAssistant(c, ctx)
         Avenger     → FindAvenger(c, ctx)
         Opportunist → FindOpportunist(c, ctx)
     if t == null: return null
-    c.ReactionLockedTarget = t; c.ReactionLockRemaining = ReactionLockDuration   // 카운트다운(§11.2 TickTimers가 감소)
+    c.ReactionLockedTarget = t                       // 해제 = 대상 사망 또는 라운드 리셋뿐
     return t
 ```
 
@@ -392,9 +394,12 @@ IsRecentlyAttacked(x) = x.LastAttackedBy != null && x.AttackedRecency > 0   // �
 IsRecentlyKilled(x)   = x.LastKilledBy   != null && x.KilledRecency   > 0
 ```
 - **Avenger는 사망 동료 포함** → `Combatants`에서 `TeamId==c.TeamId && HeroId!=c.HeroId`(살아있음 무관). 죽은 동료의 `KilledRecency`도 매 틱 감소하므로(개선 I6, §11.2 TickTimers를 IsAlive 앞에서 호출) timeout 후 자연 만료. 나머지 트리거는 살아있는 동료만.
-- `ReactionTimeout`=`Combat_Reaction_Timeout_Seconds`(5.0) — 피격/사망 시 `AttackedRecency`/`KilledRecency`를 이 값으로 세팅. `ReactionLockDuration`=`Reaction_Lock_Duration_Seconds`(기존 1.0).
+- `ReactionTimeout`=`Combat_Reaction_Timeout_Seconds`(5.0) — 피격/사망 시 `AttackedRecency`/`KilledRecency`를 이 값으로 세팅. ~~`ReactionLockDuration`=`Reaction_Lock_Duration_Seconds`(1.0)~~ — 삭제(2026-11-09, §8.3).
 
-### 8.3 Reaction target lock — 진동 방지(기존 키). lock 대상 사망 또는 `ReactionLockRemaining<=0` 시 재평가. 카운트다운이라 절대 시각 미참조(개선 I4, 결정성).
+### 8.3 Reaction target lock — 죽을 때까지 고정 (2026-11-09 정정, `combat-baseline.md` §5)
+- lock 대상이 **살아 있는 동안 계속 유지**한다. 재평가는 대상 사망 또는 라운드 리셋(`ResetRoundAiState`) 때만. 시간 탈출구 없음.
+- 이전 규칙(1초 lock, `ReactionLockRemaining` 카운트다운)은 근접이 1초마다 다른 공격자로 갈아타며 걷기만 하는 원인이라 폐기. `ReactionLockRemaining` 필드와 `Reaction_Lock_Duration_Seconds` 키 삭제.
+- 도발은 기존대로 Reaction보다 먼저 — 도발 중에도 `ReactionLockedTarget`은 유지되고, 도발이 끝나면 그 표적으로 돌아간다. 절대 시각 미참조(결정성) 그대로.
 
 ---
 
@@ -438,9 +443,11 @@ HoldAtDistance(c, targetPos, holdDist, step, backoff):
     if sqrDist > holdSqr:
         c.Position = MoveTowards(c.Position, targetPos, step)         // 너무 멀음 → 접근
     else if backoff and sqrDist < (holdDist*Hysteresis)^2:
-        c.Position = MoveAwayFrom(c.Position, targetPos, step)        // 너무 가까움 → 후퇴(Retreat만)
+        c.Position = MoveAwayFrom(c.Position, targetPos, step * BackpedalSpeedMul)   // 너무 가까움 → 뒷걸음질(Retreat만, ×0.6)
+        c.IsBackpedaling = true                                        // View 전용(ApplyMovement 시작에서 false로 리셋)
     // else hold band → 이동 없음(사거리 안이라 sim이 공격)
 ```
+- **뒷걸음질 (2026-11-09, `combat-baseline.md` §3)**: 후퇴 분기는 `step × Combat_Backpedal_SpeedMul`(0.6, 잠정)로 감속한다. 접근은 감속 없음. `IsBackpedaling`은 View가 표적을 바라보게 하는 읽기 전용 플래그 — sim 판단에 안 쓴다.
 - **holdDist ≤ AttackRange 보장**(HoldMul ≤ 1.0) → hold band 전체가 사거리 안 → hold 시 항상 공격 → **deadlock 없음**(§10.4 안티-데드락 계승).
 - **backoff=false**(Roam/Flank/HoldLine 접근형): 너무 가까워도 후퇴 안 함(근접 유닛 뒷걸음 방지). holdDist까지 접근 후 유지.
 - **backoff=true**(Retreat): 원거리 kiting — 너무 가까우면 후퇴, 자세대로 거리 유지.
@@ -473,6 +480,7 @@ ResolveFlankSide(c, engaged, ctx):
 
 ### 10.4 Retreat = `HoldAtDistance(backoff:true)` (제곱거리, 자세 교전거리)
 - §10.2 공유 로직에 흡수. hold band = `[holdDist×Hysteresis, holdDist]`(둘 다 사거리 안). Aggressive면 holdDist 작아 근접 kiting, Defensive면 holdDist=range라 max kiting.
+- **후퇴는 뒷걸음질(2026-11-09)**: 이속 × 0.6 + 표적을 바라봄(`combat-baseline.md` §3). 공격 직후 0.6초(2026-11-10 §13, 이전 0.4)는 이동 자체가 잠김(§11.2) — "쏘고 → 물러나고 → 쏘고".
 - **이전 하드코딩 `[0.95, 1.00]×range` 폐기** → 자세 `HoldMul`이 대체. mirror 대치도 band가 사거리 안이라 양쪽 공격 → 자연 결판(안티-데드락 유지).
 
 ### 10.5 HoldLine (팀 보호 + 서브 딜)
@@ -502,7 +510,7 @@ FindFrontmostAttackedAllyAhead(c, engaged, ctx):
 
 ### 11.1 원칙 (4단계 §7 + 추가/개선)
 1. **RNG는 `CombatRng`만** — `WeightedPick`이 유일 새 draw. Reaction/조건/이동은 미소비. **개선 I1**: 행동 커밋으로 draw는 "재추첨 필요(RedecideBehavior) & canAct & Reaction 미발동 & 후보 존재" 틱에만.
-2. **Reaction 최근성/lock = 카운트다운 타이머**(개선 I4). 절대 시각(`Elapsed`/월드시계) 미참조 — 피격/사망/lock 시 `=timeout`, 매 틱 `−dt`. 라운드 경계 음수 델타 버그 구조적 불가. 죽은 개체도 타이머 감소(개선 I6).
+2. **Reaction 최근성·이동 잠금 = 카운트다운 타이머**(개선 I4). 절대 시각(`Elapsed`/월드시계) 미참조 — 피격/사망 시 `=timeout`, 공격·시전 시 이동 잠금 세팅(Reaction lock은 타이머 아님 — 표적 사망까지, 2026-11-09 combat-baseline §5), 매 틱 `−dt`. 라운드 경계 음수 델타 버그 구조적 불가. 죽은 개체도 타이머 감소(개선 I6).
 3. **처리 순서 = Speed 내림차순, 동속 HeroId 오름차순**(불변). 결정·이동·피격추적 즉시 적용.
 4. **파싱 조립 시 1회**(개선 I3). 틱에 리플렉션 0.
 5. **타겟 tie-break = HeroId 오름차순**.
@@ -514,7 +522,7 @@ FindFrontmostAttackedAllyAhead(c, engaged, ctx):
 Tick():
     Elapsed += dt; tickCount++
     foreach c in _processOrder:
-        c.TickTimers(dt)                 // ★ IsAlive 체크 앞 — 죽은 개체 KilledRecency도 감소(개선 I6). 쿨다운+최근성+lock 일괄 −dt
+        c.TickTimers(dt)                 // ★ IsAlive 체크 앞 — 죽은 개체 KilledRecency도 감소(개선 I6). 쿨다운+최근성+이동 잠금 일괄 −dt
         if not c.IsAlive: continue
         bool canAct = c.AttackCooldownRemaining <= 0
 
@@ -531,7 +539,7 @@ Tick():
 
         // 2) 교전 대상: CurrentTarget(살아있음) 우선, 없으면 최근접(이동용)
         HeroCombatant engaged = (c.CurrentTarget != null and c.CurrentTarget.IsAlive) ? c.CurrentTarget : NearestEnemy(c)
-        if engaged == null: continue
+        if engaged == null: ClampToArena(c); continue   // 2026-11-09 combat-baseline §4
         c.CurrentTarget = engaged   // Assistant/HoldLine이 참조하도록 매 틱 최신화
 
         bool inRange = SqrDistance(c.Position, engaged.Position) <= c.Stats.AttackRange^2
@@ -539,13 +547,18 @@ Tick():
             Attack(c, engaged)                                      // §11.3
         // 이동은 매 틱 항상 호출 — ApplyMovement가 hold band 안이면 no-op, 밖이면 접근/후퇴(§10.2).
         // 자세 교전거리(holdDist)를 모든 역할에 적용하려면 사거리 안에서도 위치 조정 필요.
-        HeroAi.ApplyMovement(c, engaged, this, dt)
+        if c.MoveLockRemaining <= 0 and c.HitStunRemaining <= 0:    // 이동 잠금(2026-11-09, combat-baseline §2) + 피격 경직(2026-11-10, §12)
+            HeroAi.ApplyMovement(c, engaged, this, dt)              // (스킬 접근 §8.4 분기도 잠금 대상)
+        ClampToArena(c)                                             // 맵 경계 ±1100/±700, 이동 유무와 무관(combat-baseline §4)
+        c.TickHitStun(dt)                                           // 피격 경직은 이동 단계 뒤에 −dt(TickTimers 아님 — 맞은 틱도 항상 차단, combat-baseline §12.1)
 
     if IsTeamWiped(0) or IsTeamWiped(1): _endReason=TeamWiped; Result=BuildResult(); return true
     if Elapsed >= _roundLength: _endReason=TimeExpired; Result=BuildResult(); return true
     return false
 ```
-- **개선 I1 상세**: 행동 타겟은 커밋 → `RedecideBehavior` 플래그(공격 완료 시 true, §11.3)로만 재추첨. 추격 중 타겟 안정 + WeightedPick draw는 공격 주기당 1회. **Reaction은 커밋 우회**(매 canAct 틱 평가, 긴급 개입 보장) — 단 자체 1s lock으로 진동 방지.
+- **개선 I1 상세**: 행동 타겟은 커밋 → `RedecideBehavior` 플래그(공격 완료 시 true, §11.3)로만 재추첨. 추격 중 타겟 안정 + WeightedPick draw는 공격 주기당 1회. **Reaction은 커밋 우회**(매 canAct 틱 평가, 긴급 개입 보장) — 단 자체 lock(대상이 죽을 때까지, §8.3 2026-11-09)으로 진동 방지.
+- **이동 잠금 + 경계 (2026-11-09, `combat-baseline.md` §2·§4)**: `Attack`·스킬 시전이 `MoveLockRemaining = Combat_Action_MoveLock_Seconds`(0.6, 잠정 — 2026-11-10 `combat-baseline.md` §13에서 0.4 → 0.6)를 세팅하고, 0보다 큰 동안 이동 단계 전체(스킬 접근 포함)를 건너뛴다. 공격·시전이 이동보다 먼저라 그 틱부터 잠긴다. 표적 결정·공격 판정은 잠금과 무관. 이동 단계 직후 살아 있는 모든 개체의 위치를 대칭 경계(`Combat_Arena_HalfX/HalfY`)로 clamp(`engaged == null`로 빠지는 틱 포함). `IsBackpedaling`은 매 틱 개체 처리 시작에서 false로 리셋.
+- **피격 경직 (2026-11-10, `combat-baseline.md` §12)**: 평타 명중(`ApplyHit`)·스킬 Damage 명중이 표적에 `HitStunRemaining`(공격자 `ProjectileSpeed > 0`이면 `Combat_HitStun_Ranged_Seconds` 0.1, 아니면 `Combat_HitStun_Melee_Seconds` 0.25)을 건다 — 남은 시간보다 길 때만 재시작. 이동 잠금과 같은 자리에서 OR로 이동 단계 전체를 건너뛴다(경계 clamp는 그대로). 회피·보호막 전부 흡수·DoT·사망 타격은 경직 없음. 표적 결정·공격 판정은 무관.
 - **이동 항상 호출**: 자세 교전거리(§6.3)가 모든 역할의 hold 거리를 좌우하므로 사거리 안에서도 위치 조정이 필요. `ApplyMovement`는 hold band(사거리 안) 안이면 이동 없음(공격만), 밖이면 접근/후퇴. 위치만 바꿔 RNG/데미지 무관 → 결정성 유지. 공격과 이동 같은 틱 병행(이미 해결된 공격에 위치 변화 무영향).
 
 ### 11.3 `Attack` — 피격/사망 추적 (결정 E2: 회피도 피격 기록)
@@ -568,7 +581,7 @@ Attack(c, target):
 
 ### 11.4 라운드 시작 AI 리셋 (결정 D — 개선 I4로 '정확성 필수'→'깔끔한 시작'으로 강등)
 `CombatSimulation` 생성자가 넘겨받은 각 개체의 **AI 런타임 상태만** 리셋(`HeroCombatant.ResetRoundAiState()`):
-- **리셋함**: `CurrentTarget=null`, `RedecideBehavior=true`, `ReactionLockedTarget=null`, `ReactionLockRemaining=0`, `LastAttackedBy=null`, `AttackedRecency=0`, `LastKilledBy=null`, `KilledRecency=0`, `AttackCooldownRemaining=0`(라운드 시작 전원 행동가능).
+- **리셋함**: `CurrentTarget=null`, `RedecideBehavior=true`, `ReactionLockedTarget=null`, `LastAttackedBy=null`, `AttackedRecency=0`, `LastKilledBy=null`, `KilledRecency=0`, `FlankSide=0`, `AttackCooldownRemaining=0`(라운드 시작 전원 행동가능), `MoveLockRemaining=0`, `IsBackpedaling=false`, `HitStunRemaining=0`. (2026-11-09, `combat-baseline.md`: `ReactionLockRemaining` 삭제, 이동 잠금·뒷걸음질 플래그 추가. 2026-11-10 §12: 경직 남은 시간 추가 — `HitStunSerial`·`HitStunDuration`은 View 비교용이라 리셋 안 함.)
 - **리셋 안 함(라운드 간 누적, match-flow 계약)**: `CurrentHp`, `Position`, `Stats`, `TacticSlots`, `Role`, 식별자.
   - `TacticSlots`/`Role`(+ 팀 HoldMul)은 **라운드 내 불변**이고, **라운드 사이 TacticEdit에서만** 교체될 수 있음(`MatchController.ApplyPlayerTactics` → `MatchAssembler.ApplyTactics`, meta-ui §8.8, 2026-10-08 정정 — 기존 "라운드 간 불변"). sim은 라운드마다 새로 생성되며 생성 시점 값을 읽으므로 sim 코드 변경 없음.
 - **왜 리셋하나(결정 D)**: `CurrentTarget`은 새 라운드에 다시 결정해야 하고(신선한 타게팅), 전원 행동가능 상태로 시작하려 쿨다운도 0. 최근성 타이머는 지난 라운드 값이 남으면 라운드 시작 몇 초 stale → 깔끔히 0으로.
@@ -588,7 +601,7 @@ Attack(c, target):
 
 | 키 | 상태 | 값 | 용도 |
 |---|---|---|---|
-| `Reaction_Lock_Duration_Seconds` | 기존 | 1.0 | Reaction target lock(§8.3) |
+| ~~`Reaction_Lock_Duration_Seconds`~~ | **삭제**(2026-11-09) | — | lock은 대상 사망까지(§8.3, `combat-baseline.md` §5) |
 | `Combat_BasicAttack_Cooldown_Seconds` | 기존 | 1.0 | 공격 쿨다운(결정 게이트) |
 | `Combat_Reaction_Timeout_Seconds` | **신규** | 5.0 | Protector/Avenger 최근성 창(§8.2) |
 | `Tactic_Slot_Weight_Base` | **신규** | 1.5 | 슬롯 0 가중치(§6.2) |
@@ -598,6 +611,12 @@ Attack(c, target):
 | `Combat_HoldLine_Offset` | **신규** | 200 | 보호 위치 오프셋(§10.5) |
 | `Combat_Flank_Offset` | **신규** | 300 | 측면 오프셋(§10.3) |
 | `Combat_Hold_Hysteresis` | **신규** | 0.9 | hold band 하한 배율(holdDist×, §10.2) — Retreat 후퇴 히스테리시스 |
+| `Combat_Action_MoveLock_Seconds` | 신규(2026-11-09) | 0.6 (TODO 잠정; 0.4 → 0.6, 2026-11-10 `combat-baseline.md` §13) | 공격·스킬 후 이동 잠금(§11.2, `combat-baseline.md` §2) |
+| `Combat_Backpedal_SpeedMul` | 신규(2026-11-09) | 0.6 (TODO 잠정) | Retreat 후퇴 이속 배율(§10.2) |
+| `Combat_Arena_HalfX` | 신규(2026-11-09) | 1100 | 맵 경계 X 반폭(§11.2) |
+| `Combat_Arena_HalfY` | 신규(2026-11-09) | 700 | 맵 경계 Y 반폭(§11.2) |
+| `Combat_HitStun_Melee_Seconds` | 신규(2026-11-10) | 0.25 (TODO 잠정) | 근접 공격자에게 맞은 경직(§11.2, `combat-baseline.md` §12) |
+| `Combat_HitStun_Ranged_Seconds` | 신규(2026-11-10) | 0.1 (TODO 잠정) | 원거리 공격자에게 맞은 경직(§11.2, `combat-baseline.md` §12) |
 
 > 자세 교전거리 `HoldMul`(0.5/0.85/1.0)은 **ConstantTable 아님 — `TeamInstructionTable.csv`**(결정 A2, §6.3). 신규 키 = `ConstantTable.csv` 추가 + **CSV→JSON 재임포트(사용자 Editor)**. 미임포트 시 코드 fallback(위 값).
 > **폐기(설계 정정)**: `Combat_Retreat_StableMin`/`_StableMax`(초안의 0.95/1.00 하드코딩 zone) → 자세 `HoldMul` + `Combat_Hold_Hysteresis`로 대체(§10.4).
@@ -628,7 +647,7 @@ Attack(c, target):
 2. `Protector_WithinTimeout`→적 / `Protector_Expired`(>5s)→null
 3. `Protector_TriggersOnEvadedAttack` — 회피 공격도 LastAttackedBy 세팅 → 발동(결정 E2 검증)
 4. `Assistant_AllyCurrentTarget` / `Avenger_KilledWithinTimeout`(사망 동료 순회) / `Opportunist_LowHp(<30%)`
-5. `ReactionLock_HoldsUntilExpiry` — lock 중 재평가해도 동일, 만료 후 재평가
+5. ~~`ReactionLock_HoldsUntilExpiry`~~ → `ReactionLock_HoldsUntilTargetDies`(2026-11-09) — 1초를 훨씬 넘겨도 동일, 대상 사망 후 재평가. 도발·라운드 리셋은 `CombatBaselineTests`(`combat-baseline.md` §8.1)
 
 **F. BehaviorEvaluator + 커밋**
 1. `Candidates_SlotPlusRole_WeightedPickDeterministic`(동일 시드→동일 인덱스)
@@ -681,7 +700,7 @@ Attack(c, target):
 > - **자세 관찰(§6.3)**: 적팀(Aggressive, HoldMul 0.5) 원거리 유닛 — Archer는 holdDist=700×0.5=350, Mage=800×0.5=400에서 교전 → 적 백라인이 **앞으로 밀고 들어옴**. 플레이어(Balanced 0.85) 원거리는 595/680에서 교전 → 상대적으로 뒤. 눈에 띄는 전선 차이. Play Mode에서 `_playerStance`를 Defensive(1.0)로 바꾸면 플레이어 원거리가 사거리 끝(700/800)까지 물러나 kiting. (WeightedPick·데미지엔 영향 0 — 위치만.)
 > - Archer/Mage(Retreat): 접근하다 사거리(700/800) 진입 → stable zone 유지 원거리 딜. 커밋된 타겟 추격이라 지터 없음(개선 I1). ✓
 > - 적이 Warrior 공격(회피해도) → Warrior.LastAttackedBy=적, AttackedRecency=5(E2). 아군 Mage(Avenger): 최근 사망 동료 없음 → 역할 HighestThreat(적 Healer) 커밋. ✓
-> - Warrior 사망 → LastKilledBy=적X, KilledRecency=5. Mage 다음 canAct: Avenger 발동(KilledRecency>0) → 적X override + lock 1s(사거리 밖이면 Retreat로 접근). 이후 죽은 Warrior의 KilledRecency는 매 틱 감소해 5초 뒤 Avenger 자연 종료(개선 I6). ✓
+> - Warrior 사망 → LastKilledBy=적X, KilledRecency=5. Mage 다음 canAct: Avenger 발동(KilledRecency>0) → 적X override + lock(적X가 죽을 때까지, 2026-11-09)(사거리 밖이면 Retreat로 접근). 이후 죽은 Warrior의 KilledRecency는 매 틱 감소해 5초 뒤 Avenger 자연 종료(개선 I6). ✓
 > - Healer(Assistant): 최근접 동료 CurrentTarget 추종(focus fire). ✓
 > - "wait 사거리 안 이동?" → Retreat만(§11.2). "wait WeightedPick 폭주?" → 커밋으로 공격 주기당 1회(개선 I1). "wait 라운드2 낡은 피격?" → 최근성이 카운트다운이라 음수델타 불가(개선 I4) + 생성자 위생 리셋(결정 D). ✓
 > - 종료: 한쪽 전멸 → 그 틱 TeamWiped. ✓

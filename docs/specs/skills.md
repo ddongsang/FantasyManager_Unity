@@ -299,6 +299,7 @@ for each target in 대상 집합 (processOrder 순):
           Damage: r = ComputeSkillDamage(caster.Stats, target.RollStats, effect.PowerAgainst(target), ref rng)
                   if r.Evaded: evaded = true
                   else lost = target.ApplyDamage(r.Damage)
+                       ApplyHitStunIfLanded(target, caster, lost, absorbed)   // 2026-11-10 combat-baseline §12 — 시전자 기준 길이
                   target.LastAttackedBy = caster; target.AttackedRecency = ReactionTimeout   // 기본 공격과 동일(E2: 회피 포함)
                   observer.OnSkillHit(caster, target, skill, r)
                   사망 전환이면 → KilledBy/KilledRecency/ClearStatusesOnDeath/OnHeroDied (기존 ApplyHit와 같은 순서)
@@ -309,6 +310,7 @@ for each target in 대상 집합 (processOrder 순):
         if !target.IsAlive: break                    // 죽은 대상에 나머지 부품 금지
 then for each effect with Scope == Caster: caster에 적용 (caster가 살아있을 때만)
 ```
+- **피격 경직 (2026-11-10, `combat-baseline.md` §12)**: Damage 부품이 실제로 들어가면(회피 아님, 보호막 전부 흡수 아님, 그 타격으로 죽지 않음) 대상에 경직 — 길이는 **시전자** `ProjectileSpeed`로(> 0 원거리 0.1초, 아니면 근접 0.25초), 남은 시간보다 길 때만 재시작. 범위 스킬은 맞은 대상마다. DoT 틱·Heal·Shield·StatMod·Taunt는 경직 없음.
 - **회피는 Damage가 있는 스킬에서만 생긴다**. Heal/Shield/StatMod/Taunt만 있는 스킬은 굴림이 없다(RNG 소비 0).
 - 도발: Taunt 부품에 회피 굴림 없음 → 반경 안 적 전부에 걸린다.
 - 힐은 **대상 HP가 가득이면 결정 단계에서 걸러진다**(§8.2) — 적용 단계는 그대로 실행.
