@@ -4,7 +4,7 @@
 > 재활용: `docs/design/02-systems/combat.md` §6(영웅 작전)·§7(팀 전술)·§8.1(v1 AI 패러다임). 알고리즘 이식 원천: `docs/specs/_archive/combat-§1-§9-implemented.md` §4(BehaviorEvaluator)·§5(Condition/Action)·§6(HeroRole 3축).
 > 기반 결정: 순수 C# 결정성 전투 모델(ADR 2026-09-08) / `CombatRng`(ADR 2026-09-11) / 클라·서버 공유 sim 계약(ADR 2026-09-11) / combat-sim-core.md §6.3(교체 훅 `SelectTarget`) / match-flow.md(sim↔View `ISimObserver`).
 > Release Stage: **MVP (v1)**.
-> 진행 방식: **한 번에 전체 포팅**(사용자 결정 2026-09-18) — 이 spec 하나로 3계층 전체를 명세하고, 구현·리뷰·Play Mode 스모크를 각 1회. 팀 지침은 **전투 자세(Combat Stance)만** 구현하되 **정식 `TeamInstructionTable`로**(사용자 결정 A2, 2026-09-18).
+> 진행 방식: **한 번에 전체 포팅**(사용자 결정 2026-09-18) — 이 spec 하나로 3계층 전체를 명세하고, 구현·리뷰·Play Mode 스모크를 각 1회. 팀 지침은 **전투 자세(Combat Stance)만** 구현하되 **정식 `TeamInstructionTable`로**(사용자 결정 A2, 2026-09-18). **→ 2026-11-13 팀 전술 2칸(기동·운영)으로 대체 — `docs/specs/team-tactics.md`. 이 문서의 자세 관련 내용은 이력.**
 > **원칙: 단순 포팅 아님.** 아카이브를 기계적으로 옮기지 않고, Unity/POCO/결정성 맥락에서 더 나은 방식이 있으면 개선한다(사용자 지시 2026-09-18). 개선분은 §0.1에 모아둠.
 
 ---
@@ -200,8 +200,8 @@ static (TacticSlot[], HeroRoleAssignment) LoadAiData(IGameDataProvider data, str
 
 ### 4.2 `MatchAssembler` (적팀 역할 override + 자세)
 - **적 역할**: `EnemyPresetData` 슬롯별 `Position/Target/Reaction`으로 override. `AddEnemySlot`에서 `CreateFromCharacter` 후 `combatant.Role = { Parse(slotPosition,HoldLine), Parse(slotTarget,Nearest), Parse(slotReaction,Independent) }`. (작전 슬롯은 플레이어와 동일하게 클래스 기반.)
-- **적 자세(결정 B-2=b)**: `EnemyPresetData.EnemyStance`(신규 컬럼, 프리셋당 1개) → `MatchSetup.Team1HoldMul` 해석(§6.3). `None`/빈칸 → Balanced.
-- **mirror fallback**(프리셋 없음): 역할은 클래스 기본, 자세는 Balanced.
+- **적 팀 전술 (2026-11-13 대체)**: `EnemyPresetData.EnemyMoveTactic`/`EnemyOpTactic`(마지막 두 열) → `MatchSetup.Team1Tactics`(team-tactics spec §2.4·§7.1). 빈칸·잘못된 값 → 기본 전술 + Warn. *(이력: `EnemyStance` → `Team1HoldMul`.)*
+- **mirror fallback**(프리셋 없음): 역할은 클래스 기본, 팀 전술은 기본 전술(강행군·일점사).
 
 ### 4.3 조립 라이프사이클
 ```
@@ -209,10 +209,11 @@ MatchAssembler.Build
   ├ BuildPlayerTeam → CombatantFactory.Create        → 작전(enum 캐시)+역할(클래스)
   ├ BuildEnemyTeam  → CombatantFactory.CreateFromCharacter → 작전(클래스)
   │                    + Role = 프리셋 슬롯 override
-  ├ Team0HoldMul = ResolveHoldMul(playerStance)   // playerStance = MatchController 디버그 필드(기본 Balanced)
-  └ Team1HoldMul = ResolveHoldMul(picked.EnemyStance)
-  → MatchSetup{ Team0, Team1, Team0HoldMul, Team1HoldMul }
-MatchController → new CombatSimulation(combatants, rng, dt, roundLen, observer, team0HoldMul, team1HoldMul)
+  ├ Team0Tactics = ParseTactics(draft.MoveTactic, draft.OpTactic) + 리더   // team-tactics §7.1 (2026-11-13)
+  └ Team1Tactics = ParseTactics(picked.EnemyMoveTactic, picked.EnemyOpTactic) + 리더
+  → MatchSetup{ Team0, Team1, Team0Tactics, Team1Tactics, Tuning, TacticTuning }
+MatchController → new CombatSimulation(combatants, rng, dt, roundLen, observer,
+                     Tuning.EngageHoldMul, Tuning.EngageHoldMul, Tuning, team0Tactics, team1Tactics, tacticTuning)
 ```
 
 ---
@@ -274,6 +275,8 @@ SlotWeight(i) = Max(base + i*step, min)   // base=1.5, step=-0.1, min=0.1 → 0:
 ```
 
 ### 6.3 전투 자세 (팀 지침 v1, 결정 A2 + 사용자 결정 "실효화" 2026-09-18) — `TeamInstructionTable` + `TeamStanceEvaluator`
+> **대체됨 (2026-11-13, team-tactics Q15)**: `CombatStance`·`TeamStanceEvaluator`·자세 CSV 행은 삭제됐다. 교전 거리는 양 팀 공통 상수 `holdDist = AttackRange × 0.85`(`ConstantTable` `Combat_EngageHoldMul` → `CombatTuning.EngageHoldMul`). sim의 팀별 배율 인자(`team0HoldMul`/`team1HoldMul`, `HoldMulOf`)는 테스트용 입구로만 남았다. 팀 레버는 `docs/specs/team-tactics.md`(팀 전술 2칸). 아래는 이력.
+
 **자세는 교전 거리(engagement distance) 레버다.** 타겟 utility 곱은 무효(§6.1)이므로 폐기하고, 자세가 **팀 전체가 얼마나 가까이 붙어 싸우는지**를 결정한다. Football Manager의 팀 mentality(공격적=전진/방어적=후퇴)를 v1에 맞게 이식.
 
 **메커니즘**: 각 영웅(Advance 제외)은 `holdDist = AttackRange × HoldMul(팀 자세)` 거리에서 교전한다(§10). 
@@ -413,9 +416,9 @@ GetDefaultTarget(c, ctx): switch c.Role.Target:
 
 ---
 
-## 10. Position 5종 이동 (`HeroAi.ApplyMovement`, §6.9 아카이브 + 개선 I2 + 자세 교전거리)
+## 10. Position 5종 이동 (`HeroAi.ApplyMovement`, §6.9 아카이브 + 개선 I2 + 교전 거리)
 
-**매 틱 호출**(§11.2 — 사거리 안이어도 호출; hold band 안이면 no-op). 대상 = `engaged`. 자세는 `holdDist = AttackRange × HoldMul(팀 자세)`로 반영(§6.3).
+**매 틱 호출**(§11.2 — 사거리 안이어도 호출; hold band 안이면 no-op). 대상 = `engaged`. 교전 거리는 `holdDist = AttackRange × HoldMul`로 반영(§6.3 — 2026-11-13부터 양 팀 상수 0.85).
 
 ### 10.1 `SimVec2` 헬퍼 추가
 ```
@@ -428,7 +431,7 @@ static SimVec2 RightPerp(dir)                        // (dir.Y, -dir.X) 90° 우
 ```
 ApplyMovement(c, engaged, ctx, dt):
     step = c.Stats.MoveSpeed * dt
-    holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId)   // 자세 교전거리(§6.3)
+    holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId)   // 교전 거리(§6.3, 상수 0.85)
     switch c.Role.Position:
         Advance:  c.Position = MoveTowards(c.Position, engaged.Position, step)   // charge, holdDist 무시(공격 정체성)
         Roam | None(default): HoldAtDistance(c, engaged.Position, holdDist, step, backoff:false)   // role-less도 여기(HoldMul 1.0→사거리서 교전)

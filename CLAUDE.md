@@ -168,14 +168,20 @@
 3. **Inter-system communication pattern** — which object hands what data to which, via which mechanism (persistent service, scene-load parameters, static provider, C# event). Pay special attention to communication that crosses scene loads.
 4. **Mental simulation** — right after writing the spec, trace a hypothetical user scenario in text ("user presses X → … → result screen"). When you hit a "wait, how does that get there?" blank, fill the gap in the spec.
 5. **Strict Open Questions** — list every undecided item under a §X.13 (or spec-end backlog). Tag each item's status: `❗` = blocking (must decide this phase), `⏸` = deferred (safe to park — always pair with a "decide-by" trigger/stage), `✅` = confirmed. Lead the section by stating whether anything blocks (e.g. "Blocking this phase: none"). Do **not** use bare `- [ ]` checkboxes for parked items — they read as "do this now" and get confused with real blocking decisions. Mark provisional values with a `TODO` comment.
+6. **Boundaries & timing** (2026-11-13) — for every state that starts/ends (a timer, a phase, a retreat, a buff): state the exact point inside the tick where it starts, is checked, and ends, and from which tick the hero behaves normally again. For every formula: its floor/ceiling and what happens at the edge (e.g. a value already below the floor). For every parsed/optional input: empty vs invalid vs unknown behavior, per caller. List intentional exceptions explicitly (e.g. "these sites deliberately keep the old check"). Team-tactics stage 1 left 4 of these silent and the implementer had to guess.
 
 ## Spec–Implementation Consistency (mandatory, adapted from ADR 2026-07-03)
 > Spec docs and implementation code must stay in sync, or the archive/PR/onboarding value is lost. In the UE project, a UI spec drifted from the actual implementation across several commits because the code was iterated repeatedly while the spec update was deprioritized. Same risk applies in Unity.
 
-**Rule (real-time)**: if the implementation changes direction from the spec, correct the spec doc in the **same session**. Order:
-1. Change the code.
-2. **Correct the related spec paragraph in the same turn or the very next turn** — do not defer.
-3. If it is a large direction change, add an ADR-lite entry to `docs/decisions.md`.
+**Rule — spec first (2026-11-13)**: when implementation hits a spec **gap** (the spec is silent), **conflict** (two spec paragraphs disagree), or **error** (the spec's rule is wrong), or wants to change direction:
+1. **Propose the spec correction to me first** (the paragraph + the new wording) and wait for my OK.
+2. Correct the spec doc.
+3. Then change the code.
+4. If it is a large direction change, add an ADR-lite entry to `docs/decisions.md`.
+
+After-the-fact spec correction (code first) is allowed **only** for internal representation details that change no observable behavior (e.g. a sentinel value, a helper split) — and even then list them separately in the report. Anything that changes a game rule, a timing, a formula, a default, or an error-handling behavior goes through steps 1–3. Precedent: team-tactics stage 1 (2026-11-13) — 9 spec deviations were decided inside code by the implementer and the spec was patched afterwards; several were game rules I never approved.
+
+**Subagent delegation**: tell `unity-csharp-implementer` that a spec gap/conflict/error is **not** to be resolved in code — it returns those items as a question list (with its recommended answer) and skips or stubs them; the main session gets my answers, fixes the spec, then resumes the implementer.
 
 **Scope test**: it is a "direction change" if a specific spec paragraph now leads to the opposite conclusion from the actual code. Fine parameter tuning (e.g. a position value 200 → 300) is not an immediate-correction target (an end-of-session catch-up is enough).
 

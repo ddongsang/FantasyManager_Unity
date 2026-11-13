@@ -2,7 +2,7 @@
 
 > 작성: 2026-09-30 (초안 v2 — 3D 편성 필드 방향 반영) · migration §7 **8단계**
 > 의존 design: `docs/design/02-systems/meta-cycle.md`(로비/컬렉션/덱빌딩) · `match-ui.md`(FormationTacticSetup 3모드) · `ui-style-guide.md`(비주얼 SSOT) · `genetics.md` §10(가계도)
-> 의존 spec(Unity): `match-flow.md`(매치 상태머신/`MatchAssembler`/`MatchHud`/`SimWorld`) · `combat-ai.md`(작전 슬롯/역할 3축/팀 자세) · `hero-data-model.md`(`HeroInfo`/`IHeroCollection`)
+> 의존 spec(Unity): `match-flow.md`(매치 상태머신/`MatchAssembler`/`MatchHud`/`SimWorld`) · `combat-ai.md`(작전 슬롯/역할 3축) · `team-tactics.md`(팀 전술 2칸) · `hero-data-model.md`(`HeroInfo`/`IHeroCollection`)
 > 참조(UE 아카이브, 결정 재사용): `meta-cycle.md`(UE) §2~§7 · `ui-reskin.md` · 목업 `docs/design/mockups/ui-mockup-v1.html`
 > 의존 ADR: 2026-09-08 uGUI+UITK 하이브리드 · 2026-09-16 App 컴포지션 루트 · **2026-09-30 ×3(신규)**: 8단계 범위 / UITK 단일 UIDocument+ScreenStack / 편성 필드 = 로비 임시 무대 + 실제 맵
 
@@ -16,7 +16,7 @@
 3. **로비 화면** — 하단 메인 메뉴(컬렉션 / 덱 편집 / **매치 시작**) + 9단계 버튼 자리(가챠/영입/브리딩 = 비활성).
 4. **컬렉션 뷰** — 카드 그리드(가상화) + 필터(클래스/등급) + 정렬(획득순/등급/세대). `HeroInfo.AcquiredAtTicks` 신규.
 5. **영웅 상세** — 데이터 카드(스탯/클래스/세대/인자 풀/직계 부모). **표시 전용**.
-6. **덱 프리셋** — 라인업 5명 + 배치 좌표(2D) + 역할 3축 + 작전 8슬롯 + 팀 자세, **3슬롯 탭**(`SaveData` 영속).
+6. **덱 프리셋** — 라인업 5명 + 배치 좌표(2D) + 역할 3축 + 작전 8슬롯 + 팀 전술 2칸(기동·운영), **3슬롯 탭**(`SaveData` 영속).
 7. **3D 편성 필드**(공용 컴포넌트) — 바닥 평면 위 영웅 드래그 배치. **로비 편성 무대**(임시 평지, 로딩 0)와 **Match 실제 맵** 양쪽에서 동일 코드.
 8. **포메이션 화면 1개, 3모드**(style-guide §8) — **DeckEdit**(로비 무대) / **Setup**(Match 실제 맵, 전투 직전) / **TacticEdit**(Match, 라운드 사이 30초, 배치 잠금).
 9. **매치 측 정리** — `Formation` 상태 신설, TacticEdit 실구현(자동 stub 대체), `MatchHud` UI asmdef 이관 + "로비로" 버튼.
@@ -112,7 +112,7 @@ class LineupEntryData  { string HeroId; float PosX; float PosY;                 
                          string RolePosition; string RoleTarget; string RoleReaction; // Combat enum 이름
                          List<TacticSlotData> TacticSlots = new(); }                  // 최대 8
 class DeckPresetData   { bool InUse; List<LineupEntryData> Heroes = new();            // 최대 5
-                         string TeamStance = "Balanced"; }                            // CombatStance 이름
+                         string MoveTactic = "ForcedMarch"; string OpTactic = "FocusFire"; }                            // MoveTactic/OpTactic enum 이름 (team-tactics §10)
 class MatchRequest     { int PresetIndex; int MatchSeed; }                             // Lobby → Match (§4)
 ```
 - `SaveData` += `List<DeckPresetData> DeckPresets = new();` + `int LastUsedPresetIndex;`. **SchemaVersion 유지(1)** — JsonUtility가 누락 필드를 기본값으로 채워 구 세이브 호환.
@@ -299,7 +299,7 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 | 프리셋 탭 3개 | O(편집 대상) | O(불러오기) | X |
 | 적 편성 표시 | X | O(맵 위 실제 위치) | (전투 개체 그대로) |
 | per-hero **컨텍스트 팝업**(역할 3축 + 작전 8슬롯, 필드 클릭 시) | O | O | O |
-| 팀 자세 | O | O | O |
+| 팀 전술 2칸 | O | O | O |
 | 카운트다운 | X | X | 30s — **화면 밖, `MatchHud` 시간 칸**(§8.10) |
 | 상단 바(← · 제목 · 탭) | O | O | X(HUD 헤더 자리 비움) |
 | 카메라 | 로비 무대 `CM_StageView` | `CM_FormationView` | **관전 카메라 그대로** |
@@ -307,12 +307,12 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 | 뒤로 | 미저장 확인 → 로비 화면 | 확인 → 로비 Scene | 불가(만료 = 자동 확정) |
 
 - 화면 코드 1벌. 모드 + 주입 의존(`FormationField`, 폰 관리자, 콜백)으로 동작 차이. **어느 Scene이든 `FormationField`만 있으면 뜸**.
-- **레이아웃 (2026-10-07 개정 — UE `match-ui` §12~§14 확정 결정 복원)**: 상단 = ← · 제목 · 프리셋 탭 / 중앙 = 3D 필드(화면 대부분) / **하단 = 보유 영웅 가로 리스트** / 최하단 바 = 팀 자세 · 지침 자리 · 주 액션. 좌·우 고정 패널 없음 — 영웅 전술은 **컨텍스트 팝업**(§8.4). *초안의 "왼쪽 세로 리스트 + 오른쪽 고정 패널"은 UE 확정 결정 대조 누락으로 생긴 이탈 → 폐기.*
+- **레이아웃 (2026-10-07 개정 — UE `match-ui` §12~§14 확정 결정 복원)**: 상단 = ← · 제목 · 프리셋 탭 / 중앙 = 3D 필드(화면 대부분) / **하단 = 보유 영웅 가로 리스트** / 최하단 바 = 팀 전술 2칸 · 설명 · 주 액션(2026-11-13). 좌·우 고정 패널 없음 — 영웅 전술은 **컨텍스트 팝업**(§8.4). *초안의 "왼쪽 세로 리스트 + 오른쪽 고정 패널"은 UE 확정 결정 대조 누락으로 생긴 이탈 → 폐기.*
 
 ### 8.2 편집 대상 = draft
 - 화면은 항상 **draft(`DeckPresetData` 깊은 복사본)** 편집. 저장본/라이브 전투 개체 직접 수정 금지.
-- `_dirty` — 추가/제거/이동/역할/작전/자세 변경 시 set, Load/Save 시 clear. 거친 플래그(원복해도 dirty — UE 한계 수용, ⏸).
-- **S4 구현 메모**: 생성자 인자 = `FormationScreenArgs`(Mode, Tree, LineupItemTree, TacticRowTree, Data, Heroes, Presets, Stage, Modal, RequestBack, Close, OnPrimary, InitialDraft). `FormationMode`/`RoleAxis` = `UiEnums.cs`. 편집 = 순수 `FormationDraft`(Load = 없는/중복/5명 초과 skip + dirty 해제, `Add(hero, x, y, zone)`, Remove, Move, SetRole, SetSlot*, SetStance, ToPreset 깊은 복사). 작전 행 ChangeEvent = `#tactic-list`에 타입별 버블링 콜백 1개 + 행 위치 `userData`. **저장 검증**: `IDeckPresets.Save`가 void라 저장 후 `IsValid` + 영웅 수 일치 확인, 실패 = "저장에 실패했습니다" + dirty 유지. 0명 = 하단 바 인라인 안내. 하단 리스트 = 가로 ScrollView + 행 풀 재사용(Unity 6.3 ListView는 가로 가상화 미지원), 행 = `.owned-row` 래퍼 + 템플릿 `.lineup-item` 자식.
+- `_dirty` — 추가/제거/이동/역할/작전/팀 전술 변경 시 set, Load/Save 시 clear. 거친 플래그(원복해도 dirty — UE 한계 수용, ⏸).
+- **S4 구현 메모**: 생성자 인자 = `FormationScreenArgs`(Mode, Tree, LineupItemTree, TacticRowTree, Data, Heroes, Presets, Stage, Modal, RequestBack, Close, OnPrimary, InitialDraft). `FormationMode`/`RoleAxis` = `UiEnums.cs`. 편집 = 순수 `FormationDraft`(Load = 없는/중복/5명 초과 skip + dirty 해제, `Add(hero, x, y, zone)`, Remove, Move, SetRole, SetSlot*, SetMoveTactic/SetOpTactic(2026-11-13, 옛 SetStance), ToPreset 깊은 복사). 작전 행 ChangeEvent = `#tactic-list`에 타입별 버블링 콜백 1개 + 행 위치 `userData`. **저장 검증**: `IDeckPresets.Save`가 void라 저장 후 `IsValid` + 영웅 수 일치 확인, 실패 = "저장에 실패했습니다" + dirty 유지. 0명 = 하단 바 인라인 안내. 하단 리스트 = 가로 ScrollView + 행 풀 재사용(Unity 6.3 ListView는 가로 가상화 미지원), 행 = `.owned-row` 래퍼 + 템플릿 `.lineup-item` 자식.
 
 ### 8.3 화면 ↔ 필드 동기화
 - draft 로드 → `stage.SpawnPawns(draft.Heroes)` (폰 생성 + 토큰 등록, 좌표 = `SimWorld.ToWorld(pos, scale, ground)`).
@@ -335,7 +335,7 @@ class FlatGround : IGroundHeightSampler { float _y; ... returns _y; }     // v1
 - 역할 3축 = `DropdownField` ×3(옵션 = `PositionBehavior`/`TargetPriority`/`ReactionPattern` enum 이름 — 한글 표시명은 ⏸).
 - 작전 슬롯 = **항상 8행**(UE `match-ui` §12.7 "8슬롯 패딩" 복원, 2026-10-07): 클래스 기본 행 뒤를 **빈 슬롯**(ConditionId 0 / ActionId 0 / **Enabled false** — 사용자 결정 2026-10-08, UE의 "빈 슬롯 bEnabled true" 대신: 켜진 체크가 사용 중처럼 보여 혼란)으로 8개까지 채움 → 빈 슬롯은 꺼져 있고 행동도 없어 sim에서 skip. **행동을 "없음"→실제 행동으로 고르면 사용 자동 켜짐, "없음"으로 되돌리면 자동 꺼짐**(수동 토글은 자유). 저장된 프리셋의 "행동 없음 + 켜짐" 슬롯은 로드 시 꺼짐으로 정규화(dirty 아님). 패딩은 `LineupDefaults.CreateDefault`(드래프트 생성 시점)에서 — 프리셋/요청에 8행이 그대로 저장·전달. 기존 2행 프리셋은 로드 시 8행으로 패딩. 행 구성 = [▲][▼] [사용 토글] [조건(TacticConditionTable DisplayName, 0=항상)] [대상(Self/Ally/Enemy)] [파라미터 IntegerField(HP%=0~100, 거리=m)] [행동(TacticActionTable DisplayName, 0=없음)]. CSV 전체 노출.
 - **▲▼ 우선순위 변경**(UE design §2.3 2026-06-30 복원): 인접 슬롯과 **내용 교환 + SlotIndex 재부여**(0~7 연속), dirty. 첫 행 ▲·마지막 행 ▼ 비활성. 슬롯 추가/삭제는 없음(8 고정). ⚠️ sim 영향: 슬롯 가중치가 SlotIndex 의존(`SlotWeight(SlotIndex)`, combat-ai §5) → 순서 변경이 실제 전투 우선순위를 바꿈(의도된 효과).
-- 팀 자세 = 하단 바 `DropdownField`(TeamInstructionTable Category=="CombatStance" DisplayName). 나머지 3카테고리 = 자리만(비활성).
+- 팀 전술 = 하단 바 `DropdownField` 2개(기동 / 운영) + 설명 두 줄 — `team-tactics.md` §8 (2026-11-13, 옛 자세 드롭다운·지침 자리 3개 대체).
 
 ### 8.5 프리셋 탭 (✅Q3 상단 탭 3개)
 - "프리셋 1~3"(빈 슬롯 = 흐리게 "비어 있음"). 진입 기본 = `LastUsedIndex`.
@@ -352,19 +352,19 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
   3. 화면이 draft 로드: `IsValid(PresetIndex) ? Get(PresetIndex) : AutoFill`(빈 프리셋 = 컬렉션 앞 5명 자동 + 기본 작전) → 아군 폰 spawn.
   4. **적 미리보기**(사용자 2026-10-07 유지 — 스타일가이드 §8): `MatchAssembler.PickEnemyPreset(data, seed)` → 적 폰 spawn(**selectable·draggable false**, 팀색 = 적, 이름 라벨 = 적 강조색). 탭 전환(아군 재로드) 시 **적 폰은 유지** — `RespawnPawns`는 아군 폰만 지우고 다시 만듦(S4 `TODO S5` 해소: 무대에 폰 소유 팀 구분 추가).
   - `[SerializeField] bool _debugAutoStart` — 켜면 2~4 건너뛰고 디버그 요청 draft로 바로 전투(기존 디버그 흐름 보존, 자동 검증용).
-- Setup 화면 동작(§8.1·§8.5): 하단 리스트 드래그·재배치·팝업·탭·자세 = DeckEdit와 동일. 주 액션 **"전투 시작"**(라인업 0명 = 인라인 안내·거부). 편집은 **이번 매치 한정**(프리셋에 저장 안 함, dirty 표시 없음). 뒤로/Esc(팝업·드래그 없을 때) → 확인 "전투 준비를 취소하고 로비로 돌아갈까요?" → `SceneFlow.LoadLobby()`.
+- Setup 화면 동작(§8.1·§8.5): 하단 리스트 드래그·재배치·팝업·탭·팀 전술 = DeckEdit와 동일. 주 액션 **"전투 시작"**(라인업 0명 = 인라인 안내·거부). 편집은 **이번 매치 한정**(프리셋에 저장 안 함, dirty 표시 없음). 뒤로/Esc(팝업·드래그 없을 때) → 확인 "전투 준비를 취소하고 로비로 돌아갈까요?" → `SceneFlow.LoadLobby()`.
 - **전투 시작**(화면 → `MatchLauncher.StartBattle(DeckPresetData draft)`):
   1. 화면이 프리셋 유효 시에만 `IDeckPresets.SetLastUsed(tab)`(저장 아님; AutoFill 탭이면 갱신 안 함) → `OnPrimary(draft 깊은 복사)`.
-  2. Launcher: `BattleStartGate`(1회만, Formation에서만 — `_debugAutoStart`면 Booting 허용) → `stance = MatchAssembler.ParseStance(draft.TeamStance)`(Balanced fallback) → `Build(lineup…)`를 **먼저** 시도(실패 = Error 로그 + 아무것도 바꾸지 않음 → 다시 누를 수 있음) → 성공 후 게이트 닫기 + `stage.Deactivate()`(아군·적 미리보기 제거, 편성 카메라 → 관전) → `SpawnTeam` ×2 → `controller.Begin`. 화면 Pop은 다음 프레임 `MatchEntry` 폴링이 처리. `Begin`에 `GameServices.Data` + draft 깊은 복사를 넘겨 TacticEdit용으로 보관(§8.8, S6).
+  2. Launcher: `BattleStartGate`(1회만, Formation에서만 — `_debugAutoStart`면 Booting 허용) → `Build(lineup…, draft.MoveTactic, draft.OpTactic)`(빈 값·잘못된 값 = 기본 전술, team-tactics §7.1)를 **먼저** 시도(실패 = Error 로그 + 아무것도 바꾸지 않음 → 다시 누를 수 있음) → 성공 후 게이트 닫기 + `stage.Deactivate()`(아군·적 미리보기 제거, 편성 카메라 → 관전) → `SpawnTeam` ×2 → `controller.Begin`. 화면 Pop은 다음 프레임 `MatchEntry` 폴링이 처리. `Begin`에 `GameServices.Data` + draft 깊은 복사를 넘겨 TacticEdit용으로 보관(§8.8, S6).
 - **적 프리셋 데이터가 없을 때**: 미리보기 없음(빈 리스트) — 전투는 기존 미러 fallback(아군 캐릭터를 X = −XMax에 복제)으로 진행(`SpawnEnemyPreview` 조기 반환 주석). v1 데이터에선 발생 안 함.
 - **작전 0개 엔트리**: `FormationDraft.Load`가 클래스 기본 작전을 먼저 채운 뒤 8행 패딩(`LineupDefaults.ClassDefaultSlots`) — §8.7 "빈 리스트 = 클래스 기본"과 일치.
   - **결정성**: `MatchSetup` = f(최종 draft, seed). 편성 단계 폰은 뷰 전용이라 sim과 무관. 적 미리보기와 실제 적 = 같은 `PickEnemyPreset(seed)`.
 - **카메라**: Match 씬 `CM_FormationView`(배치 구역 프레이밍, Formation 중 Priority↑) ↔ 기존 관전 카메라(Cinemachine Group Framing). 전투 시작 시 블렌드로 관전 카메라 복귀. (TacticEdit = 관전 카메라 그대로 — S6, UE 2026-07-14.)
 - **HUD**: Formation 동안 uGUI `MatchHud`의 라운드/타이머/배속 숨김(`State == Formation`이면 비표시; `_speedButton` 선택 연결). UITK 패널 ↔ HUD Canvas 겹침 순서 = §8.9(S6 결정: UITK 위, TacticEdit 화면은 상단 띠 비움). **TacticEdit 중에는 배속 버튼 비활성**(흐리게 + 클릭 차단 — 실시간 창이라 배속 무의미, first-playable I-3, 2026-10-16).
 
-### 8.7 조립 — `MatchAssembler.Build(data, heroes, IReadOnlyList<LineupEntryData> lineup, int seed, MatchConfig cfg, CombatStance stance)`
+### 8.7 조립 — `MatchAssembler.Build(data, heroes, IReadOnlyList<LineupEntryData> lineup, int seed, MatchConfig cfg, string moveTactic, string opTactic)`
 - lineup 순서대로: `heroes.Get(HeroId)` 없으면 skip + Warn · **중복 HeroId skip + Warn · 최대 5명** → `CombatantFactory.Create(data, hero, 0, (PosX,PosY) clamp PlayerZone)` → `TacticSlots = ResolveTacticSlots(...)`(**빈 리스트 = 클래스 기본 유지**), `Role = ResolveRole(..., fallback = 클래스 기본 역할)`(**축별 fallback**: 빈 축 = 조용히 기본, 알 수 없는 이름 = Warn + 기본). `stance` 기본값 Balanced.
-- 적 팀/HoldMul/Tuning = 기존 경로. 기존 `Build(data, heroes, seed, cfg, stance)`는 `AutoFill` 경유로 재구현(결과 동일, 기존 테스트 유지).
+- 적 팀/팀 전술/Tuning = 기존 경로(교전 거리 = `Tuning.EngageHoldMul` 상수). 기존 `Build(data, heroes, seed, cfg)`는 `AutoFill` 경유로 재구현(결과 동일, 기존 테스트 유지).
 - `PickEnemyPreset(data, seed)` 공개 — Setup 미리보기와 실제 조립이 **같은 함수** → 표시 = 실제.
 
 ### 8.8 TacticEdit (라운드 사이) — *S6 개정 2026-10-08 (UE `match-ui` §14 대조 반영)*
@@ -375,13 +375,13 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
   - `float StateTimeRemaining { get; }` — TacticEdit 동안 남은 초(그 외 0). HUD가 폴링.
   - `Begin(MatchSetup setup, ISimObserver observer, IGameDataProvider data = null, DeckPresetData playerDraft = null)` — 선택 인자 추가(기존 호출·테스트 무변경). Launcher가 `GameServices.Data` + 전투 시작 draft(깊은 복사)를 넘김. 컨트롤러가 **보관 draft** 소유.
   - `DeckPresetData PlayerDraftCopy()` — 보관 draft 깊은 복사(없으면 null). TacticEdit 화면 입력.
-  - `bool ApplyPlayerTactics(DeckPresetData draft)` — **TacticEdit 상태에서만**(그 외 = 무시 + false). 실제 적용은 순수 함수 **`MatchAssembler.ApplyTactics(data, setup, draft)`**(EditMode 테스트 대상): draft 엔트리를 HeroId로 Team0 개체와 매칭 → `TacticSlots = ResolveTacticSlots(...)`, `Role = ResolveRole(..., 클래스 기본 fallback)` — **조립(§8.7)과 같은 해석 함수** → `setup.Team0HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, ParseStance(draft.TeamStance))`. **좌표·라인업 구성은 무시**(배치 잠금). 매칭 안 되는 HeroId = skip(Warn 없음 — 화면이 만든 draft라 정상 경로에선 없음). 성공 시 보관 draft = `draft.DeepCopy()`. sim은 라운드마다 새로 생성되며 `TacticSlots`/`Role`/HoldMul을 읽음 → **다음 라운드에 반영**(라운드 진행 중엔 호출 불가 = 라운드 내 불변).
+  - `bool ApplyPlayerTactics(DeckPresetData draft)` — **TacticEdit 상태에서만**(그 외 = 무시 + false). 실제 적용은 순수 함수 **`MatchAssembler.ApplyTactics(data, setup, draft)`**(EditMode 테스트 대상): draft 엔트리를 HeroId로 Team0 개체와 매칭 → `TacticSlots = ResolveTacticSlots(...)`, `Role = ResolveRole(..., 클래스 기본 fallback)` — **조립(§8.7)과 같은 해석 함수** → `setup.Team0Tactics = ParseTactics(draft.MoveTactic, draft.OpTactic)`(리더 유지, team-tactics §7.2 — 2026-11-13, 옛 HoldMul 재해석). **좌표·라인업 구성은 무시**(배치 잠금). 매칭 안 되는 HeroId = skip(Warn 없음 — 화면이 만든 draft라 정상 경로에선 없음). 성공 시 보관 draft = `draft.DeepCopy()`. sim은 라운드마다 새로 생성되며 `TacticSlots`/`Role`/팀 전술을 읽음 → **다음 라운드에 반영**(라운드 진행 중엔 호출 불가 = 라운드 내 불변).
   - `bool EndTacticEdit()` — **가드**: `State != TacticEdit` → 조용히 false(준비 완료·만료가 같은 프레임에 겹쳐도 두 번째 호출 무해, UE §14.12). 아니면 기존 `AdvanceToNextRound()`. `Update`의 만료 경로도 같은 메서드 경유.
   - `float Team0MaxHp / Team1MaxHp` + `MatchOutcome Outcome`(§8.10) — 판정용.
-- **편집 즉시 반영**(UE "pawn 직접 write" 동형): TacticEdit 화면은 draft가 바뀔 때마다(역할·작전 행·▲▼·자세) `ApplyPlayerTactics(draft)`를 호출. 그래서 **만료 경로는 아무것도 할 필요 없음** — 편집은 이미 개체에 반영돼 있음. *(초안의 "확정 경로 2개 모두 Apply → End 순서"는 이 구조로 대체: 만료 시 편집 유실 홀이 구조적으로 없음.)*
+- **편집 즉시 반영**(UE "pawn 직접 write" 동형): TacticEdit 화면은 draft가 바뀔 때마다(역할·작전 행·▲▼·팀 전술) `ApplyPlayerTactics(draft)`를 호출. 그래서 **만료 경로는 아무것도 할 필요 없음** — 편집은 이미 개체에 반영돼 있음. *(초안의 "확정 경로 2개 모두 Apply → End 순서"는 이 구조로 대체: 만료 시 편집 유실 홀이 구조적으로 없음.)*
 - **화면(`FormationScreen`, TacticEdit 모드)**:
   - 입력 draft = `controller.PlayerDraftCopy()` → 두 번째 TacticEdit에도 첫 번째 편집이 보임.
-  - **숨김**: 상단 바 전체(← · 제목 · 프리셋 탭 — HUD 헤더 자리 비움, §8.9), 하단 보유 영웅 리스트. **표시**: 3D 필드 선택 · 컨텍스트 팝업(역할 3축 + 작전 8행 ▲▼, 동일) · 최하단 바(팀 자세 + **"준비 완료"**). 팀 지침 나머지 3카테고리 = 자리만(v1 no-op, 기존과 동일). 팝업 "제외" 버튼 숨김(라인업 잠금).
+  - **숨김**: 상단 바 전체(← · 제목 · 프리셋 탭 — HUD 헤더 자리 비움, §8.9), 하단 보유 영웅 리스트. **표시**: 3D 필드 선택 · 컨텍스트 팝업(역할 3축 + 작전 8행 ▲▼, 동일) · 최하단 바(팀 전술 2칸 + **"준비 완료"**). (옛 지침 자리 3개는 2026-11-13 삭제 — team-tactics §8.) 팝업 "제외" 버튼 숨김(라인업 잠금).
   - **카메라 전환 없음** — `stage.Activate()` 안 함. 대신 `stage.AttachLiveTokens(tokens)`: 필드 `Clear` → **생존** 아군 `HeroView` transform을 토큰으로 등록(`draggable:false, selectable:true`) → `SetEditable(false)` → 필드 입력만 켬(`_field.enabled = true`; 카메라 Priority·`StageVisuals`(구역 표시) 변경 없음). Dispose 시 `stage.DetachLiveTokens()`(필드 `Clear` + 입력 끔). 토큰 목록 = `MatchLauncher.CollectLiveAllies(List<(string heroId, Transform t)>)`(Team0 중 `CurrentHp > 0`만 — `SpawnTeam`에서 HeroId↔HeroView 기록).
   - **사망 영웅** = 토큰 미등록 → 선택 불가(UE §14.1 "자연 제외" 동형 — 다음 라운드 미참여라 편집 무의미). *(초안의 "흐리게 + 편집 비활성" 대체.)*
   - **이름 라벨 없음**(전투 개체는 HP 바가 머리 위에 있음 — 겹침 방지). 선택 표시 = 팝업 헤더(이름·클래스). ⏸ HeroView 선택 링 — 스모크에서 어떤 영웅을 골랐는지 헷갈리면.
@@ -445,7 +445,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
 | UITK `ClickEvent`/`ChangeEvent<T>` | 화면 요소 | — | 각 컨트롤러 (ctor ↔ Dispose) |
 | Input `UI/Cancel` | `UiRoot` | — | `UiRoot` (OnEnable ↔ OnDisable) |
 | MatchController 상태 / `StateTimeRemaining` / `Outcome` | — | 폴링(이벤트 아님) | `MatchHud`, `MatchEntry` |
-| `FormationScreenArgs.OnDraftChanged`(콜백, 이벤트 아님) | TacticEdit 모드 draft 변경(역할·작전 행·▲▼·자세) **모든 경로** | ✅ draft 변경 지점 = `FormationDraft` 변경 메서드 경유 → 화면이 변경 후 1회 호출. 다른 모드에선 null | `MatchEntry`가 `ApplyPlayerTactics`로 연결 |
+| `FormationScreenArgs.OnDraftChanged`(콜백, 이벤트 아님) | TacticEdit 모드 draft 변경(역할·작전 행·▲▼·팀 전술) **모든 경로** | ✅ draft 변경 지점 = `FormationDraft` 변경 메서드 경유 → 화면이 변경 후 1회 호출. 다른 모드에선 null | `MatchEntry`가 `ApplyPlayerTactics`로 연결 |
 - **경로 일관성**: 프리셋 저장 = DeckEdit "저장" 1경로(Setup 전투 시작 = `SetLastUsed`만, 의도). TacticEdit 종료 = 준비 완료/만료 **둘 다 `EndTacticEdit` 경유**(상태 가드로 이중 호출 무해), 편집 적용은 종료와 무관하게 **변경 즉시**(만료 시 유실 없음). 전투 시작 = 버튼/`_debugAutoStart` **양쪽 모두 `StartBattle` 경유**.
 - **Scene 언로드 안전망**: 영속 서비스 이벤트를 Scene 스코프 컨트롤러가 구독 → `UiRoot.OnDestroy`의 `DisposeAll` 필수. `FormationField`(Scene 오브젝트) 이벤트는 화면과 같은 Scene 수명 — Dispose에서 해제(파괴 순서 무관하게 C# `-=`는 안전).
 
@@ -495,7 +495,7 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 - `SimWorld.FromWorld(ToWorld(p)) == p`(왕복).
 - `SceneFlow.ConsumePendingMatch` 1회성.
 - `ScreenStack`(가짜 컨트롤러): Push/Pop 순서, Pop 시 Dispose 1회, 루트 Pop 불가, OnShow/OnHide 순서, DisposeAll.
-- `MatchAssembler.ApplyTactics`(순수): HeroId 매칭 교체(작전·역할) / 좌표 무시 / 미매칭 skip / HoldMul 재해석 / 빈 작전 리스트 = 클래스 기본 / 조립 결과와 동일 해석(같은 draft로 Build한 개체와 TacticSlots·Role 일치).
+- `MatchAssembler.ApplyTactics`(순수): HeroId 매칭 교체(작전·역할) / 좌표 무시 / 미매칭 skip / Team0Tactics 교체(리더 유지) / 빈 작전 리스트 = 클래스 기본 / 조립 결과와 동일 해석(같은 draft로 Build한 개체와 TacticSlots·Role 일치).
 - `MatchController`(AddComponent EditMode): `ApplyPlayerTactics` TacticEdit 외 무시(false) / `EndTacticEdit` 가드(TacticEdit 외 false, 두 번째 호출 false + 라운드 1번만 증가) / `PlayerDraftCopy` 깊은 복사 + Apply 후 갱신.
 - **결정성**: 같은 seed + 같은 라운드 간 draft 기록 → 같은 매치 결과 · 라운드 사이 Apply가 다음 라운드 결과를 바꿈(적용됨 증명).
 - `MatchVerdict.Judge`: 비율 승/패 · 절대 HP는 지지만 비율은 이기는 경우(정규화 증명) · ±0.001 이내 Draw · max 0 처리.

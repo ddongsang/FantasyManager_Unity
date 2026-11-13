@@ -80,7 +80,7 @@
 - **`RecruitService`** (`Meta`, `IRecruitService`@Data 구현) — 태그 기반 시간제 영입 (공용 시간 슬롯). UE `URecruitSlotSubsystem`. **2026-10-13 구현**(A3): `Start(slot, tags)` · 시작 시점 결과 확정 · `RecruitDataValidator` · 화면 = 슬롯 카드(`TimedSlotRowView`, 브리딩 공용) + 빈 슬롯 모집 팝업
   - `StartRecruit(slotIndex, tagIds)` — 태그 편향 단일 추첨 → 등급 편향 랜덤 대기시간(RecruitTimeTable). `ClaimRecruit`, `SpeedUpSlot`(Gem). 저장
 - **`DeckPresetService`** (`Meta`, `IDeckPresets`@Data 구현) — 덱 프리셋 슬롯. **2026-10-01 구현** (spec `meta-ui.md` §3)
-  - 3슬롯(Constant `Deck_MaxPresets`) — 라인업(HeroId) + 2D 배치 + 역할 3축 + 작전 슬롯 + 팀 자세 통째. `Get/IsValid/Save/SetLastUsed` + `Changed`. **Get/Save 깊은 복사**(편집 draft ↔ 저장본 분리). `SaveData.DeckPresets` 기여
+  - 3슬롯(Constant `Deck_MaxPresets`) — 라인업(HeroId) + 2D 배치 + 역할 3축 + 작전 슬롯 + 팀 전술 2칸(기동·운영) 통째. `Get/IsValid/Save/SetLastUsed` + `Changed`. **Get/Save 깊은 복사**(편집 draft ↔ 저장본 분리). `SaveData.DeckPresets` 기여
   - 덱 편집은 로비 안에서 끝나므로 씬 경계 진입 인자 불필요(UE `PendingEditIndex` 폐기)
 - **`SceneFlow`** (`Core`) — 씬 전환 + 씬 경계 전달. **2026-10-01 구현**
   - `LoadLobby()` / `LoadMatch(MatchRequest{PresetIndex, MatchSeed})` / `ConsumePendingMatch()`(1회성). v1 Lobby→Match 핸드오프 담당 — `MatchService`(매칭/보상 오케스트레이션)는 v2 매칭 서버 시점
@@ -107,7 +107,7 @@
 - **팀 어셈블**: `MatchAssembler`(순수 static, locator-free) — TeamA = **라인업 draft 기반 `Build(lineup)`**(8단계 S1 — 위치/작전/역할 override, PlayerZone clamp) 또는 기존 `Build` = `LineupDefaults.AutoFill`(획득순 앞 5명, 결과 동일), TeamB=`EnemyPreset` `seed%count` 선택(빈 슬롯 skip / 미로드 시 미러 fallback). 적 선택 = 공개 `PickEnemyPreset(seed)`(미리보기와 실제가 같은 함수)
 - **시각 결합 = `ISimObserver` 콜백**(ADR 2026-09-18): sim이 `OnAttackResolved`/`OnHeroDied` 발행 → `MatchViewObserver` → `HeroView.ShowHit`/`PlayDeath`. 연속 상태(Position/CurrentHp)는 `HeroView`가 공유 참조에서 매 프레임 폴링 렌더. **C# 이벤트/폴링 결합 배제**(라이프사이클 버그 회피)
 - **시각 노드**: `HeroView`(캡슐 플레이스홀더 + Facing 보간 + 사망 hide) / `HpBarView`(월드스페이스 uGUI 빌보드) / `SpectatorCameraRig`(Cinemachine Group Framing, 영웅 전원 TargetGroup 자동 프레이밍 + 접근 한계·줌 토글, ADR 2026-11-02) / **UI asmdef** `MatchHud`(라운드/타이머·작전 카운트다운/상태 + 배속 + MatchEnd 판정(`MatchVerdict` 정규화 HP %)·로비로 — 8단계 S6 이관) / **경직·공격 모션 (2026-11-10, combat-baseline §12·§13)**: `HitStunWatcher`(HeroView가 `HitStunSerial` 폴링 → `HeroModel.PlayStunHit`) + `AttackMotionSettings`(정적 View 튜닝 — 공격 꼬리 걷기 블렌드(C)·보호 비율·피격 배속, Play 진입 시 기본값 리셋, Editor에서는 `DebugMatch` Inspector로 변경)
-- **라운드 사이 편집 (8단계 S6)**: `MatchEntry`가 TacticEdit에서 `FormationScreen(TacticEdit)` push(관전 카메라 그대로, 생존 HeroView = 선택 전용 토큰 `FormationStage.AttachLiveTokens`) → draft 변경마다 `MatchController.ApplyPlayerTactics` → 순수 `MatchAssembler.ApplyTactics`(조립과 같은 해석, Team0만, HoldMul 재해석) → 다음 라운드 sim이 읽음. 종료 = `EndTacticEdit`(상태 가드, 준비 완료·만료 공용). ADR 2026-10-12
+- **라운드 사이 편집 (8단계 S6)**: `MatchEntry`가 TacticEdit에서 `FormationScreen(TacticEdit)` push(관전 카메라 그대로, 생존 HeroView = 선택 전용 토큰 `FormationStage.AttachLiveTokens`) → draft 변경마다 `MatchController.ApplyPlayerTactics` → 순수 `MatchAssembler.ApplyTactics`(조립과 같은 해석, Team0만, Team0Tactics 교체·리더 유지) → 다음 라운드 sim이 읽음. 종료 = `EndTacticEdit`(상태 가드, 준비 완료·만료 공용). ADR 2026-10-12
 - **매치 종료·정산 (10단계, spec `rewards-season.md`)**: 마지막 라운드/전멸 → `MatchController`가 MatchEnd 전이 직전에 `IMatchSettlement.Settle` **1회**(로비 경유 매치만 — 직접 Play = 테스트 실행, 정산 없음; `Begin` 상태 가드로 재정산 불가) → `MatchStatsCollector`(`CompositeSimObserver`로 view 관찰자와 합성, 표시 전용) 스냅샷 → `SetState(MatchEnd)` → `MatchEntry`가 UITK `MatchResultScreen` push(판정·점수·통계·보상, [로비로]/[한번 더]). uGUI MatchEnd 패널 폐기(ADR 2026-10-14)
 
 ## 전투 시뮬레이션 (순수 C# 결정성, ADR 2026-09-08)
@@ -134,6 +134,7 @@
 - **스킬 (`Combat/Skills/`, K1 2026-10-29, spec `skills.md`)** — 계획했던 `ICombatEffect`/`StatusFlags`를 대체. `SkillCatalog`(`SkillTable` → `SkillDef`/`SkillEffectDef`, 매치당 1개) · `HeroCombatant.Skills`(고정 2칸 `SkillState[]`: 유전/클래스, 인덱스 = 우선순위) · 상태 효과 = `HeroCombatant` partial의 `List<StatusEffect>`(정수 틱 지속, 개수 제한 없음) · `SkillTargeting`/`SkillExecutor`(효과 부품 6종) · 투사체 스킬 = `SimProjectile` 확장(도착 시 항상 폭발). 관찰 = `ISkillObserver`(`ISimObserver`와 별개, sim ctor에서 1회 캐스트 — 미구현 관찰자도 동작). 스킬 없는 영웅은 기존과 비트 동일
 - **스킬 연출 (`Match`, K3 2026-11-02, spec `skills.md` §13)** — `MatchViewObserver`가 `ISkillObserver`를 뷰로 라우팅(읽기 전용). `DamageNumberGate`가 `OnDamageTaken`과 원 이벤트를 짝지어 이벤트 1건당 숫자 1개 · `FloatingTextPool`/`FloatingTextRules`(떠다니는 글자) · `PlaceholderVfxPool`/`PlaceholderVfx`(자리 표시 VFX) · `StatusVfxView`(상태 오라, `HeroView.LateUpdate`가 상태로 맞춤, ADR 2026-11-02) · `HeroModel` 런타임 AOC(스킬 2칸, 영웅당 최대 1개) · `SkillVisualCatalog`(Addressable, 주소 `SkillVisualCatalog`, 부팅 프리로드).
 - **`CombatRng`** — 결정성 RNG (xorshift, 시드=`MatchSeed`). **모든 매치 난수 이 헬퍼 경유.** `UnityEngine.Random`/`System.Random` 금지. UE `FCombatRng` 대응
+- **`Combat/Tactics/`** (2026-11-13) — 팀 전술 2칸: 규칙 `TeamTacticRules`(순수 정적 — 피해 배율·이속/공격 간격/스킬 쿨 배율·후퇴 판정), 수치 `TeamTacticTuning`(ConstantTable, 조립 때 1회 해석), 팀 단위 조립 데이터 `TeamTactics`(기동·운영·리더 ID). `MatchSetup` → 라운드마다 `CombatSimulation` 생성자가 적용. 난수 없음. spec `team-tactics.md`
 - **사망 처리**(5단계): `HeroCombatant.CurrentHp ≤ 0` → `IsAlive=false`(sim 처리·타겟에서 제외) + `ISimObserver.OnHeroDied` → `MatchViewObserver` → `HeroView.PlayDeath`. 매치 종료까지 영구(부활 예외). 전멸 시 매치 즉시 종료. (`StatusFlags`는 6단계 계획)
 
 ## 3계층 AI (utility 합산, 코드 기반 v1)
