@@ -9,7 +9,7 @@ namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
     /// meta-ui S4 §8.2 — FormationDraft: add (max 5 / duplicate reject), remove,
-    /// move, role/slot/stance edits set dirty, load/MarkClean clear it, and the
+    /// move, role/slot/team-tactic edits set dirty, load/MarkClean clear it, and the
     /// draft is a deep copy (editing it never mutates the source preset).
     /// </summary>
     public class FormationDraftTests
@@ -23,7 +23,7 @@ namespace FantasyManager.Tests.EditMode
         private static DeckPresetData PresetWith(params string[] heroIds)
         {
             FakeGameData data = Data();
-            var preset = new DeckPresetData { InUse = true, TeamStance = "Defensive" };
+            var preset = new DeckPresetData { InUse = true, MoveTactic = "Phalanx", OpTactic = "Preserve" };
             for (int i = 0; i < heroIds.Length; i++)
             {
                 preset.Heroes.Add(LineupDefaults.CreateDefault(data, Warrior(heroIds[i]), -300f, i * 100f));
@@ -95,7 +95,7 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void RoleSlotStanceEdits_SetDirty()
+        public void RoleSlotTacticEdits_SetDirty()
         {
             var draft = new FormationDraft(PresetWith("a"));
 
@@ -121,9 +121,52 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(draft.SetSlotParam("a", 99, 1), "out-of-range slot rejected");
             Assert.IsFalse(draft.IsDirty);
 
-            Assert.IsTrue(draft.SetStance("Aggressive"));
-            Assert.AreEqual("Aggressive", draft.TeamStance);
+            Assert.IsTrue(draft.SetMoveTactic("Skirmish"));
+            Assert.AreEqual("Skirmish", draft.MoveTactic);
             Assert.IsTrue(draft.IsDirty);
+        }
+
+        // team-tactics §8.5 — the two tactic slots: empty rejected, unchanged value = no edit, a change sets dirty.
+        [Test]
+        public void TacticEdits_EmptyRejected_SameValueNoChange_ChangeSetsDirty()
+        {
+            var draft = new FormationDraft(PresetWith("a")); // Phalanx / Preserve
+            Assert.AreEqual("Phalanx", draft.MoveTactic);
+            Assert.AreEqual("Preserve", draft.OpTactic);
+
+            Assert.IsFalse(draft.SetMoveTactic(null));
+            Assert.IsFalse(draft.SetMoveTactic(string.Empty));
+            Assert.IsFalse(draft.SetOpTactic(string.Empty));
+            Assert.IsFalse(draft.SetMoveTactic("Phalanx"), "same value = no change");
+            Assert.IsFalse(draft.SetOpTactic("Preserve"), "same value = no change");
+            Assert.IsFalse(draft.IsDirty);
+            Assert.AreEqual("Phalanx", draft.MoveTactic);
+
+            Assert.IsTrue(draft.SetOpTactic("LastStand"));
+            Assert.AreEqual("LastStand", draft.OpTactic);
+            Assert.AreEqual("Phalanx", draft.MoveTactic, "the other slot untouched");
+            Assert.IsTrue(draft.IsDirty);
+
+            draft.MarkClean();
+            Assert.IsTrue(draft.SetMoveTactic("ForcedMarch"));
+            Assert.IsTrue(draft.IsDirty);
+            Assert.AreEqual("ForcedMarch", draft.ToPreset().MoveTactic);
+            Assert.AreEqual("LastStand", draft.ToPreset().OpTactic);
+        }
+
+        // team-tactics §10 — blank tactic cells (old save / empty) load as the defaults, not dirty.
+        [Test]
+        public void Load_EmptyTactics_FilledWithDefaults_NotDirty()
+        {
+            var preset = new DeckPresetData { InUse = true, MoveTactic = null, OpTactic = string.Empty };
+            var draft = new FormationDraft(preset);
+
+            Assert.AreEqual(DeckPresetData.DefaultMoveTactic, draft.MoveTactic);
+            Assert.AreEqual(DeckPresetData.DefaultOpTactic, draft.OpTactic);
+            Assert.AreEqual("ForcedMarch", draft.MoveTactic);
+            Assert.AreEqual("FocusFire", draft.OpTactic);
+            Assert.IsFalse(draft.IsDirty);
+            Assert.IsNull(preset.MoveTactic, "source untouched (deep copy)");
         }
 
         [Test]
@@ -140,7 +183,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1, draft.Count);
             Assert.IsTrue(draft.Contains("a"));
             Assert.IsFalse(draft.Contains("gone"));
-            Assert.AreEqual("Defensive", draft.TeamStance);
+            Assert.AreEqual("Phalanx", draft.MoveTactic);
+            Assert.AreEqual("Preserve", draft.OpTactic);
         }
 
         [Test]
@@ -275,7 +319,8 @@ namespace FantasyManager.Tests.EditMode
         {
             var draft = new FormationDraft(null);
             Assert.AreEqual(0, draft.Count);
-            Assert.AreEqual("Balanced", draft.TeamStance);
+            Assert.AreEqual("ForcedMarch", draft.MoveTactic); // default tactics (team-tactics §10)
+            Assert.AreEqual("FocusFire", draft.OpTactic);
             Assert.IsFalse(draft.IsDirty);
         }
 
@@ -288,7 +333,8 @@ namespace FantasyManager.Tests.EditMode
             draft.Move("a", -999f, 1f);
             draft.SetRole("a", RoleAxis.Position, "Flank");
             draft.SetSlotParam("a", 0, 77);
-            draft.SetStance("Aggressive");
+            draft.SetMoveTactic("Skirmish");
+            draft.SetOpTactic("AllIn");
             draft.Add(Data(), Warrior("b"), -500f, 0f, Zone);
 
             LineupEntryData src = source.Heroes[0];
@@ -296,7 +342,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(-300f, src.PosX);
             Assert.AreEqual("Advance", src.RolePosition);
             Assert.AreNotEqual(77, src.TacticSlots[0].ConditionParam);
-            Assert.AreEqual("Defensive", source.TeamStance);
+            Assert.AreEqual("Phalanx", source.MoveTactic);
+            Assert.AreEqual("Preserve", source.OpTactic);
 
             // ToPreset is a copy too.
             DeckPresetData saved = draft.ToPreset();

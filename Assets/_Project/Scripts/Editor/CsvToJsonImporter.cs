@@ -325,7 +325,11 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertEnemyPresetTable(string dataFolder, out List<EnemyPresetData> rows)
+        /// <summary>
+        /// EnemyPresetTable header (Id + 5 slots × 6 fields + the two preset tactics, team-tactics §2.4 — appended
+        /// LAST, replacing EnemyStance). Public so the EditMode import test checks the shipped CSV against it.
+        /// </summary>
+        public static string[] EnemyPresetColumns()
         {
             var expected = new List<string> { "---" };
             for (int s = 0; s <= 4; s++)
@@ -337,11 +341,20 @@ namespace FantasyManager.Editor
                 expected.Add($"Slot{s}_Target");
                 expected.Add($"Slot{s}_Reaction");
             }
-            expected.Add("EnemyStance"); // combat-ai §4.2 — appended LAST
+            expected.Add("EnemyMoveTactic");
+            expected.Add("EnemyOpTactic");
+            return expected.ToArray();
+        }
 
+        /// <summary>TeamInstructionTable header (team-tactics §2.2 — display data only, no HoldMul).</summary>
+        public static string[] TeamInstructionColumns() =>
+            new[] { "---", "Category", "Value", "DisplayName", "Effect", "Cost" };
+
+        private static bool TryConvertEnemyPresetTable(string dataFolder, out List<EnemyPresetData> rows)
+        {
             return TryConvertTable(
                 "EnemyPresetTable", dataFolder,
-                expected.ToArray(),
+                EnemyPresetColumns(),
                 (row, idx) => new EnemyPresetData
                 {
                     Id = Int(row, idx, "---"),
@@ -361,7 +374,8 @@ namespace FantasyManager.Editor
                     Slot4_CharId = Int(row, idx, "Slot4_CharId"), Slot4_PosX = Float(row, idx, "Slot4_PosX"), Slot4_PosY = Float(row, idx, "Slot4_PosY"),
                     Slot4_Position = Str(row, idx, "Slot4_Position"), Slot4_Target = Str(row, idx, "Slot4_Target"), Slot4_Reaction = Str(row, idx, "Slot4_Reaction"),
 
-                    EnemyStance = Str(row, idx, "EnemyStance"),
+                    EnemyMoveTactic = Str(row, idx, "EnemyMoveTactic"),
+                    EnemyOpTactic = Str(row, idx, "EnemyOpTactic"),
                 },
                 r => r.Id.ToString(),
                 out rows);
@@ -370,14 +384,15 @@ namespace FantasyManager.Editor
         private static bool TryConvertTeamInstructionTable(string dataFolder, out List<TeamInstructionData> rows) =>
             TryConvertTable(
                 "TeamInstructionTable", dataFolder,
-                new[] { "---", "Category", "Value", "HoldMul", "DisplayName" },
+                TeamInstructionColumns(),
                 (row, idx) => new TeamInstructionData
                 {
                     Id = Int(row, idx, "---"),
                     Category = Str(row, idx, "Category"),
                     Value = Str(row, idx, "Value"),
-                    HoldMul = Float(row, idx, "HoldMul"),
                     DisplayName = Str(row, idx, "DisplayName"),
+                    Effect = Str(row, idx, "Effect"),
+                    Cost = Str(row, idx, "Cost"),
                 },
                 r => r.Id.ToString(),
                 out rows);

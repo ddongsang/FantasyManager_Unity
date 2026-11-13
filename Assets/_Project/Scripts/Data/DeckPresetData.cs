@@ -5,7 +5,7 @@ namespace FantasyManager.Data
 {
     // Deck-preset DTOs (meta-ui spec §3.1). Engine-agnostic [Serializable]
     // POCOs persisted inside SaveData via JsonUtility. Combat enum columns
-    // (role axes, condition target, team stance) are kept as string — Data
+    // (role axes, condition target, team tactics) are kept as string — Data
     // cannot reference Combat (assembly layering, ADR 2026-09-11 /
     // EnemyPresetData precedent); Combat parses them at assembly time
     // (CombatantFactory.ResolveTacticSlots/ResolveRole).
@@ -63,15 +63,21 @@ namespace FantasyManager.Data
     }
 
     /// <summary>
-    /// One deck preset slot (spec §3.1) — lineup (max 5) + team stance.
-    /// InUse=false marks an empty slot.
+    /// One deck preset slot (spec §3.1) — lineup (max 5) + the two team tactics (team-tactics §2/§10).
+    /// InUse=false marks an empty slot. An old save's TeamStance is ignored by JsonUtility (no field) and
+    /// the missing tactic fields keep their initializers = the default tactics (no save-version bump, §10).
     /// </summary>
     [Serializable]
     public class DeckPresetData
     {
+        // Default tactics (team-tactics §10, ✅ Q-A) — enum NAMES (Data cannot reference Combat's enums).
+        public const string DefaultMoveTactic = "ForcedMarch";
+        public const string DefaultOpTactic = "FocusFire";
+
         public bool InUse;
         public List<LineupEntryData> Heroes = new(); // max 5
-        public string TeamStance = "Balanced";       // CombatStance enum name
+        public string MoveTactic = DefaultMoveTactic; // MoveTactic enum name (기동 slot)
+        public string OpTactic = DefaultOpTactic;     // OpTactic enum name (운영 slot)
 
         public DeckPresetData DeepCopy()
         {

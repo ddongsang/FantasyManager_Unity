@@ -67,7 +67,9 @@ namespace FantasyManager.UI
         private const string AlwaysLabel = "항상";       // ConditionId 0
         private const string NoActionLabel = "없음";     // ActionId 0 (empty slot)
         private const string UnsetLabel = "-";
-        private const string StanceCategory = "CombatStance";
+        // TeamInstructionTable categories (team-tactics §2.2) — the two tactic dropdowns arrive in stage 2 (§8).
+        private const string MoveTacticCategory = "Move";
+        private const string OpTacticCategory = "Op";
         private const int ParamMax = 100000;
         private const int HpParamMax = 100;              // HP = percent (combat-ai §7.3)
         private const string HpCategory = "HP";
@@ -138,7 +140,7 @@ namespace FantasyManager.UI
         private readonly DropdownField _roleReaction;
         private readonly VisualElement _tacticList;
         private readonly Button _btnRemove;
-        private readonly DropdownField _stance;
+        private readonly DropdownField _stance; // TODO: replaced by the two tactic dropdowns (team-tactics spec §8, stage 2) — disabled, no choices
         private readonly Label _status;
         private readonly Button _btnPrimary;
 
@@ -149,8 +151,6 @@ namespace FantasyManager.UI
         private readonly Dictionary<int, string> _conditionCategories = new();
         private readonly List<string> _actionLabels = new();
         private readonly List<int> _actionIds = new();
-        private readonly List<string> _stanceLabels = new();
-        private readonly List<string> _stanceValues = new();
         private readonly List<string> _targetChoices = new(TargetNames);
         private readonly List<string> _positionChoices = new(Enum.GetNames(typeof(PositionBehavior)));
         private readonly List<string> _targetPriorityChoices = new(Enum.GetNames(typeof(TargetPriority)));
@@ -218,7 +218,6 @@ namespace FantasyManager.UI
             RegisterCallback<ChangeEvent<string>>(_rolePosition, OnRolePositionChanged);
             RegisterCallback<ChangeEvent<string>>(_roleTarget, OnRoleTargetChanged);
             RegisterCallback<ChangeEvent<string>>(_roleReaction, OnRoleReactionChanged);
-            RegisterCallback<ChangeEvent<string>>(_stance, OnStanceChanged);
             RegisterCallback<ChangeEvent<string>>(_tacticList, OnTacticDropdownChanged);
             RegisterCallback<ChangeEvent<bool>>(_tacticList, OnTacticToggleChanged);
             RegisterCallback<ChangeEvent<int>>(_tacticList, OnTacticIntChanged);
@@ -423,26 +422,8 @@ namespace FantasyManager.UI
                 _actionLabels.Add(UniqueLabel(_actionLabels,
                     string.IsNullOrEmpty(a.DisplayName) ? "행동 #" + a.Id : a.DisplayName, a.Id));
             }
-
-            IReadOnlyList<TeamInstructionData> instructions = _data != null
-                ? _data.GetRows<TeamInstructionData>()
-                : Array.Empty<TeamInstructionData>();
-            for (int i = 0; i < instructions.Count; i++)
-            {
-                TeamInstructionData r = instructions[i];
-                if (r == null || r.Category != StanceCategory || string.IsNullOrEmpty(r.Value)) continue;
-                _stanceValues.Add(r.Value);
-                _stanceLabels.Add(UniqueLabel(_stanceLabels, string.IsNullOrEmpty(r.DisplayName) ? r.Value : r.DisplayName, r.Id));
-            }
-            if (_stanceValues.Count == 0)
-            {
-                // Table not imported yet (combat-ai §6.3 graceful path) — raw enum names.
-                foreach (string s in Enum.GetNames(typeof(CombatStance)))
-                {
-                    _stanceValues.Add(s);
-                    _stanceLabels.Add(s);
-                }
-            }
+            // (team-tactics §6) The combat-stance option list was removed; the tactic option lists are built in
+            // stage 2 (§8.5).
         }
 
         private void ApplyModeLayout()
@@ -514,7 +495,14 @@ namespace FantasyManager.UI
             if (_rolePosition != null) _rolePosition.choices = _positionChoices;
             if (_roleTarget != null) _roleTarget.choices = _targetPriorityChoices;
             if (_roleReaction != null) _roleReaction.choices = _reactionChoices;
-            if (_stance != null) _stance.choices = _stanceLabels;
+            if (_stance != null)
+            {
+                // TODO: replaced in team-tactics spec §8 (stage 2) — the stance lever is gone (§6); kept disabled
+                // with no choices until the two tactic dropdowns land.
+                _stance.choices = new List<string>();
+                _stance.SetValueWithoutNotify(UnsetLabel);
+                _stance.SetEnabled(false);
+            }
 
             // Placeholders for the 3 not-yet-live team-instruction categories (spec §8.4): disabled in UXML,
             // labelled with the categories found in data where available.
@@ -525,7 +513,8 @@ namespace FantasyManager.UI
             for (int i = 0; i < rows.Count && others.Count < 3; i++)
             {
                 string cat = rows[i]?.Category;
-                if (string.IsNullOrEmpty(cat) || cat == StanceCategory || others.Contains(cat)) continue;
+                if (string.IsNullOrEmpty(cat) || cat == MoveTacticCategory || cat == OpTacticCategory ||
+                    others.Contains(cat)) continue;
                 others.Add(cat);
             }
             for (int i = 0; i < 3; i++)
@@ -562,7 +551,6 @@ namespace FantasyManager.UI
             SelectHero(null); // no auto-select: the popup opens only on a pawn click (spec §8.3)
             SyncNameLabels();
 
-            RefreshStance();
             RefreshTabs();
             RefreshOwnedList();
             SetStatus(string.Empty);
@@ -599,13 +587,6 @@ namespace FantasyManager.UI
                 tab.EnableInClassList("preset-tab--empty", !valid);
                 tab.EnableInClassList("preset-tab--active", i == _presetIndex);
             }
-        }
-
-        private void RefreshStance()
-        {
-            if (_stance == null) return;
-            int i = _stanceValues.IndexOf(_draft.TeamStance);
-            _stance.SetValueWithoutNotify(i >= 0 ? _stanceLabels[i] : _draft.TeamStance ?? UnsetLabel);
         }
 
         private void RefreshOwnedList()
@@ -1377,12 +1358,6 @@ namespace FantasyManager.UI
         private void SetRole(RoleAxis axis, string value)
         {
             if (_draft.SetRole(_selectedHeroId, axis, value)) OnDraftChanged();
-        }
-
-        private void OnStanceChanged(ChangeEvent<string> evt)
-        {
-            int i = _stanceLabels.IndexOf(evt.newValue);
-            if (i >= 0 && _draft.SetStance(_stanceValues[i])) OnDraftChanged();
         }
 
         // Event callbacks only unwrap the event; the Apply* cores are internal so

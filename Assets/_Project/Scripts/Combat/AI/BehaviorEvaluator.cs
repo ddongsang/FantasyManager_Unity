@@ -9,10 +9,10 @@ namespace FantasyManager.Combat
     /// candidate can still be picked, giving AI variety. The ONLY new RNG draw
     /// in the AI is here — and only when there is at least one candidate
     /// (n &gt; 0), so a role-less combatant never perturbs the stream (preserves
-    /// the phase-4 determinism tests). Combat stance is NOT referenced here: a
-    /// uniform multiplier on every candidate is cancelled by WeightedPick's
-    /// normalization (design correction 2026-09-18) — stance is an
-    /// engagement-distance lever in movement instead (§6.3 / §10).
+    /// the phase-4 determinism tests). No team-level multiplier here: a uniform
+    /// multiplier on every candidate is cancelled by WeightedPick's normalization
+    /// (design correction 2026-09-18). Retreating enemies (team-tactics §5.2) are
+    /// already excluded by the candidate sources (ctx.SelectEnemy / role targets).
     /// </summary>
     public static class BehaviorEvaluator
     {

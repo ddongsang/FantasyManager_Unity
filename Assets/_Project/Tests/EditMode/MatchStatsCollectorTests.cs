@@ -118,11 +118,11 @@ namespace FantasyManager.Tests.EditMode
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             data.Add(new EnemyPresetData
             {
-                Id = 1, EnemyStance = "Balanced",
+                Id = 1, EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
                 Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
                 Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Independent",
             });
-            data.Add(new TeamInstructionData { Id = 1, Category = "CombatStance", Value = "Balanced", HoldMul = 1f });
+            data.Add(new TeamInstructionData { Id = 1, Category = "Move", Value = "ForcedMarch", DisplayName = "강행군" });
             return data;
         }
 
@@ -131,7 +131,7 @@ namespace FantasyManager.Tests.EditMode
             HeroCollection heroes = MetaUiTestSupport.Collection(("war", MetaUiTestSupport.WarriorCharId));
             var draft = new DeckPresetData { InUse = true, Heroes = LineupDefaults.AutoFill(data, heroes) };
             var cfg = new MatchConfig { MaxRounds = maxRounds, RoundLengthSeconds = 2f, TickRateHz = 30f, TacticEditSeconds = 30f };
-            return MatchAssembler.Build(data, heroes, draft.Heroes, 77, cfg, MatchAssembler.ParseStance(draft.TeamStance));
+            return MatchAssembler.Build(data, heroes, draft.Heroes, 77, cfg, draft.MoveTactic, draft.OpTactic);
         }
 
         private static void WithController(Action<MatchController> body)

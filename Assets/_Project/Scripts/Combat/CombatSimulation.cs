@@ -7,7 +7,7 @@ namespace FantasyManager.Combat
     /// Fixed-dt tick loop for a single round (combat-sim-core §6 + combat-ai
     /// §11). Pure C#, headless — no Scene dependency. The v1 nearest-target
     /// placeholder is replaced by the three-tier AI (tactic slots + role +
-    /// team stance) via ICombatContext, which this type implements. Owns a
+    /// engagement distance) via ICombatContext, which this type implements. Owns a
     /// value-copy CombatRng stream (the ONLY new AI draw is BehaviorEvaluator's
     /// WeightedPick) and mutates the combatant list directly (shared-reference
     /// communication, spec §15.3). Ranged attacks are sim projectiles
@@ -16,6 +16,9 @@ namespace FantasyManager.Combat
     /// Skills (skills spec §7): status tick ①b, a per-hero skill decision over the two slots (genetic
     /// first), Cast, ally-skill approach movement and skill projectiles — all skipped/no-op for a hero with
     /// no skill and no status, so a skill-less match stays bit-identical (§7.2).
+    /// Team tactics (team-tactics spec §3–§5): round-start multipliers, OpeningBurst phases, Preserve retreat,
+    /// enemy-pick exclusion of retreating heroes and one damage multiplier at the three damage sites — all
+    /// inert for TeamTactics.None (bit-identical), and none of it draws RNG.
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
@@ -31,10 +34,23 @@ namespace FantasyManager.Combat
         private readonly SkillExecutor _skills;  // skill cast / effects / status tick (round lifetime)
 
         // Assembly-resolved AI inputs (combat-ai §6.3/§13, improvement I5) —
-        // no per-tick data lookup. HoldMul = stance engagement-distance factor.
+        // no per-tick data lookup. HoldMul = engagement-distance factor (game path: CombatTuning.EngageHoldMul for
+        // both teams, team-tactics §6; per-team values remain a test seam).
         private readonly float _team0HoldMul;
         private readonly float _team1HoldMul;
         private readonly CombatTuning _tuning;
+
+        // Team tactics (team-tactics §3–§5) — assembly data + this round's resolved sides (FocusFire leader checked
+        // alive at round start, §7.3). All flags false for TeamTactics.None → every tactic branch is skipped.
+        private readonly TeamTactics _team0Tactics;
+        private readonly TeamTactics _team1Tactics;
+        private readonly TeamTacticTuning _tacticTuning;
+        private readonly TacticSide _side0;
+        private readonly TacticSide _side1;
+        private readonly bool _anyTacticDamage;   // any side adds a damage term → DamageMul consulted
+        private readonly bool _anyBurst;          // OpeningBurst phase refresh at tick start
+        private readonly bool _preserve0;         // Preserve retreat rules active per team
+        private readonly bool _preserve1;
 
         // Arena half extents (combat-baseline §4), resolved once from the tuning. A non-positive value
         // (degenerate tuning, e.g. default(CombatTuning)) falls back to the spec default rather than
@@ -75,9 +91,19 @@ namespace FantasyManager.Combat
         {
         }
 
-        // Full ctor — MatchController path (carries the assembly-resolved tuning).
+        // Tuning ctor (no team tactics) — existing headless callers/tests; TeamTactics.None → bit-identical to the
+        // pre-tactics sim (team-tactics §11.1).
         public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval,
             float roundLength, ISimObserver observer, float team0HoldMul, float team1HoldMul, CombatTuning tuning)
+            : this(combatants, rng, tickInterval, roundLength, observer, team0HoldMul, team1HoldMul, tuning,
+                TeamTactics.None, TeamTactics.None, TeamTacticTuning.Default)
+        {
+        }
+
+        // Full ctor — MatchController path (assembly-resolved tuning + both teams' tactics, team-tactics §7).
+        public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval,
+            float roundLength, ISimObserver observer, float team0HoldMul, float team1HoldMul, CombatTuning tuning,
+            TeamTactics team0Tactics, TeamTactics team1Tactics, TeamTacticTuning tacticTuning)
         {
             _processOrder = new List<HeroCombatant>(combatants);
             _processOrder.Sort(CompareProcessOrder);
@@ -99,8 +125,78 @@ namespace FantasyManager.Combat
             // the view resets its own status visuals at round start, §9.2). Skill Defs carry over.
             for (int i = 0; i < _processOrder.Count; i++)
             {
-                _processOrder[i].ResetRoundAiState();
+                _processOrder[i].ResetRoundAiState();       // also clears the Preserve retreat state (team-tactics §5.1)
                 _processOrder[i].ResetRoundSkillState(tuning.SkillInitialCooldownRatio);
+            }
+
+            // Team tactics — round start, team-tactics §7.3 order (steps 2–5; no RNG anywhere).
+            _team0Tactics = team0Tactics;
+            _team1Tactics = team1Tactics;
+            _tacticTuning = tacticTuning;
+            _anyBurst = team0Tactics.Op == OpTactic.OpeningBurst || team1Tactics.Op == OpTactic.OpeningBurst;
+            _preserve0 = team0Tactics.Op == OpTactic.Preserve;
+            _preserve1 = team1Tactics.Op == OpTactic.Preserve;
+            ApplyRoundTactics();
+
+            // 5) FocusFire leader: dead at round start → no effect / cost for that team this round.
+            _side0 = new TacticSide(team0Tactics.Move, team0Tactics.Op,
+                TeamTacticRules.ResolveLeader(_processOrder, 0, in team0Tactics));
+            _side1 = new TacticSide(team1Tactics.Move, team1Tactics.Op,
+                TeamTacticRules.ResolveLeader(_processOrder, 1, in team1Tactics));
+            _anyTacticDamage = _side0.AffectsDamage || _side1.AffectsDamage;
+        }
+
+        // team-tactics §7.3 steps 2–4. 2) every hero back to neutral, then the 기동 slot's fixed factors (ForcedMarch
+        // target = this round's living fastest teammate) and the OpeningBurst first phase; 3) ForcedMarch skill
+        // cooldown on the round-start cooldown (Def.Cooldown × ratio × mul — must follow 2); 4) AllIn HP payment
+        // (not damage: no event, stun or reaction record). TeamTactics.None leaves every hero neutral.
+        private void ApplyRoundTactics()
+        {
+            float max0 = _team0Tactics.Move == MoveTactic.ForcedMarch ? TeamTacticRules.TeamMaxMoveSpeed(_processOrder, 0) : 0f;
+            float max1 = _team1Tactics.Move == MoveTactic.ForcedMarch ? TeamTacticRules.TeamMaxMoveSpeed(_processOrder, 1) : 0f;
+
+            for (int i = 0; i < _processOrder.Count; i++)
+            {
+                HeroCombatant c = _processOrder[i];
+                c.ResetTacticRoundState();
+
+                TeamTactics t = TacticsOf(c.TeamId);
+                TeamTacticRules.ApplyMoveSlot(c, t.Move, c.TeamId == 0 ? max0 : max1, in _tacticTuning);
+
+                if (t.Op == OpTactic.OpeningBurst)
+                {
+                    TeamTacticRules.BurstPhase(0f, in _tacticTuning, out float moveMul, out float cdMul);
+                    c.TacticPhaseMoveMul = moveMul;
+                    c.TacticPhaseAttackCdMul = cdMul;
+                }
+
+                if (c.TacticSkillCdMul != 1f)
+                {
+                    SkillState[] skills = c.Skills;
+                    for (int s = 0; s < skills.Length; s++)
+                    {
+                        if (skills[s].Def != null) skills[s].CooldownRemaining *= c.TacticSkillCdMul;
+                    }
+                }
+
+                if (t.Op == OpTactic.AllIn && c.IsAlive)
+                {
+                    c.CurrentHp = TeamTacticRules.AllInPaidHp(c.CurrentHp, c.Stats.MaxHp, _tacticTuning.AllInUpfrontHpFrac);
+                }
+            }
+        }
+
+        // §3.5 — phase boundaries judged at TICK START (round time before this tick's advance), so every hero of
+        // the tick shares one phase. Only called when some team is on OpeningBurst.
+        private void RefreshBurstPhase(float elapsed)
+        {
+            TeamTacticRules.BurstPhase(elapsed, in _tacticTuning, out float moveMul, out float cdMul);
+            for (int i = 0; i < _processOrder.Count; i++)
+            {
+                HeroCombatant c = _processOrder[i];
+                if (TacticsOf(c.TeamId).Op != OpTactic.OpeningBurst) continue;
+                c.TacticPhaseMoveMul = moveMul;
+                c.TacticPhaseAttackCdMul = cdMul;
             }
         }
 
@@ -113,6 +209,7 @@ namespace FantasyManager.Combat
         // One tick. Returns true when the round has ended this tick (spec §11.2).
         public bool Tick()
         {
+            if (_anyBurst) RefreshBurstPhase(Elapsed); // team-tactics §3.5 — by the round time at tick start
             Elapsed += _tickInterval;
             _tickCount++;
 
@@ -136,9 +233,27 @@ namespace FantasyManager.Combat
                 c.IsBackpedaling = false;     // view-only; only a Retreat back-off this tick raises it (combat-baseline §3)
                 if (!c.IsAlive) continue;
 
+                // Preserve (team-tactics §5.1): retreat start at this hero's turn start; while retreating the whole
+                // decide / skill / attack sequence is skipped and the hero only moves away (no RNG either way).
+                if (c.TeamId == 0 ? _preserve0 : _preserve1)
+                {
+                    if (TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning) &&
+                        TeamTacticRules.RetreatCapAllows(c, _processOrder, _tacticTuning.PreserveMinEngaged))
+                    {
+                        c.RetreatRemaining = _tacticTuning.PreserveSeconds;
+                        c.RetreatUsed = true;
+                    }
+                    if (c.RetreatRemaining > 0f)
+                    {
+                        RetreatTurn(c);
+                        continue;
+                    }
+                }
+
                 bool canAct = c.AttackCooldownRemaining <= 0f;
 
-                // Taunt (skills §5/§7.1): valid while ticks remain AND the taunter lives (use-time check).
+                // Taunt (skills §5/§7.1): valid while ticks remain AND the taunter lives (use-time check) and is not
+                // retreating (team-tactics §5.2 — paused, not cleared).
                 bool taunted = c.IsTaunted;
 
                 // 1) Decide (only when able to act). Reaction is checked every
@@ -158,7 +273,8 @@ namespace FantasyManager.Combat
                         {
                             c.CurrentTarget = reaction; // override (no RNG draw)
                         }
-                        else if (c.CurrentTarget == null || !c.CurrentTarget.IsAlive || c.RedecideBehavior)
+                        // A retreating committed target counts as gone (team-tactics §5.2) → re-draw.
+                        else if (c.CurrentTarget == null || !c.CurrentTarget.IsTargetable || c.RedecideBehavior)
                         {
                             HeroCombatant behaviorT = BehaviorEvaluator.EvaluateTarget(c, this, ref _rng);
                             if (behaviorT != null) c.CurrentTarget = behaviorT;
@@ -167,10 +283,9 @@ namespace FantasyManager.Combat
                     }
                 }
 
-                // 2) Engaged target: committed CurrentTarget if alive, else
-                //    nearest (movement fallback). Re-stamp so Assistant/HoldLine
-                //    read a fresh CurrentTarget.
-                HeroCombatant engaged = (c.CurrentTarget != null && c.CurrentTarget.IsAlive)
+                // 2) Engaged target: committed CurrentTarget if targetable (alive, not retreating — team-tactics
+                //    §5.2), else nearest (movement fallback). Re-stamp so Assistant/HoldLine read a fresh CurrentTarget.
+                HeroCombatant engaged = (c.CurrentTarget != null && c.CurrentTarget.IsTargetable)
                     ? c.CurrentTarget
                     : NearestEnemy(c);
                 if (engaged == null)
@@ -193,7 +308,7 @@ namespace FantasyManager.Combat
                     Attack(c, engaged);
                 }
 
-                // 6) Movement runs EVERY tick (§11.2): stance engagement distance
+                // 6) Movement runs EVERY tick (§11.2): the engagement distance
                 // (holdDist) governs every role, so position may need adjusting
                 // even while in range. ApplyMovement no-ops inside the hold band.
                 // Position-only -> no RNG/damage -> determinism intact; attack and
@@ -298,7 +413,8 @@ namespace FantasyManager.Combat
             AttackResult result = CombatMath.ComputeAttackResult(c.Stats, target.RollStats, ref _rng);
             c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true; // re-draw the behavior target next canAct (I1)
-            c.MoveLockRemaining = _tuning.ActionMoveLockSeconds; // no movement while swinging/shooting (combat-baseline §2)
+            // No movement while swinging/shooting (combat-baseline §2); Skirmish ranged heroes use their own lock (§3.2).
+            c.MoveLockRemaining = c.ResolveMoveLockSeconds(_tuning.ActionMoveLockSeconds);
 
             float speed = c.Stats.ProjectileSpeed;
             if (!(speed > 0f)) // <= 0 (or NaN) = melee: zero flight, damage now
@@ -374,11 +490,18 @@ namespace FantasyManager.Combat
             // alive at action time — so wasAlive is always true past this point.
             if (!target.IsAlive) return;
 
-            if (!result.Evaded)
+            // Team-tactic damage multiplier (team-tactics §4, site 1): after the roll (made at launch), before
+            // ApplyDamage, judged NOW (a projectile's FocusFire check uses the leader's target at arrival). The final
+            // value is written back so OnAttackResolved / damage numbers see the applied damage. Mul 1 → untouched.
+            AttackResult r = result;
+            if (!r.Evaded)
             {
+                float mul = TacticDamageMul(attacker, target, TacticDamageKind.BasicAttack);
+                if (mul != 1f) r.Damage *= mul;
+
                 // ApplyDamage arithmetic unchanged; the shield read + event are observer-only (skills §9 MED-1).
                 float shieldBefore = target.ShieldHp;
-                float hpLost = target.ApplyDamage(result.Damage);
+                float hpLost = target.ApplyDamage(r.Damage);
                 float absorbed = shieldBefore - target.ShieldHp;
                 _skillObserver?.OnDamageTaken(target, hpLost, absorbed);
                 ApplyHitStunIfLanded(target, attacker, hpLost, absorbed); // combat-baseline §12.1
@@ -387,7 +510,7 @@ namespace FantasyManager.Combat
             target.LastAttackedBy = attacker;
             target.AttackedRecency = _tuning.ReactionTimeoutSeconds; // countdown set (I4), evade-inclusive (E2)
 
-            _observer?.OnAttackResolved(attacker, target, in result);
+            _observer?.OnAttackResolved(attacker, target, in r);
             if (!target.IsAlive) // alive -> dead transition (guarded above)
             {
                 HandleKill(target, attacker);
@@ -501,6 +624,78 @@ namespace FantasyManager.Combat
             if (x != p.X || y != p.Y) c.Position = new SimVec2(x, y);
         }
 
+        // ── Team tactics (team-tactics §4/§5) ─────────────────────────────
+
+        /// <summary>A team's assembly tactics for this round (unchanged inside the round, §7.2).</summary>
+        public TeamTactics TacticsOf(int teamId) => teamId == 0 ? _team0Tactics : _team1Tactics;
+
+        /// <summary>This round's FocusFire leader of a team (null = not FocusFire, or the leader was dead at round start).</summary>
+        public HeroCombatant FocusLeaderOf(int teamId) => teamId == 0 ? _side0.Leader : _side1.Leader;
+
+        /// <summary>
+        /// §4 — the ONE damage multiplier for all three damage sites (basic-attack ApplyHit, the skill Damage part,
+        /// a DoT hit). Exactly 1 when no side's tactic adds a damage term (the callers then skip the multiply).
+        /// </summary>
+        internal float TacticDamageMul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind)
+        {
+            if (!_anyTacticDamage || target == null) return 1f;
+            TacticSide attackerSide = attacker != null ? SideOf(attacker.TeamId) : default;
+            TacticSide targetSide = SideOf(target.TeamId);
+            return TeamTacticRules.DamageMul(attacker, target, kind, in attackerSide, in targetSide, _processOrder,
+                in _tacticTuning);
+        }
+
+        private TacticSide SideOf(int teamId) => teamId == 0 ? _side0 : _side1; // struct copy, no allocation
+
+        // §5.1 — one retreating turn: no target decision, skill or attack; move straight away from the nearest
+        // living enemy at EffectiveMoveSpeed unless move-locked or hit-stunned (baseline rule kept); arena clamp; then the
+        // countdown — the retreat ends when it runs out OR when healed to ReturnHpFrac (the hero is back to normal
+        // from its NEXT turn). Position-only, no RNG.
+        private void RetreatTurn(HeroCombatant c)
+        {
+            // Same movement gate as the normal step 6 (combat-baseline §2/§12.1): a leftover attack/cast move lock
+            // OR a hit stun skips this tick's retreat step (review 2026-11-13).
+            if (c.MoveLockRemaining <= 0f && c.HitStunRemaining <= 0f)
+            {
+                HeroCombatant threat = NearestLivingEnemy(c);
+                if (threat != null)
+                {
+                    c.Position = SimVec2.MoveAwayFrom(c.Position, threat.Position, c.EffectiveMoveSpeed * _tickInterval);
+                }
+            }
+
+            ClampToArena(c);
+            c.TickHitStun(_tickInterval); // after the (skipped or retreat) movement step, §12.1
+
+            c.RetreatRemaining -= _tickInterval;
+            if (TeamTacticRules.ShouldEndRetreatEarly(c, in _tacticTuning) || c.RetreatRemaining < 0f)
+            {
+                c.RetreatRemaining = 0f;
+            }
+        }
+
+        // Retreat direction source: the nearest LIVING enemy, retreating or not (§5.1). Ties: HeroId ascending.
+        private HeroCombatant NearestLivingEnemy(HeroCombatant self)
+        {
+            HeroCombatant nearest = null;
+            float nearestSqr = 0f;
+
+            foreach (HeroCombatant other in _processOrder)
+            {
+                if (other.TeamId == self.TeamId || !other.IsAlive) continue;
+
+                float sqr = SimVec2.SqrDistance(self.Position, other.Position);
+                if (nearest == null || sqr < nearestSqr ||
+                    (sqr == nearestSqr && string.CompareOrdinal(other.HeroId, nearest.HeroId) < 0))
+                {
+                    nearest = other;
+                    nearestSqr = sqr;
+                }
+            }
+
+            return nearest;
+        }
+
         private bool IsTeamWiped(int teamId)
         {
             foreach (HeroCombatant c in _processOrder)
@@ -542,6 +737,7 @@ namespace FantasyManager.Combat
 
         public CombatTuning Tuning => _tuning;
 
+        // Enemy-side picks skip retreating heroes (IsTargetable, team-tactics §5.2); ally-side picks keep IsAlive.
         public HeroCombatant NearestEnemy(HeroCombatant self)
         {
             HeroCombatant nearest = null;
@@ -549,7 +745,7 @@ namespace FantasyManager.Combat
 
             foreach (HeroCombatant other in _processOrder)
             {
-                if (other.TeamId == self.TeamId || !other.IsAlive) continue;
+                if (other.TeamId == self.TeamId || !other.IsTargetable) continue;
 
                 float sqr = SimVec2.SqrDistance(self.Position, other.Position);
                 if (nearest == null || sqr < nearestSqr ||
@@ -604,7 +800,7 @@ namespace FantasyManager.Combat
 
             foreach (HeroCombatant other in _processOrder)
             {
-                if (other.TeamId == self.TeamId || !other.IsAlive) continue;
+                if (other.TeamId == self.TeamId || !other.IsTargetable) continue; // §5.2
 
                 float hp = other.CurrentHp;
                 bool better = best == null

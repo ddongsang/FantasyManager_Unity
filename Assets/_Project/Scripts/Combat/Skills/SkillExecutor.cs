@@ -39,7 +39,8 @@ namespace FantasyManager.Combat
 
         // ── §7.1 Cast — the single site for auto and tactic-slot casts ───────────
         /// <summary>
-        /// Common cast handling (§7.1): this slot's cooldown = Def.Cooldown (the other slot untouched), the
+        /// Common cast handling (§7.1): this slot's cooldown = Def.Cooldown (× the ForcedMarch factor, team-tactics
+        /// §3.1; the other slot untouched), the
         /// skill uses this action (AttackCooldownRemaining = EffectiveAttackCooldown), the behavior target is
         /// re-drawn next canAct, OnSkillCast fires, then Instant → applied now (§6.3), Projectile → launched
         /// (§6.4, no roll at launch — S4). Self skills always target the caster and resolve instantly.
@@ -49,12 +50,13 @@ namespace FantasyManager.Combat
             SkillDef def = s.Def;
             HeroCombatant primary = def.TargetSide == SkillTargetSide.Self ? c : intent;
 
-            s.CooldownRemaining = def.Cooldown;
+            s.CooldownRemaining = c.SkillCooldownOf(def); // × ForcedMarch factor when ≠ 1 (team-tactics §3.1)
             c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true;
             // Move lock (combat-baseline §2) — set before OnSkillCast on BOTH branches below (Instant and
             // Projectile); the sim skips this tick's movement step and the next ones while it runs.
-            c.MoveLockRemaining = _tuning.ActionMoveLockSeconds;
+            // Skirmish ranged heroes use their own (shorter) lock (team-tactics §3.2).
+            c.MoveLockRemaining = c.ResolveMoveLockSeconds(_tuning.ActionMoveLockSeconds);
 
             if (def.Delivery == SkillDelivery.Projectile && !ReferenceEquals(primary, c))
             {
@@ -170,6 +172,10 @@ namespace FantasyManager.Combat
                     AttackResult r = CombatMath.ComputeSkillDamage(caster.Stats, t.RollStats, power, ref rng);
                     if (!r.Evaded)
                     {
+                        // Team-tactic multiplier (team-tactics §4, site 2): after the roll, before ApplyDamage; the
+                        // final value goes to OnSkillHit too. Mul 1 → untouched (bit-identical).
+                        float mul = _sim.TacticDamageMul(caster, t, TacticDamageKind.Skill);
+                        if (mul != 1f) r.Damage *= mul;
                         float hpLost = ApplyDamageObserved(t, r.Damage, out float absorbed);
                         _sim.ApplyHitStunIfLanded(t, caster, hpLost, absorbed); // combat-baseline §12.1 — caster's kind
                     }
@@ -297,7 +303,11 @@ namespace FantasyManager.Combat
 
                 if (s.Type == SkillEffectType.DoT && --s.IntervalRemaining <= 0)
                 {
+                    // Per-hit value fixed at application; the team-tactic multiplier (team-tactics §4, site 3 —
+                    // no FocusFire bonus for DoT) is applied per hit, judged now. Mul 1 → untouched.
                     float damage = s.Value;
+                    float mul = _sim.TacticDamageMul(s.Source, c, TacticDamageKind.DoT);
+                    if (mul != 1f) damage *= mul;
                     ApplyDamageObserved(c, damage);
                     _observer?.OnDotTick(s.Source, c, damage);
                     if (!c.IsAlive)

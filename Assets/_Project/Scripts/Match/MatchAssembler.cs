@@ -22,15 +22,15 @@ namespace FantasyManager.Match
         /// first 5, code placement, class-default AI) fed through the lineup
         /// overload. Results are identical to the pre-8단계 implementation.
         /// </summary>
-        public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes, int matchSeed, MatchConfig cfg,
-            CombatStance playerStance = CombatStance.Balanced)
+        public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes, int matchSeed, MatchConfig cfg)
         {
             // Always the normal collection-read path (2026-09-17 decision B) —
             // no empty-collection special case here. Granting a starter team
             // when the collection is empty is the entry step's job
             // (DebugStarterTeam), a separate concern (match-flow §3.2).
+            // No draft → the default tactics (team-tactics §7.1/§10), silently.
             List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, heroes);
-            return Build(data, heroes, lineup, matchSeed, cfg, playerStance);
+            return Build(data, heroes, lineup, matchSeed, cfg);
         }
 
         /// <summary>
@@ -40,40 +40,82 @@ namespace FantasyManager.Match
         /// class default (empty slot list or an empty role axis keeps the class
         /// default; an unknown enum name warns and falls back per axis). At most
         /// 5 heroes are assembled.
+        /// Team tactics (team-tactics §7.1): <paramref name="moveTactic"/> / <paramref name="opTactic"/> = the
+        /// battle draft's enum NAMES (DeckPresetData.MoveTactic/OpTactic) via ParseTactics; the enemy's come from
+        /// the picked preset. Leader = each team's first assembled hero.
         /// </summary>
         public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
-            CombatStance playerStance = CombatStance.Balanced)
+            string moveTactic = null, string opTactic = null)
         {
             // skills §3.4 — one catalog per match, shared by both teams (heroes share SkillDef instances).
             SkillCatalog skills = SkillCatalog.Build(data);
 
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
             List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills);
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, out CombatStance enemyStance);
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, out TeamTactics enemySlots);
 
-            // Assembly-time AI resolution (combat-ai §4.3/§6.3/§13, I5): stance
-            // engagement-distance multipliers + tuning read once here, forwarded
-            // via MatchSetup.
+            // team-tactics §7.1 — slots + leader (first assembled hero; filled even when not FocusFire so a
+            // between-rounds switch has one), then the view-facing leader flag (FocusFire teams only).
+            TeamTactics playerSlots = ParseTactics(moveTactic, opTactic);
+            var team0Tactics = new TeamTactics(playerSlots.Move, playerSlots.Op, FirstHeroId(team0));
+            var team1Tactics = new TeamTactics(enemySlots.Move, enemySlots.Op, FirstHeroId(team1));
+            RefreshLeaderFlags(team0, team0Tactics);
+            RefreshLeaderFlags(team1, team1Tactics);
+
+            // Assembly-time resolution (combat-ai §4.3/§13, I5; team-tactics §7.1): tuning + tactics read once
+            // here, forwarded via MatchSetup.
             return new MatchSetup
             {
                 Team0 = team0,
                 Team1 = team1,
                 MatchSeed = matchSeed,
                 Config = cfg,
-                Team0HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, playerStance),
-                Team1HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, enemyStance),
                 Tuning = CombatTuning.Resolve(data),
+                Team0Tactics = team0Tactics,
+                Team1Tactics = team1Tactics,
+                TacticTuning = TeamTacticTuning.Resolve(data),
             };
         }
 
         /// <summary>
-        /// Battle-draft stance (DeckPresetData.TeamStance, a CombatStance NAME) → enum.
-        /// Empty = Balanced silently; unknown name = Warn + Balanced (AiEnums.ParseEnum).
-        /// Assembly-time only (meta-ui §8.6, S1 memo).
+        /// Tactic enum NAMES (draft / preset cells) → slots (team-tactics §7.1/§10), LeaderHeroId left null.
+        /// Per slot: empty = the default tactic silently; an unknown name or "None" (not selectable in game data,
+        /// Q10) = the default tactic + Warn. Assembly-time only (Enum parsing is reflection).
         /// </summary>
-        public static CombatStance ParseStance(string teamStance) =>
-            AiEnums.ParseEnum(teamStance, CombatStance.Balanced);
+        public static TeamTactics ParseTactics(string moveTactic, string opTactic) =>
+            new TeamTactics(
+                ParseTacticSlot(moveTactic, TeamTactics.DefaultMove, MoveTactic.None),
+                ParseTacticSlot(opTactic, TeamTactics.DefaultOp, OpTactic.None));
+
+        private static T ParseTacticSlot<T>(string value, T fallback, T none) where T : struct, System.Enum
+        {
+            if (string.IsNullOrEmpty(value)) return fallback;
+            // No ',' — Enum.TryParse accepts flag combinations ("ForcedMarch, Skirmish" = 3 = Phalanx).
+            if (value.IndexOf(',') < 0 &&
+                System.Enum.TryParse(value, ignoreCase: true, out T parsed) && System.Enum.IsDefined(typeof(T), parsed) &&
+                !EqualityComparer<T>.Default.Equals(parsed, none))
+            {
+                return parsed;
+            }
+            Log.Warn($"[Match] MatchAssembler: {typeof(T).Name} '{value}' is not a selectable tactic -> {fallback}.");
+            return fallback;
+        }
+
+        private static string FirstHeroId(List<HeroCombatant> team) =>
+            team != null && team.Count > 0 && team[0] != null ? team[0].HeroId : null;
+
+        // IsTacticLeader (match-scoped, view-read, §9) = the leader of a FocusFire team; everyone else false.
+        private static void RefreshLeaderFlags(List<HeroCombatant> team, TeamTactics tactics)
+        {
+            if (team == null) return;
+            bool focusFire = tactics.Op == OpTactic.FocusFire && !string.IsNullOrEmpty(tactics.LeaderHeroId);
+            for (int i = 0; i < team.Count; i++)
+            {
+                HeroCombatant c = team[i];
+                if (c != null) c.IsTacticLeader = focusFire && c.HeroId == tactics.LeaderHeroId;
+            }
+        }
 
         /// <summary>
         /// Deterministic enemy preset pick (match-flow §3.3): matchSeed %
@@ -100,7 +142,8 @@ namespace FantasyManager.Match
         /// draft. Each draft entry is matched to a Team0 combatant by HeroId → TacticSlots /
         /// Role through the SAME resolution as Build (ApplyEntryAi: empty slot list = class
         /// default, per-axis role fallback = class default role — NOT the current, possibly
-        /// edited, role), then Team0HoldMul from the draft stance. Positions and lineup
+        /// edited, role), then Team0Tactics from the draft's two slots (leader kept, IsTacticLeader
+        /// recomputed — team-tactics §7.2). Positions and lineup
         /// composition are ignored (placement is locked mid-match); an unmatched HeroId is
         /// skipped silently; a duplicated HeroId applies only its first entry (Build parity).
         /// Team1 untouched. Called between rounds only — the next round's CombatSimulation
@@ -128,7 +171,10 @@ namespace FantasyManager.Match
                 }
             }
 
-            setup.Team0HoldMul = TeamStanceEvaluator.ResolveHoldMul(data, ParseStance(draft.TeamStance));
+            // team-tactics §7.2 — the draft's slots replace Team0's (leader id kept); Team1 untouched.
+            TeamTactics slots = ParseTactics(draft.MoveTactic, draft.OpTactic);
+            setup.Team0Tactics = setup.Team0Tactics.WithSlots(slots.Move, slots.Op);
+            RefreshLeaderFlags(setup.Team0, setup.Team0Tactics);
             return true;
         }
 
@@ -218,16 +264,22 @@ namespace FantasyManager.Match
         // §3.3 — EnemyPreset consumption via PickEnemyPreset. Empty/failed
         // presets -> mirror fallback (safety net, enemy-preset.md §0).
         private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            SkillCatalog skills, out CombatStance enemyStance)
+            SkillCatalog skills, out TeamTactics enemySlots)
         {
             EnemyPresetData picked = PickEnemyPreset(data, matchSeed);
             if (picked == null)
             {
-                enemyStance = CombatStance.Balanced; // mirror fallback = no preset stance
+                enemySlots = TeamTactics.Default(); // mirror fallback = no preset → default tactics (team-tactics §10)
                 return BuildMirrorFallback(data, playerHeroes, skills);
             }
 
-            enemyStance = AiEnums.ParseEnum(picked.EnemyStance, CombatStance.Balanced); // combat-ai §4.2
+            // team-tactics §2.4 — unlike the player draft, an EMPTY preset cell warns too (un-reimported JSON / data hole).
+            if (string.IsNullOrEmpty(picked.EnemyMoveTactic) || string.IsNullOrEmpty(picked.EnemyOpTactic))
+            {
+                Log.Warn($"[Match] MatchAssembler: enemy preset {picked.Id} has an empty tactic cell " +
+                    $"(move '{picked.EnemyMoveTactic}', op '{picked.EnemyOpTactic}') -> default tactic.");
+            }
+            enemySlots = ParseTactics(picked.EnemyMoveTactic, picked.EnemyOpTactic);
 
             var team1 = new List<HeroCombatant>(5);
             // combat-ai §4.2 — enemy role is overridden per preset slot (Position/

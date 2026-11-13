@@ -5,11 +5,11 @@ namespace FantasyManager.Combat
     /// <summary>
     /// Movement facade for the sim tick (combat-ai spec §5.2 / §10). Targeting
     /// (Reaction + behavior commit) lives inline in CombatSimulation.Tick; this
-    /// type owns only the five Position movement patterns. Combat stance is an
-    /// engagement-distance lever (design correction 2026-09-18): every role
-    /// except Advance holds at holdDist = AttackRange * HoldMul(team stance),
-    /// so a team's whole line pushes in (Aggressive) or kites at max range
-    /// (Defensive). Called EVERY tick (§11.2) — in the hold band it is a no-op.
+    /// type owns only the five Position movement patterns. Every role except
+    /// Advance holds at holdDist = AttackRange * HoldMul — on the game path the
+    /// shared constant CombatTuning.EngageHoldMul (team-tactics §6; the old
+    /// combat stance lever is gone, per-team HoldMul is a test seam).
+    /// Called EVERY tick (§11.2) — in the hold band it is a no-op.
     /// Branch comparisons use squared distance (improvement I2); sqrt appears
     /// only in movement-vector finalization, never in a branch.
     /// </summary>
@@ -19,7 +19,7 @@ namespace FantasyManager.Combat
         {
             c.IsBackpedaling = false; // view-only flag (combat-baseline §3): only the Retreat back-off branch raises it
             float step = c.EffectiveMoveSpeed * dt; // skills §4.3: = Stats.MoveSpeed exactly when no MoveSpeed StatMod
-            float holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId); // stance engagement distance (§6.3)
+            float holdDist = c.Stats.AttackRange * ctx.HoldMulOf(c.TeamId); // engagement distance (team-tactics §6)
             float hysteresis = ctx.Tuning.HoldHysteresis;
 
             switch (c.Role.Position)
@@ -33,9 +33,10 @@ namespace FantasyManager.Combat
                     FlankMove(c, engaged, ctx, holdDist, step);
                     break;
                 case PositionBehavior.Retreat:
-                    // Only role allowed to back off (ranged kiting) — at the backpedal speed (combat-baseline §3).
+                    // Only role allowed to back off (ranged kiting) — at the backpedal speed (combat-baseline §3);
+                    // a Skirmish ranged hero backpedals faster (per-hero override, team-tactics §3.2).
                     HoldAtDistance(c, engaged.Position, holdDist, step, hysteresis, backoff: true,
-                        backpedalMul: ctx.Tuning.BackpedalSpeedMul);
+                        backpedalMul: c.ResolveBackpedalMul(ctx.Tuning.BackpedalSpeedMul));
                     break;
                 case PositionBehavior.HoldLine:
                     HoldLineMove(c, engaged, ctx, holdDist, step, hysteresis);
@@ -99,7 +100,8 @@ namespace FantasyManager.Combat
         // Exactly on the axis (e.g. a lone flanker: centroid == self) -> +1 (legacy right).
         // In-place iteration, no allocation; position math only (no RNG).
         internal static int ResolveFlankSide(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx)
-        {            float sumX = 0f, sumY = 0f;
+        {
+            float sumX = 0f, sumY = 0f;
             int n = 0;
             var all = ctx.Combatants;
             for (int i = 0; i < all.Count; i++)

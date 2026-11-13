@@ -14,7 +14,7 @@ namespace FantasyManager.Combat
     {
         IReadOnlyList<HeroCombatant> Combatants { get; }        // processing-order, both teams
 
-        float HoldMulOf(int teamId);                            // assembly-resolved stance engage-distance mul (§6.3/§10, I5)
+        float HoldMulOf(int teamId);                            // engage-distance mul (§10); game path = Tuning.EngageHoldMul for both (team-tactics §6)
         CombatTuning Tuning { get; }                            // assembly-resolved constants (§13, I5)
 
         HeroCombatant NearestEnemy(HeroCombatant self);

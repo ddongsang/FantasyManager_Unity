@@ -68,6 +68,46 @@ namespace FantasyManager.Combat
         public int HitStunSerial;                   // VIEW-ONLY: +1 every time a stun starts/restarts; never reset (view compares it)
         public float HitStunDuration;               // VIEW-ONLY: length of the last (re)started stun; never reset
 
+        // ── Team tactics (team-tactics §3.0). Round-scoped values are recomputed by every CombatSimulation ctor
+        //    (ResetTacticRoundState + TeamTacticRules.ApplyMoveSlot / BurstPhase); a neutral value (1, or < 0 for the two "use the tuning default"
+        //    fields) leaves the pre-tactics arithmetic untouched → TeamTactics.None stays bit-identical.
+        public float TacticMoveMul = 1f;            // 기동 slot fixed move-speed factor (ForcedMarch ratio / Phalanx), after StatMods
+        public float TacticAttackCdMul = 1f;        // 기동 slot fixed attack-interval factor (Skirmish, ranged only)
+        public float TacticSkillCdMul = 1f;         // ForcedMarch skill-cooldown factor (cast + round-start cooldown, §3.1)
+        public float TacticPhaseMoveMul = 1f;       // OpeningBurst phase factor, refreshed at each tick start (§3.5)
+        public float TacticPhaseAttackCdMul = 1f;   // OpeningBurst phase factor
+        public float TacticMoveLockSeconds = -1f;   // post-attack/cast move lock; < 0 = Tuning.ActionMoveLockSeconds (Skirmish: 0.4)
+        public float TacticBackpedalMul = -1f;      // Retreat back-off speed factor; < 0 = Tuning.BackpedalSpeedMul (Skirmish: 0.9)
+        public float RetreatRemaining;              // Preserve (§5): seconds of retreat left; > 0 = retreating (untargetable by enemies)
+        public bool RetreatUsed;                    // Preserve: this round's one retreat is spent
+        public bool IsTacticLeader;                 // FocusFire leader — MATCH-scoped, set by MatchAssembler (view reads it, §9)
+
+        /// <summary>
+        /// Enemy-side pick predicate (team-tactics §5.2): alive and not retreating. Every enemy-target selection uses
+        /// this instead of IsAlive; ally-side picks (heal / shield) keep IsAlive. Equals IsAlive when no Preserve.
+        /// </summary>
+        public bool IsTargetable => IsAlive && RetreatRemaining <= 0f;
+
+        /// <summary>Move lock after an attack/cast (combat-baseline §2) — the Skirmish override or the tuning value.</summary>
+        public float ResolveMoveLockSeconds(float tuningDefault) =>
+            TacticMoveLockSeconds >= 0f ? TacticMoveLockSeconds : tuningDefault;
+
+        /// <summary>Retreat-role back-off speed factor (combat-baseline §3) — the Skirmish override or the tuning value.</summary>
+        public float ResolveBackpedalMul(float tuningDefault) =>
+            TacticBackpedalMul >= 0f ? TacticBackpedalMul : tuningDefault;
+
+        /// <summary>Round-scoped tactic multipliers back to neutral (called before the round's tactics are applied).</summary>
+        public void ResetTacticRoundState()
+        {
+            TacticMoveMul = 1f;
+            TacticAttackCdMul = 1f;
+            TacticSkillCdMul = 1f;
+            TacticPhaseMoveMul = 1f;
+            TacticPhaseAttackCdMul = 1f;
+            TacticMoveLockSeconds = -1f;
+            TacticBackpedalMul = -1f;
+        }
+
         // ── Skill runtime state (skills §4.1) — round-scoped (ResetRoundSkillState).
         public HeroCombatant SkillApproachTarget;   // ally-skill approach target (§8.4); re-decided every tick (debug/view only)
         private const int StatusInitialCapacity = 8;
@@ -81,7 +121,8 @@ namespace FantasyManager.Combat
 
         public bool HasAnySkill => Skills[GeneticSkillIndex].Def != null || Skills[ClassSkillIndex].Def != null;
 
-        public bool IsTaunted => TauntTicks > 0 && TauntedBy != null && TauntedBy.IsAlive;
+        // A retreating taunter pauses the taunt (team-tactics §5.2) — it resumes if the taunter returns in time.
+        public bool IsTaunted => TauntTicks > 0 && TauntedBy != null && TauntedBy.IsTargetable;
 
         /// <summary>
         /// Shield first (skills §4.2): absorbed = min(ShieldHp, damage), the rest comes off HP. Returns the
@@ -113,9 +154,32 @@ namespace FantasyManager.Combat
         // ── Effective stats (skills §4.3). StatMod multipliers of the same kind multiply in application
         //    order; with no active StatMod the base Stats value is returned UNTOUCHED (no multiply → the
         //    skill-less path stays bit-identical). Read at set time only — never retroactive.
-        public float EffectiveMoveSpeed => ApplyStatMods(StatKind.MoveSpeed, Stats.MoveSpeed);
+        //    Team-tactic factors (team-tactics §3.0) multiply AFTER the StatMods, each skipped when it is 1.
+        public float EffectiveMoveSpeed
+        {
+            get
+            {
+                float v = ApplyStatMods(StatKind.MoveSpeed, Stats.MoveSpeed);
+                if (TacticMoveMul != 1f) v *= TacticMoveMul;
+                if (TacticPhaseMoveMul != 1f) v *= TacticPhaseMoveMul;
+                return v;
+            }
+        }
 
-        public float EffectiveAttackCooldown => ApplyStatMods(StatKind.AttackCooldown, Stats.AttackCooldown);
+        public float EffectiveAttackCooldown
+        {
+            get
+            {
+                float v = ApplyStatMods(StatKind.AttackCooldown, Stats.AttackCooldown);
+                if (TacticAttackCdMul != 1f) v *= TacticAttackCdMul;
+                if (TacticPhaseAttackCdMul != 1f) v *= TacticPhaseAttackCdMul;
+                return v;
+            }
+        }
+
+        /// <summary>A skill slot's cooldown at cast (team-tactics §3.1): Def.Cooldown, × the ForcedMarch factor when ≠ 1.</summary>
+        public float SkillCooldownOf(SkillDef def) =>
+            TacticSkillCdMul != 1f ? def.Cooldown * TacticSkillCdMul : def.Cooldown;
 
         /// <summary>
         /// Target-side stats for a damage roll (skills §4.3): Defense multiplied when a Defense StatMod is
@@ -179,6 +243,8 @@ namespace FantasyManager.Combat
             MoveLockRemaining = 0f;         // combat-baseline §2
             IsBackpedaling = false;         // combat-baseline §3
             HitStunRemaining = 0f;          // combat-baseline §12.1 — Serial/Duration are view comparison values, kept
+            RetreatRemaining = 0f;          // team-tactics §5.1 — one Preserve retreat per hero per round
+            RetreatUsed = false;
         }
 
         /// <summary>
@@ -242,6 +308,7 @@ namespace FantasyManager.Combat
             TauntedBy = null;
             TauntTicks = 0;
             SkillApproachTarget = null;
+            RetreatRemaining = 0f; // team-tactics §5.1 — a corpse is not "retreating" (view icon, review 2026-11-13)
         }
     }
 }

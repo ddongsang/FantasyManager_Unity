@@ -1,0 +1,298 @@
+using System.Collections.Generic;
+using FantasyManager.Combat;
+using NUnit.Framework;
+using static FantasyManager.Tests.EditMode.SkillTestSupport;
+
+namespace FantasyManager.Tests.EditMode
+{
+    /// <summary>
+    /// team-tactics spec §11.1 TeamTacticRulesTests — the pure rules: the §4 damage table term by term (additive,
+    /// DoT without the FocusFire bonus, Phalanx n = 0/1/2/3, LastStand cap, dead / self leader, the leader's target
+    /// read at the moment of the call = projectile arrival), plus the §3 round-start helpers.
+    /// </summary>
+    public class TeamTacticRulesTests
+    {
+        private static readonly TeamTacticTuning T = TeamTacticTuning.Default;
+        private const float Eps = 1e-5f;
+
+        private static TacticSide Side(MoveTactic move = MoveTactic.None, OpTactic op = OpTactic.None,
+            HeroCombatant leader = null) => new TacticSide(move, op, leader);
+
+        private static float Mul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind,
+            TacticSide atk, TacticSide tgt, List<HeroCombatant> all) =>
+            TeamTacticRules.DamageMul(attacker, target, kind, in atk, in tgt, all, in T);
+
+        private static readonly TacticDamageKind[] AllKinds =
+            { TacticDamageKind.BasicAttack, TacticDamageKind.Skill, TacticDamageKind.DoT };
+
+        // ── §4 table ─────────────────────────────────────────────────────
+
+        [Test]
+        public void NoTactics_ExactlyOne()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
+            var all = new List<HeroCombatant> { a, t };
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1f, Mul(a, t, k, Side(), Side(), all));
+                Assert.AreEqual(1f, Mul(a, t, k, Side(MoveTactic.ForcedMarch, OpTactic.OpeningBurst),
+                    Side(MoveTactic.Skirmish, OpTactic.Preserve), all), "non-damage tactics add nothing");
+            }
+            Assert.IsFalse(Side(MoveTactic.Skirmish, OpTactic.Preserve).AffectsDamage);
+            Assert.IsFalse(Side(MoveTactic.ForcedMarch, OpTactic.FocusFire).AffectsDamage, "FocusFire without a leader");
+        }
+
+        [Test]
+        public void AllIn_Given_AllKinds()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
+            var all = new List<HeroCombatant> { a, t };
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1.15f, Mul(a, t, k, Side(op: OpTactic.AllIn), Side(), all), Eps, k.ToString());
+                Assert.AreEqual(1f, Mul(a, t, k, Side(), Side(op: OpTactic.AllIn), all), "AllIn on the TARGET side gives nothing");
+            }
+        }
+
+        [Test]
+        public void LastStand_GivenPerDeath_CappedAtFour_TakenAlways()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
+            var all = new List<HeroCombatant> { a, t };
+            Assert.AreEqual(1f, Mul(a, t, TacticDamageKind.BasicAttack, Side(op: OpTactic.LastStand), Side(), all),
+                "no fallen ally → no bonus");
+
+            for (int i = 0; i < 6; i++) all.Add(Unit("d" + i, 0, -500f, currentHp: 0f)); // 6 fallen allies of a
+            all.Add(Unit("enemyDead", 1, 500f, currentHp: 0f));                         // the other team's dead don't count
+            Assert.AreEqual(6, TeamTacticRules.CountDead(all, 0));
+
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1f + 0.07f * 4, Mul(a, t, k, Side(op: OpTactic.LastStand), Side(), all), Eps, "cap 4: " + k);
+            }
+
+            all.RemoveRange(2, 4); // 2 fallen left (+ the enemy one)
+            Assert.AreEqual(1.14f, Mul(a, t, TacticDamageKind.Skill, Side(op: OpTactic.LastStand), Side(), all), Eps);
+
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1.08f, Mul(a, t, k, Side(), Side(op: OpTactic.LastStand), all), Eps, "taken +8%: " + k);
+            }
+        }
+
+        [Test]
+        public void FocusFire_Given_OnlyNonLeaderOnLeadersTarget_NotDoT()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f), a = Unit("a", 0, 0f);
+            HeroCombatant t1 = Unit("t1", 1, 100f), t2 = Unit("t2", 1, 200f);
+            var all = new List<HeroCombatant> { leader, a, t1, t2 };
+            leader.CurrentTarget = t1;
+            TacticSide ff = Side(op: OpTactic.FocusFire, leader: leader);
+
+            Assert.AreEqual(1.2f, Mul(a, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
+            Assert.AreEqual(1.2f, Mul(a, t1, TacticDamageKind.Skill, ff, Side(), all), Eps);
+            Assert.AreEqual(1f, Mul(a, t1, TacticDamageKind.DoT, ff, Side(), all), "no FocusFire bonus on DoT");
+            Assert.AreEqual(1f, Mul(a, t2, TacticDamageKind.BasicAttack, ff, Side(), all), "not the leader's target");
+            Assert.AreEqual(1f, Mul(leader, t1, TacticDamageKind.BasicAttack, ff, Side(), all), "the leader's own hit");
+
+            leader.CurrentHp = 0f; // leader fell → effect over
+            Assert.AreEqual(1f, Mul(a, t1, TacticDamageKind.BasicAttack, ff, Side(), all));
+            Assert.AreEqual(1f, Mul(a, t1, TacticDamageKind.BasicAttack, Side(op: OpTactic.FocusFire), Side(), all),
+                "no resolved leader (dead at round start) → no effect");
+        }
+
+        [Test]
+        public void FocusFire_JudgedByTheLeadersTargetAtTheMoment_ProjectileArrival()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f), archer = Unit("a", 0, 0f, projectileSpeed: 500f);
+            HeroCombatant t1 = Unit("t1", 1, 100f), t2 = Unit("t2", 1, 200f);
+            var all = new List<HeroCombatant> { leader, archer, t1, t2 };
+            TacticSide ff = Side(op: OpTactic.FocusFire, leader: leader);
+
+            leader.CurrentTarget = t1; // at launch the arrow's target t1 is the leader's
+            leader.CurrentTarget = t2; // ...but the leader switched before the arrival
+            Assert.AreEqual(1f, Mul(archer, t1, TacticDamageKind.BasicAttack, ff, Side(), all));
+            Assert.IsFalse(TeamTacticRules.IsFocusFireHit(archer, t1, leader));
+
+            leader.CurrentTarget = t1; // switched back before the arrival → bonus
+            Assert.IsTrue(TeamTacticRules.IsFocusFireHit(archer, t1, leader));
+            Assert.AreEqual(1.2f, Mul(archer, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
+        }
+
+        [Test]
+        public void FocusFire_Taken_OnlyTheLeader_AllKinds()
+        {
+            HeroCombatant attacker = Unit("x", 1, 100f);
+            HeroCombatant leader = Unit("L", 0, 0f), other = Unit("o", 0, 1000f);
+            var all = new List<HeroCombatant> { attacker, leader, other };
+            TacticSide ff = Side(op: OpTactic.FocusFire, leader: leader);
+
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1.2f, Mul(attacker, leader, k, Side(), ff, all), Eps, "leader takes +20%: " + k);
+                Assert.AreEqual(1f, Mul(attacker, other, k, Side(), ff, all), "other heroes take nothing extra");
+            }
+            Assert.AreEqual(1f, Mul(attacker, leader, TacticDamageKind.BasicAttack, Side(), Side(op: OpTactic.FocusFire), all),
+                "no resolved leader → no cost");
+        }
+
+        [Test]
+        public void Phalanx_ByAlliesInRadius_0_1_2_3()
+        {
+            HeroCombatant attacker = Unit("x", 1, 2000f);
+            HeroCombatant target = Unit("t", 0, 0f);
+            var all = new List<HeroCombatant> { attacker, target };
+            TacticSide ph = Side(move: MoveTactic.Phalanx);
+
+            all.Add(Unit("far", 0, 301f)); // just outside
+            all.Add(Unit("dead", 0, 10f, currentHp: 0f));
+            Assert.AreEqual(1.07f, Mul(attacker, target, TacticDamageKind.BasicAttack, Side(), ph, all), Eps, "alone +7%");
+
+            HeroCombatant edge = Unit("edge", 0, 300f); // boundary inclusive
+            all.Add(edge);
+            Assert.AreEqual(1, TeamTacticRules.CountAlliesInRadius(target, all, 300f));
+            Assert.AreEqual(0.96f, Mul(attacker, target, TacticDamageKind.Skill, Side(), ph, all), Eps, "1 ally −4%");
+
+            HeroCombatant retreating = Unit("r", 0, 0f, 150f);
+            retreating.RetreatRemaining = 3f; // retreating allies still count (§3.3)
+            all.Add(retreating);
+            Assert.AreEqual(0.88f, Mul(attacker, target, TacticDamageKind.DoT, Side(), ph, all), Eps, "2 allies −12%");
+
+            all.Add(Unit("n3", 0, -100f));
+            Assert.AreEqual(0.88f, Mul(attacker, target, TacticDamageKind.BasicAttack, Side(), ph, all), Eps, "3 allies −12%");
+
+            Assert.AreEqual(1f, Mul(target, attacker, TacticDamageKind.BasicAttack, ph, Side(), all),
+                "Phalanx is a TAKEN term only");
+        }
+
+        [Test]
+        public void Terms_AddUp_NotMultiply()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f), a = Unit("a", 0, 0f);
+            HeroCombatant target = Unit("t", 1, 100f); // alone → Phalanx +7%
+            leader.CurrentTarget = target;
+            var all = new List<HeroCombatant> { leader, a, target, Unit("deadAlly", 0, -500f, currentHp: 0f) };
+
+            // AllIn +0.15 given; target side LastStand +0.08 + Phalanx isolated +0.07.
+            Assert.AreEqual(1.30f, Mul(a, target, TacticDamageKind.BasicAttack, Side(op: OpTactic.AllIn),
+                Side(MoveTactic.Phalanx, OpTactic.LastStand), all), Eps);
+
+            // FocusFire +0.2 given with the target as the (other side's) FocusFire leader +0.2 taken.
+            TacticSide targetFf = Side(op: OpTactic.FocusFire, leader: target);
+            Assert.AreEqual(1.4f, Mul(a, target, TacticDamageKind.Skill, Side(op: OpTactic.FocusFire, leader: leader),
+                targetFf, all), Eps);
+            // DoT: only the taken +0.2 (no FocusFire given bonus).
+            Assert.AreEqual(1.2f, Mul(a, target, TacticDamageKind.DoT, Side(op: OpTactic.FocusFire, leader: leader),
+                targetFf, all), Eps);
+        }
+
+        [Test]
+        public void Mul_ClampedAtZero()
+        {
+            var t = new TeamTacticTuning(0.4f, 0.9f, 1.1f, 300f, 0.04f, 2f, 0.07f, 0.85f, 0.2f, 0.2f, 15f, 0.8f, 1.2f,
+                15f, 1.15f, 0.9f, 0.4f, 0.7f, 6f, 0.15f, 0.1f, 0.07f, 4, 0.08f); // Reduce_Two = 2 (absurd)
+            HeroCombatant attacker = Unit("x", 1, 2000f), target = Unit("t", 0, 0f);
+            var all = new List<HeroCombatant> { attacker, target, Unit("b", 0, 10f), Unit("c", 0, 20f) };
+            TacticSide none = default, ph = new TacticSide(MoveTactic.Phalanx, OpTactic.None, null);
+            Assert.AreEqual(0f, TeamTacticRules.DamageMul(attacker, target, TacticDamageKind.BasicAttack, in none, in ph, all, in t));
+        }
+
+        [Test]
+        public void NullAttacker_OnlyTakenTerms()
+        {
+            HeroCombatant target = Unit("t", 0, 0f);
+            var all = new List<HeroCombatant> { target };
+            TacticSide atk = Side(op: OpTactic.AllIn), tgt = Side(op: OpTactic.LastStand);
+            Assert.AreEqual(1.08f, TeamTacticRules.DamageMul(null, target, TacticDamageKind.DoT, in atk, in tgt, all, in T), Eps);
+        }
+
+        // ── §3 round-start helpers ───────────────────────────────────────
+
+        [Test]
+        public void ForcedMarch_RatioAndLivingTeamMax()
+        {
+            var all = new List<HeroCombatant>
+            {
+                Unit("a", 0, 0f, moveSpeed: 100f), Unit("b", 0, 0f, moveSpeed: 250f),
+                Unit("dead", 0, 0f, moveSpeed: 400f, currentHp: 0f), Unit("enemy", 1, 0f, moveSpeed: 900f),
+            };
+            Assert.AreEqual(250f, TeamTacticRules.TeamMaxMoveSpeed(all, 0), "living teammates only");
+            Assert.AreEqual(2.5f, TeamTacticRules.ForcedMarchRatio(250f, 100f), Eps);
+            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 250f), "fastest hero unchanged");
+            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 0f), "speed 0 → 1");
+
+            HeroCombatant a = all[0];
+            TeamTacticRules.ApplyMoveSlot(a, MoveTactic.ForcedMarch, 250f, in T);
+            Assert.AreEqual(2.5f, a.TacticMoveMul, Eps);
+            Assert.AreEqual(2.5f, a.TacticSkillCdMul, Eps);
+            Assert.AreEqual(250f, a.EffectiveMoveSpeed, 1e-3f);
+            Assert.AreEqual(1f, a.TacticAttackCdMul);
+        }
+
+        [Test]
+        public void Skirmish_RangedOnly_PhalanxEveryone()
+        {
+            HeroCombatant ranged = Unit("r", 0, 0f, cooldown: 1f, moveSpeed: 100f, projectileSpeed: 800f);
+            HeroCombatant melee = Unit("m", 0, 0f, cooldown: 1f, moveSpeed: 100f);
+            Assert.IsTrue(TeamTacticRules.IsRanged(ranged));
+            Assert.IsFalse(TeamTacticRules.IsRanged(melee));
+
+            TeamTacticRules.ApplyMoveSlot(ranged, MoveTactic.Skirmish, 0f, in T);
+            TeamTacticRules.ApplyMoveSlot(melee, MoveTactic.Skirmish, 0f, in T);
+            Assert.AreEqual(0.4f, ranged.ResolveMoveLockSeconds(0.6f), Eps);
+            Assert.AreEqual(0.9f, ranged.ResolveBackpedalMul(0.6f), Eps);
+            Assert.AreEqual(1.1f, ranged.EffectiveAttackCooldown, Eps);
+            Assert.AreEqual(0.6f, melee.ResolveMoveLockSeconds(0.6f), "melee: tuning value");
+            Assert.AreEqual(0.6f, melee.ResolveBackpedalMul(0.6f));
+            Assert.AreEqual(1f, melee.EffectiveAttackCooldown);
+
+            HeroCombatant p = Unit("p", 0, 0f, moveSpeed: 200f);
+            TeamTacticRules.ApplyMoveSlot(p, MoveTactic.Phalanx, 0f, in T);
+            Assert.AreEqual(170f, p.EffectiveMoveSpeed, 1e-3f);
+
+            p.ResetTacticRoundState();
+            Assert.AreEqual(200f, p.EffectiveMoveSpeed, "reset → neutral");
+            Assert.AreEqual(-1f, p.TacticMoveLockSeconds);
+        }
+
+        [Test]
+        public void OpeningBurst_PhaseBoundaries()
+        {
+            void Check(float elapsed, float move, float cd)
+            {
+                TeamTacticRules.BurstPhase(elapsed, in T, out float m, out float c);
+                Assert.AreEqual(move, m, Eps, $"move @ {elapsed}");
+                Assert.AreEqual(cd, c, Eps, $"cd @ {elapsed}");
+            }
+
+            Check(0f, 1.2f, 0.8f);
+            Check(14.9f, 1.2f, 0.8f);
+            Check(15f, 0.9f, 1.15f);
+            Check(29.9f, 0.9f, 1.15f);
+            Check(30f, 1f, 1f);
+            Check(59f, 1f, 1f);
+        }
+
+        [Test]
+        public void AllIn_Payment_FloorOne_NeverHeals()
+        {
+            Assert.AreEqual(900f, TeamTacticRules.AllInPaidHp(1000f, 1000f, 0.1f), Eps);
+            Assert.AreEqual(1f, TeamTacticRules.AllInPaidHp(50f, 1000f, 0.1f), "can't kill: floor 1");
+            Assert.AreEqual(0.5f, TeamTacticRules.AllInPaidHp(0.5f, 1000f, 0.1f), "already under 1: unchanged, not raised");
+        }
+
+        [Test]
+        public void ResolveLeader_FocusFireOnly_AliveOnly()
+        {
+            HeroCombatant l0 = Unit("L", 0, 0f), dup = Unit("L", 1, 0f); // same id on the other team
+            var all = new List<HeroCombatant> { dup, l0 };
+            Assert.AreSame(l0, TeamTacticRules.ResolveLeader(all, 0, new TeamTactics(MoveTactic.None, OpTactic.FocusFire, "L")));
+            Assert.IsNull(TeamTacticRules.ResolveLeader(all, 0, new TeamTactics(MoveTactic.None, OpTactic.AllIn, "L")));
+            Assert.IsNull(TeamTacticRules.ResolveLeader(all, 0, new TeamTactics(MoveTactic.None, OpTactic.FocusFire, null)));
+            Assert.IsNull(TeamTacticRules.ResolveLeader(all, 0, new TeamTactics(MoveTactic.None, OpTactic.FocusFire, "nobody")));
+            l0.CurrentHp = 0f;
+            Assert.IsNull(TeamTacticRules.ResolveLeader(all, 0, new TeamTactics(MoveTactic.None, OpTactic.FocusFire, "L")),
+                "dead at round start → no leader this round");
+        }
+    }
+}

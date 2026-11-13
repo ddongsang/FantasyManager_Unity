@@ -5,8 +5,8 @@ using static FantasyManager.Tests.EditMode.CombatAiTestSupport;
 namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
-    /// combat-ai spec §14 F — three-tier candidate sum + WeightedPick, stance
-    /// multiplier resolution, slot-weight clamp, and the "no candidate = no
+    /// combat-ai spec §14 F — three-tier candidate sum + WeightedPick, HoldMul
+    /// independence of the pick, slot-weight clamp, and the "no candidate = no
     /// draw" stream-preservation rule.
     /// </summary>
     public class BehaviorEvaluatorTests
@@ -51,28 +51,14 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(untouched.NextUInt(), rng.NextUInt()); // no draw was consumed
         }
 
-        [Test]
-        public void Stance_HoldMul_ResolvedFromTable()
-        {
-            var provider = new FakeGameData().Add(
-                new Data.TeamInstructionData { Id = 1, Category = "CombatStance", Value = "Balanced", HoldMul = 0.85f },
-                new Data.TeamInstructionData { Id = 2, Category = "CombatStance", Value = "Aggressive", HoldMul = 0.5f },
-                new Data.TeamInstructionData { Id = 3, Category = "CombatStance", Value = "Defensive", HoldMul = 1.0f });
-
-            Assert.AreEqual(0.85f, TeamStanceEvaluator.ResolveHoldMul(provider, CombatStance.Balanced));
-            Assert.AreEqual(0.5f, TeamStanceEvaluator.ResolveHoldMul(provider, CombatStance.Aggressive));
-            Assert.AreEqual(1.0f, TeamStanceEvaluator.ResolveHoldMul(provider, CombatStance.Defensive));
-
-            var empty = new FakeGameData();
-            Assert.AreEqual(1.0f, TeamStanceEvaluator.ResolveHoldMul(empty, CombatStance.Aggressive)); // missing -> Balanced
-        }
+        // (team-tactics §11.2) The stance → HoldMul table-resolution test was removed with the stance (§6).
 
         [Test]
-        public void Stance_DoesNotAffectWeightedPick()
+        public void HoldMul_DoesNotAffectWeightedPick()
         {
-            // Stance is a movement lever, not a target-utility multiplier: the
-            // same candidates + seed must yield the same pick and consume the
-            // same single draw regardless of HoldMul (design correction).
+            // The engagement-distance multiplier is a movement lever, not a target-utility multiplier:
+            // the same candidates + seed must yield the same pick and consume the same single draw
+            // regardless of HoldMul (design correction).
             HeroCombatant BuildSelf() =>
                 Combatant("self", 0, new SimVec2(0, 0), Stats(), role: Role(target: TargetPriority.HighestHP),
                     slots: new[] { AttackSlot(0, TargetSelector.Nearest) });
@@ -89,7 +75,7 @@ namespace FantasyManager.Tests.EditMode
             var rngD = CombatRng.ForRound(99, 1);
             HeroCombatant pickDef = BehaviorEvaluator.EvaluateTarget(s2, ctxDef, ref rngD);
 
-            Assert.AreEqual(pickAggr.HeroId, pickDef.HeroId);  // stance-independent pick
+            Assert.AreEqual(pickAggr.HeroId, pickDef.HeroId);  // HoldMul-independent pick
             Assert.AreEqual(rngA.NextUInt(), rngD.NextUInt());  // same stream position (1 draw each)
         }
 

@@ -2,24 +2,67 @@
     "rows": [
         {
             "Id": 1,
-            "Category": "CombatStance",
-            "Value": "Balanced",
-            "HoldMul": 0.8500000238418579,
-            "DisplayName": "균형"
+            "Category": "Move",
+            "Value": "ForcedMarch",
+            "DisplayName": "강행군",
+            "Effect": "팀 전원이 가장 빠른 영웅의 속도로 이동",
+            "Cost": "빨라진 만큼 스킬 쿨타임 증가"
         },
         {
             "Id": 2,
-            "Category": "CombatStance",
-            "Value": "Aggressive",
-            "HoldMul": 0.5,
-            "DisplayName": "공격적"
+            "Category": "Move",
+            "Value": "Skirmish",
+            "DisplayName": "유격",
+            "Effect": "원거리 영웅이 쏘고 바로 물러남",
+            "Cost": "원거리 공격 간격 10% 증가"
         },
         {
             "Id": 3,
-            "Category": "CombatStance",
-            "Value": "Defensive",
-            "HoldMul": 1.0,
-            "DisplayName": "방어적"
+            "Category": "Move",
+            "Value": "Phalanx",
+            "DisplayName": "방진",
+            "Effect": "붙어 있으면 받는 피해 감소(최대 12%)",
+            "Cost": "혼자면 받는 피해 7% 증가 · 이속 15% 감소"
+        },
+        {
+            "Id": 4,
+            "Category": "Op",
+            "Value": "FocusFire",
+            "DisplayName": "일점사",
+            "Effect": "리더의 표적을 함께 때리면 피해 20% 증가",
+            "Cost": "리더가 받는 피해 20% 증가"
+        },
+        {
+            "Id": 5,
+            "Category": "Op",
+            "Value": "OpeningBurst",
+            "DisplayName": "초반 폭발",
+            "Effect": "첫 15초 공격·이동 속도 증가",
+            "Cost": "15~30초 공격·이동 속도 감소"
+        },
+        {
+            "Id": 6,
+            "Category": "Op",
+            "Value": "Preserve",
+            "DisplayName": "보존",
+            "Effect": "HP 40% 이하 영웅이 6초 동안 뒤로 빠짐(적이 노리지 않음)",
+            "Cost": "빠져 있는 동안 공격·스킬 불가"
+        },
+        {
+            "Id": 7,
+            "Category": "Op",
+            "Value": "AllIn",
+            "DisplayName": "전력 투구",
+            "Effect": "주는 피해 15% 증가",
+            "Cost": "매 라운드 시작 때 최대 HP 10% 소모"
+        },
+        {
+            "Id": 8,
+            "Category": "Op",
+            "Value": "LastStand",
+            "DisplayName": "결사 항전",
+            "Effect": "아군이 쓰러질 때마다 주는 피해 7% 증가(최대 4명)",
+            "Cost": "받는 피해 8% 증가"
         }
     ]
 }

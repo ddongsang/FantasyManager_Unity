@@ -32,7 +32,8 @@
             "Slot4_Position": "Retreat",
             "Slot4_Target": "LowestHP",
             "Slot4_Reaction": "Assistant",
-            "EnemyStance": "Aggressive"
+            "EnemyMoveTactic": "ForcedMarch",
+            "EnemyOpTactic": "AllIn"
         },
         {
             "Id": 2,
@@ -66,7 +67,8 @@
             "Slot4_Position": "None",
             "Slot4_Target": "None",
             "Slot4_Reaction": "None",
-            "EnemyStance": "Defensive"
+            "EnemyMoveTactic": "Phalanx",
+            "EnemyOpTactic": "Preserve"
         }
     ]
 }

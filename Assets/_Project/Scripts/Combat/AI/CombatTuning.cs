@@ -37,6 +37,11 @@ namespace FantasyManager.Combat
         public readonly float HitStunMeleeSeconds;          // Combat_HitStun_Melee_Seconds (stun from a melee attacker's hit)
         public readonly float HitStunRangedSeconds;         // Combat_HitStun_Ranged_Seconds (stun from a ranged attacker's hit)
 
+        // team-tactics §6 (✅ Q15) — the engagement-distance factor (holdDist = AttackRange × this) is a constant
+        // shared by both teams now that the combat stance is gone. The game path (MatchController) passes it as both
+        // CombatSimulation hold args; the per-team hold ctor args stay as a test seam. Trailing optional ctor param.
+        public readonly float EngageHoldMul;                // Combat_EngageHoldMul
+
         // Spec §2.3 fallback values (shared by the ctor defaults, Default and Resolve).
         public const float DefaultSkillInitialCooldownRatio = 0.5f;
         public const float DefaultDotIntervalSeconds = 0.5f;
@@ -54,6 +59,9 @@ namespace FantasyManager.Combat
         public const float DefaultHitStunMeleeSeconds = 0.25f;
         public const float DefaultHitStunRangedSeconds = 0.1f;
 
+        // team-tactics §2.3 — the old Balanced stance value, the measurement baseline (TODO: provisional).
+        public const float DefaultEngageHoldMul = 0.85f;
+
         public CombatTuning(float reactionTimeoutSeconds,
             float slotWeightBase, float slotWeightStep, float slotWeightMin, float roleWeight,
             float holdLineOffset, float flankOffset, float holdHysteresis,
@@ -65,7 +73,8 @@ namespace FantasyManager.Combat
             float arenaHalfX = DefaultArenaHalfX,
             float arenaHalfY = DefaultArenaHalfY,
             float hitStunMeleeSeconds = DefaultHitStunMeleeSeconds,
-            float hitStunRangedSeconds = DefaultHitStunRangedSeconds)
+            float hitStunRangedSeconds = DefaultHitStunRangedSeconds,
+            float engageHoldMul = DefaultEngageHoldMul)
         {
             ReactionTimeoutSeconds = reactionTimeoutSeconds;
             SlotWeightBase = slotWeightBase;
@@ -84,6 +93,7 @@ namespace FantasyManager.Combat
             ArenaHalfY = arenaHalfY;
             HitStunMeleeSeconds = hitStunMeleeSeconds;
             HitStunRangedSeconds = hitStunRangedSeconds;
+            EngageHoldMul = engageHoldMul;
         }
 
         // Spec §13 defaults — used by direct-construction sim callers (tests,
@@ -105,7 +115,8 @@ namespace FantasyManager.Combat
             arenaHalfX: DefaultArenaHalfX,
             arenaHalfY: DefaultArenaHalfY,
             hitStunMeleeSeconds: DefaultHitStunMeleeSeconds,
-            hitStunRangedSeconds: DefaultHitStunRangedSeconds);
+            hitStunRangedSeconds: DefaultHitStunRangedSeconds,
+            engageHoldMul: DefaultEngageHoldMul);
 
         // Assembly-time resolve from static data (spec §13). Every key falls
         // back to its Default value, so a project that hasn't re-imported the
@@ -130,7 +141,8 @@ namespace FantasyManager.Combat
                 arenaHalfX: data.GetConstant("Combat_Arena_HalfX", d.ArenaHalfX),
                 arenaHalfY: data.GetConstant("Combat_Arena_HalfY", d.ArenaHalfY),
                 hitStunMeleeSeconds: data.GetConstant("Combat_HitStun_Melee_Seconds", d.HitStunMeleeSeconds),
-                hitStunRangedSeconds: data.GetConstant("Combat_HitStun_Ranged_Seconds", d.HitStunRangedSeconds));
+                hitStunRangedSeconds: data.GetConstant("Combat_HitStun_Ranged_Seconds", d.HitStunRangedSeconds),
+                engageHoldMul: data.GetConstant("Combat_EngageHoldMul", d.EngageHoldMul));
         }
     }
 }

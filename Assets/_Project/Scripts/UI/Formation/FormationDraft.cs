@@ -27,7 +27,8 @@ namespace FantasyManager.UI
         public int Count => _preset.Heroes.Count;
         public bool IsFull => Count >= MaxHeroes;
         public IReadOnlyList<LineupEntryData> Heroes => _preset.Heroes;
-        public string TeamStance => _preset.TeamStance;
+        public string MoveTactic => _preset.MoveTactic;   // team-tactics §8.5 — MoveTactic enum NAME
+        public string OpTactic => _preset.OpTactic;       // OpTactic enum NAME
 
         /// <summary>
         /// Deep-copies <paramref name="source"/> (null = empty preset). Entries
@@ -69,7 +70,9 @@ namespace FantasyManager.UI
                 kept.Add(e);
             }
             copy.Heroes = kept;
-            if (string.IsNullOrEmpty(copy.TeamStance)) copy.TeamStance = "Balanced";
+            // team-tactics §10 — an old save (TeamStance only) or a blank cell reads as the default tactics; not dirty.
+            if (string.IsNullOrEmpty(copy.MoveTactic)) copy.MoveTactic = DeckPresetData.DefaultMoveTactic;
+            if (string.IsNullOrEmpty(copy.OpTactic)) copy.OpTactic = DeckPresetData.DefaultOpTactic;
 
             _preset = copy;
             IsDirty = false;
@@ -197,11 +200,23 @@ namespace FantasyManager.UI
             return true;
         }
 
-        /// <summary>value = CombatStance enum NAME (TeamInstructionTable Value).</summary>
-        public bool SetStance(string stance)
+        /// <summary>
+        /// 기동 slot (team-tactics §8.5): value = MoveTactic enum NAME (TeamInstructionTable Value). Empty → rejected
+        /// (false). Same value → false, no change. Otherwise stored + dirty (true).
+        /// </summary>
+        public bool SetMoveTactic(string value)
         {
-            if (string.IsNullOrEmpty(stance)) return false;
-            _preset.TeamStance = stance;
+            if (string.IsNullOrEmpty(value) || value == _preset.MoveTactic) return false;
+            _preset.MoveTactic = value;
+            IsDirty = true;
+            return true;
+        }
+
+        /// <summary>운영 slot (team-tactics §8.5): value = OpTactic enum NAME. Same rules as SetMoveTactic.</summary>
+        public bool SetOpTactic(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value == _preset.OpTactic) return false;
+            _preset.OpTactic = value;
             IsDirty = true;
             return true;
         }

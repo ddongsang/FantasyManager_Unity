@@ -22,7 +22,7 @@ namespace FantasyManager.Tests.EditMode
         {
             Id = id, Slot0_CharId = charId, Slot0_PosX = 500f, Slot0_PosY = 0f,
             Slot0_Position = "Flank", Slot0_Target = "HighestHP", Slot0_Reaction = "Avenger",
-            EnemyStance = "Aggressive",
+            EnemyMoveTactic = "Phalanx", EnemyOpTactic = "AllIn", // team-tactics §2.4
         };
 
         private static FakeGameData ProviderWithPresets()
@@ -46,7 +46,7 @@ namespace FantasyManager.Tests.EditMode
             FakeGameData data = ProviderWithPresets();
             var lineup = new List<LineupEntryData> { Entry("arc", -500f, 100f), Entry("war", -300f, -200f) };
 
-            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 7, Cfg(), CombatStance.Balanced);
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 7, Cfg(), "ForcedMarch", "FocusFire");
 
             Assert.AreEqual(2, setup.Team0.Count);
             Assert.AreEqual("arc", setup.Team0[0].HeroId);
@@ -149,8 +149,8 @@ namespace FantasyManager.Tests.EditMode
             HeroCollection heroes = Heroes();
             List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, heroes);
 
-            MatchSetup a = MatchAssembler.Build(data, heroes, lineup, 12345, Cfg(), CombatStance.Defensive);
-            MatchSetup b = MatchAssembler.Build(data, heroes, lineup, 12345, Cfg(), CombatStance.Defensive);
+            MatchSetup a = MatchAssembler.Build(data, heroes, lineup, 12345, Cfg(), "Phalanx", "Preserve");
+            MatchSetup b = MatchAssembler.Build(data, heroes, lineup, 12345, Cfg(), "Phalanx", "Preserve");
 
             AssertSameSetup(a, b);
         }
@@ -265,8 +265,8 @@ namespace FantasyManager.Tests.EditMode
                 unpadded.Add(copy);
             }
 
-            MatchSetup a = MatchAssembler.Build(data, heroes, unpadded, seed, Cfg(), CombatStance.Balanced);
-            MatchSetup b = MatchAssembler.Build(data, heroes, padded, seed, Cfg(), CombatStance.Balanced);
+            MatchSetup a = MatchAssembler.Build(data, heroes, unpadded, seed, Cfg());
+            MatchSetup b = MatchAssembler.Build(data, heroes, padded, seed, Cfg());
             Assert.AreEqual(2, a.Team0[0].TacticSlots.Length);
             Assert.AreEqual(8, b.Team0[0].TacticSlots.Length);
             for (int i = 2; i < 8; i++)
@@ -290,8 +290,10 @@ namespace FantasyManager.Tests.EditMode
         {
             var all = new List<HeroCombatant>(s.Team0);
             all.AddRange(s.Team1);
+            // Same construction as MatchController.StartRound (team-tactics §6/§7).
+            float hold = s.Tuning.EngageHoldMul;
             var sim = new CombatSimulation(all, CombatRng.ForRound(seed, 0), s.Config.TickInterval,
-                s.Config.RoundLengthSeconds, null, s.Team0HoldMul, s.Team1HoldMul, s.Tuning);
+                s.Config.RoundLengthSeconds, null, hold, hold, s.Tuning, s.Team0Tactics, s.Team1Tactics, s.TacticTuning);
             return sim.RunToEnd();
         }
 
@@ -306,15 +308,124 @@ namespace FantasyManager.Tests.EditMode
             }
         }
 
+        // ── team-tactics §7.1 / §10 — ParseTactics + tactic assembly ──
+
         [Test]
-        public void ParseStance_FallsBackToBalanced()
+        public void ParseTactics_ValidEmptyUnknownNone()
         {
-            Assert.AreEqual(CombatStance.Aggressive, MatchAssembler.ParseStance("Aggressive"));
-            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance(null));
-            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance(string.Empty));
-            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning,
-                new System.Text.RegularExpressions.Regex("Bogus"));
-            Assert.AreEqual(CombatStance.Balanced, MatchAssembler.ParseStance("Bogus"));
+            TeamTactics t = MatchAssembler.ParseTactics("Skirmish", "laststand"); // case-insensitive
+            Assert.AreEqual(MoveTactic.Skirmish, t.Move);
+            Assert.AreEqual(OpTactic.LastStand, t.Op);
+            Assert.IsNull(t.LeaderHeroId);
+
+            // Empty → default silently (no Warn expected — an unexpected Warn does not fail, but nothing is asserted).
+            TeamTactics empty = MatchAssembler.ParseTactics(null, string.Empty);
+            Assert.AreEqual(TeamTactics.DefaultMove, empty.Move);
+            Assert.AreEqual(TeamTactics.DefaultOp, empty.Op);
+            Assert.AreEqual(MoveTactic.ForcedMarch, empty.Move);
+            Assert.AreEqual(OpTactic.FocusFire, empty.Op);
+
+            // Unknown name / "None" (not selectable, Q10) / undefined number → default + Warn.
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("Bogus"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("None"));
+            TeamTactics bad = MatchAssembler.ParseTactics("Bogus", "None");
+            Assert.AreEqual(MoveTactic.ForcedMarch, bad.Move);
+            Assert.AreEqual(OpTactic.FocusFire, bad.Op);
+
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("None"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("'42'"));
+            TeamTactics bad2 = MatchAssembler.ParseTactics("None", "42");
+            Assert.AreEqual(MoveTactic.ForcedMarch, bad2.Move);
+            Assert.AreEqual(OpTactic.FocusFire, bad2.Op);
+        }
+
+        [Test]
+        public void Build_DraftTactics_ToTeam0_LeaderIsFirstAssembledHero()
+        {
+            FakeGameData data = ProviderWithPresets();
+            // ghost (missing) and a duplicate are skipped → the first ASSEMBLED hero is "arc".
+            var lineup = new List<LineupEntryData>
+            {
+                Entry("ghost", -300f, 0f), Entry("arc", -300f, 100f), Entry("arc", -400f, 0f), Entry("war", -300f, -100f),
+            };
+
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), "Skirmish", "FocusFire");
+
+            Assert.AreEqual(MoveTactic.Skirmish, setup.Team0Tactics.Move);
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op);
+            Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId);
+            Assert.IsTrue(setup.Team0[0].IsTacticLeader, "FocusFire team → leader flag on");
+            Assert.IsFalse(setup.Team0[1].IsTacticLeader);
+            Assert.AreEqual(TeamTacticTuning.DefaultPhalanxRadius, setup.TacticTuning.PhalanxRadius); // Resolve fallback
+        }
+
+        [Test]
+        public void Build_NonFocusFireTeam_LeaderIdFilled_FlagOff()
+        {
+            FakeGameData data = ProviderWithPresets();
+            var lineup = new List<LineupEntryData> { Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
+
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), "Phalanx", "AllIn");
+
+            Assert.AreEqual("war", setup.Team0Tactics.LeaderHeroId, "filled even without FocusFire (§7.1)");
+            Assert.IsFalse(setup.Team0[0].IsTacticLeader);
+            Assert.IsFalse(setup.Team0[1].IsTacticLeader);
+        }
+
+        [Test]
+        public void Build_EnemyPresetColumns_ToTeam1_LeaderIsFirstNonEmptySlot()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            data.Add(new EnemyPresetData
+            {
+                Id = 1, EnemyMoveTactic = "Skirmish", EnemyOpTactic = "FocusFire",
+                // slot 0 empty → the leader is slot 1's combatant
+                Slot1_CharId = MetaUiTestSupport.ArcherCharId, Slot1_PosX = 500f, Slot1_PosY = 0f,
+                Slot2_CharId = MetaUiTestSupport.WarriorCharId, Slot2_PosX = 600f, Slot2_PosY = 100f,
+            });
+
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
+
+            Assert.AreEqual(MoveTactic.Skirmish, setup.Team1Tactics.Move);
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team1Tactics.Op);
+            Assert.AreEqual("E1_1", setup.Team1Tactics.LeaderHeroId);
+            Assert.IsTrue(setup.Team1[0].IsTacticLeader);
+            // Collection path → the player gets the default tactics, leader = first AutoFill hero.
+            Assert.AreEqual(MoveTactic.ForcedMarch, setup.Team0Tactics.Move);
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op);
+            Assert.AreEqual("war", setup.Team0Tactics.LeaderHeroId);
+        }
+
+        [Test]
+        public void Build_EnemyPresetEmptyOrUnknownTactic_DefaultPlusWarn()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            data.Add(new EnemyPresetData
+            {
+                Id = 1, EnemyMoveTactic = null, EnemyOpTactic = "Bogus", // un-reimported cell + a typo
+                Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
+            });
+
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("empty tactic"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("Bogus"));
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
+
+            Assert.AreEqual(MoveTactic.ForcedMarch, setup.Team1Tactics.Move);
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team1Tactics.Op);
+        }
+
+        [Test]
+        public void Build_MirrorFallback_DefaultEnemyTactics()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider(); // no presets
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), new[] { Entry("arc", -300f, 0f) }, 0, Cfg(),
+                "Phalanx", "LastStand");
+
+            Assert.AreEqual(MoveTactic.Phalanx, setup.Team0Tactics.Move);
+            Assert.AreEqual(OpTactic.LastStand, setup.Team0Tactics.Op);
+            Assert.AreEqual(MoveTactic.ForcedMarch, setup.Team1Tactics.Move);
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team1Tactics.Op);
+            Assert.AreEqual("Mirror_0", setup.Team1Tactics.LeaderHeroId);
         }
 
         [Test]
@@ -323,9 +434,8 @@ namespace FantasyManager.Tests.EditMode
             FakeGameData data = ProviderWithPresets();
             HeroCollection heroes = Heroes();
 
-            MatchSetup viaCollection = MatchAssembler.Build(data, heroes, 99, Cfg(), CombatStance.Aggressive);
-            MatchSetup viaLineup = MatchAssembler.Build(data, heroes, LineupDefaults.AutoFill(data, heroes), 99, Cfg(),
-                CombatStance.Aggressive);
+            MatchSetup viaCollection = MatchAssembler.Build(data, heroes, 99, Cfg());
+            MatchSetup viaLineup = MatchAssembler.Build(data, heroes, LineupDefaults.AutoFill(data, heroes), 99, Cfg());
 
             AssertSameSetup(viaCollection, viaLineup);
         }
@@ -333,8 +443,13 @@ namespace FantasyManager.Tests.EditMode
         private static void AssertSameSetup(MatchSetup a, MatchSetup b)
         {
             Assert.AreEqual(a.MatchSeed, b.MatchSeed);
-            Assert.AreEqual(a.Team0HoldMul, b.Team0HoldMul);
-            Assert.AreEqual(a.Team1HoldMul, b.Team1HoldMul);
+            Assert.AreEqual(a.Tuning.EngageHoldMul, b.Tuning.EngageHoldMul);
+            Assert.AreEqual(a.Team0Tactics.Move, b.Team0Tactics.Move);
+            Assert.AreEqual(a.Team0Tactics.Op, b.Team0Tactics.Op);
+            Assert.AreEqual(a.Team0Tactics.LeaderHeroId, b.Team0Tactics.LeaderHeroId);
+            Assert.AreEqual(a.Team1Tactics.Move, b.Team1Tactics.Move);
+            Assert.AreEqual(a.Team1Tactics.Op, b.Team1Tactics.Op);
+            Assert.AreEqual(a.Team1Tactics.LeaderHeroId, b.Team1Tactics.LeaderHeroId);
             AssertSameTeam(a.Team0, b.Team0);
             AssertSameTeam(a.Team1, b.Team1);
         }

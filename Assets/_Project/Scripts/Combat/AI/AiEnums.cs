@@ -30,7 +30,14 @@ namespace FantasyManager.Combat
 
     public enum ReactionPattern { None, Independent, Protector, Assistant, Avenger, Opportunist }
 
-    public enum CombatStance { Balanced, Defensive, Aggressive }            // §6.3 team instruction v1
+    // Team tactics (team-tactics spec §1/§2.1) — two slots per team, replacing the old CombatStance (§6).
+    // None = "no effect" for tests/experiments only; game data can't pick it (an assembly parse of "None"
+    // warns and falls back to the default tactic, Q10). Appended values only — data stores the NAME.
+    public enum MoveTactic { None, ForcedMarch, Skirmish, Phalanx }                       // 기동 slot
+    public enum OpTactic { None, FocusFire, OpeningBurst, Preserve, AllIn, LastStand }   // 운영 (2nd) slot
+
+    // Which damage path a tactic damage multiplier is asked for (team-tactics §4): FocusFire's bonus skips DoT.
+    public enum TacticDamageKind { BasicAttack, Skill, DoT }
 
     /// <summary>
     /// String -> enum parser (combat-ai spec §2.1). Assembly-time only —

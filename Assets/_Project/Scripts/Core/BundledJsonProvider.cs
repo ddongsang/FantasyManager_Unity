@@ -109,9 +109,9 @@ namespace FantasyManager.Core
             Register(enemyPresetTable?.rows, "enemy preset", "id");
 
             // TeamInstructionTable is loaded GRACEFULLY (local ok, not the shared
-            // allOk) — a project that hasn't re-imported the 6단계 CSV yet must
-            // still boot, with stance multipliers defaulting to 1.0 (combat-ai
-            // §6.3). Its absence must not flip IsLoaded nor log an Error (which
+            // allOk) — a project that hasn't re-imported the CSV yet must
+            // still boot; the UI then shows raw tactic enum names (team-tactics
+            // §2.2). Its absence must not flip IsLoaded nor log an Error (which
             // would fail EditMode tests that don't expect one).
             int teamInstructionCount = LoadTeamInstructions();
 
@@ -174,7 +174,7 @@ namespace FantasyManager.Core
             }
             catch (Exception e)
             {
-                Log.Warn($"BundledJsonProvider: TeamInstructionTable.json unavailable ({path}) — combat stance ×1.0 fallback until CSV re-import. {e.Message}");
+                Log.Warn($"BundledJsonProvider: TeamInstructionTable.json unavailable ({path}) — team-tactic names fall back to enum names until CSV re-import. {e.Message}");
                 return Register(new List<TeamInstructionData>(), "team instruction", "id").Count;
             }
         }

@@ -6,7 +6,7 @@ namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
     /// combat-ai spec §14 G — the five Position movement patterns around the
-    /// stance engagement distance (holdDist = AttackRange × HoldMul), squared-
+    /// engagement distance (holdDist = AttackRange × HoldMul), squared-
     /// distance hold band with hysteresis, Flank offset, HoldLine screening.
     /// </summary>
     public class HeroAiMovementTests
@@ -209,11 +209,12 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void Stance_Aggressive_HoldsCloser()
+        public void SmallerHoldMul_HoldsCloser()
         {
-            // Same Retreat unit converges to holdDist = range × HoldMul: an
-            // Aggressive team (0.5) holds at half the range a Defensive one (1.0)
-            // does. Fine step so it settles inside the hold band.
+            // Same Retreat unit converges to holdDist = range × HoldMul: a 0.5
+            // factor holds at half the range a 1.0 factor does (numeric test seam —
+            // the game path uses the shared EngageHoldMul, team-tactics §6).
+            // Fine step so it settles inside the hold band.
             float ConvergedDistance(float holdMul)
             {
                 HeroCombatant c = Combatant("c", 0, new SimVec2(1000, 0), Stats(moveSpeed: 100f, attackRange: 200f),
@@ -224,12 +225,12 @@ namespace FantasyManager.Tests.EditMode
                 return SimVec2.Distance(c.Position, enemy.Position);
             }
 
-            float aggressive = ConvergedDistance(0.5f); // holdDist 100
-            float defensive = ConvergedDistance(1.0f);  // holdDist 200
+            float close = ConvergedDistance(0.5f); // holdDist 100
+            float far = ConvergedDistance(1.0f);   // holdDist 200
 
-            Assert.AreEqual(100f, aggressive, 10f);
-            Assert.AreEqual(200f, defensive, 10f);
-            Assert.Less(aggressive, defensive);
+            Assert.AreEqual(100f, close, 10f);
+            Assert.AreEqual(200f, far, 10f);
+            Assert.Less(close, far);
         }
 
         [Test]

@@ -142,7 +142,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
             var sb = new StringBuilder();
             sb.AppendLine("# 근접 이동 분해 실험");
@@ -365,7 +365,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
             // Current provisional rule set: bounds + plant + backpedal (emulated), L2 lock on both teams,
             // speed table, melee attack ×1.5 (TODO provisional range tax).
@@ -483,7 +483,7 @@ namespace FantasyManager.Tests.EditMode
                     ScaleSkillPower(data, power);
                     SkillCatalog skills = SkillCatalog.Build(data);
                     CombatTuning tuning = CombatTuning.Resolve(data);
-                    float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+                    float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
                     var probe = new Probe();
                     float aWins = 0f, secs = 0f, onOffWins = 0f;
@@ -564,7 +564,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
             var plain = new Variant { Name = "native" };
 
             var rules = new[]
@@ -732,7 +732,7 @@ namespace FantasyManager.Tests.EditMode
                     SkillCatalog skills = SkillCatalog.Build(data);
                     CombatTuning tuning = CombatTuning.Resolve(data);
                     Assert.AreEqual(lockSec, tuning.ActionMoveLockSeconds, 1e-6f, "override applied");
-                    float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+                    float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
                     var ends = new float[4];
                     float aWins = 0f, secs = 0f;
@@ -798,7 +798,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
             var plain = new Variant { Name = "native" };
 
             var matchups = new (string name, int[] a, int[] b, float boost, string expected)[]

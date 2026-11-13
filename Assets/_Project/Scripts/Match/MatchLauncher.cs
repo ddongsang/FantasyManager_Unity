@@ -123,7 +123,7 @@ namespace FantasyManager.Match
 
         /// <summary>
         /// 전투 시작 (meta-ui §8.6): formation stage off (ally + enemy preview pawns gone,
-        /// formation camera → spectator), stance parsed from the draft, lineup-driven assembly,
+        /// formation camera → spectator), team tactics parsed from the draft, lineup-driven assembly,
         /// HeroView/HP-bar spawn, round 0. Idempotent (a second call is ignored).
         /// SetLastUsed is done by the Setup screen before calling this (it knows the tab index).
         /// Determinism: MatchSetup = f(draft, seed) — the preview pawns never touch the sim.
@@ -146,10 +146,11 @@ namespace FantasyManager.Match
             // 1) Assemble FIRST (pure). A failure here changes nothing: the Setup screen and its
             //    pawns stay, the gate stays open, 전투 시작 can be pressed again.
             MatchSetup setup;
-            CombatStance stance = MatchAssembler.ParseStance(draft.TeamStance);
             try
             {
-                setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, draft.Heroes, MatchSeed, _cfg, stance);
+                // team-tactics §7.1 — the draft's two tactic NAMES are parsed inside Build (ParseTactics).
+                setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, draft.Heroes, MatchSeed, _cfg,
+                    draft.MoveTactic, draft.OpTactic);
             }
             catch (Exception e)
             {
@@ -161,7 +162,8 @@ namespace FantasyManager.Match
             //    A spawn/Begin failure is logged and the battle stays closed (no second attempt).
             _gate.MarkStarted();
             if (_stage != null) _stage.Deactivate();
-            Log.Match($"MatchLauncher: battle start — {setup.Team0.Count} vs {setup.Team1.Count}, stance {stance}, seed {MatchSeed}.");
+            Log.Match($"MatchLauncher: battle start — {setup.Team0.Count} vs {setup.Team1.Count}, " +
+                $"tactics {setup.Team0Tactics} vs {setup.Team1Tactics}, seed {MatchSeed}.");
 
             try
             {

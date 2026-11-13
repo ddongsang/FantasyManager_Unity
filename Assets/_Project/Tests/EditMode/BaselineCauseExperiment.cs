@@ -31,7 +31,7 @@ namespace FantasyManager.Tests.EditMode
         private static readonly (float x, float y)[] Layout =
             { (1000f, -400f), (900f, -200f), (1100f, 0f), (900f, 200f), (1000f, 400f) };
 
-        // Class-default roles (same as StanceImpactExperiment M2/M3).
+        // Class-default roles (same as the removed stance-impact experiment's M2/M3).
         private static readonly int[] Ranged = { 6, 2, 3, 2, 5 };
         private static readonly int[] Melee = { 1, 6, 4, 7, 8 };
 
@@ -166,7 +166,7 @@ namespace FantasyManager.Tests.EditMode
 
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
             var sb = new StringBuilder();
             sb.AppendLine("# 조합 기준선 원인 실험 (근접 중심 vs 원거리 중심)");

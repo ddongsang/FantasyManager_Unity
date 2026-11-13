@@ -11,7 +11,7 @@ namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
     /// Side-bias diagnosis (2026-11-09) — NOT a regression test. Mirror matchups should be ~50%, but the
-    /// stance experiment showed team1 favoured. Isolates two suspects:
+    /// (since removed) stance experiment showed team1 favoured. Isolates two suspects:
     ///   (A) process order — equal-speed heroes act in HeroId order, so team0 ("T0_") always acts first;
     ///   (B) layout chirality — Flank uses RightPerp (rotation-symmetric) but the lineup is X-mirrored
     ///       (reflection-symmetric), so the two teams' flankers circle to different relative sides.
@@ -79,7 +79,9 @@ namespace FantasyManager.Tests.EditMode
             var sb = new StringBuilder();
             sb.AppendLine("# 진영 편향 진단");
             sb.AppendLine();
-            sb.AppendLine($"- 거울 매치업(같은 팀·같은 자세), 시드 {Seeds}개. 공정하면 team0 승률 ≈ 50% (표준오차 ±2.9%p).");
+            // team-tactics §6: the stance loop collapsed to the single shared engagement-distance factor.
+            float hold = tuning.EngageHoldMul;
+            sb.AppendLine($"- 거울 매치업(같은 팀·같은 교전 거리 배율 {hold:0.##}), 시드 {Seeds}개. 공정하면 team0 승률 ≈ 50% (표준오차 ±2.9%p).");
             sb.AppendLine("- 칸 = team0 승률 / 평균 HP 차(team0−team1, %p) / 시간종료 비율.");
             sb.AppendLine();
 
@@ -87,17 +89,14 @@ namespace FantasyManager.Tests.EditMode
             {
                 sb.AppendLine($"## HP ×{hpScale:0}");
                 sb.AppendLine();
-                sb.AppendLine("| 변형 | 혼성 Balanced | 혼성 Defensive | 혼성(측면X) Balanced | 혼성(측면X) Defensive |");
-                sb.AppendLine("|---|---|---|---|---|");
+                sb.AppendLine("| 변형 | 혼성 | 혼성(측면X) |");
+                sb.AppendLine("|---|---|---|");
                 foreach (Variant v in Variants)
                 {
                     sb.Append($"| {v.Name} |");
                     foreach (Unit[] comp in new[] { Mixed, MixedNoFlank })
                     {
-                        foreach (CombatStance st in new[] { CombatStance.Balanced, CombatStance.Defensive })
-                        {
-                            sb.Append(' ').Append(Cell(data, skills, tuning, comp, st, hpScale, v)).Append(" |");
-                        }
+                        sb.Append(' ').Append(Cell(data, skills, tuning, comp, hold, hpScale, v)).Append(" |");
                     }
                     sb.AppendLine();
                 }
@@ -112,9 +111,8 @@ namespace FantasyManager.Tests.EditMode
         }
 
         private static string Cell(IGameDataProvider data, SkillCatalog skills, CombatTuning tuning, Unit[] comp,
-            CombatStance stance, float hpScale, Variant v)
+            float hold, float hpScale, Variant v)
         {
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, stance);
             float wins = 0f, margin = 0f;
             int timeouts = 0;
             for (int seed = 1; seed <= Seeds; seed++)

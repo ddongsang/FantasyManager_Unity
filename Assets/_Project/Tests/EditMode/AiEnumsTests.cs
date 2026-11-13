@@ -16,7 +16,8 @@ namespace FantasyManager.Tests.EditMode
         {
             Assert.AreEqual(PositionBehavior.Retreat, AiEnums.ParseEnum("Retreat", PositionBehavior.HoldLine));
             Assert.AreEqual(ReactionPattern.Avenger, AiEnums.ParseEnum("avenger", ReactionPattern.Independent));
-            Assert.AreEqual(CombatStance.Aggressive, AiEnums.ParseEnum("AGGRESSIVE", CombatStance.Balanced));
+            Assert.AreEqual(OpTactic.LastStand, AiEnums.ParseEnum("LASTSTAND", OpTactic.FocusFire));
+            Assert.AreEqual(MoveTactic.Phalanx, AiEnums.ParseEnum("phalanx", MoveTactic.ForcedMarch));
         }
 
         [Test]

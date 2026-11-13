@@ -35,7 +35,7 @@ namespace FantasyManager.Tests.EditMode
 
         private static DeckPresetData MakePreset(string heroId, float x = -300f)
         {
-            var preset = new DeckPresetData { TeamStance = "Aggressive" };
+            var preset = new DeckPresetData { MoveTactic = "Skirmish", OpTactic = "LastStand" };
             var entry = new LineupEntryData
             {
                 HeroId = heroId, PosX = x, PosY = 10f,
@@ -94,7 +94,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1, stored.Heroes.Count);
             Assert.AreEqual(-300f, stored.Heroes[0].PosX);
             Assert.AreEqual(30, stored.Heroes[0].TacticSlots[0].ConditionParam);
-            Assert.AreEqual("Aggressive", stored.TeamStance);
+            Assert.AreEqual("Skirmish", stored.MoveTactic);
+            Assert.AreEqual("LastStand", stored.OpTactic);
             Assert.IsTrue(service.IsValid(1));
             Assert.AreEqual(1, service.LastUsedIndex);
         }
@@ -166,7 +167,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1, service2.LastUsedIndex);
             Assert.IsTrue(service2.IsValid(1));
             DeckPresetData p = service2.Get(1);
-            Assert.AreEqual("Aggressive", p.TeamStance);
+            Assert.AreEqual("Skirmish", p.MoveTactic); // team-tactics §10 — new fields round-trip
+            Assert.AreEqual("LastStand", p.OpTactic);
             Assert.AreEqual("h1", p.Heroes[0].HeroId);
             Assert.AreEqual(-444f, p.Heroes[0].PosX);
             Assert.AreEqual("LowestHP", p.Heroes[0].RoleTarget);
@@ -200,6 +202,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1, back.DeckPresets.Count);
             Assert.AreEqual("h9", back.DeckPresets[0].Heroes[0].HeroId);
             Assert.AreEqual("Enemy", back.DeckPresets[0].Heroes[0].TacticSlots[0].ConditionTarget);
+            Assert.AreEqual("Skirmish", back.DeckPresets[0].MoveTactic);
+            Assert.AreEqual("LastStand", back.DeckPresets[0].OpTactic);
         }
     }
 }

@@ -38,8 +38,9 @@ namespace FantasyManager.Combat
                 case SkillAutoRule.TargetInRange:
                 {
                     // The only rule with range in its condition — enemy skills never approach (§8.2).
+                    // Enemy-side pick: a retreating target is skipped (team-tactics §5.2).
                     HeroCombatant t = c.CurrentTarget;
-                    if (t == null || !t.IsAlive || !InSkillRange(c, def, t)) return null;
+                    if (t == null || !t.IsTargetable || !InSkillRange(c, def, t)) return null;
                     return PassesHealFilter(def, t) ? t : null;
                 }
                 case SkillAutoRule.AllyHpBelow:
@@ -50,7 +51,7 @@ namespace FantasyManager.Combat
                 case SkillAutoRule.AllyRecentlyAttacked:
                     return LowestRatioAlly(c, ctx, def.HasHeal, recentlyAttackedOnly: true);
                 case SkillAutoRule.HasTarget:
-                    return c.CurrentTarget != null && c.CurrentTarget.IsAlive ? c : null;
+                    return c.CurrentTarget != null && c.CurrentTarget.IsTargetable ? c : null; // §5.2
                 case SkillAutoRule.EnemiesInRadius:
                     return CountEnemiesInRadius(c, def.Radius, ctx) >= def.AutoParam ? c : null;
                 default:
@@ -110,7 +111,9 @@ namespace FantasyManager.Combat
                         case TargetSelector.LowestHP: t = ctx.SelectEnemy(c, TargetSelector.LowestHP); break;
                         default: t = ctx.NearestEnemy(c); break;                 // Nearest
                     }
-                    if (t == null || !t.IsAlive || !InSkillRange(c, def, t)) return null;
+                    // Enemy single target: retreating heroes excluded (team-tactics §5.2; NearestEnemy/SelectEnemy
+                    // already filter, the Default = engaged target is checked here).
+                    if (t == null || !t.IsTargetable || !InSkillRange(c, def, t)) return null;
                     return PassesHealFilter(def, t) ? t : null;
                 }
 

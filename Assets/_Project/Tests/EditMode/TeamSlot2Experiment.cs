@@ -118,7 +118,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
             SkillCatalog skills = SkillCatalog.Build(data);
             CombatTuning tuning = CombatTuning.Resolve(data);
-            float hold = TeamStanceEvaluator.ResolveHoldMul(data, CombatStance.Balanced);
+            float hold = CombatTuning.Resolve(data).EngageHoldMul; // team-tactics §6 (old Balanced stance value)
 
             var matchups = new (string name, int[] a, int[] b)[]
             {

@@ -20,9 +20,6 @@ namespace FantasyManager.Tests.EditMode
     /// </summary>
     public class MatchTacticEditTests
     {
-        private const float AggressiveHoldMul = 0.5f;
-        private const float DefensiveHoldMul = 0.8f;
-
         // Short rounds (3 s) so round 0 ends by time with both teams alive → TacticEdit is reached.
         private static MatchConfig Cfg(float tacticEditSeconds = 30f) => new MatchConfig
         {
@@ -34,16 +31,18 @@ namespace FantasyManager.Tests.EditMode
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             data.Add(new EnemyPresetData
             {
-                Id = 1, EnemyStance = "Balanced",
+                Id = 1, EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
                 Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
                 Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Independent",
                 Slot1_CharId = MetaUiTestSupport.ArcherCharId, Slot1_PosX = 700f, Slot1_PosY = 200f,
                 Slot1_Position = "HoldLine", Slot1_Target = "Nearest", Slot1_Reaction = "Independent",
             });
+            // Display rows only (team-tactics §2.2) — the tactic numbers come from TeamTacticTuning.
             data.Add(
-                new TeamInstructionData { Id = 1, Category = "CombatStance", Value = "Balanced", HoldMul = 1f },
-                new TeamInstructionData { Id = 2, Category = "CombatStance", Value = "Aggressive", HoldMul = AggressiveHoldMul },
-                new TeamInstructionData { Id = 3, Category = "CombatStance", Value = "Defensive", HoldMul = DefensiveHoldMul });
+                new TeamInstructionData { Id = 1, Category = "Move", Value = "ForcedMarch", DisplayName = "강행군" },
+                new TeamInstructionData { Id = 3, Category = "Move", Value = "Phalanx", DisplayName = "방진" },
+                new TeamInstructionData { Id = 4, Category = "Op", Value = "FocusFire", DisplayName = "일점사" },
+                new TeamInstructionData { Id = 8, Category = "Op", Value = "LastStand", DisplayName = "결사 항전" });
             return data;
         }
 
@@ -55,7 +54,7 @@ namespace FantasyManager.Tests.EditMode
 
         private static MatchSetup BuildSetup(FakeGameData data, HeroCollection heroes, DeckPresetData draft, int seed,
             MatchConfig cfg = null) =>
-            MatchAssembler.Build(data, heroes, draft.Heroes, seed, cfg ?? Cfg(), MatchAssembler.ParseStance(draft.TeamStance));
+            MatchAssembler.Build(data, heroes, draft.Heroes, seed, cfg ?? Cfg(), draft.MoveTactic, draft.OpTactic);
 
         private static TacticSlotData Slot(int index, int cond, string target, int param, int action, bool enabled) =>
             new TacticSlotData
@@ -64,11 +63,12 @@ namespace FantasyManager.Tests.EditMode
                 ActionId = action, Enabled = enabled, UtilityScore = 1f,
             };
 
-        // Every Team0 hero: role Retreat/HighestHP/Avenger + a single custom slot; stance Defensive.
+        // Every Team0 hero: role Retreat/HighestHP/Avenger + a single custom slot; tactics Phalanx + LastStand.
         private static DeckPresetData EditedDraft(DeckPresetData baseDraft)
         {
             DeckPresetData d = baseDraft.DeepCopy();
-            d.TeamStance = "Defensive";
+            d.MoveTactic = "Phalanx";
+            d.OpTactic = "LastStand";
             foreach (LineupEntryData e in d.Heroes)
             {
                 e.RolePosition = "Retreat";
@@ -101,8 +101,13 @@ namespace FantasyManager.Tests.EditMode
                 Assert.AreEqual(built.Team0[i].Role, applied.Team0[i].Role, applied.Team0[i].HeroId);
                 CollectionAssert.AreEqual(built.Team0[i].TacticSlots, applied.Team0[i].TacticSlots, applied.Team0[i].HeroId);
             }
-            Assert.AreEqual(built.Team0HoldMul, applied.Team0HoldMul);
-            Assert.AreEqual(DefensiveHoldMul, applied.Team0HoldMul);
+            // team-tactics §7.2 — Team0's slots re-resolved like Build, the leader kept.
+            Assert.AreEqual(built.Team0Tactics.Move, applied.Team0Tactics.Move);
+            Assert.AreEqual(built.Team0Tactics.Op, applied.Team0Tactics.Op);
+            Assert.AreEqual(built.Team0Tactics.LeaderHeroId, applied.Team0Tactics.LeaderHeroId);
+            Assert.AreEqual(MoveTactic.Phalanx, applied.Team0Tactics.Move);
+            Assert.AreEqual(OpTactic.LastStand, applied.Team0Tactics.Op);
+            Assert.AreEqual("war", applied.Team0Tactics.LeaderHeroId);
             Assert.AreEqual(new HeroRoleAssignment(PositionBehavior.Retreat, TargetPriority.HighestHP, ReactionPattern.Avenger),
                 applied.Team0[0].Role);
             Assert.AreEqual(TargetSelector.HighestHP, applied.Team0[0].TacticSlots[0].ActionSelector);
@@ -121,7 +126,7 @@ namespace FantasyManager.Tests.EditMode
             HeroRoleAssignment arcRole = setup.Team0[1].Role;
             TacticSlot[] arcSlots = setup.Team0[1].TacticSlots;
             HeroRoleAssignment enemyRole = setup.Team1[0].Role;
-            float team1HoldMul = setup.Team1HoldMul;
+            TeamTactics team1Tactics = setup.Team1Tactics;
 
             // Edited draft: war moved + re-roled, arc missing, a hero that isn't in the battle.
             DeckPresetData edited = start.DeepCopy();
@@ -143,7 +148,9 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(arcRole, setup.Team0[1].Role, "no entry → unchanged");
             Assert.AreSame(arcSlots, setup.Team0[1].TacticSlots);
             Assert.AreEqual(enemyRole, setup.Team1[0].Role);
-            Assert.AreEqual(team1HoldMul, setup.Team1HoldMul);
+            Assert.AreEqual(team1Tactics.Move, setup.Team1Tactics.Move, "Team1 tactics untouched (§7.2)");
+            Assert.AreEqual(team1Tactics.Op, setup.Team1Tactics.Op);
+            Assert.AreEqual(team1Tactics.LeaderHeroId, setup.Team1Tactics.LeaderHeroId);
         }
 
         [Test]
@@ -157,7 +164,8 @@ namespace FantasyManager.Tests.EditMode
             MatchAssembler.ApplyTactics(data, setup, EditedDraft(start)); // war = Retreat + custom slot
 
             DeckPresetData cleared = start.DeepCopy();
-            cleared.TeamStance = "Aggressive";
+            cleared.MoveTactic = "Skirmish";
+            cleared.OpTactic = "FocusFire";
             LineupEntryData war = cleared.Heroes[0];
             war.RolePosition = string.Empty;
             war.RoleTarget = null;
@@ -168,7 +176,11 @@ namespace FantasyManager.Tests.EditMode
             (TacticSlot[] classSlots, HeroRoleAssignment classRole) = CombatantFactory.LoadAiData(data, "Warrior");
             Assert.AreEqual(classRole, setup.Team0[0].Role, "empty axes → CLASS default, not the earlier edit");
             CollectionAssert.AreEqual(classSlots, setup.Team0[0].TacticSlots, "empty slot list → class default");
-            Assert.AreEqual(AggressiveHoldMul, setup.Team0HoldMul, "stance re-resolved");
+            Assert.AreEqual(MoveTactic.Skirmish, setup.Team0Tactics.Move, "tactics re-resolved");
+            Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op);
+            // IsTacticLeader recomputed on every apply: off under LastStand, back on under FocusFire (leader = war).
+            Assert.IsTrue(setup.Team0[0].IsTacticLeader);
+            Assert.IsFalse(setup.Team0[1].IsTacticLeader);
         }
 
         [Test]
@@ -178,12 +190,13 @@ namespace FantasyManager.Tests.EditMode
             HeroCollection heroes = Heroes();
             DeckPresetData start = DraftOf(data, heroes);
             MatchSetup setup = BuildSetup(data, heroes, start, 0);
-            float holdMul = setup.Team0HoldMul;
+            TeamTactics before = setup.Team0Tactics;
 
             Assert.IsFalse(MatchAssembler.ApplyTactics(null, setup, EditedDraft(start)));
             Assert.IsFalse(MatchAssembler.ApplyTactics(data, null, start));
             Assert.IsFalse(MatchAssembler.ApplyTactics(data, setup, null));
-            Assert.AreEqual(holdMul, setup.Team0HoldMul);
+            Assert.AreEqual(before.Move, setup.Team0Tactics.Move);
+            Assert.AreEqual(before.Op, setup.Team0Tactics.Op);
             Assert.AreNotEqual(PositionBehavior.Retreat, setup.Team0[0].Role.Position);
         }
 
@@ -229,12 +242,15 @@ namespace FantasyManager.Tests.EditMode
                 Assert.AreEqual(MatchState.RoundInProgress, c.State);
                 Assert.IsFalse(c.ApplyPlayerTactics(edited), "mid-round edits are refused (in-round invariance)");
                 Assert.AreNotEqual(PositionBehavior.Retreat, setup.Team0[0].Role.Position);
-                Assert.AreEqual(start.TeamStance, c.PlayerDraftCopy().TeamStance);
+                Assert.AreEqual(start.MoveTactic, c.PlayerDraftCopy().MoveTactic);
+                Assert.AreEqual(start.OpTactic, c.PlayerDraftCopy().OpTactic);
+                Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op, "mid-round: tactics unchanged");
 
                 RunUntil(c, MatchState.TacticEdit);
                 Assert.IsTrue(c.ApplyPlayerTactics(edited));
                 Assert.AreEqual(PositionBehavior.Retreat, setup.Team0[0].Role.Position);
-                Assert.AreEqual(DefensiveHoldMul, setup.Team0HoldMul);
+                Assert.AreEqual(MoveTactic.Phalanx, setup.Team0Tactics.Move);
+                Assert.AreEqual(OpTactic.LastStand, setup.Team0Tactics.Op);
             });
         }
 
@@ -321,20 +337,21 @@ namespace FantasyManager.Tests.EditMode
                 DeckPresetData start = DraftOf(data, heroes);
                 c.Begin(BuildSetup(data, heroes, start, 9), null, data, start);
 
-                start.TeamStance = "Aggressive"; // caller mutation after Begin must not leak in
+                start.MoveTactic = "Skirmish"; // caller mutation after Begin must not leak in
                 DeckPresetData a = c.PlayerDraftCopy();
                 DeckPresetData b = c.PlayerDraftCopy();
                 Assert.AreNotSame(a, b);
-                Assert.AreEqual("Balanced", a.TeamStance);
+                Assert.AreEqual("ForcedMarch", a.MoveTactic);
                 a.Heroes[0].RolePosition = "Flank";
                 Assert.AreNotEqual("Flank", c.PlayerDraftCopy().Heroes[0].RolePosition);
 
                 RunUntil(c, MatchState.TacticEdit);
                 DeckPresetData edited = EditedDraft(c.PlayerDraftCopy());
                 Assert.IsTrue(c.ApplyPlayerTactics(edited));
-                edited.TeamStance = "Aggressive"; // mutation after apply must not leak in either
+                edited.MoveTactic = "Skirmish"; // mutation after apply must not leak in either
                 DeckPresetData after = c.PlayerDraftCopy();
-                Assert.AreEqual("Defensive", after.TeamStance, "stored draft = last applied");
+                Assert.AreEqual("Phalanx", after.MoveTactic, "stored draft = last applied");
+                Assert.AreEqual("LastStand", after.OpTactic);
                 Assert.AreEqual("Retreat", after.Heroes[0].RolePosition);
             });
         }

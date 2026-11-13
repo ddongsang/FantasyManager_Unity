@@ -59,6 +59,13 @@ namespace FantasyManager.Tests.EditMode
             new CombatSimulation(units, CombatRng.ForRound(seed, 1), Dt, roundLength, obs, team0HoldMul, team1HoldMul,
                 Tuning(initialRatio));
 
+        // team-tactics §11.1 — same fixture with both teams' tactics (hold 1/1, TeamTacticTuning.Default unless given).
+        public static CombatSimulation TacticSim(List<HeroCombatant> units, TeamTactics team0, TeamTactics team1,
+            ISimObserver obs = null, int seed = 1, float initialRatio = 0f, float roundLength = RoundLength,
+            float dt = Dt, int round = 1, TeamTacticTuning? tacticTuning = null) =>
+            new CombatSimulation(units, CombatRng.ForRound(seed, round), dt, roundLength, obs, 1f, 1f,
+                Tuning(initialRatio), team0, team1, tacticTuning ?? TeamTacticTuning.Default);
+
         // Ticks the sim, stamping the recorder's tick number first (1-based, = the sim's tick count).
         public static bool Step(CombatSimulation sim, SkillRecorder rec)
         {

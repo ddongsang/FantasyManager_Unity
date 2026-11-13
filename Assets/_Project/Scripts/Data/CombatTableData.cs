@@ -160,21 +160,21 @@ namespace FantasyManager.Data
         public List<DefaultHeroRoleData> rows;
     }
 
-    // Team-instruction static data (combat-ai spec §6.3, team-instruction v1).
-    // v1 consumes only Category=="CombatStance" rows via HoldMul; the schema
-    // is intentionally forward-compatible with v2's other 3 axes (new Category
-    // rows + effect columns). Enum-like columns stay string (Data cannot
-    // reference Combat's CombatStance — layering rule).
+    // Team-tactic DISPLAY data (team-tactics spec §2.2, ✅ Q-D) — one row per tactic: Category "Move" (기동 slot)
+    // or "Op" (운영 slot), Value = the Combat enum NAME (MoveTactic / OpTactic), plus the on-screen name /
+    // effect / cost text. No numbers here: the tactic values live in ConstantTable (TeamTacticTuning, §2.3).
+    // Enum-like columns stay string (Data cannot reference Combat's enums — layering rule).
     [Serializable]
     public class TeamInstructionData : IIntKeyedRow
     {
-        int IIntKeyedRow.RowKey => Id;   // stance lookup iterates GetRows (Category/Value match)
+        int IIntKeyedRow.RowKey => Id;   // UI iterates GetRows (file order = dropdown order, §8.2)
 
         public int Id;
-        public string Category;
-        public string Value;
-        public float HoldMul;   // combat-ai §6.3 — engagement-distance multiplier (x AttackRange)
+        public string Category;     // "Move" / "Op"
+        public string Value;        // MoveTactic / OpTactic enum name
         public string DisplayName;
+        public string Effect;       // TODO: wording polished at the Play Mode check (⏸ Q-F)
+        public string Cost;
     }
 
     [Serializable]
@@ -183,10 +183,10 @@ namespace FantasyManager.Data
         public List<TeamInstructionData> rows;
     }
 
-    // Flat 5-slot x 6-field layout (Id + 30 fields) + EnemyStance — mirrors
+    // Flat 5-slot x 6-field layout (Id + 30 fields) + the two preset tactics — mirrors
     // EnemyPresetTable.csv exactly so JsonUtility can (de)serialize without a
-    // nested-array workaround. EnemyStance is appended LAST (combat-ai §4.2);
-    // existing JSON without it parses to null -> Balanced fallback (graceful).
+    // nested-array workaround. EnemyMoveTactic / EnemyOpTactic are appended LAST (team-tactics §2.4,
+    // replacing the old EnemyStance); JSON without them parses to null -> default tactics + Warn (graceful).
     [Serializable]
     public class EnemyPresetData : IIntKeyedRow
     {
@@ -209,7 +209,8 @@ namespace FantasyManager.Data
         public int Slot4_CharId; public float Slot4_PosX; public float Slot4_PosY;
         public string Slot4_Position; public string Slot4_Target; public string Slot4_Reaction;
 
-        public string EnemyStance; // combat-ai §4.2 — preset-wide combat stance (empty -> Balanced)
+        public string EnemyMoveTactic; // team-tactics §2.4 — MoveTactic enum name (empty/unknown -> default + Warn)
+        public string EnemyOpTactic;   // OpTactic enum name
     }
 
     [Serializable]

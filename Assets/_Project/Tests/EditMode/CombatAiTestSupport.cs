@@ -65,7 +65,7 @@ namespace FantasyManager.Tests.EditMode
     {
         private readonly List<HeroCombatant> _combatants;
 
-        public float Team0HoldMul = 1f; // 1.0 = Balanced (hold at full range)
+        public float Team0HoldMul = 1f; // 1.0 = hold at full range (numeric seam; game path = EngageHoldMul)
         public float Team1HoldMul = 1f;
         public CombatTuning TuningValue = CombatTuning.Default;
 
@@ -82,7 +82,7 @@ namespace FantasyManager.Tests.EditMode
             float bestSqr = 0f;
             foreach (HeroCombatant o in _combatants)
             {
-                if (o.TeamId == self.TeamId || !o.IsAlive) continue;
+                if (o.TeamId == self.TeamId || !o.IsTargetable) continue; // mirrors the sim (team-tactics §5.2)
                 float sqr = SimVec2.SqrDistance(self.Position, o.Position);
                 if (best == null || sqr < bestSqr ||
                     (sqr == bestSqr && string.CompareOrdinal(o.HeroId, best.HeroId) < 0))
@@ -129,7 +129,7 @@ namespace FantasyManager.Tests.EditMode
             float bestHp = 0f;
             foreach (HeroCombatant o in _combatants)
             {
-                if (o.TeamId == self.TeamId || !o.IsAlive) continue;
+                if (o.TeamId == self.TeamId || !o.IsTargetable) continue;
                 float hp = o.CurrentHp;
                 bool better = best == null
                     || (lowest ? hp < bestHp : hp > bestHp)

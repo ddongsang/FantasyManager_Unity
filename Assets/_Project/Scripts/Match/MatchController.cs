@@ -31,9 +31,9 @@ namespace FantasyManager.Match
 
         // (S6) The _tacticEditStubSeconds field was removed: the edit window now comes from
         // MatchConfig.TacticEditSeconds (ConstantTable Match_TacticEdit_Seconds, meta-ui §8.8).
-        // (S5) The player stance debug field was removed: the stance now comes from the
-        // battle draft (DeckPresetData.TeamStance, parsed by MatchAssembler.ParseStance in
-        // MatchLauncher.StartBattle — meta-ui §8.6).
+        // (S5) The player stance debug field was removed; the combat stance itself is gone too
+        // (team-tactics §6) — the team tactics come from the battle draft (DeckPresetData.MoveTactic /
+        // OpTactic, parsed by MatchAssembler.Build in MatchLauncher.StartBattle — team-tactics §7.1).
 
         private MatchSetup _setup;
         private ISimObserver _observer;
@@ -176,7 +176,7 @@ namespace FantasyManager.Match
 
             _playerDraft = draft.DeepCopy();
             Log.Match($"MatchController: player tactics applied for round {_roundIndex + 2} " +
-                $"(stance {draft.TeamStance}, holdMul {_setup.Team0HoldMul}).");
+                $"(draft {draft.MoveTactic}/{draft.OpTactic} -> team tactics {_setup.Team0Tactics}).");
             return true;
         }
 
@@ -220,11 +220,14 @@ namespace FantasyManager.Match
             CombatRng rng = CombatRng.ForRound(_setup.MatchSeed, roundIndex);
             // New CombatSimulation, SAME combatants list every round -> HP/death/
             // position carry over; the ctor resets ONLY AI runtime state
-            // (combat-ai §11.4). Stance multipliers + tuning were resolved at
-            // assembly and carried on MatchSetup (spec §6.3/§13); TacticEdit may
-            // have replaced Team0's TacticSlots/Role/HoldMul between rounds (§8.8).
+            // (combat-ai §11.4). Tuning + team tactics were resolved at assembly and carried on
+            // MatchSetup (spec §13, team-tactics §7); TacticEdit may have replaced Team0's
+            // TacticSlots/Role/Team0Tactics between rounds (§8.8). The engagement distance is the
+            // shared EngageHoldMul for both teams (team-tactics §6); the ctor computes this round's
+            // tactic factors (§7.3).
+            float hold = _setup.Tuning.EngageHoldMul;
             _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds,
-                _observer, _setup.Team0HoldMul, _setup.Team1HoldMul, _setup.Tuning);
+                _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning);
             _accumulator = 0f;
             SetState(MatchState.RoundInProgress);
             Log.Match($"MatchController: round {roundIndex + 1}/{_setup.Config.MaxRounds} start.");

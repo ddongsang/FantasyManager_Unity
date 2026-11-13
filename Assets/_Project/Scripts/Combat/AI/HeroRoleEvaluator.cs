@@ -7,6 +7,8 @@ namespace FantasyManager.Combat
     /// action target (§9). Reads per-combatant countdown timers only
     /// (AttackedRecency/KilledRecency &gt; 0, improvement I4) — never an
     /// absolute clock. Iterates ctx.Combatants in place (no allocation).
+    /// Every ENEMY candidate must be IsTargetable (alive and not retreating, team-tactics §5.2); ally-side
+    /// conditions (which ally was attacked / is targeting / was killed) keep IsAlive.
     /// </summary>
     public static class HeroRoleEvaluator
     {
@@ -18,8 +20,11 @@ namespace FantasyManager.Combat
 
             // Lock held until the locked target dies (combat-baseline §5, replaces the 1 s lock of §8.3).
             // No time escape; released only by the target's death or the round reset (ResetRoundAiState).
-            if (c.ReactionLockedTarget != null && c.ReactionLockedTarget.IsAlive)
-                return c.ReactionLockedTarget;
+            // A retreating locked target (team-tactics §5.2) is SKIPPED, not released: no reaction this beat, the
+            // lock stays and is valid again when the target returns.
+            HeroCombatant locked = c.ReactionLockedTarget;
+            if (locked != null && locked.IsAlive)
+                return locked.IsTargetable ? locked : null;
 
             HeroCombatant t;
             switch (c.Role.Reaction)
@@ -49,7 +54,7 @@ namespace FantasyManager.Combat
             {
                 HeroCombatant a = all[i];
                 if (a.TeamId != c.TeamId || ReferenceEquals(a, c) || !a.IsAlive) continue;
-                if (!IsRecentlyAttacked(a) || !a.LastAttackedBy.IsAlive) continue;
+                if (!IsRecentlyAttacked(a) || !a.LastAttackedBy.IsTargetable) continue;
 
                 float ratio = HpRatio(a);
                 if (ratio < lowestRatio || (ratio == lowestRatio && IsHeroIdLess(a, bestAlly)))
@@ -73,7 +78,7 @@ namespace FantasyManager.Combat
             {
                 HeroCombatant a = all[i];
                 if (a.TeamId != c.TeamId || ReferenceEquals(a, c) || !a.IsAlive) continue;
-                if (a.CurrentTarget == null || !a.CurrentTarget.IsAlive) continue;
+                if (a.CurrentTarget == null || !a.CurrentTarget.IsTargetable) continue;
 
                 float sqr = SimVec2.SqrDistance(c.Position, a.Position);
                 if (nearestAlly == null || sqr < nearestSqr || (sqr == nearestSqr && IsHeroIdLess(a, nearestAlly)))
@@ -99,7 +104,7 @@ namespace FantasyManager.Combat
             {
                 HeroCombatant a = all[i];
                 if (a.TeamId != c.TeamId || ReferenceEquals(a, c)) continue;   // alive or dead
-                if (!IsRecentlyKilled(a) || !a.LastKilledBy.IsAlive) continue;
+                if (!IsRecentlyKilled(a) || !a.LastKilledBy.IsTargetable) continue;
 
                 if (a.KilledRecency > highestRecency ||
                     (a.KilledRecency == highestRecency && IsHeroIdLess(a, bestAlly)))
@@ -122,7 +127,7 @@ namespace FantasyManager.Combat
             for (int i = 0; i < all.Count; i++)
             {
                 HeroCombatant e = all[i];
-                if (e.TeamId == c.TeamId || !e.IsAlive) continue;
+                if (e.TeamId == c.TeamId || !e.IsTargetable) continue;
 
                 float ratio = HpRatio(e);
                 if (ratio >= 0.3f) continue;
@@ -171,7 +176,7 @@ namespace FantasyManager.Combat
             for (int i = 0; i < all.Count; i++)
             {
                 HeroCombatant e = all[i];
-                if (e.TeamId == c.TeamId || !e.IsAlive || e.ClassId != classId) continue;
+                if (e.TeamId == c.TeamId || !e.IsTargetable || e.ClassId != classId) continue;
 
                 float sqr = SimVec2.SqrDistance(c.Position, e.Position);
                 if (nearest == null || sqr < nearestSqr || (sqr == nearestSqr && IsHeroIdLess(e, nearest)))

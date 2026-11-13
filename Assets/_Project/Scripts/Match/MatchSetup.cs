@@ -17,13 +17,17 @@ namespace FantasyManager.Match
         public int MatchSeed;
         public MatchConfig Config;
 
-        // Assembly-resolved AI inputs (combat-ai spec §4.3 / §6.3 / §13,
-        // improvement I5) — the stance engagement-distance multipliers and
-        // tuning constants are read from static data ONCE here and forwarded
-        // into every round's CombatSimulation, so the sim tick never touches
-        // IGameDataProvider. HoldMul: 1.0 = Balanced (hold at full range).
-        public float Team0HoldMul = 1f; // player stance
-        public float Team1HoldMul = 1f; // enemy-preset stance
+        // Assembly-resolved AI inputs (combat-ai spec §4.3 / §13, improvement I5)
+        // — tuning constants and the two teams' tactics are read from static data
+        // ONCE here and forwarded into every round's CombatSimulation, so the sim
+        // tick never touches IGameDataProvider. The engagement distance is the
+        // shared Tuning.EngageHoldMul (team-tactics §6 — no per-team stance).
         public CombatTuning Tuning = CombatTuning.Default;
+
+        // team-tactics §7: Team0 = the battle draft's two slots (replaced between rounds by ApplyTactics, leader
+        // kept), Team1 = the enemy preset's (fixed in v1). LeaderHeroId = each team's first assembled hero.
+        public TeamTactics Team0Tactics = TeamTactics.None;
+        public TeamTactics Team1Tactics = TeamTactics.None;
+        public TeamTacticTuning TacticTuning = TeamTacticTuning.Default;
     }
 }
