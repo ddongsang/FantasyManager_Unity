@@ -384,7 +384,7 @@ Booting → Formation(Setup) ─전투 시작→ RoundInProgress → RoundEnd �
   - **숨김**: 상단 바 전체(← · 제목 · 프리셋 탭 — HUD 헤더 자리 비움, §8.9), 하단 보유 영웅 리스트. **표시**: 3D 필드 선택 · 컨텍스트 팝업(역할 3축 + 작전 8행 ▲▼, 동일) · 최하단 바(팀 전술 2칸 + **"준비 완료"**). (옛 지침 자리 3개는 2026-11-13 삭제 — team-tactics §8.) 팝업 "제외" 버튼 숨김(라인업 잠금).
   - **카메라 전환 없음** — `stage.Activate()` 안 함. 대신 `stage.AttachLiveTokens(tokens)`: 필드 `Clear` → **생존** 아군 `HeroView` transform을 토큰으로 등록(`draggable:false, selectable:true`) → `SetEditable(false)` → 필드 입력만 켬(`_field.enabled = true`; 카메라 Priority·`StageVisuals`(구역 표시) 변경 없음). Dispose 시 `stage.DetachLiveTokens()`(필드 `Clear` + 입력 끔). 토큰 목록 = `MatchLauncher.CollectLiveAllies(List<(string heroId, Transform t)>)`(Team0 중 `CurrentHp > 0`만 — `SpawnTeam`에서 HeroId↔HeroView 기록).
   - **사망 영웅** = 토큰 미등록 → 선택 불가(UE §14.1 "자연 제외" 동형 — 다음 라운드 미참여라 편집 무의미). *(초안의 "흐리게 + 편집 비활성" 대체.)*
-  - **이름 라벨 없음**(전투 개체는 HP 바가 머리 위에 있음 — 겹침 방지). 선택 표시 = 팝업 헤더(이름·클래스). ⏸ HeroView 선택 링 — 스모크에서 어떤 영웅을 골랐는지 헷갈리면.
+  - ~~이름 라벨 없음~~ → **아군 생존 영웅 이름표 표시, HP 바 위**(2026-11-13, 2026-11-16 개정: 화면 픽셀 기준으로 HP 바 위 가장자리에서 간격을 두고 배치 — team-tactics §8.4. 리더 칩(왕관)은 전술과 관계없이 첫 영웅에게). 적 영웅은 이름표 없이 HP 바만, 쓰러진 영웅은 이름표 없음. 선택 표시 = 팝업 헤더(이름·클래스). ⏸ HeroView 선택 링 — 스모크에서 어떤 영웅을 골랐는지 헷갈리면.
   - 팝업 배치(§8.4) 가용 영역 = 화면 상단 **HUD 헤더 높이만큼 제외** ~ 최하단 바 위(`TacticEditTopInsetPx`, 잠정 120px `TODO` 스모크 튜닝).
   - **준비 완료** = 버튼 즉시 비활성(더블 클릭 방어) → `OnPrimary(draft)` → MatchEntry가 `controller.EndTacticEdit()`. 화면 Pop은 다음 프레임 `MatchEntry` 폴링(상태 이탈).
   - **Esc/뒤로**: 팝업 열려 있으면 닫기, 아니면 아무것도 안 함(뒤로 불가 — 만료 = 자동 확정).

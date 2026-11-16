@@ -2683,4 +2683,11 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **Why this**: 원칙 P1·P2·P6, 라운드 사이 대응(P3·Q12), 관전하며 추론하는 재미, 측정 기준값(0.85) 유지, 모두 후퇴해 공격자가 멈추는 문제 방지. 스펙 먼저는 승인 안 된 게임 규칙이 코드로 확정되는 것을 막는다.
 **Trade-offs accepted**: 실험과 다른 점 5곳 + 후퇴 상한 때문에 확정 수치를 실제 코드로 다시 재야 한다(spec §12). 구현 위임에 왕복이 한 번 늘 수 있다.
 
+## 2026-11-16: UI Toolkit 드롭다운 펼친 목록 스타일은 패널 테마(TSS)에서 불러온다
+**Context**: 드롭다운의 펼친 목록은 UIDocument 루트 밖(패널 루트)에 붙는다. 화면 USS(`Theme.uss`/`Components.uss`)가 닿지 않아 흰색 기본 모양으로 나왔다(팀 전술 2단계 Play Mode).
+**Decision**: `DropdownPopup.uss`를 `UnityDefaultRuntimeTheme.tss`에서 불러온다(색 변수용 `Theme.uss`도 함께). 목록 모양 = 닫힌 콤보 박스와 같은 띠 색·테두리·글자, 마우스 올림·선택 = 금색.
+**Alternatives considered**: 코드로 펼친 목록 요소에 클래스를 붙이기 — Unity 내부 구조에 의존해 기각.
+**Why this**: 표준 경로(패널 테마)이고 코드가 필요 없다.
+**Trade-offs accepted**: 전역 규칙이라 모든 화면의 드롭다운이 같은 모양이 된다(게임 전체 통일 목적이라 수용).
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
