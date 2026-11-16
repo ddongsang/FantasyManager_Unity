@@ -340,6 +340,7 @@
     font-size: 18px;
     color: var(--color-ink);
 }
+/* Dropdown popup list: see DropdownPopup.uss (imported by the panel theme .tss; the open list sits outside the document root, team-tactics 8.2). */
 /* Owned count = ink parallelogram chip on the toolbar. */
 .toolbar > #owned-count {
     padding-left: 26px; padding-right: 26px; padding-top: 8px; padding-bottom: 8px;
@@ -697,6 +698,20 @@
 .pawn-label.name-cls-mage    { color: var(--color-cls-mage); }
 .pawn-label.name-cls-healer  { color: var(--color-cls-healer); }
 .pawn-label--enemy { border-bottom-color: var(--color-lose); }   /* Setup enemy preview (spec 8.6) */
+/* The name text inside the .pawn-label box — font / size / colour set explicitly (not left to inheritance, so the
+   default theme's .unity-label rules cannot override them). */
+.pawn-label-text {
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    font-size: 17px;
+    -unity-font-definition: url("../Fonts/NotoSansKR-Black SDF.asset");
+    color: var(--color-panel);
+}
+.pawn-label.name-cls-warrior .pawn-label-text { color: var(--color-cls-warrior); }
+.pawn-label.name-cls-rogue .pawn-label-text   { color: var(--color-cls-rogue); }
+.pawn-label.name-cls-archer .pawn-label-text  { color: var(--color-cls-archer); }
+.pawn-label.name-cls-mage .pawn-label-text    { color: var(--color-cls-mage); }
+.pawn-label.name-cls-healer .pawn-label-text  { color: var(--color-cls-healer); }
 .lineup-item {
     flex-direction: row;
     align-items: center;
@@ -802,8 +817,27 @@
     border-top-width: 6px;
     border-top-color: var(--color-gold);
 }
-.formation-bar-field { width: 260px; margin-right: 16px; }
-.formation-bar-field > Label { color: var(--color-on-band-soft); }
+/* Label and dropdown value share one vertical centre (team-tactics 8.2, 2026-11-16): explicit centre alignment and
+   zeroed vertical margin/padding on both, same font size. */
+.formation-bar-field { width: 260px; margin-right: 16px; flex-direction: row; align-items: center; }
+.formation-bar-field > Label {
+    color: var(--color-on-band-soft);
+    align-self: center;
+    -unity-text-align: middle-left;
+    margin-top: 0; margin-bottom: 0;
+    padding-top: 0; padding-bottom: 0;
+    font-size: 18px;
+}
+.formation-bar-field .unity-base-popup-field__input {
+    align-self: center;
+    margin-top: 0; margin-bottom: 0;
+    -unity-text-align: middle-left;
+}
+.formation-bar-field .unity-base-popup-field__text {
+    -unity-text-align: middle-left;
+    margin-top: 0; margin-bottom: 0;
+    padding-top: 0; padding-bottom: 0;
+}
 .formation-bar .formation-field .unity-base-popup-field__input {
     background-color: var(--color-band-hover);
     border-top-color: var(--color-band-line);
@@ -811,6 +845,31 @@
     border-bottom-color: var(--color-band-line);
     border-left-color: var(--color-band-line);
     color: var(--color-panel);
+}
+/* Team tactic description (team-tactics 8.2): two lines "name: effect / cost: cost", ellipsis when narrow. TODO Play Mode width check. */
+.tactic-desc {
+    flex-grow: 1; flex-shrink: 1;
+    min-width: 0;
+    margin-right: 16px;
+    font-size: 16px;
+    color: var(--color-on-band-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+}
+/* Leader chip = gold crown icon only, no text and no box, on the first lineup hero's head name label, always
+   (team-tactics 8.4, 2026-11-16). */
+.pawn-leader-chip {
+    position: absolute;
+    left: 0px; top: -26px;
+    flex-direction: row;
+    align-items: center;
+}
+.leader-crown-icon {
+    width: 22px; height: 22px;
+    background-image: url("../Sprites/Common/icon_crown.png");
+    -unity-background-scale-mode: scale-to-fit;
 }
 .formation-status { margin-right: 20px; font-size: 18px; color: var(--color-on-band-soft); }
 .formation-primary {

@@ -29,11 +29,10 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="formation-bar" class="formation-bar">
-            <ui:DropdownField name="stance" label="팀 자세" class="formation-field formation-bar-field" />
-            <ui:DropdownField name="instr-placeholder-1" label="지침" class="formation-field formation-bar-field" enabled="false" />
-            <ui:DropdownField name="instr-placeholder-2" label="지침" class="formation-field formation-bar-field" enabled="false" />
-            <ui:DropdownField name="instr-placeholder-3" label="지침" class="formation-field formation-bar-field" enabled="false" />
-            <ui:VisualElement class="grow" picking-mode="Ignore" />
+            <!-- Team tactics (team-tactics spec 8): two slots plus a two line description. -->
+            <ui:DropdownField name="tactic-move" label="기동" class="formation-field formation-bar-field" />
+            <ui:DropdownField name="tactic-op" label="운영" class="formation-field formation-bar-field" />
+            <ui:Label name="tactic-desc" class="tactic-desc" text="" picking-mode="Ignore" />
             <ui:Label name="status-label" class="formation-status" text="" picking-mode="Ignore" />
             <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장">
             <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />

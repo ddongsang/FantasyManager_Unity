@@ -43,6 +43,9 @@ namespace FantasyManager.Match
         private PlaceholderVfxPool _vfx;
         private IAssetService _assets;
         private StatusVfxView _statusVfx;
+        private TacticVfxView _tacticVfx;   // team-tactics §9 markers
+        private int _tacticDeadSeen = -1;   // own team's fallen count at the last running frame; -1 = first draw (no burst)
+        private bool _retreatLook;          // Preserve retreat: the model/capsule is dimmed (rest tint)
         private HpBarView _hpBar;
         private HeroModel _model;
         private MatchController _clock;
@@ -69,6 +72,7 @@ namespace FantasyManager.Match
             // Added at runtime when the prefab has none — keeps prefab wiring to the two new slots only.
             if (!TryGetComponent(out _model)) _model = gameObject.AddComponent<HeroModel>();
             if (!TryGetComponent(out _statusVfx)) _statusVfx = gameObject.AddComponent<StatusVfxView>();
+            if (!TryGetComponent(out _tacticVfx)) _tacticVfx = gameObject.AddComponent<TacticVfxView>();
             if (_teamRing != null) _teamRingRenderer = _teamRing.GetComponentInChildren<Renderer>();
         }
 
@@ -113,6 +117,11 @@ namespace FantasyManager.Match
             if (_model == null) _model = gameObject.AddComponent<HeroModel>(); // Bind before Awake (inactive prefab)
             if (_statusVfx == null) _statusVfx = gameObject.AddComponent<StatusVfxView>();
             _statusVfx.Init(_vfx, SkillCatalogOrNull(), _statusVfxHeight);
+            if (_tacticVfx == null) _tacticVfx = gameObject.AddComponent<TacticVfxView>();
+            _tacticVfx.Init(_hpBar, ctx.FloatingText != null ? ctx.FloatingText.Font : null, ctx.CrownSprite,
+                ctx.RetreatSprite, combatant.TeamId, _teamRing);
+            _tacticDeadSeen = -1;
+            _retreatLook = false;
 
             // Skills §13.1: the two slots' base skill ids pick this hero's per-skill clips (0 = empty slot).
             _model.Request(ctx.Assets, combatant.CharacterId, _modelAnchor, _visualRoot,
@@ -140,6 +149,18 @@ namespace FantasyManager.Match
             _baseColor = color;
             ApplyColor(color);
             ApplyRingColor(color);
+            if (_tacticVfx != null) _tacticVfx.SetTeamColor(color); // the LastStand ring look returns to this
+        }
+
+        /// <summary>
+        /// The HP bar's top-edge world position (null bar = false) — the TacticEdit name label is placed just above it
+        /// in screen pixels (team-tactics §8.4). Read-only.
+        /// </summary>
+        public bool TryGetHpBarTopWorld(out Vector3 world)
+        {
+            bool has = _hpBar != null;
+            world = has ? _hpBar.TopWorldPosition() : default;
+            return has;
         }
 
         private void LateUpdate()
@@ -162,6 +183,7 @@ namespace FantasyManager.Match
             if (_hitStun.Poll(_combatant.HitStunSerial)) _model.PlayStunHit(_combatant.HitStunDuration);
 
             ReconcileStatusAuras();
+            ReconcileTacticMarkers();
 
             SimVec2 pos = _combatant.Position;
             Vector3 worldPos = SimWorld.ToWorld(pos, _simToWorldScale);
@@ -371,10 +393,65 @@ namespace FantasyManager.Match
             _statusVfx.Reconcile(running ? StatusVfxView.ComputeMask(_combatant) : 0u);
         }
 
+        // team-tactics §9: markers follow read-only state, shown ONLY while a round runs (frozen TacticEdit / RoundEnd keep
+        // the last round's CurrentTarget). Tactics + leaders are read LIVE from the controller (MatchSetup) every frame —
+        // no cached copy, so a TacticEdit change shows from the next round. Allocation-free; never writes sim state.
+        // No clock (debug / tests) = off: the markers need the match context.
+        private void ReconcileTacticMarkers()
+        {
+            if (_tacticVfx == null) return;
+            bool running = _clock != null && _clock.State == MatchState.RoundInProgress;
+            if (!running)
+            {
+                _tacticDeadSeen = -1; // the next running frame is a first draw (ring only, no burst)
+                _tacticVfx.ClearAll(); // §9 running-only: also cuts a burst still flashing at round end (review M3)
+                SetRetreatLook(false);
+                return;
+            }
+
+            int team = _combatant.TeamId;
+            int enemy = 1 - team;
+            TeamTactics foe = _clock.TacticsOf(enemy);
+            HeroCombatant foeLeader = TacticVfxRules.FindLeader(_clock.TeamOf(enemy), in foe);
+            bool focus = TacticVfxRules.IsFocusMarked(true, foeLeader, _combatant);
+            bool retreat = TacticVfxRules.IsRetreating(true, _combatant);
+
+            int dead = TacticVfxRules.CountDead(_clock.TeamOf(team));
+            int level = TacticVfxRules.AuraLevel(true, _clock.TacticsOf(team).Op, _combatant.IsAlive, dead); // LastStand ring level
+            bool burst = TacticVfxRules.ShouldBurst(_tacticDeadSeen, dead, level);
+            _tacticDeadSeen = dead;
+
+            Color attackerColor = enemy == 0 ? MatchLauncher.Team0Color : MatchLauncher.Team1Color;
+            // §9.1: the leader crown shows on BOTH teams' leaders (any Op), running rounds only.
+            TeamTactics own = _clock.TacticsOf(team);
+            bool crown = TacticVfxRules.ShowsCrown(true, TacticVfxRules.IsTeamLeader(_combatant, in own), _combatant);
+            _tacticVfx.Reconcile(new TacticVfxFrame(focus, attackerColor, retreat, level, burst, crown),
+                Time.unscaledTime, Time.unscaledDeltaTime);
+            SetRetreatLook(retreat);
+        }
+
+        // Preserve "translucent" (§9): while retreating the model is dimmed through the rest tint. A running hit flash wins
+        // until it ends (EndFlash restores the rest tint).
+        private static readonly Color RetreatTint = new Color(0.6f, 0.6f, 0.7f, 0.5f); // TODO: alpha needs a transparent material (art)
+
+        private void SetRetreatLook(bool on)
+        {
+            if (on == _retreatLook) return;
+            _retreatLook = on;
+            if (_hitFlashRemaining <= 0f) ApplyRestTint();
+        }
+
+        private void ApplyRestTint()
+        {
+            _model.SetTint(_retreatLook ? RetreatTint : Color.white);
+            ApplyColor(_retreatLook ? _baseColor * RetreatTint : _baseColor);
+        }
+
         /// <summary>Death: all auras off. (Live auras are reconciled from the combatant's status state in LateUpdate.)</summary>
         public void ClearStatusVisuals()
         {
             if (_statusVfx != null) _statusVfx.ClearAll();
+            if (_tacticVfx != null) _tacticVfx.ClearAll();
         }
 
         private void ShowText(FloatingTextKind kind, string text, float extraHeight)
@@ -394,7 +471,8 @@ namespace FantasyManager.Match
         {
             _isDead = true;
             _model.SetDead();
-            ClearStatusVisuals(); // no OnStatusEnded fires on death (skills §9.2)
+            ClearStatusVisuals(); // no OnStatusEnded fires on death (skills §9.2); tactic markers off too
+            _retreatLook = false; // a corpse is not dimmed by the retreat look
             if (_hpBar != null) _hpBar.gameObject.SetActive(false);
             if (_teamRing != null) _teamRing.SetActive(false);
             // No model (fallback capsule): old behavior, hide it. With a model the corpse stays on screen.
@@ -406,8 +484,7 @@ namespace FantasyManager.Match
         private void EndFlash()
         {
             _hitFlashRemaining = 0f;
-            _model.SetTint(Color.white);
-            ApplyColor(_baseColor);
+            ApplyRestTint(); // white / base colour, or the dimmed Preserve look while retreating
         }
 
         private void ApplyColor(Color color)

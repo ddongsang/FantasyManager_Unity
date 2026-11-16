@@ -62,12 +62,15 @@ namespace FantasyManager.UI
     public sealed class FormationScreen : ScreenController
     {
         private const float PawnLabelHeightM = 2.1f;     // name label anchor above the pawn root (world m)
+        // TacticEdit (team-tactics §8.4, 2026-11-16): the label's bottom edge sits this many SCREEN pixels above the battle
+        // HP bar's top edge (projected). TODO tune at the Play Mode smoke.
+        private const float TacticEditLabelGapPx = 8f;
         private const float PopupAnchorHeightM = 0.9f;   // popup anchor = capsule body centre (1.8 m capsule)
         private static readonly UnityEngine.Vector2 FallbackPopupSize = new(520f, 480f); // before first layout
         private const string AlwaysLabel = "항상";       // ConditionId 0
         private const string NoActionLabel = "없음";     // ActionId 0 (empty slot)
         private const string UnsetLabel = "-";
-        // TeamInstructionTable categories (team-tactics §2.2) — the two tactic dropdowns arrive in stage 2 (§8).
+        // TeamInstructionTable categories (team-tactics §2.2) — one per tactic dropdown (§8).
         private const string MoveTacticCategory = "Move";
         private const string OpTacticCategory = "Op";
         private const int ParamMax = 100000;
@@ -102,7 +105,9 @@ namespace FantasyManager.UI
         private readonly Action<DeckPresetData> _draftChangedCallback; // TacticEdit live apply (S6)
         private readonly List<EnemyPreviewSlot> _enemyPreview = new(5); // Setup enemy preview pawns (ids/chars)
         private bool _primaryLocked;            // TacticEdit 준비 완료 pressed once (double-click guard)
-        private bool _liveTokensAttached;       // TacticEdit: stage.AttachLiveTokens done → Detach on Dispose
+        private readonly Dictionary<string, HeroView> _liveViews = new(); // TacticEdit: heroId → battle HeroView (HP bar anchor)
+        private readonly HashSet<string> _liveAllyIds = new();// TacticEdit: living ally ids (= LiveTokens) → who gets a name label
+        private bool _liveTokensAttached;      // TacticEdit: stage.AttachLiveTokens done → Detach on Dispose
 
         private readonly FormationDraft _draft = new();
         private readonly PlayerZone _zone;
@@ -129,7 +134,7 @@ namespace FantasyManager.UI
         private readonly VisualElement _formationRoot;
         private readonly VisualElement _popup;              // per-hero context popup (spec §8.4)
         private readonly VisualElement _nameLayer;          // pawn head name labels (spec §8.3)
-        private readonly Dictionary<string, Label> _nameLabels = new();
+        private readonly Dictionary<string, VisualElement> _nameLabels = new();
         private readonly List<string> _labelIdsBuffer = new();
         private IVisualElementScheduledItem _labelUpdater;
         private bool _popupOpen;
@@ -140,7 +145,10 @@ namespace FantasyManager.UI
         private readonly DropdownField _roleReaction;
         private readonly VisualElement _tacticList;
         private readonly Button _btnRemove;
-        private readonly DropdownField _stance; // TODO: replaced by the two tactic dropdowns (team-tactics spec §8, stage 2) — disabled, no choices
+        private readonly DropdownField _tacticMove;  // team-tactics §8: 기동 slot
+        private readonly DropdownField _tacticOp;    // 운영 slot
+        private readonly Label _tacticDesc;          // two-line description under the pair
+        private readonly VisualElement _leaderChip;  // crown-only chip, parented to the first lineup hero's name label (§8.4)
         private readonly Label _status;
         private readonly Button _btnPrimary;
 
@@ -155,6 +163,15 @@ namespace FantasyManager.UI
         private readonly List<string> _positionChoices = new(Enum.GetNames(typeof(PositionBehavior)));
         private readonly List<string> _targetPriorityChoices = new(Enum.GetNames(typeof(TargetPriority)));
         private readonly List<string> _reactionChoices = new(Enum.GetNames(typeof(ReactionPattern)));
+
+        // Team tactic slots (team-tactics §8.5): options from TeamInstructionData; labels = names (+ the weak-Skirmish suffix).
+        private TacticOptions _moveOptions = new();
+        private TacticOptions _opOptions = new();
+        private readonly List<string> _moveLabels = new();
+        private readonly List<string> _opLabels = new();
+        private bool _skirmishWeak;          // the label lists currently carry the suffix
+        private bool _tacticLabelsBuilt;
+        private bool _refreshingTactics;     // programmatic choices / value writes must not look like a user edit
 
         public FormationScreen(FormationScreenArgs args)
             : base(args?.Tree)
@@ -198,7 +215,27 @@ namespace FantasyManager.UI
             _roleReaction = Require<DropdownField>("role-reaction");
             _tacticList = Require<VisualElement>("tactic-list");
             _btnRemove = Require<Button>("btn-remove");
-            _stance = Require<DropdownField>("stance");
+            _tacticMove = Require<DropdownField>("tactic-move");
+            _tacticOp = Require<DropdownField>("tactic-op");
+            _tacticDesc = Require<Label>("tactic-desc");
+            if (_mode == FormationMode.TacticEdit && args.LiveTokens != null)
+            {
+                for (int i = 0; i < args.LiveTokens.Count; i++)
+                {
+                    string liveId = args.LiveTokens[i].heroId;
+                    if (string.IsNullOrEmpty(liveId)) continue;
+                    _liveAllyIds.Add(liveId);
+                    UnityEngine.Transform liveTransform = args.LiveTokens[i].t;
+                    // The battle HeroView owns the HP bar the TacticEdit name label sits above (§8.4). One lookup here.
+                    if (liveTransform != null && liveTransform.TryGetComponent(out HeroView liveView)) _liveViews[liveId] = liveView;
+                }
+            }
+            // Leader chip = crown icon only, no text, no box (team-tactics §8.4, 2026-11-16); the icon is a USS background image.
+            _leaderChip = new VisualElement { name = "leader-chip", pickingMode = PickingMode.Ignore };
+            _leaderChip.AddToClassList("pawn-leader-chip");
+            var chipIcon = new VisualElement { name = "leader-chip-icon", pickingMode = PickingMode.Ignore };
+            chipIcon.AddToClassList("leader-crown-icon");
+            _leaderChip.Add(chipIcon);
             _status = Require<Label>("status-label");
             _btnPrimary = Require<Button>("btn-primary");
             _fieldArea = Require<VisualElement>("field-area");
@@ -218,6 +255,8 @@ namespace FantasyManager.UI
             RegisterCallback<ChangeEvent<string>>(_rolePosition, OnRolePositionChanged);
             RegisterCallback<ChangeEvent<string>>(_roleTarget, OnRoleTargetChanged);
             RegisterCallback<ChangeEvent<string>>(_roleReaction, OnRoleReactionChanged);
+            RegisterCallback<ChangeEvent<string>>(_tacticMove, OnMoveTacticChanged);   // team-tactics §8.5: same helper pair
+            RegisterCallback<ChangeEvent<string>>(_tacticOp, OnOpTacticChanged);       // (released together in Dispose)
             RegisterCallback<ChangeEvent<string>>(_tacticList, OnTacticDropdownChanged);
             RegisterCallback<ChangeEvent<bool>>(_tacticList, OnTacticToggleChanged);
             RegisterCallback<ChangeEvent<int>>(_tacticList, OnTacticIntChanged);
@@ -422,8 +461,14 @@ namespace FantasyManager.UI
                 _actionLabels.Add(UniqueLabel(_actionLabels,
                     string.IsNullOrEmpty(a.DisplayName) ? "행동 #" + a.Id : a.DisplayName, a.Id));
             }
-            // (team-tactics §6) The combat-stance option list was removed; the tactic option lists are built in
-            // stage 2 (§8.5).
+
+            // team-tactics §8.5: the two tactic option lists (TeamInstructionData rows by category, Id order;
+            // fallback = the enum names without None).
+            IReadOnlyList<TeamInstructionData> tacticRows = _data != null
+                ? _data.GetRows<TeamInstructionData>()
+                : Array.Empty<TeamInstructionData>();
+            _moveOptions = TacticOptions.Build(tacticRows, MoveTacticCategory, typeof(MoveTactic));
+            _opOptions = TacticOptions.Build(tacticRows, OpTacticCategory, typeof(OpTactic));
         }
 
         private void ApplyModeLayout()
@@ -495,34 +540,114 @@ namespace FantasyManager.UI
             if (_rolePosition != null) _rolePosition.choices = _positionChoices;
             if (_roleTarget != null) _roleTarget.choices = _targetPriorityChoices;
             if (_roleReaction != null) _roleReaction.choices = _reactionChoices;
-            if (_stance != null)
-            {
-                // TODO: replaced in team-tactics spec §8 (stage 2) — the stance lever is gone (§6); kept disabled
-                // with no choices until the two tactic dropdowns land.
-                _stance.choices = new List<string>();
-                _stance.SetValueWithoutNotify(UnsetLabel);
-                _stance.SetEnabled(false);
-            }
+            // The tactic dropdowns' choices + values are written by RefreshTacticBar (draft + lineup dependent).
+        }
 
-            // Placeholders for the 3 not-yet-live team-instruction categories (spec §8.4): disabled in UXML,
-            // labelled with the categories found in data where available.
-            var others = new List<string>(3);
-            IReadOnlyList<TeamInstructionData> rows = _data != null
-                ? _data.GetRows<TeamInstructionData>()
-                : Array.Empty<TeamInstructionData>();
-            for (int i = 0; i < rows.Count && others.Count < 3; i++)
+        // ── Team tactic bar (team-tactics §8.2~§8.4) ─────────────────────
+
+        // Ranged = the class's projectile speed > 0 (same criterion as the sim, §3.2 / CombatantFactory).
+        private bool IsRanged(string heroId)
+        {
+            HeroInfo hero = _heroes?.Get(heroId);
+            if (hero == null || _data == null) return false;
+            CharacterData ch = _data.GetById<CharacterData>(hero.Genetic.CharacterId);
+            string classId = ch?.ClassId;
+            HeroClassData cls = string.IsNullOrEmpty(classId) ? null : _data.GetByKey<HeroClassData>(classId);
+            return cls != null && cls.ProjectileSpeed > 0f;
+        }
+
+        // §8.3: TacticEdit counts only LIVING ranged heroes (a fallen hero won't fight next round, so Skirmish
+        // doesn't reach it); DeckEdit / Setup count the whole lineup (everyone alive there).
+        private int CountRangedInLineup()
+        {
+            bool tacticEdit = _mode == FormationMode.TacticEdit;
+            int n = 0;
+            for (int i = 0; i < _draft.Heroes.Count; i++)
             {
-                string cat = rows[i]?.Category;
-                if (string.IsNullOrEmpty(cat) || cat == MoveTacticCategory || cat == OpTacticCategory ||
-                    others.Contains(cat)) continue;
-                others.Add(cat);
+                LineupEntryData e = _draft.Heroes[i];
+                if (e == null) continue;
+                if (tacticEdit && !_liveAllyIds.Contains(e.HeroId)) continue;
+                if (IsRanged(e.HeroId)) n++;
             }
-            for (int i = 0; i < 3; i++)
+            return n;
+        }
+
+        private static void FillLabels(TacticOptions options, List<string> labels, bool skirmishWeak)
+        {
+            labels.Clear();
+            for (int i = 0; i < options.Values.Count; i++)
             {
-                DropdownField ph = Root.Q<DropdownField>("instr-placeholder-" + (i + 1));
-                if (ph == null) continue;
-                if (i < others.Count) ph.label = others[i];
-                ph.SetValueWithoutNotify("준비 중");
+                labels.Add(TacticBarRules.ItemLabel(options.Values[i], options.Names[i], skirmishWeak));
+            }
+        }
+
+        // Writes choices / selected value / description / leader chip from the draft. Choices are rebuilt only when the
+        // weak-Skirmish state flips (§8.3 — recomputed whenever the lineup changes). The guard keeps the programmatic
+        // writes from looking like a user edit.
+        private void RefreshTacticBar()
+        {
+            bool weak = TacticBarRules.IsSkirmishWeak(CountRangedInLineup());
+            _refreshingTactics = true;
+            try
+            {
+                if (!_tacticLabelsBuilt || weak != _skirmishWeak)
+                {
+                    _skirmishWeak = weak;
+                    _tacticLabelsBuilt = true;
+                    FillLabels(_moveOptions, _moveLabels, weak);
+                    FillLabels(_opOptions, _opLabels, weak);
+                    // Fresh list copies: the dropdown must see a new choices instance to re-read the labels.
+                    if (_tacticMove != null) _tacticMove.choices = new List<string>(_moveLabels);
+                    if (_tacticOp != null) _tacticOp.choices = new List<string>(_opLabels);
+                }
+                string moveLine = WriteTacticSlot(_tacticMove, _moveOptions, _moveLabels, _draft.MoveTactic);
+                string opLine = WriteTacticSlot(_tacticOp, _opOptions, _opLabels, _draft.OpTactic);
+                if (_tacticDesc != null) _tacticDesc.text = TacticBarRules.Description(moveLine, opLine);
+            }
+            finally
+            {
+                _refreshingTactics = false;
+            }
+            RefreshLeaderChip();
+        }
+
+        // Shows the draft value in the dropdown; returns its description line (an unknown stored value shows raw).
+        private static string WriteTacticSlot(DropdownField dropdown, TacticOptions options, List<string> labels, string value)
+        {
+            int i = options.IndexOfValue(value);
+            dropdown?.SetValueWithoutNotify(i >= 0 ? labels[i] : OrUnset(value));
+            return i >= 0
+                ? TacticBarRules.DescriptionLine(options.Names[i], options.Effects[i], options.Costs[i])
+                : OrUnset(value);
+        }
+
+        private void OnMoveTacticChanged(ChangeEvent<string> evt) => ApplyTacticChoice(move: true, evt.newValue);
+        private void OnOpTacticChanged(ChangeEvent<string> evt) => ApplyTacticChoice(move: false, evt.newValue);
+
+        /// <summary>Dropdown selection (the displayed label) → draft slot → OnDraftChanged. Internal = test seam.</summary>
+        internal void ApplyTacticChoice(bool move, string label)
+        {
+            if (_refreshingTactics) return;
+            List<string> labels = move ? _moveLabels : _opLabels;
+            TacticOptions options = move ? _moveOptions : _opOptions;
+            int i = labels.IndexOf(label);
+            if (i < 0) return;
+            bool changed = move ? _draft.SetMoveTactic(options.Values[i]) : _draft.SetOpTactic(options.Values[i]);
+            if (changed) OnDraftChanged();
+        }
+
+        // §8.4: the chip ALWAYS sits on the first lineup hero's name label, whatever the tactics (2026-11-16). A first
+        // hero without a label (a dead hero in TacticEdit) = no chip.
+        private void RefreshLeaderChip()
+        {
+            string leaderId = TacticBarRules.LeaderHeroId(_draft.Heroes);
+            if (leaderId != null && _nameLabels.TryGetValue(leaderId, out VisualElement label))
+            {
+                if (_leaderChip.parent != label) label.Add(_leaderChip); // re-parents from the old label
+            }
+            else
+            {
+                _leaderChip.RemoveFromHierarchy();
             }
         }
 
@@ -550,6 +675,7 @@ namespace FantasyManager.UI
             RespawnPawns();
             SelectHero(null); // no auto-select: the popup opens only on a pawn click (spec §8.3)
             SyncNameLabels();
+            RefreshTacticBar(); // §8: dropdown values, description, weak-Skirmish suffix, leader chip
 
             RefreshTabs();
             RefreshOwnedList();
@@ -1090,7 +1216,7 @@ namespace FantasyManager.UI
             if (_nameLayer == null) return;
 
             _labelIdsBuffer.Clear();
-            foreach (KeyValuePair<string, Label> pair in _nameLabels)
+            foreach (KeyValuePair<string, VisualElement> pair in _nameLabels)
             {
                 if (!WantsLabel(pair.Key)) _labelIdsBuffer.Add(pair.Key);
             }
@@ -1100,17 +1226,29 @@ namespace FantasyManager.UI
                 _nameLabels.Remove(_labelIdsBuffer[i]);
             }
 
-            if (_mode == FormationMode.TacticEdit) return; // no labels in TacticEdit (WantsLabel)
-            for (int i = 0; i < _draft.Heroes.Count; i++) EnsureLabel(_draft.Heroes[i]?.HeroId);
-            if (_stage != null) EnsureLabel(_stage.PreviewHeroId);
-            for (int i = 0; i < _enemyPreview.Count; i++) EnsureEnemyLabel(_enemyPreview[i]);
+            // TacticEdit (§8.4/§8.8): only LIVING ally lineup heroes get a label (no enemy preview / drag preview exist
+            // there; a dead hero has no token, so no label and no leader chip).
+            bool tacticEdit = _mode == FormationMode.TacticEdit;
+            for (int i = 0; i < _draft.Heroes.Count; i++)
+            {
+                string id = _draft.Heroes[i]?.HeroId;
+                if (TacticBarRules.WantsAllyLabel(tacticEdit, true, id != null && _liveAllyIds.Contains(id))) EnsureLabel(id);
+            }
+            if (!tacticEdit)
+            {
+                if (_stage != null) EnsureLabel(_stage.PreviewHeroId);
+                for (int i = 0; i < _enemyPreview.Count; i++) EnsureEnemyLabel(_enemyPreview[i]);
+            }
+            RefreshLeaderChip(); // labels came / went — the chip follows the first lineup hero (§8.4)
         }
 
-        // TacticEdit: no name labels — the battle HeroViews carry HP bars there (overlap, spec §8.8);
-        // the selection is shown by the popup header instead.
+        // Which labels exist: DeckEdit / Setup = lineup + drag preview + enemy preview; TacticEdit = living allies only
+        // (the battle HeroViews carry the HP bar there; the label floats TacticEditLabelGapPx above its top edge).
         private bool WantsLabel(string heroId) =>
-            _mode != FormationMode.TacticEdit &&
-            (_draft.Contains(heroId) || (_stage != null && _stage.PreviewHeroId == heroId) || IsEnemyPreviewId(heroId));
+            TacticBarRules.WantsAllyLabel(_mode == FormationMode.TacticEdit, _draft.Contains(heroId),
+                heroId != null && _liveAllyIds.Contains(heroId)) ||
+            (_mode != FormationMode.TacticEdit &&
+             ((_stage != null && _stage.PreviewHeroId == heroId) || IsEnemyPreviewId(heroId)));
 
         private bool IsEnemyPreviewId(string id)
         {
@@ -1141,8 +1279,13 @@ namespace FantasyManager.UI
 
         private void AddLabel(string id, string name, string classId, bool enemy)
         {
-            var label = new Label(name) { name = "pawn-label-" + id, pickingMode = PickingMode.Ignore };
+            // Box (VisualElement) + text (Label) child: the leader chip is parented to the BOX — a child on a Label itself
+            // drops the Label's text measure, the box collapses to its padding and the text spills out (2026-11-16).
+            var label = new VisualElement { name = "pawn-label-" + id, pickingMode = PickingMode.Ignore };
             label.AddToClassList("pawn-label");
+            var text = new Label(name) { pickingMode = PickingMode.Ignore };
+            text.AddToClassList("pawn-label-text");
+            label.Add(text);
             if (enemy) label.AddToClassList("pawn-label--enemy");
             string heroId = id;
             string cls = UiStyleClasses.ClassClass(classId);           // "cls-warrior" → "name-cls-warrior"
@@ -1152,14 +1295,30 @@ namespace FantasyManager.UI
             _nameLabels[heroId] = label;
         }
 
+        // TacticEdit (§8.4, 2026-11-16): project the battle HP bar's TOP edge to the panel, then put the label's bottom edge
+        // TacticEditLabelGapPx above it — a screen-pixel rule, so the label clears the bar at any camera distance. The
+        // label's translate (-50%, -100%) makes the anchor its bottom-centre. False = no HeroView / HP bar / panel.
+        private bool TryGetHpBarLabelAnchor(string heroId, out UnityEngine.Vector2 panelPos)
+        {
+            panelPos = default;
+            if (_field == null || Root.panel == null || !_liveViews.TryGetValue(heroId, out HeroView view) || view == null) return false;
+            if (!view.TryGetHpBarTopWorld(out UnityEngine.Vector3 world)) return false;
+            if (!_field.TryWorldToScreen(world, out UnityEngine.Vector2 screen)) return false;
+            panelPos = TacticBarRules.LabelAnchorAbove(PanelCoords.ScreenToPanel(Root.panel, screen), TacticEditLabelGapPx);
+            return true;
+        }
+
         // Every frame (scheduler): follow the pawns. Allocation-free (struct math + style writes).
         private void UpdateNameLabels()
         {
             if (_nameLayer == null) return;
-            foreach (KeyValuePair<string, Label> pair in _nameLabels)
+            foreach (KeyValuePair<string, VisualElement> pair in _nameLabels)
             {
-                Label label = pair.Value;
-                if (TryGetHeroAnchor(pair.Key, PawnLabelHeightM, out UnityEngine.Vector2 panelPos))
+                VisualElement label = pair.Value;
+                UnityEngine.Vector2 panelPos = default;
+                bool anchored = _mode == FormationMode.TacticEdit && TryGetHpBarLabelAnchor(pair.Key, out panelPos);
+                if (!anchored) anchored = TryGetHeroAnchor(pair.Key, PawnLabelHeightM, out panelPos);
+                if (anchored)
                 {
                     UnityEngine.Vector2 local = _nameLayer.WorldToLocal(panelPos);
                     label.style.left = local.x;
@@ -1477,13 +1636,14 @@ namespace FantasyManager.UI
             OnDraftChanged();
         }
 
-        // Every draft mutation path ends here (role / tactic rows / ▲▼ / stance; add / remove / move
+        // Every draft mutation path ends here (role / tactic rows / ▲▼ / team tactic slots; add / remove / move
         // are blocked in TacticEdit). TacticEdit: hand a deep copy to the match right away (live
         // apply, spec §8.8) — so expiry has nothing left to flush.
         private void OnDraftChanged()
         {
             SetStatus(string.Empty);
             RefreshTitle();
+            RefreshTacticBar(); // lineup changes move the weak-Skirmish suffix and the leader chip (§8.3/§8.4)
             RebindOwned(); // in-lineup / full state
             _draftChangedCallback?.Invoke(_draft.ToPreset());
         }
@@ -1596,6 +1756,12 @@ namespace FantasyManager.UI
         internal VisualElement TacticList => _tacticList;
         internal ListDragPhase ListDragPhase => _drag.Phase;
 
+        internal string TacticDescText => _tacticDesc?.text;
+        internal IReadOnlyList<string> MoveTacticLabels => _moveLabels;
+        internal IReadOnlyList<string> OpTacticLabels => _opLabels;
+        internal string MoveTacticShown => _tacticMove?.value;
+        internal string OpTacticShown => _tacticOp?.value;
+        internal VisualElement LeaderChipParent => _leaderChip.parent;
         internal int NameLabelCount => _nameLabels.Count;
         internal int EnemyPreviewCount => _enemyPreview.Count;
 

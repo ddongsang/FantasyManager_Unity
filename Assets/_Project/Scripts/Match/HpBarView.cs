@@ -38,6 +38,18 @@ namespace FantasyManager.Match
             if (_classTint != null) _classTint.color = color;
         }
 
+        /// <summary>
+        /// World position of the bar's TOP edge centre (canvas rect pivot + height x lossy scale). The formation screen
+        /// projects it to place the TacticEdit name label just above the bar in screen pixels (team-tactics §8.4);
+        /// derived from the live RectTransform, so no prefab numbers are hard-coded.
+        /// </summary>
+        public Vector3 TopWorldPosition()
+        {
+            if (transform is not RectTransform rt) return transform.position;
+            float up = rt.rect.height * rt.lossyScale.y * (1f - rt.pivot.y);
+            return rt.position + rt.up * up;
+        }
+
         private void LateUpdate()
         {
             if (_billboardCamera == null)

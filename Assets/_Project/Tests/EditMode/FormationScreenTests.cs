@@ -72,7 +72,7 @@ namespace FantasyManager.Tests.EditMode
             FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0,
             System.Action<DeckPresetData> onPrimary = null, int initialPresetIndex = -1, bool withEnemyPreset = false,
             System.Func<FakeGameData, HeroCollection, DeckPresetData> initialDraft = null,
-            System.Action<DeckPresetData> onDraftChanged = null)
+            System.Action<DeckPresetData> onDraftChanged = null, string[] liveAllies = null, int extraArchers = 0)
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             if (withEnemyPreset)
@@ -84,10 +84,11 @@ namespace FantasyManager.Tests.EditMode
                     Slot2_CharId = MetaUiTestSupport.ArcherCharId, Slot2_PosX = 600f, Slot2_PosY = 200f,
                 });
             }
-            var ids = new (string, int)[2 + extraWarriors];
+            var ids = new (string, int)[2 + extraWarriors + extraArchers];
             ids[0] = ("w1", MetaUiTestSupport.WarriorCharId);
             ids[1] = ("a1", MetaUiTestSupport.ArcherCharId);
             for (int i = 0; i < extraWarriors; i++) ids[2 + i] = ("x" + i, MetaUiTestSupport.WarriorCharId);
+            for (int i = 0; i < extraArchers; i++) ids[2 + extraWarriors + i] = ("r" + i, MetaUiTestSupport.ArcherCharId);
             HeroCollection heroes = MetaUiTestSupport.Collection(ids);
 
             IDeckPresets presets = presetsOverride;
@@ -124,8 +125,16 @@ namespace FantasyManager.Tests.EditMode
                 MatchSeed = 0,
                 InitialDraft = initialDraft?.Invoke(data, heroes),
                 OnDraftChanged = onDraftChanged,
+                LiveTokens = liveAllies == null ? null : MakeTokens(liveAllies),
             });
             return (_screen, presets);
+        }
+
+        private static List<(string heroId, Transform t)> MakeTokens(string[] ids)
+        {
+            var list = new List<(string, Transform)>();
+            foreach (string id in ids) list.Add((id, null)); // stage-less: only the ids matter
+            return list;
         }
 
         private static T RowField<T>(FormationScreen screen, int row, string name) where T : VisualElement
@@ -536,14 +545,74 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void TacticEdit_HidesTopBarAndOwnedStrip_NoNameLabels()
+        public void TacticEdit_HidesTopBarAndOwnedStrip_NoLabelsWithoutLiveAllies()
         {
             (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TacticDraft);
 
             Assert.AreEqual(DisplayStyle.None, s.Root.Q("formation-top").style.display.value);
             Assert.AreEqual(DisplayStyle.None, s.Root.Q("owned-panel").style.display.value);
             Assert.AreEqual(DisplayStyle.None, s.Root.Q("btn-remove").style.display.value);
-            Assert.AreEqual(0, s.NameLabelCount, "battle HeroViews have HP bars — no name labels");
+            Assert.AreEqual(0, s.NameLabelCount, "no live ally tokens → no labels (team-tactics §8.4)");
+        }
+
+        [Test]
+        public void TacticEdit_NameLabels_LivingAlliesOnly_ChipOnLivingLeader()
+        {
+            Func<FakeGameData, HeroCollection, DeckPresetData> twoHeroDraft = (data, heroes) =>
+            {
+                DeckPresetData p = Preset(data, heroes.Get("w1"));
+                p.Heroes.Add(LineupDefaults.CreateDefault(data, heroes.Get("a1"), -200f, 100f));
+                return p;
+            };
+
+            // Both alive: two labels, chip (default Op = FocusFire) on the first hero w1.
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: twoHeroDraft,
+                liveAllies: new[] { "w1", "a1" });
+            Assert.AreEqual(2, s.NameLabelCount);
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name);
+            s.Dispose();
+            _screen = null;
+
+            // Leader w1 dead (no token): no label for it, hence no chip anywhere; a1 still labelled.
+            (FormationScreen s2, _) = Build(mode: FormationMode.TacticEdit, initialDraft: twoHeroDraft,
+                liveAllies: new[] { "a1" });
+            Assert.AreEqual(1, s2.NameLabelCount);
+            Assert.IsNull(s2.LeaderChipParent, "a dead leader has no label, so no chip");
+        }
+
+        [Test]
+        public void TacticEdit_SkirmishWeak_CountsOnlyLivingRanged()
+        {
+            Func<FakeGameData, HeroCollection, DeckPresetData> twoArchers = (data, heroes) =>
+            {
+                // The standard provider has no class rows → nobody is ranged; give Archer a projectile (§3.2 criterion).
+                data.Add(new HeroClassData { Id = 2, ClassId = "Archer", DisplayName = "궁수", ProjectileSpeed = 1500f });
+                DeckPresetData p = Preset(data, heroes.Get("a1"));
+                p.Heroes.Add(LineupDefaults.CreateDefault(data, heroes.Get("r0"), -200f, 100f));
+                return p;
+            };
+
+            // Both archers alive: 2 ranged → no suffix.
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: twoArchers,
+                liveAllies: new[] { "a1", "r0" }, extraArchers: 1);
+            CollectionAssert.Contains(s.MoveTacticLabels, "Skirmish");
+            s.Dispose();
+            _screen = null;
+
+            // One archer fell: only 1 living ranged hero → "(효과 적음)" (§8.3, 2026-11-13).
+            (FormationScreen s2, _) = Build(mode: FormationMode.TacticEdit, initialDraft: twoArchers,
+                liveAllies: new[] { "a1" }, extraArchers: 1);
+            CollectionAssert.Contains(s2.MoveTacticLabels, "Skirmish (효과 적음)");
+        }
+
+        [Test]
+        public void TacticEdit_LeaderChip_StaysWhateverTheOp()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TacticDraft,
+                liveAllies: new[] { "w1" });
+            Assert.IsNotNull(s.LeaderChipParent);
+            s.ApplyTacticChoice(move: false, "AllIn");
+            Assert.IsNotNull(s.LeaderChipParent, "§8.4 2026-11-16: the leader chip does not depend on the tactic");
         }
 
         [Test]
@@ -857,6 +926,65 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(_modal.HasModal);
             _modal.Current.Confirm();
             Assert.AreEqual(1, _closeCount, "Close = SceneFlow.LoadLobby in the Match scene");
+        }
+
+        // ── Team tactic bar (team-tactics §8) ────────────────────────────
+
+        [Test]
+        public void TacticBar_ShowsDraftTactics_AndTwoLineDescription()
+        {
+            (FormationScreen s, _) = Build();
+            // No TeamInstructionData in the fake provider → enum-name fallback (None excluded).
+            CollectionAssert.AreEqual(new[] { "ForcedMarch", "Skirmish (효과 적음)", "Phalanx" }, s.MoveTacticLabels,
+                "warrior-only lineup: Skirmish carries the suffix (§8.3)");
+            CollectionAssert.DoesNotContain(s.OpTacticLabels, "None");
+            Assert.AreEqual("ForcedMarch", s.MoveTacticShown);
+            Assert.AreEqual("FocusFire", s.OpTacticShown);
+            StringAssert.Contains("\n", s.TacticDescText);
+        }
+
+        [Test]
+        public void TacticBar_Change_UpdatesDraft_Dirty_AndNotifiesInTacticEdit()
+        {
+            DeckPresetData applied = null;
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, onDraftChanged: d => applied = d,
+                initialDraft: (data, heroes) => Preset(data, heroes.Get("w1")));
+
+            s.ApplyTacticChoice(move: true, "Phalanx");
+            Assert.AreEqual("Phalanx", s.Draft.MoveTactic);
+            Assert.AreEqual("Phalanx", applied.MoveTactic, "TacticEdit live apply (OnDraftChanged → ApplyPlayerTactics)");
+
+            s.ApplyTacticChoice(move: false, "LastStand");
+            Assert.AreEqual("LastStand", applied.OpTactic);
+
+            applied = null;
+            s.ApplyTacticChoice(move: false, "LastStand"); // same value: no change, no notify
+            Assert.IsNull(applied);
+            s.ApplyTacticChoice(move: true, "not-a-label"); // unknown label ignored
+            Assert.AreEqual("Phalanx", s.Draft.MoveTactic);
+        }
+
+        [Test]
+        public void TacticBar_DeckEdit_ChangeMarksDirty()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsFalse(s.Draft.IsDirty);
+            s.ApplyTacticChoice(move: false, "AllIn");
+            Assert.IsTrue(s.Draft.IsDirty);
+            StringAssert.Contains("AllIn", s.TacticDescText);
+        }
+
+        [Test]
+        public void TacticBar_LeaderChip_AlwaysOnFirstHeroLabel()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name);
+
+            s.ApplyTacticChoice(move: false, "Preserve");
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name, "any Op keeps the chip (2026-11-16)");
+
+            s.ApplyTacticChoice(move: false, "FocusFire");
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name);
         }
 
         // ── Save ─────────────────────────────────────────────────────────

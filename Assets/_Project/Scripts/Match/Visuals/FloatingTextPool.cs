@@ -39,6 +39,9 @@ namespace FantasyManager.Match
         private bool _warnedFont;
         private int _spawnCounter;
 
+        /// <summary>The Hangul-capable TMP font (shared by the HP bar tactic markers, team-tactics §9.1). May be null.</summary>
+        internal TMP_FontAsset Font => _font;
+
         internal int ActiveCount => _active.Count;
         internal int FreeCount => _free.Count;
 

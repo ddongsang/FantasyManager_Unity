@@ -685,6 +685,8 @@ MonoBehaviour:
   _projectilePool: {fileID: 556015759}
   _floatingText: {fileID: 1237481382}
   _placeholderVfxMaterial: {fileID: 0}
+  _leaderCrownSprite: {fileID: -5908647957590354014, guid: c5a39b0c13108f647a2bc30ef9d91ce1, type: 3}
+  _retreatSprite: {fileID: -5437256122521739368, guid: 7364be8cfbcb04c4db7a7cf57cca8d35, type: 3}
 --- !u!114 &349474613
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2806,6 +2808,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FantasyManager.Match::FantasyManager.Match.DebugMatch
   _controller: {fileID: 349474613}
+  _attackMotionMode: 2
+  _attackSpeedMul: 1.3
+  _cutBlendSeconds: 0.15
+  _attackProtectFraction: 0.45
+  _hitSpeedMax: 2
 --- !u!4 &1733714307
 Transform:
   m_ObjectHideFlags: 0

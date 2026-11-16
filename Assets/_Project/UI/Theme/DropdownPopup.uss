@@ -1,0 +1,52 @@
+/* Dropdown popup list (team-tactics 8.2, 2026-11-16).
+   Unity attaches the open list at the PANEL root, outside the UIDocument root that carries Theme.uss / Components.uss,
+   so these rules live here and are imported by the panel theme (Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss),
+   together with Theme.uss for the colour variables.
+   Look = the closed formation-bar combo box (band-hover fill, band-line border, light 18px text) so the list reads as
+   part of the box; hover = band-active + gold text, checked = gold.
+   Longhand only; only :hover / :checked pseudo-states (CLAUDE.md USS rules). */
+
+.unity-base-dropdown__container-outer {
+    background-color: var(--color-band-hover);
+    border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
+    border-top-color: var(--color-band-line);
+    border-right-color: var(--color-band-line);
+    border-bottom-color: var(--color-band-line);
+    border-left-color: var(--color-band-line);
+    border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+}
+.unity-base-dropdown__container-inner {
+    background-color: var(--color-band-hover);
+}
+.unity-base-dropdown__item {
+    min-height: 40px;
+    padding-left: 10px; padding-right: 14px;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--color-panel);
+    font-size: 18px;
+}
+.unity-base-dropdown__item:hover {
+    background-color: var(--color-band-active);
+    color: var(--color-gold-hover);
+}
+.unity-base-dropdown__item:checked {
+    color: var(--color-gold);
+}
+.unity-base-dropdown__label {
+    color: var(--color-panel);
+    font-size: 18px;
+    -unity-text-align: middle-left;
+    -unity-font-definition: url("/Assets/_Project/UI/Fonts/NotoSansKR-Regular SDF.asset");
+}
+.unity-base-dropdown__item:hover .unity-base-dropdown__label {
+    color: var(--color-gold-hover);
+}
+.unity-base-dropdown__item:checked .unity-base-dropdown__label {
+    color: var(--color-gold);
+}
+.unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: var(--color-gold);
+}
+.unity-base-dropdown__item:hover .unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: var(--color-gold-hover);
+}

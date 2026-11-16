@@ -35,11 +35,18 @@ namespace FantasyManager.Match
         [SerializeField] private FloatingTextPool _floatingText;
         [Tooltip("Optional: a material using URP Particles/Unlit. Keeps the shader in a Player build for the placeholder VFX (skills §13.4).")]
         [SerializeField] private Material _placeholderVfxMaterial;
+        // team-tactics §9.1 (✅ G1): the battle icons reach the HP bar only through these slots (Editor wiring:
+        // the PNG imported as Sprite (2D and UI), then assigned here). Null = that icon is hidden (one warning).
+        [Tooltip("Leader crown icon for the HP bar (team-tactics §9.1). icon_crown.png imported as Sprite (2D and UI).")]
+        [SerializeField] private Sprite _leaderCrownSprite;
+        [Tooltip("Preserve retreat icon ◀◀ for the HP bar (team-tactics §9.1). icon_retreat.png imported as Sprite (2D and UI).")]
+        [SerializeField] private Sprite _retreatSprite;
         private MatchState _lastState = MatchState.Booting;
-        private PlaceholderVfxPool _vfxPool;     // runtime-created in StartBattle (no scene placement)
+        private PlaceholderVfxPool _vfxPool;    // runtime-created in StartBattle (no scene placement)
 
-        private static readonly Color Team0Color = new Color(0.25f, 0.55f, 1f);
-        private static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
+        // internal: HeroView draws the FocusFire reticle in the attacking team's colour (team-tactics §9).
+        internal static readonly Color Team0Color = new Color(0.25f, 0.55f, 1f);
+        internal static readonly Color Team1Color = new Color(1f, 0.3f, 0.3f);
 
         private MatchConfig _cfg;
         private bool _fromLobby; // rewards-season §5.3 (Q4 = A): only a lobby request (PendingMatch) is settled
@@ -202,7 +209,7 @@ namespace FantasyManager.Match
             float scale = _controller.SimToWorldScale;
             float turnSpeed = GameServices.Data.GetConstant("Hero_TurnSpeed_DegPerSec", 360f);
             var visualCtx = new HeroVisualContext(GameServices.Assets, _controller, _projectilePool,
-                _floatingText, _vfxPool); // built once per team spawn (hero-visuals §7.2, skills §13)
+                _floatingText, _vfxPool, _leaderCrownSprite, _retreatSprite); // built once per team spawn (hero-visuals §7.2, skills §13)
 
             foreach (HeroCombatant combatant in team)
             {

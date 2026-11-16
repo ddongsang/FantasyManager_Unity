@@ -159,6 +159,17 @@ namespace FantasyManager.Match
         public DeckPresetData PlayerDraftCopy() => _playerDraft?.DeepCopy();
 
         /// <summary>
+        /// A team's CURRENT tactics (team-tactics §9): read live from MatchSetup — the TacticEdit window's
+        /// ApplyTactics replaces Team0Tactics there. Read-only view input; TeamTactics.None before Begin.
+        /// </summary>
+        public TeamTactics TacticsOf(int teamId) =>
+            _setup == null ? TeamTactics.None : teamId == 0 ? _setup.Team0Tactics : _setup.Team1Tactics;
+
+        /// <summary>A team's combatant list (null before Begin) — read-only view input (leader / dead count, §9).</summary>
+        public IReadOnlyList<HeroCombatant> TeamOf(int teamId) =>
+            _setup == null ? null : teamId == 0 ? _setup.Team0 : _setup.Team1;
+
+        /// <summary>
         /// Applies an edited draft to Team0 (meta-ui §8.8) — TacticEdit only; any other state
         /// is ignored (false), so a round's AI is invariant while it runs. Re-resolution =
         /// MatchAssembler.ApplyTactics (same resolvers as assembly); the next round's sim reads
