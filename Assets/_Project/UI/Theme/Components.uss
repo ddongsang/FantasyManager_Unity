@@ -846,16 +846,16 @@
     border-left-color: var(--color-band-line);
     color: var(--color-panel);
 }
-/* Team tactic description (team-tactics 8.2): two lines "name: effect / cost: cost", ellipsis when narrow. TODO Play Mode width check. */
+/* Team tactic description (team-tactics 8.2): one entry per tactic "name: effect / cost: cost"; a long entry WRAPS
+   (up to 2 lines each, 4 in all, inside the 104px bar) instead of an ellipsis (user 2026-11-18, option B). */
 .tactic-desc {
     flex-grow: 1; flex-shrink: 1;
     min-width: 0;
     margin-right: 16px;
     font-size: 16px;
     color: var(--color-on-band-soft);
-    white-space: nowrap;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
     -unity-text-align: middle-left;
 }
 /* Leader chip = gold crown icon only, no text and no box, on the first lineup hero's head name label, always

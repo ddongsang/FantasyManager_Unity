@@ -80,6 +80,7 @@ namespace FantasyManager.Combat
         public float TacticBackpedalMul = -1f;      // Retreat back-off speed factor; < 0 = Tuning.BackpedalSpeedMul (Skirmish: 0.9)
         public float RetreatRemaining;              // Preserve (§5): seconds of retreat left; > 0 = retreating (untargetable by enemies)
         public bool RetreatUsed;                    // Preserve: this round's one retreat is spent
+        public bool RetreatReturned;                // Preserve (§5.1): came back from this round's retreat → takes +ReturnTaken (view reads it, §9.2)
         public bool IsTacticLeader;                 // FocusFire leader — MATCH-scoped, set by MatchAssembler (view reads it, §9)
 
         /// <summary>
@@ -245,6 +246,7 @@ namespace FantasyManager.Combat
             HitStunRemaining = 0f;          // combat-baseline §12.1 — Serial/Duration are view comparison values, kept
             RetreatRemaining = 0f;          // team-tactics §5.1 — one Preserve retreat per hero per round
             RetreatUsed = false;
+            RetreatReturned = false;        // the return cost never carries into the next round
         }
 
         /// <summary>

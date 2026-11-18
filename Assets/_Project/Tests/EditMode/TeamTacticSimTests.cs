@@ -9,7 +9,7 @@ namespace FantasyManager.Tests.EditMode
     /// team-tactics spec §11.1 TeamTacticSimTests — the tactics inside the real CombatSimulation: ForcedMarch
     /// (living fastest, cast + round-start skill cooldown, processing order kept), Skirmish (ranged only),
     /// OpeningBurst phase boundaries, AllIn payment, the damage multiplier at all three damage sites, FocusFire
-    /// judged at projectile arrival, Preserve (start / skipped actions / return / early return / enemy-pick
+    /// judged at projectile arrival, Preserve (start / skipped actions / return + return cost / no healed early return / enemy-pick
     /// exclusion / reaction lock / taunt / in-flight + area hits / ally heal / round reset), and determinism
     /// (same seed twice, TeamTactics.None == the legacy ctor bit for bit).
     /// Fixtures: SkillTestSupport static role-less units (no WeightedPick draw unless a role is given).
@@ -298,6 +298,7 @@ namespace FantasyManager.Tests.EditMode
             int retreatTurns = 1;
             while (p.RetreatRemaining > 0f && retreatTurns < 400)
             {
+                Assert.IsFalse(p.RetreatReturned, "no return cost while still retreating");
                 Step(sim, rec);
                 retreatTurns++;
             }
@@ -305,6 +306,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0, CountStartedBy(rec, p), "no basic attack while retreating");
             Assert.AreEqual(0, CountCastsBy(rec, p), "no skill while retreating");
             Assert.IsTrue(p.IsTargetable);
+            Assert.IsTrue(p.RetreatReturned, "targetable and the return cost start at the same moment (§5.1)");
 
             for (int i = 0; i < 30; i++) Step(sim, rec);
             Assert.Greater(CountCastsBy(rec, p) + CountStartedBy(rec, p), 0, "acts normally after returning");
@@ -328,7 +330,7 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void Preserve_AllyHealReachesRetreater_EarlyReturnAtSeventyPercent()
+        public void Preserve_AllyHealReachesRetreater_NoEarlyReturn()
         {
             HeroCombatant p = Unit("p", 0, 0f, maxHp: 1000f, currentHp: 400f, moveSpeed: 100f, range: 0f);
             HeroCombatant h = Unit("h", 0, -100f, maxHp: 1000f, attack: 100f, range: 0f);
@@ -344,10 +346,61 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreSame(p, rec.Heals[0].target);
             Assert.AreEqual(750f, p.CurrentHp, 1e-3f);
 
-            Step(sim, rec); // ≥ 70 % → back early
+            Step(sim, rec); // 75 % — the healed early return was removed (2026-11-17): the full 6 s still run
+            Assert.Greater(p.RetreatRemaining, 0f);
+            Assert.IsFalse(p.IsTargetable);
+            Assert.IsFalse(p.RetreatReturned);
+        }
+
+        [Test]
+        public void Preserve_CountdownLandingExactlyOnZero_StillReturnsWithCost()
+        {
+            // dt 0.5 → 6 s counts down in exact binary steps and lands on 0.0 (review M1, 2026-11-17): the return
+            // boundary must match IsTargetable (<= 0), or the hero becomes targetable without the return cost.
+            HeroCombatant p = Unit("p", 0, 0f, maxHp: 1000f, currentHp: 400f, moveSpeed: 100f, range: 0f);
+            HeroCombatant q = Unit("q", 0, -50f, maxHp: 1000f, range: 0f);
+            HeroCombatant e = Unit("e", 1, 500f, range: 0f);
+            CombatSimulation sim = TacticSim(Units(p, q, e), Preserve, NoTactics, dt: 0.5f);
+
+            sim.Tick();
+            Assert.Greater(p.RetreatRemaining, 0f);
+            for (int i = 0; i < 30 && p.RetreatRemaining > 0f; i++)
+            {
+                Assert.IsFalse(p.RetreatReturned);
+                sim.Tick();
+            }
             Assert.AreEqual(0f, p.RetreatRemaining);
             Assert.IsTrue(p.IsTargetable);
-            Assert.IsTrue(p.RetreatUsed);
+            Assert.IsTrue(p.RetreatReturned, "landing on exactly 0 is a return");
+        }
+
+        [Test]
+        public void Preserve_ReturnedHero_TakesTenPercentMore_DiedWhileRetreating_NoCost()
+        {
+            float EnemyHitOn(bool returned)
+            {
+                HeroCombatant p = Unit("p", 0, 0f, maxHp: 1000f, range: 0f);
+                HeroCombatant e = Unit("e", 1, 100f, attack: 50f, cooldown: 1000f);
+                var rec = new SkillRecorder();
+                CombatSimulation sim = TacticSim(Units(p, e), Preserve, NoTactics, rec);
+                p.RetreatReturned = returned; // after the ctor (it resets round state) — as RetreatTurn leaves it on return
+                Run(sim, rec, 5);
+                Assert.IsNotEmpty(rec.Resolved);
+                return rec.Resolved[0].result.Damage;
+            }
+
+            Assert.AreEqual(EnemyHitOn(false) * 1.1f, EnemyHitOn(true), 1e-3f);
+
+            // Dies during the retreat → never returns → no flag (the corpse carries no cost or icon).
+            HeroCombatant d = Unit("d", 0, 0f, maxHp: 1000f, currentHp: 400f, moveSpeed: 100f, range: 0f);
+            HeroCombatant q = Unit("q", 0, -50f, maxHp: 1000f, range: 0f);
+            HeroCombatant x = Unit("x", 1, 500f, range: 0f);
+            CombatSimulation sim2 = TacticSim(Units(d, q, x), Preserve, NoTactics);
+            sim2.Tick();
+            Assert.Greater(d.RetreatRemaining, 0f);
+            d.CurrentHp = 0f;
+            for (int i = 0; i < 200; i++) sim2.Tick();
+            Assert.IsFalse(d.RetreatReturned);
         }
 
         [Test]

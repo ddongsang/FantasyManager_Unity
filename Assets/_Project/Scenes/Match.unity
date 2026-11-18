@@ -687,6 +687,15 @@ MonoBehaviour:
   _placeholderVfxMaterial: {fileID: 0}
   _leaderCrownSprite: {fileID: -5908647957590354014, guid: c5a39b0c13108f647a2bc30ef9d91ce1, type: 3}
   _retreatSprite: {fileID: -5437256122521739368, guid: 7364be8cfbcb04c4db7a7cf57cca8d35, type: 3}
+  _statusIconSprites:
+  - {fileID: 21300000, guid: 86c96a6ce836d5644b1bc57d51fd8de3, type: 3}
+  - {fileID: 21300000, guid: 4142280cea1d25849bce900c4c265e0d, type: 3}
+  - {fileID: 21300000, guid: 467492444b8456f4da8b07f82b57648d, type: 3}
+  - {fileID: 21300000, guid: b11af87a620a1d9479d4dbcf8571e1fd, type: 3}
+  - {fileID: 21300000, guid: f292cca9d5ca54a4e9372acb2f49995d, type: 3}
+  - {fileID: 21300000, guid: 299fe5f215544344e8081325958cebb0, type: 3}
+  - {fileID: 21300000, guid: 5822b87dbabec014ebb4daa34d318211, type: 3}
+  - {fileID: 21300000, guid: 9fbc236a1fcab2f4991960df6f355e98, type: 3}
 --- !u!114 &349474613
 MonoBehaviour:
   m_ObjectHideFlags: 0

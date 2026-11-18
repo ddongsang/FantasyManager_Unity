@@ -38,8 +38,44 @@ namespace FantasyManager.Tests.EditMode
                 Assert.AreEqual(1f, Mul(a, t, k, Side(MoveTactic.ForcedMarch, OpTactic.OpeningBurst),
                     Side(MoveTactic.Skirmish, OpTactic.Preserve), all), "non-damage tactics add nothing");
             }
-            Assert.IsFalse(Side(MoveTactic.Skirmish, OpTactic.Preserve).AffectsDamage);
+            Assert.IsFalse(Side(MoveTactic.Skirmish, OpTactic.OpeningBurst).AffectsDamage);
+            Assert.IsTrue(Side(MoveTactic.Skirmish, OpTactic.Preserve).AffectsDamage, "Preserve return cost (2026-11-17)");
             Assert.IsFalse(Side(MoveTactic.ForcedMarch, OpTactic.FocusFire).AffectsDamage, "FocusFire without a leader");
+        }
+
+        /// <summary>
+        /// Guard (2026-11-17): AffectsDamage is the sim's gate for calling DamageMul at all. Every tactic that can add a
+        /// term must be in it — the Preserve return cost was once added to DamageMul but not to the gate, so it silently
+        /// did nothing unless the other side also had a damage tactic. Every move × op, as attacker AND as target side,
+        /// in a state where every conditional term is live (fallen ally, leader on the target, target isolated,
+        /// target returned from a retreat): DamageMul ≠ 1 ⇒ that side's AffectsDamage.
+        /// </summary>
+        [Test]
+        public void EveryDamageTerm_IsCoveredByAffectsDamage()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), leader = Unit("L", 0, -10f), t = Unit("t", 1, 100f);
+            leader.CurrentTarget = t;
+            t.RetreatReturned = true;
+            var all = new List<HeroCombatant>
+            {
+                a, leader, t, Unit("dead0", 0, -500f, currentHp: 0f), Unit("dead1", 1, 900f, currentHp: 0f),
+            };
+
+            foreach (MoveTactic move in System.Enum.GetValues(typeof(MoveTactic)))
+            {
+                foreach (OpTactic op in System.Enum.GetValues(typeof(OpTactic)))
+                {
+                    TacticSide asAttacker = Side(move, op, leader); // FocusFire: a hits the leader's target
+                    TacticSide asTarget = Side(move, op, t);        // FocusFire: t IS that side's leader
+                    foreach (TacticDamageKind k in AllKinds)
+                    {
+                        if (Mul(a, t, k, asAttacker, Side(), all) != 1f)
+                            Assert.IsTrue(asAttacker.AffectsDamage, $"{move}/{op} gives a {k} term but AffectsDamage is false");
+                        if (Mul(a, t, k, Side(), asTarget, all) != 1f)
+                            Assert.IsTrue(asTarget.AffectsDamage, $"{move}/{op} adds a taken {k} term but AffectsDamage is false");
+                    }
+                }
+            }
         }
 
         [Test]
@@ -190,7 +226,7 @@ namespace FantasyManager.Tests.EditMode
         public void Mul_ClampedAtZero()
         {
             var t = new TeamTacticTuning(0.4f, 0.9f, 1.1f, 300f, 0.04f, 2f, 0.07f, 0.85f, 0.2f, 0.2f, 15f, 0.8f, 1.2f,
-                15f, 1.15f, 0.9f, 0.4f, 0.7f, 6f, 0.15f, 0.1f, 0.07f, 4, 0.08f); // Reduce_Two = 2 (absurd)
+                15f, 1.15f, 0.9f, 0.4f, 6f, 0.1f, 0.15f, 0.1f, 0.07f, 4, 0.08f); // Reduce_Two = 2 (absurd)
             HeroCombatant attacker = Unit("x", 1, 2000f), target = Unit("t", 0, 0f);
             var all = new List<HeroCombatant> { attacker, target, Unit("b", 0, 10f), Unit("c", 0, 20f) };
             TacticSide none = default, ph = new TacticSide(MoveTactic.Phalanx, OpTactic.None, null);
@@ -204,6 +240,55 @@ namespace FantasyManager.Tests.EditMode
             var all = new List<HeroCombatant> { target };
             TacticSide atk = Side(op: OpTactic.AllIn), tgt = Side(op: OpTactic.LastStand);
             Assert.AreEqual(1.08f, TeamTacticRules.DamageMul(null, target, TacticDamageKind.DoT, in atk, in tgt, all, in T), Eps);
+        }
+
+        [Test]
+        public void Preserve_ReturnTaken_OnlyAfterReturn_AllKinds_TakenOnly()
+        {
+            HeroCombatant a = Unit("a", 1, 100f), t = Unit("t", 0, 0f);
+            var all = new List<HeroCombatant> { a, t };
+            TacticSide pr = Side(op: OpTactic.Preserve);
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1f, Mul(a, t, k, Side(), pr, all), "not returned yet → exactly 1: " + k);
+            }
+
+            t.RetreatReturned = true;
+            foreach (TacticDamageKind k in AllKinds)
+            {
+                Assert.AreEqual(1.1f, Mul(a, t, k, Side(), pr, all), Eps, "returned → +10%: " + k);
+                Assert.AreEqual(1f, Mul(t, a, k, pr, Side(), all), "the cost is a TAKEN term only: " + k);
+            }
+            Assert.AreEqual(1f, Mul(a, t, TacticDamageKind.BasicAttack, Side(), Side(op: OpTactic.AllIn), all),
+                "the flag means nothing unless the target's team plays Preserve");
+
+            // Additive with Phalanx: alone +0.07 → 1.17.
+            Assert.AreEqual(1.17f, Mul(a, t, TacticDamageKind.Skill, Side(), Side(MoveTactic.Phalanx, OpTactic.Preserve), all), Eps);
+
+            t.ResetRoundAiState();
+            Assert.IsFalse(t.RetreatReturned, "the cost never carries into the next round");
+        }
+
+        [Test]
+        public void GivenTeamSum_TakenSum_MatchDamageMul()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
+            var all = new List<HeroCombatant> { a, t, Unit("deadAlly", 0, -500f, currentHp: 0f) };
+            TacticSide ls = Side(MoveTactic.Phalanx, OpTactic.LastStand), allIn = Side(op: OpTactic.AllIn);
+
+            Assert.AreEqual(0.07f, TeamTacticRules.GivenTeamSum(a, in ls, all, in T), Eps, "LastStand 1 fallen");
+            Assert.AreEqual(0.15f, TeamTacticRules.GivenTeamSum(a, in allIn, all, in T), Eps);
+            Assert.AreEqual(0.15f, TeamTacticRules.TakenSum(t, in ls, all, in T), Eps, "LastStand +0.08 + Phalanx alone +0.07");
+            Assert.AreEqual(0f, TeamTacticRules.TakenSum(t, in allIn, all, in T));
+
+            Assert.AreEqual(1f + TeamTacticRules.GivenTeamSum(a, in allIn, all, in T) + TeamTacticRules.TakenSum(t, in ls, all, in T),
+                Mul(a, t, TacticDamageKind.BasicAttack, allIn, ls, all), Eps, "DamageMul = 1 + given + taken");
+
+            // FocusFire's given bonus depends on the target → never part of GivenTeamSum.
+            HeroCombatant leader = Unit("L", 0, 0f);
+            leader.CurrentTarget = t;
+            TacticSide ff = Side(op: OpTactic.FocusFire, leader: leader);
+            Assert.AreEqual(0f, TeamTacticRules.GivenTeamSum(a, in ff, all, in T));
         }
 
         // ── §3 round-start helpers ───────────────────────────────────────

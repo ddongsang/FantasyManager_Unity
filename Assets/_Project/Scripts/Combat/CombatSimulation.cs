@@ -649,8 +649,9 @@ namespace FantasyManager.Combat
 
         // §5.1 — one retreating turn: no target decision, skill or attack; move straight away from the nearest
         // living enemy at EffectiveMoveSpeed unless move-locked or hit-stunned (baseline rule kept); arena clamp; then the
-        // countdown — the retreat ends when it runs out OR when healed to ReturnHpFrac (the hero is back to normal
-        // from its NEXT turn). Position-only, no RNG.
+        // countdown — the retreat ends only when it runs out (no healed early return, 2026-11-17); the hero becomes
+        // targetable AND starts taking the return cost (RetreatReturned) at that same moment, and acts normally from
+        // its NEXT turn. Position-only, no RNG.
         private void RetreatTurn(HeroCombatant c)
         {
             // Same movement gate as the normal step 6 (combat-baseline §2/§12.1): a leftover attack/cast move lock
@@ -668,9 +669,10 @@ namespace FantasyManager.Combat
             c.TickHitStun(_tickInterval); // after the (skipped or retreat) movement step, §12.1
 
             c.RetreatRemaining -= _tickInterval;
-            if (TeamTacticRules.ShouldEndRetreatEarly(c, in _tacticTuning) || c.RetreatRemaining < 0f)
+            if (c.RetreatRemaining <= 0f) // same boundary as IsTargetable (§5.1/§5.2): landing on exactly 0 still returns
             {
                 c.RetreatRemaining = 0f;
+                c.RetreatReturned = true;
             }
         }
 

@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using FantasyManager.Combat;
+using UnityEngine;
+
+namespace FantasyManager.Match
+{
+    /// <summary>
+    /// Status icons of the HP-bar icon row (team-tactics §9.2), effect-based. The numeric order IS the display order
+    /// (fixed slots, no shuffling when one turns on/off) and the index into MatchLauncher._statusIconSprites.
+    /// </summary>
+    public enum StatusIcon
+    {
+        DamageGivenUp = 0,   // buff
+        DamageTakenDown = 1, // buff
+        DamageTakenUp = 2,   // debuff
+        AttackSpeedUp = 3,   // buff
+        AttackSpeedDown = 4, // debuff
+        MoveSpeedUp = 5,     // buff
+        MoveSpeedDown = 6,   // debuff
+        SkillCooldownUp = 7, // debuff
+    }
+
+    /// <summary>
+    /// Pure decisions of the status icon row (team-tactics §9.2), EditMode-tested. Read-only sim state in, a bit mask
+    /// (bit = <see cref="StatusIcon"/> value) out. The damage icons use the SAME sums as the sim's DamageMul
+    /// (TeamTacticRules.GivenTeamSum / TakenSum) so icons and sim can never disagree. No allocation.
+    /// </summary>
+    internal static class StatusIconRules
+    {
+        internal const int IconCount = 8;
+        internal const int MaxSlots = 5; // 5 stats x one direction each
+        internal const float Epsilon = 0.001f; // "no change" band around 1 (products) / 0 (sums)
+
+        internal static readonly Color DebuffBorder = new Color(0.9f, 0.2f, 0.2f, 1f);
+        internal static readonly Color BuffBorder = new Color(0.25f, 0.8f, 0.3f, 1f);
+
+        internal static uint Bit(StatusIcon icon) => 1u << (int)icon;
+
+        /// <summary>Debuff = red border, buff = green (§9.2).</summary>
+        internal static bool IsDebuff(StatusIcon icon) =>
+            icon == StatusIcon.DamageTakenUp || icon == StatusIcon.AttackSpeedDown ||
+            icon == StatusIcon.MoveSpeedDown || icon == StatusIcon.SkillCooldownUp;
+
+        internal static Color BorderColor(StatusIcon icon) => IsDebuff(icon) ? DebuffBorder : BuffBorder;
+
+        /// <summary>
+        /// The icon mask of <paramref name="self"/> this frame. 0 outside a running round, for null / dead heroes.
+        /// Net direction per stat (never both an up and a down icon); within Epsilon of 1 (0 for sums) = no icon.
+        /// <paramref name="side"/> = the hero's own team side (Move, Op, FocusFire leader).
+        /// </summary>
+        internal static uint ComputeMask(bool running, HeroCombatant self, in TacticSide side,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning tuning)
+        {
+            if (!running || self == null || !self.IsAlive) return 0u;
+            uint mask = 0u;
+
+            float given = TeamTacticRules.GivenTeamSum(self, in side, combatants, in tuning);
+            if (given > Epsilon) mask |= Bit(StatusIcon.DamageGivenUp);
+
+            float taken = TeamTacticRules.TakenSum(self, in side, combatants, in tuning);
+            if (taken > Epsilon) mask |= Bit(StatusIcon.DamageTakenUp);
+            else if (taken < -Epsilon) mask |= Bit(StatusIcon.DamageTakenDown);
+
+            float attackCd = self.TacticAttackCdMul * self.TacticPhaseAttackCdMul;
+            if (attackCd < 1f - Epsilon) mask |= Bit(StatusIcon.AttackSpeedUp);
+            else if (attackCd > 1f + Epsilon) mask |= Bit(StatusIcon.AttackSpeedDown);
+
+            float move = self.TacticMoveMul * self.TacticPhaseMoveMul;
+            if (move > 1f + Epsilon) mask |= Bit(StatusIcon.MoveSpeedUp);
+            else if (move < 1f - Epsilon) mask |= Bit(StatusIcon.MoveSpeedDown);
+
+            if (self.TacticSkillCdMul > 1f + Epsilon) mask |= Bit(StatusIcon.SkillCooldownUp);
+
+            return mask;
+        }
+    }
+}

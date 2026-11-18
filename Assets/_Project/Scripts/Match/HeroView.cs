@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FantasyManager.Combat;
 using FantasyManager.Core;
 using UnityEngine;
@@ -44,7 +45,8 @@ namespace FantasyManager.Match
         private IAssetService _assets;
         private StatusVfxView _statusVfx;
         private TacticVfxView _tacticVfx;   // team-tactics §9 markers
-        private int _tacticDeadSeen = -1;   // own team's fallen count at the last running frame; -1 = first draw (no burst)
+        private StatusIconRowView _statusIcons; // team-tactics §9.2 status icon row under the HP bar
+        private int _tacticDeadSeen = -1;  // own team's fallen count at the last running frame; -1 = first draw (no burst)
         private bool _retreatLook;          // Preserve retreat: the model/capsule is dimmed (rest tint)
         private HpBarView _hpBar;
         private HeroModel _model;
@@ -73,6 +75,7 @@ namespace FantasyManager.Match
             if (!TryGetComponent(out _model)) _model = gameObject.AddComponent<HeroModel>();
             if (!TryGetComponent(out _statusVfx)) _statusVfx = gameObject.AddComponent<StatusVfxView>();
             if (!TryGetComponent(out _tacticVfx)) _tacticVfx = gameObject.AddComponent<TacticVfxView>();
+            if (!TryGetComponent(out _statusIcons)) _statusIcons = gameObject.AddComponent<StatusIconRowView>();
             if (_teamRing != null) _teamRingRenderer = _teamRing.GetComponentInChildren<Renderer>();
         }
 
@@ -120,6 +123,8 @@ namespace FantasyManager.Match
             if (_tacticVfx == null) _tacticVfx = gameObject.AddComponent<TacticVfxView>();
             _tacticVfx.Init(_hpBar, ctx.FloatingText != null ? ctx.FloatingText.Font : null, ctx.CrownSprite,
                 ctx.RetreatSprite, combatant.TeamId, _teamRing);
+            if (_statusIcons == null) _statusIcons = gameObject.AddComponent<StatusIconRowView>();
+            _statusIcons.Init(_hpBar != null ? _hpBar.transform as RectTransform : null, ctx.StatusIconSprites);
             _tacticDeadSeen = -1;
             _retreatLook = false;
 
@@ -405,11 +410,13 @@ namespace FantasyManager.Match
             {
                 _tacticDeadSeen = -1; // the next running frame is a first draw (ring only, no burst)
                 _tacticVfx.ClearAll(); // §9 running-only: also cuts a burst still flashing at round end (review M3)
+                if (_statusIcons != null) _statusIcons.ClearAll();
                 SetRetreatLook(false);
                 return;
             }
 
             int team = _combatant.TeamId;
+            ReconcileStatusIcons(team);
             int enemy = 1 - team;
             TeamTactics foe = _clock.TacticsOf(enemy);
             HeroCombatant foeLeader = TacticVfxRules.FindLeader(_clock.TeamOf(enemy), in foe);
@@ -428,6 +435,19 @@ namespace FantasyManager.Match
             _tacticVfx.Reconcile(new TacticVfxFrame(focus, attackerColor, retreat, level, burst, crown),
                 Time.unscaledTime, Time.unscaledDeltaTime);
             SetRetreatLook(retreat);
+        }
+
+        // team-tactics §9.2: status icon row. The side is rebuilt from the LIVE tactics (leader resolved from the current
+        // roster; the sim's round-start "dead leader = null" differs only for a dead leader, whose own row is hidden
+        // anyway). Same sums as the sim's DamageMul via TeamTacticRules; allocation-free, read-only.
+        private void ReconcileStatusIcons(int team)
+        {
+            if (_statusIcons == null) return;
+            TeamTactics own = _clock.TacticsOf(team);
+            IReadOnlyList<HeroCombatant> roster = _clock.TeamOf(team);
+            var side = new TacticSide(own.Move, own.Op, TacticVfxRules.FindLeader(roster, in own));
+            TeamTacticTuning tuning = _clock.TacticTuning;
+            _statusIcons.Reconcile(StatusIconRules.ComputeMask(true, _combatant, in side, _clock.AllCombatants, in tuning));
         }
 
         // Preserve "translucent" (§9): while retreating the model is dimmed through the rest tint. A running hit flash wins
@@ -452,6 +472,7 @@ namespace FantasyManager.Match
         {
             if (_statusVfx != null) _statusVfx.ClearAll();
             if (_tacticVfx != null) _tacticVfx.ClearAll();
+            if (_statusIcons != null) _statusIcons.ClearAll();
         }
 
         private void ShowText(FloatingTextKind kind, string text, float extraHeight)

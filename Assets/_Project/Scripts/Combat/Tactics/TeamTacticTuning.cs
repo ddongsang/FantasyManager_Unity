@@ -37,8 +37,8 @@ namespace FantasyManager.Combat
 
         // T13 보존 (Preserve) — §5
         public readonly float PreserveHpFrac;               // Tactic_Preserve_HpFrac (retreat start)
-        public readonly float PreserveReturnHpFrac;         // Tactic_Preserve_ReturnHpFrac (early return when healed)
-        public readonly float PreserveSeconds;              // Tactic_Preserve_Seconds
+        public readonly float PreserveSeconds;              // Tactic_Preserve_Seconds (fixed length — no early return, 2026-11-17)
+        public readonly float PreserveReturnTaken;          // Tactic_Preserve_ReturnTaken — cost: returned hero takes +x this round
         public readonly int PreserveMinEngaged;             // Tactic_Preserve_MinEngaged (IntValue) — simultaneous-retreat cap K (§5.1)
 
         // T14 전력 투구 (AllIn) — §3.7
@@ -68,9 +68,9 @@ namespace FantasyManager.Combat
         public const float DefaultTiredAttackCooldownMul = 1.15f;
         public const float DefaultTiredMoveSpeedMul = 0.9f;
         public const float DefaultPreserveHpFrac = 0.4f;
-        public const float DefaultPreserveReturnHpFrac = 0.7f;
         public const float DefaultPreserveSeconds = 6f;
-        public const int DefaultPreserveMinEngaged = 1; // TODO: K = 1 vs 2 compared in §12
+        public const float DefaultPreserveReturnTaken = 0.1f; // §12 measured 2026-11-17 (+5/10/15/20%)
+        public const int DefaultPreserveMinEngaged = 1;       // K = 1 confirmed in §12 (2026-11-17)
         public const float DefaultAllInDamageBonus = 0.15f;
         public const float DefaultAllInUpfrontHpFrac = 0.1f;
         public const float DefaultLastStandPerDeath = 0.07f;
@@ -84,7 +84,7 @@ namespace FantasyManager.Combat
             float focusFireBonus, float focusFireLeaderTaken,
             float burstSeconds, float burstAttackCooldownMul, float burstMoveSpeedMul,
             float tiredSeconds, float tiredAttackCooldownMul, float tiredMoveSpeedMul,
-            float preserveHpFrac, float preserveReturnHpFrac, float preserveSeconds,
+            float preserveHpFrac, float preserveSeconds, float preserveReturnTaken,
             float allInDamageBonus, float allInUpfrontHpFrac,
             float lastStandPerDeath, int lastStandMaxStacks, float lastStandTaken,
             int preserveMinEngaged = DefaultPreserveMinEngaged)
@@ -106,8 +106,8 @@ namespace FantasyManager.Combat
             TiredAttackCooldownMul = tiredAttackCooldownMul;
             TiredMoveSpeedMul = tiredMoveSpeedMul;
             PreserveHpFrac = preserveHpFrac;
-            PreserveReturnHpFrac = preserveReturnHpFrac;
             PreserveSeconds = preserveSeconds;
+            PreserveReturnTaken = preserveReturnTaken;
             AllInDamageBonus = allInDamageBonus;
             AllInUpfrontHpFrac = allInUpfrontHpFrac;
             LastStandPerDeath = lastStandPerDeath;
@@ -135,8 +135,8 @@ namespace FantasyManager.Combat
             tiredAttackCooldownMul: DefaultTiredAttackCooldownMul,
             tiredMoveSpeedMul: DefaultTiredMoveSpeedMul,
             preserveHpFrac: DefaultPreserveHpFrac,
-            preserveReturnHpFrac: DefaultPreserveReturnHpFrac,
             preserveSeconds: DefaultPreserveSeconds,
+            preserveReturnTaken: DefaultPreserveReturnTaken,
             allInDamageBonus: DefaultAllInDamageBonus,
             allInUpfrontHpFrac: DefaultAllInUpfrontHpFrac,
             lastStandPerDeath: DefaultLastStandPerDeath,
@@ -166,8 +166,8 @@ namespace FantasyManager.Combat
                 tiredAttackCooldownMul: data.GetConstant("Tactic_Tired_AttackCooldownMul", d.TiredAttackCooldownMul),
                 tiredMoveSpeedMul: data.GetConstant("Tactic_Tired_MoveSpeedMul", d.TiredMoveSpeedMul),
                 preserveHpFrac: data.GetConstant("Tactic_Preserve_HpFrac", d.PreserveHpFrac),
-                preserveReturnHpFrac: data.GetConstant("Tactic_Preserve_ReturnHpFrac", d.PreserveReturnHpFrac),
                 preserveSeconds: data.GetConstant("Tactic_Preserve_Seconds", d.PreserveSeconds),
+                preserveReturnTaken: data.GetConstant("Tactic_Preserve_ReturnTaken", d.PreserveReturnTaken),
                 allInDamageBonus: data.GetConstant("Tactic_AllIn_DamageBonus", d.AllInDamageBonus),
                 allInUpfrontHpFrac: data.GetConstant("Tactic_AllIn_Upfront_HpFrac", d.AllInUpfrontHpFrac),
                 lastStandPerDeath: data.GetConstant("Tactic_LastStand_PerDeath", d.LastStandPerDeath),

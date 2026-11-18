@@ -165,6 +165,12 @@ namespace FantasyManager.Match
         public TeamTactics TacticsOf(int teamId) =>
             _setup == null ? TeamTactics.None : teamId == 0 ? _setup.Team0Tactics : _setup.Team1Tactics;
 
+        /// <summary>The resolved tactic tuning of this match (Default before Begin) — read-only view input (status icons, §9.2).</summary>
+        public TeamTacticTuning TacticTuning => _setup == null ? TeamTacticTuning.Default : _setup.TacticTuning;
+
+        /// <summary>Both teams' combatants (null before Begin) — the roster the sim's tactic sums scan (status icons, §9.2).</summary>
+        public IReadOnlyList<HeroCombatant> AllCombatants => _allCombatants;
+
         /// <summary>A team's combatant list (null before Begin) — read-only view input (leader / dead count, §9).</summary>
         public IReadOnlyList<HeroCombatant> TeamOf(int teamId) =>
             _setup == null ? null : teamId == 0 ? _setup.Team0 : _setup.Team1;

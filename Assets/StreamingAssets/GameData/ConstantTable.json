@@ -481,15 +481,15 @@
             "StringValue": ""
         },
         {
-            "Key": "Tactic_Preserve_ReturnHpFrac",
-            "IntValue": 0,
-            "FloatValue": 0.699999988079071,
-            "StringValue": ""
-        },
-        {
             "Key": "Tactic_Preserve_Seconds",
             "IntValue": 0,
             "FloatValue": 6.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Tactic_Preserve_ReturnTaken",
+            "IntValue": 0,
+            "FloatValue": 0.10000000149011612,
             "StringValue": ""
         },
         {

@@ -39,7 +39,7 @@ namespace FantasyManager.Match
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        // HP bar canvas units (HpBar.prefab: 100 x 12, scale 0.01). TODO tune at the Play Mode smoke.
+        // HP bar canvas units (HpBar.prefab: 100 x 12, scale 0.015 since 2026-11-18). TODO tune at the Play Mode smoke.
         private const float BarHalfHeight = 6f;
         private const float ArrowBaseY = BarHalfHeight + 24f;
         private const float BadgeY = BarHalfHeight + 18f;

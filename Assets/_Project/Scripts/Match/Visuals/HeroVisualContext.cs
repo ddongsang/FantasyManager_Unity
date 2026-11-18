@@ -18,11 +18,13 @@ namespace FantasyManager.Match
         public readonly PlaceholderVfxPool Vfx;
         public readonly Sprite CrownSprite;
         public readonly Sprite RetreatSprite; // Preserve ◀◀ icon (team-tactics §9.1); null = no retreat icon
+        public readonly Sprite[] StatusIconSprites; // status icon row (§9.2), index = StatusIcon; null / short = those icons hidden
 
         public HeroVisualContext(IAssetService assets, MatchController clock, ProjectilePool projectiles = null,
             FloatingTextPool floatingText = null, PlaceholderVfxPool vfx = null, Sprite crownSprite = null,
-            Sprite retreatSprite = null)
+            Sprite retreatSprite = null, Sprite[] statusIconSprites = null)
         {
+            StatusIconSprites = statusIconSprites;
             Assets = assets;
             Clock = clock;
             Projectiles = projectiles;

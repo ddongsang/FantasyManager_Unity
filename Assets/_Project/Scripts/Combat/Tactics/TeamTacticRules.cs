@@ -23,7 +23,7 @@ namespace FantasyManager.Combat
 
         /// <summary>true when any of this side's tactics adds a damage term (given or taken).</summary>
         public bool AffectsDamage =>
-            Op == OpTactic.AllIn || Op == OpTactic.LastStand || Move == MoveTactic.Phalanx ||
+            Op == OpTactic.AllIn || Op == OpTactic.LastStand || Op == OpTactic.Preserve || Move == MoveTactic.Phalanx ||
             (Op == OpTactic.FocusFire && Leader != null);
     }
 
@@ -39,7 +39,8 @@ namespace FantasyManager.Combat
         /// max(0, 1 + given terms + taken terms) — ADDITIVE (§4 table). Given (attacker's team): AllIn +bonus;
         /// LastStand +perDeath × min(maxStacks, dead allies of the attacker); FocusFire +bonus when
         /// <see cref="IsFocusFireHit"/> (never for DoT). Taken (target's team): LastStand +taken; FocusFire
-        /// +leaderTaken when the target IS the leader; Phalanx isolated +penalty / 1 ally −one / 2+ allies −two.
+        /// +leaderTaken when the target IS the leader; Preserve +returnTaken when the target came back from its retreat
+        /// (§5.1, 2026-11-17); Phalanx isolated +penalty / 1 ally −one / 2+ allies −two.
         /// Returns exactly 1 when no term applies (callers then skip the multiply — bit-identical).
         /// <paramref name="attacker"/> may be null (only the taken terms apply).
         /// </summary>
@@ -50,29 +51,73 @@ namespace FantasyManager.Combat
             if (target == null) return 1f;
             float sum = 0f;
 
-            // Given terms (attacker's team).
+            // Given terms (attacker's team). The Op switch is exclusive, so FocusFire never mixes with the team terms.
             if (attacker != null)
             {
-                switch (attackerSide.Op)
+                if (attackerSide.Op == OpTactic.FocusFire)
                 {
-                    case OpTactic.AllIn:
-                        sum += t.AllInDamageBonus;
-                        break;
-                    case OpTactic.LastStand:
-                    {
-                        int dead = CountDead(combatants, attacker.TeamId);
-                        int stacks = Math.Min(Math.Max(0, t.LastStandMaxStacks), dead);
-                        if (stacks > 0) sum += t.LastStandPerDeath * stacks;
-                        break;
-                    }
-                    case OpTactic.FocusFire:
-                        if (kind != TacticDamageKind.DoT && IsFocusFireHit(attacker, target, attackerSide.Leader))
-                            sum += t.FocusFireBonus;
-                        break;
+                    if (kind != TacticDamageKind.DoT && IsFocusFireHit(attacker, target, attackerSide.Leader))
+                        sum += t.FocusFireBonus;
+                }
+                else
+                {
+                    AddGivenTeamTerms(ref sum, attacker, in attackerSide, combatants, in t);
                 }
             }
 
-            // Taken terms (target's team).
+            AddTakenTerms(ref sum, target, in targetSide, combatants, in t);
+
+            if (sum == 0f) return 1f;
+            float mul = 1f + sum;
+            return mul > 0f ? mul : 0f;
+        }
+
+        /// <summary>
+        /// The attacker-only given terms (§4): AllIn +bonus, LastStand +perDeath × stacks. Target-dependent FocusFire
+        /// is NOT here. Shared by <see cref="DamageMul"/> and the status-icon row (§9.2) so the two never disagree.
+        /// </summary>
+        public static float GivenTeamSum(HeroCombatant attacker, in TacticSide attackerSide,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            float sum = 0f;
+            if (attacker != null) AddGivenTeamTerms(ref sum, attacker, in attackerSide, combatants, in t);
+            return sum;
+        }
+
+        /// <summary>
+        /// All taken terms of <paramref name="target"/> (§4) — LastStand, FocusFire leader, Preserve return, Phalanx.
+        /// Shared by <see cref="DamageMul"/> and the status-icon row (§9.2).
+        /// </summary>
+        public static float TakenSum(HeroCombatant target, in TacticSide targetSide,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            float sum = 0f;
+            if (target != null) AddTakenTerms(ref sum, target, in targetSide, combatants, in t);
+            return sum;
+        }
+
+        // Accumulates into the caller's sum in the original term order (float addition order kept).
+        private static void AddGivenTeamTerms(ref float sum, HeroCombatant attacker, in TacticSide attackerSide,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            switch (attackerSide.Op)
+            {
+                case OpTactic.AllIn:
+                    sum += t.AllInDamageBonus;
+                    break;
+                case OpTactic.LastStand:
+                {
+                    int dead = CountDead(combatants, attacker.TeamId);
+                    int stacks = Math.Min(Math.Max(0, t.LastStandMaxStacks), dead);
+                    if (stacks > 0) sum += t.LastStandPerDeath * stacks;
+                    break;
+                }
+            }
+        }
+
+        private static void AddTakenTerms(ref float sum, HeroCombatant target, in TacticSide targetSide,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
             switch (targetSide.Op)
             {
                 case OpTactic.LastStand:
@@ -82,13 +127,12 @@ namespace FantasyManager.Combat
                     if (targetSide.Leader != null && ReferenceEquals(target, targetSide.Leader))
                         sum += t.FocusFireLeaderTaken;
                     break;
+                case OpTactic.Preserve:
+                    if (target.RetreatReturned) sum += t.PreserveReturnTaken;
+                    break;
             }
 
             if (targetSide.Move == MoveTactic.Phalanx) sum += PhalanxTerm(target, combatants, in t);
-
-            if (sum == 0f) return 1f;
-            float mul = 1f + sum;
-            return mul > 0f ? mul : 0f;
         }
 
         /// <summary>
@@ -266,9 +310,5 @@ namespace FantasyManager.Combat
             }
             return retreating + 1 <= alive - Math.Max(0, minEngaged);
         }
-
-        /// <summary>Early return (§5.1): healed to HP ≥ MaxHp × ReturnHpFrac.</summary>
-        public static bool ShouldEndRetreatEarly(HeroCombatant c, in TeamTacticTuning t) =>
-            c.CurrentHp >= c.Stats.MaxHp * t.PreserveReturnHpFrac;
     }
 }

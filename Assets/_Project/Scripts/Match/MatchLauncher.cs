@@ -41,6 +41,10 @@ namespace FantasyManager.Match
         [SerializeField] private Sprite _leaderCrownSprite;
         [Tooltip("Preserve retreat icon ◀◀ for the HP bar (team-tactics §9.1). icon_retreat.png imported as Sprite (2D and UI).")]
         [SerializeField] private Sprite _retreatSprite;
+        [Tooltip("Status icon row under the HP bar (team-tactics §9.2): 8 sprites, index = StatusIcon order " +
+            "(0 DamageGivenUp, 1 DamageTakenDown, 2 DamageTakenUp, 3 AttackSpeedUp, 4 AttackSpeedDown, 5 MoveSpeedUp, " +
+            "6 MoveSpeedDown, 7 SkillCooldownUp). icon_status_*.png imported as Sprite (2D and UI). Missing entry = that icon hidden.")]
+        [SerializeField] private Sprite[] _statusIconSprites;
         private MatchState _lastState = MatchState.Booting;
         private PlaceholderVfxPool _vfxPool;    // runtime-created in StartBattle (no scene placement)
 
@@ -209,7 +213,7 @@ namespace FantasyManager.Match
             float scale = _controller.SimToWorldScale;
             float turnSpeed = GameServices.Data.GetConstant("Hero_TurnSpeed_DegPerSec", 360f);
             var visualCtx = new HeroVisualContext(GameServices.Assets, _controller, _projectilePool,
-                _floatingText, _vfxPool, _leaderCrownSprite, _retreatSprite); // built once per team spawn (hero-visuals §7.2, skills §13)
+                _floatingText, _vfxPool, _leaderCrownSprite, _retreatSprite, _statusIconSprites); // built once per team spawn (hero-visuals §7.2, skills §13)
 
             foreach (HeroCombatant combatant in team)
             {

@@ -129,7 +129,7 @@ namespace FantasyManager.Tests.EditMode
                 "Tactic_FocusFire_Bonus", "Tactic_FocusFire_LeaderTaken",
                 "Tactic_Burst_Seconds", "Tactic_Burst_AttackCooldownMul", "Tactic_Burst_MoveSpeedMul",
                 "Tactic_Tired_Seconds", "Tactic_Tired_AttackCooldownMul", "Tactic_Tired_MoveSpeedMul",
-                "Tactic_Preserve_HpFrac", "Tactic_Preserve_ReturnHpFrac", "Tactic_Preserve_Seconds", "Tactic_Preserve_MinEngaged",
+                "Tactic_Preserve_HpFrac", "Tactic_Preserve_Seconds", "Tactic_Preserve_ReturnTaken", "Tactic_Preserve_MinEngaged",
                 "Tactic_AllIn_DamageBonus", "Tactic_AllIn_Upfront_HpFrac",
                 "Tactic_LastStand_PerDeath", "Tactic_LastStand_MaxStacks", "Tactic_LastStand_Taken",
             };
@@ -157,7 +157,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(d.TiredAttackCooldownMul, fromCsv.TiredAttackCooldownMul, 1e-6f);
             Assert.AreEqual(d.TiredMoveSpeedMul, fromCsv.TiredMoveSpeedMul, 1e-6f);
             Assert.AreEqual(d.PreserveHpFrac, fromCsv.PreserveHpFrac, 1e-6f);
-            Assert.AreEqual(d.PreserveReturnHpFrac, fromCsv.PreserveReturnHpFrac, 1e-6f);
+            Assert.AreEqual(d.PreserveReturnTaken, fromCsv.PreserveReturnTaken, 1e-6f);
             Assert.AreEqual(d.PreserveSeconds, fromCsv.PreserveSeconds, 1e-6f);
             Assert.AreEqual(d.AllInDamageBonus, fromCsv.AllInDamageBonus, 1e-6f);
             Assert.AreEqual(d.AllInUpfrontHpFrac, fromCsv.AllInUpfrontHpFrac, 1e-6f);
