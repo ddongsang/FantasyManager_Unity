@@ -85,9 +85,9 @@ AMatchGameMode::ConfirmFormationAndStart
 ```csv
 ---,Slot0_CharId,Slot0_PosX,Slot0_PosY,Slot0_Position,Slot0_Target,Slot0_Reaction,Slot1_CharId,Slot1_PosX,Slot1_PosY,Slot1_Position,Slot1_Target,Slot1_Reaction,Slot2_CharId,Slot2_PosX,Slot2_PosY,Slot2_Position,Slot2_Target,Slot2_Reaction,Slot3_CharId,Slot3_PosX,Slot3_PosY,Slot3_Position,Slot3_Target,Slot3_Reaction,Slot4_CharId,Slot4_PosX,Slot4_PosY,Slot4_Position,Slot4_Target,Slot4_Reaction
 1,1,1000,-400,HoldLine,Nearest,Protector,4,900,-200,Flank,LowestHP,Opportunist,3,1100,0,Retreat,HighestThreat,Avenger,2,900,200,Retreat,HighestThreat,Independent,5,1000,400,Retreat,LowestHP,Assistant
-2,1,800,-150,HoldLine,Nearest,Protector,1,800,150,HoldLine,Nearest,Protector,2,1000,0,Flank,Nearest,Opportunist,0,0,0,None,None,None,0,0,0,None,None,None
+2,1,800,-150,HoldLine,Nearest,Protector,1,800,150,HoldLine,Nearest,Protector,2,1000,0,Flank,Nearest,Opportunist,3,1100,-300,Retreat,HighestThreat,Avenger,5,1100,300,Retreat,LowestHP,Assistant
 ```
-> preset 1 = 5명(넓게 산개). preset 2 = 3명(전방 밀집 Warrior 2 + 중앙 Archer 1, Slot3/4 빈 슬롯). 값은 잠정 — PIE 튜닝 대상.
+> preset 1 = 5명(넓게 산개). preset 2 = 5명(전방 밀집 Warrior 2 + 중앙 Archer 1 + 후방 Mage·Healer) — 2026-11-18 3명→5명으로 확장. 3명일 때는 1라운드 전멸이 97%였는데 5명으로 늘리자 1%가 됨(시작 팀 상대 4,500판). 기본 전술(강행군·집중) 상대 승률은 23%로 어렵지만, 유격 전술로 바꾸면 약 50%까지 올라가는 "전술 대응형" 프리셋. 값은 잠정 — Play Mode 튜닝 대상.
 
 ### 2.2 `FDefenderSetup` 개정 (MatchTypes.h)
 현재 `HeroRoleIds`(TArray<int32>)는 **역할 5종 시절 잔재**. 현행 3축 struct `FHeroRoleAssignment`로 정정:
