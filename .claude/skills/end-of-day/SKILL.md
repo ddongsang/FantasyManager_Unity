@@ -36,6 +36,18 @@ Read `docs/progress.md` and draft updates for these sections, then show the draf
 **Notes for future me**:
 - Leave breadcrumbs for interrupted thoughts (e.g., "Was reviewing StanceComponent regen logic. Undecided between Sekiro's ki regen style vs time-based.")
 
+### Keeping progress.md short (apply on every update)
+
+`docs/progress.md` is read at the start of every session, so its size is a recurring token cost. Whenever this skill updates it, also include these moves in the same draft:
+- **Recently done**: keep only the latest **7** entries. Move older entries **unchanged** (do not shorten them) to the END of `docs/progress-archive.md`, appending.
+- **Current focus**: keep the newest paragraph + **one** `(이전)` paragraph. Move older `(이전)` paragraphs to the archive.
+- **Next up**: drop finished items (their record lives in Recently done). Finished history blocks go to the archive.
+- **Blocked / Open Questions**: move resolved (`~~struck~~`) items to the archive. If a resolved item was a decision, check it is in `docs/decisions.md` — propose the entry if not.
+- **Notes for future me**: keep only the **2** newest "다음 세션 시작점" notes plus notes still true and needed. Before moving a gotcha note that is still valid, propose promoting it instead of losing it: to the matching path-scoped rule in `.claude/rules/` if it only matters for one area (UI Toolkit, tests, Editor/asset authoring), or to CLAUDE.md "Project-Specific Notes" only if it applies to every session.
+- **Size cap**: if `progress.md` is still over **~25 KB** afterwards (entries here are long, so bytes are a better gauge than lines), reduce Recently done to 5 entries and condense the notes.
+- **Never delete history** — everything removed from `progress.md` lands in the archive, grouped under a `## <section> (moved YYYY-MM-DD)` heading.
+- `docs/progress-archive.md` is **never read at session start**. Open it only when history is needed.
+
 Show the draft to the user and wait for approval or edits.
 
 ## 3. Check for decisions.md updates

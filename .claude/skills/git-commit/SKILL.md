@@ -33,6 +33,7 @@ Report findings to the user, organized by category:
 
 ## 3. Stage files
 - Stage related files together with explicit paths
+- Stage `docs/progress-archive.md` together with `docs/progress.md` in the same `docs:` commit (the archive receives entries moved out of progress.md by the end-of-day skill).
 - Avoid `git add .` — be specific
 - NEVER stage: `Saved/`, `Intermediate/`, `DerivedDataCache/`, `Binaries/`, `Build/` (should already be in `.gitignore`, but verify)
 
