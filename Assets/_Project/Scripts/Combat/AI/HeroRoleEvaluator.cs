@@ -57,7 +57,7 @@ namespace FantasyManager.Combat
                 if (!IsRecentlyAttacked(a) || !a.LastAttackedBy.IsTargetable) continue;
 
                 float ratio = HpRatio(a);
-                if (ratio < lowestRatio || (ratio == lowestRatio && IsHeroIdLess(a, bestAlly)))
+                if (ratio < lowestRatio || (ratio == lowestRatio && IsTieBreakLess(a, bestAlly, ctx)))
                 {
                     lowestRatio = ratio;
                     bestAlly = a;
@@ -81,7 +81,7 @@ namespace FantasyManager.Combat
                 if (a.CurrentTarget == null || !a.CurrentTarget.IsTargetable) continue;
 
                 float sqr = SimVec2.SqrDistance(c.Position, a.Position);
-                if (nearestAlly == null || sqr < nearestSqr || (sqr == nearestSqr && IsHeroIdLess(a, nearestAlly)))
+                if (nearestAlly == null || sqr < nearestSqr || (sqr == nearestSqr && IsTieBreakLess(a, nearestAlly, ctx)))
                 {
                     nearestSqr = sqr;
                     nearestAlly = a;
@@ -107,7 +107,7 @@ namespace FantasyManager.Combat
                 if (!IsRecentlyKilled(a) || !a.LastKilledBy.IsTargetable) continue;
 
                 if (a.KilledRecency > highestRecency ||
-                    (a.KilledRecency == highestRecency && IsHeroIdLess(a, bestAlly)))
+                    (a.KilledRecency == highestRecency && IsTieBreakLess(a, bestAlly, ctx)))
                 {
                     highestRecency = a.KilledRecency;
                     bestAlly = a;
@@ -131,7 +131,7 @@ namespace FantasyManager.Combat
 
                 float ratio = HpRatio(e);
                 if (ratio >= 0.3f) continue;
-                if (ratio < lowestRatio || (ratio == lowestRatio && IsHeroIdLess(e, weakest)))
+                if (ratio < lowestRatio || (ratio == lowestRatio && IsTieBreakLess(e, weakest, ctx)))
                 {
                     lowestRatio = ratio;
                     weakest = e;
@@ -155,7 +155,7 @@ namespace FantasyManager.Combat
         }
 
         // v1 hard-coded threat: Healer first, else Mage, else nearest (spec §9).
-        // Ties within a class broken by nearest (then HeroId).
+        // Ties within a class broken by nearest (then the §6.8 tie-break key).
         private static HeroCombatant FindHighestThreat(HeroCombatant c, ICombatContext ctx)
         {
             HeroCombatant healer = NearestEnemyOfClass(c, ctx, "Healer");
@@ -179,7 +179,7 @@ namespace FantasyManager.Combat
                 if (e.TeamId == c.TeamId || !e.IsTargetable || e.ClassId != classId) continue;
 
                 float sqr = SimVec2.SqrDistance(c.Position, e.Position);
-                if (nearest == null || sqr < nearestSqr || (sqr == nearestSqr && IsHeroIdLess(e, nearest)))
+                if (nearest == null || sqr < nearestSqr || (sqr == nearestSqr && IsTieBreakLess(e, nearest, ctx)))
                 {
                     nearestSqr = sqr;
                     nearest = e;
@@ -195,9 +195,9 @@ namespace FantasyManager.Combat
 
         private static float HpRatio(HeroCombatant x) => x.Stats.MaxHp > 0f ? x.CurrentHp / x.Stats.MaxHp : 0f;
 
-        // Deterministic tie-break: HeroId ascending (ordinal). A null incumbent
-        // always loses so the first candidate wins.
-        private static bool IsHeroIdLess(HeroCombatant candidate, HeroCombatant incumbent) =>
-            incumbent == null || string.CompareOrdinal(candidate.HeroId, incumbent.HeroId) < 0;
+        // Deterministic tie-break = combat-sim-core §6.8 rule 4 key (TeamSlot ascending; cross-team → the round's
+        // TieFirstTeam), HeroId-independent. A null incumbent always loses so the first candidate wins.
+        private static bool IsTieBreakLess(HeroCombatant candidate, HeroCombatant incumbent, ICombatContext ctx) =>
+            CombatSimulation.IsTieBreakLess(candidate, incumbent, ctx.TieFirstTeam);
     }
 }

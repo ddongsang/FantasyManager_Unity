@@ -22,10 +22,14 @@ namespace FantasyManager.Combat
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
-        // Processing order = Speed descending, tie-break HeroId ascending —
-        // immutable per match, sorted once at construction. Base MoveSpeed, never the effective one
-        // (a haste must not reshuffle the order — skills §4.3).
+        // Processing order = Speed descending; equal speed → cross-team: the _tieFirstTeam team first, same team:
+        // TeamSlot ascending (combat-sim-core §6.8 rule 3 — HeroId is NOT used). Immutable per round, sorted once at
+        // construction. Base MoveSpeed, never the effective one (a haste must not reshuffle the order — skills §4.3).
         private readonly List<HeroCombatant> _processOrder;
+
+        // §6.8 rule 2 — the team that goes first on equal-speed cross-team pairs and wins cross-team target ties.
+        // Fixed for the whole round (MatchController: CombatRng.TieFirstTeam(matchSeed, roundIndex)).
+        private readonly int _tieFirstTeam;
         private CombatRng _rng;
         private readonly float _tickInterval;
         private readonly float _roundLength;
@@ -101,12 +105,31 @@ namespace FantasyManager.Combat
         }
 
         // Full ctor — MatchController path (assembly-resolved tuning + both teams' tactics, team-tactics §7).
+        // tieFirstTeam (combat-sim-core §6.8 rule 2): 0 or 1, else ArgumentOutOfRangeException. Default 0 for
+        // tests / experiments / tools; the match passes CombatRng.TieFirstTeam(matchSeed, roundIndex).
         public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval,
             float roundLength, ISimObserver observer, float team0HoldMul, float team1HoldMul, CombatTuning tuning,
-            TeamTactics team0Tactics, TeamTactics team1Tactics, TeamTacticTuning tacticTuning)
+            TeamTactics team0Tactics, TeamTactics team1Tactics, TeamTacticTuning tacticTuning, int tieFirstTeam = 0)
         {
+            if (tieFirstTeam != 0 && tieFirstTeam != 1)
+                throw new ArgumentOutOfRangeException(nameof(tieFirstTeam), tieFirstTeam, "tieFirstTeam must be 0 or 1.");
+            _tieFirstTeam = tieFirstTeam;
+
+            // §6.8 rule 1 — TeamSlot = order of appearance inside the hero's own team in the INPUT list (counted per
+            // team, so interleaved input gives the same slots). Rewritten every round with the same values.
+            for (int i = 0; i < combatants.Count; i++)
+            {
+                HeroCombatant c = combatants[i];
+                int slot = 0;
+                for (int j = 0; j < i; j++)
+                {
+                    if (combatants[j].TeamId == c.TeamId) slot++;
+                }
+                c.TeamSlot = slot;
+            }
+
             _processOrder = new List<HeroCombatant>(combatants);
-            _processOrder.Sort(CompareProcessOrder);
+            _processOrder.Sort(CompareProcessOrder); // one delegate for the one sort — ctor only, never per tick
             _rng = rng;
             _tickInterval = tickInterval;
             _roundLength = roundLength;
@@ -200,11 +223,39 @@ namespace FantasyManager.Combat
             }
         }
 
-        private static int CompareProcessOrder(HeroCombatant a, HeroCombatant b)
+        // §6.8 rule 3 — ① base MoveSpeed descending → ② different teams: the _tieFirstTeam team first →
+        // ③ same team: TeamSlot ascending. A total order over distinct heroes (TeamSlot unique per team), so the
+        // unstable List.Sort is still deterministic.
+        private int CompareProcessOrder(HeroCombatant a, HeroCombatant b)
         {
             int bySpeedDesc = b.Stats.MoveSpeed.CompareTo(a.Stats.MoveSpeed);
-            return bySpeedDesc != 0 ? bySpeedDesc : string.CompareOrdinal(a.HeroId, b.HeroId);
+            if (bySpeedDesc != 0) return bySpeedDesc;
+            if (a.TeamId != b.TeamId)
+            {
+                if (a.TeamId == _tieFirstTeam) return -1;
+                if (b.TeamId == _tieFirstTeam) return 1;
+                return a.TeamId.CompareTo(b.TeamId); // neither team is 0/1 (degenerate input) — still total
+            }
+            return a.TeamSlot.CompareTo(b.TeamSlot);
         }
+
+        /// <summary>
+        /// combat-sim-core §6.8 rule 4 — the shared tie-break for every "pick one hero" query when the primary key
+        /// (distance, HP, ratio, recency) is equal: true when <paramref name="candidate"/> beats
+        /// <paramref name="incumbent"/>. Different teams → the <paramref name="tieFirstTeam"/> team wins; same team →
+        /// lower TeamSlot wins. HeroId is not consulted. A null incumbent always loses (the first candidate wins).
+        /// Allocation-free; used by the sim's queries, HeroRoleEvaluator and SkillTargeting (via ICombatContext.TieFirstTeam).
+        /// </summary>
+        public static bool IsTieBreakLess(HeroCombatant candidate, HeroCombatant incumbent, int tieFirstTeam)
+        {
+            if (incumbent == null) return true;
+            if (candidate.TeamId != incumbent.TeamId) return candidate.TeamId == tieFirstTeam;
+            return candidate.TeamSlot < incumbent.TeamSlot;
+        }
+
+        // Instance shorthand with this round's tieFirstTeam.
+        private bool IsTieBreakLess(HeroCombatant candidate, HeroCombatant incumbent) =>
+            IsTieBreakLess(candidate, incumbent, _tieFirstTeam);
 
         // One tick. Returns true when the round has ended this tick (spec §11.2).
         public bool Tick()
@@ -676,7 +727,7 @@ namespace FantasyManager.Combat
             }
         }
 
-        // Retreat direction source: the nearest LIVING enemy, retreating or not (§5.1). Ties: HeroId ascending.
+        // Retreat direction source: the nearest LIVING enemy, retreating or not (§5.1). Ties: §6.8 rule 4 key.
         private HeroCombatant NearestLivingEnemy(HeroCombatant self)
         {
             HeroCombatant nearest = null;
@@ -688,7 +739,7 @@ namespace FantasyManager.Combat
 
                 float sqr = SimVec2.SqrDistance(self.Position, other.Position);
                 if (nearest == null || sqr < nearestSqr ||
-                    (sqr == nearestSqr && string.CompareOrdinal(other.HeroId, nearest.HeroId) < 0))
+                    (sqr == nearestSqr && IsTieBreakLess(other, nearest)))
                 {
                     nearest = other;
                     nearestSqr = sqr;
@@ -731,9 +782,11 @@ namespace FantasyManager.Combat
 
         // ── ICombatContext (combat-ai §5.1) ──────────────────────────────
         // Queries iterate _processOrder in place — no List allocation, tie-break
-        // HeroId ascending (deterministic).
+        // = §6.8 rule 4 key (TeamSlot ascending; cross-team → TieFirstTeam) — deterministic, HeroId-independent.
 
         public IReadOnlyList<HeroCombatant> Combatants => _processOrder;
+
+        public int TieFirstTeam => _tieFirstTeam;
 
         public float HoldMulOf(int teamId) => teamId == 0 ? _team0HoldMul : _team1HoldMul;
 
@@ -751,7 +804,7 @@ namespace FantasyManager.Combat
 
                 float sqr = SimVec2.SqrDistance(self.Position, other.Position);
                 if (nearest == null || sqr < nearestSqr ||
-                    (sqr == nearestSqr && string.CompareOrdinal(other.HeroId, nearest.HeroId) < 0))
+                    (sqr == nearestSqr && IsTieBreakLess(other, nearest)))
                 {
                     nearest = other;
                     nearestSqr = sqr;
@@ -772,7 +825,7 @@ namespace FantasyManager.Combat
 
                 float sqr = SimVec2.SqrDistance(self.Position, other.Position);
                 if (nearest == null || sqr < nearestSqr ||
-                    (sqr == nearestSqr && string.CompareOrdinal(other.HeroId, nearest.HeroId) < 0))
+                    (sqr == nearestSqr && IsTieBreakLess(other, nearest)))
                 {
                     nearest = other;
                     nearestSqr = sqr;
@@ -794,7 +847,7 @@ namespace FantasyManager.Combat
         }
 
         // LowestHP/HighestHP by absolute CurrentHp (focus-fire finishing), ties
-        // broken by HeroId ascending.
+        // broken by the §6.8 rule 4 key (TeamSlot ascending).
         private HeroCombatant SelectEnemyByHp(HeroCombatant self, bool lowest)
         {
             HeroCombatant best = null;
@@ -807,7 +860,7 @@ namespace FantasyManager.Combat
                 float hp = other.CurrentHp;
                 bool better = best == null
                     || (lowest ? hp < bestHp : hp > bestHp)
-                    || (hp == bestHp && string.CompareOrdinal(other.HeroId, best.HeroId) < 0);
+                    || (hp == bestHp && IsTieBreakLess(other, best));
 
                 if (better)
                 {

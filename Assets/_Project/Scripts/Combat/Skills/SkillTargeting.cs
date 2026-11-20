@@ -7,8 +7,8 @@ namespace FantasyManager.Combat
     /// tactic slots hold an action of that slot's category — the first satisfied such tactic slot (§8.3).
     /// Returns the intended primary target (the caster for Self skills) or null (= do not use now).
     /// Pure queries over ctx.Combatants (processing order, in place — no allocation), NO RNG draw on any
-    /// path, so adding skills never shifts BehaviorEvaluator's WeightedPick stream (S2). Ties: HeroId
-    /// ascending (the existing selector rule). Range branches use squared distance (spec §7.4 / I2).
+    /// path, so adding skills never shifts BehaviorEvaluator's WeightedPick stream (S2). Ties: the
+    /// combat-sim-core §6.8 key (TeamSlot ascending, cross-team → TieFirstTeam — the sim's selector rule). Range branches use squared distance (spec §7.4 / I2).
     /// </summary>
     public static class SkillTargeting
     {
@@ -139,7 +139,7 @@ namespace FantasyManager.Combat
         // ── Queries ──────────────────────────────────────────────────────
 
         // Living ally (self included) with the lowest HP ratio; optionally only recently attacked ones
-        // (AttackedRecency > 0); full-HP heroes skipped for heal skills. Tie → HeroId ascending.
+        // (AttackedRecency > 0); full-HP heroes skipped for heal skills. Tie → §6.8 key.
         private static HeroCombatant LowestRatioAlly(HeroCombatant c, ICombatContext ctx, bool healFilter,
             bool recentlyAttackedOnly)
         {
@@ -155,7 +155,7 @@ namespace FantasyManager.Combat
                 if (healFilter && IsFullHp(a)) continue;
 
                 float ratio = HpRatio(a);
-                if (best == null || ratio < bestRatio || (ratio == bestRatio && IsHeroIdLess(a, best)))
+                if (best == null || ratio < bestRatio || (ratio == bestRatio && IsTieBreakLess(a, best, ctx)))
                 {
                     best = a;
                     bestRatio = ratio;
@@ -178,7 +178,7 @@ namespace FantasyManager.Combat
                 if (healFilter && IsFullHp(a)) continue;
 
                 float sqr = SimVec2.SqrDistance(c.Position, a.Position);
-                if (best == null || sqr < bestSqr || (sqr == bestSqr && IsHeroIdLess(a, best)))
+                if (best == null || sqr < bestSqr || (sqr == bestSqr && IsTieBreakLess(a, best, ctx)))
                 {
                     best = a;
                     bestSqr = sqr;
@@ -211,7 +211,9 @@ namespace FantasyManager.Combat
 
         private static float HpRatio(HeroCombatant x) => x.Stats.MaxHp > 0f ? x.CurrentHp / x.Stats.MaxHp : 0f;
 
-        private static bool IsHeroIdLess(HeroCombatant candidate, HeroCombatant incumbent) =>
-            incumbent == null || string.CompareOrdinal(candidate.HeroId, incumbent.HeroId) < 0;
+        // combat-sim-core §6.8 rule 4 key (TeamSlot ascending; cross-team → the round's TieFirstTeam). A null
+        // incumbent always loses so the first candidate wins.
+        private static bool IsTieBreakLess(HeroCombatant candidate, HeroCombatant incumbent, ICombatContext ctx) =>
+            CombatSimulation.IsTieBreakLess(candidate, incumbent, ctx.TieFirstTeam);
     }
 }

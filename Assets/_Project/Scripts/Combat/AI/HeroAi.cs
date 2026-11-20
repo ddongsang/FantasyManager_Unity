@@ -97,7 +97,8 @@ namespace FantasyManager.Combat
         }
 
         // +1 = right of the (own living-team centroid → target) axis, -1 = left.
-        // Exactly on the axis (e.g. a lone flanker: centroid == self) -> +1 (legacy right).
+        // Exactly on the axis (e.g. a lone flanker: centroid == self) -> per team: team0 +1, team1 -1,
+        // i.e. the same screen side for both teams (side-swap mirror, combat-sim-core §6.8; 2026-11-20).
         // In-place iteration, no allocation; position math only (no RNG).
         internal static int ResolveFlankSide(HeroCombatant c, HeroCombatant engaged, ICombatContext ctx)
         {
@@ -112,14 +113,19 @@ namespace FantasyManager.Combat
                 sumY += a.Position.Y;
                 n++;
             }
-            if (n == 0) return 1;
+            if (n == 0) return OnAxisSide(c);
 
             float cx = sumX / n, cy = sumY / n;
             float axX = engaged.Position.X - cx, axY = engaged.Position.Y - cy;
             float relX = c.Position.X - cx, relY = c.Position.Y - cy;
             float cross = axX * relY - axY * relX;
-            return cross > 0f ? -1 : 1;
+            if (cross < 0f) return 1;
+            if (cross > 0f) return -1;
+            return OnAxisSide(c);
         }
+
+        // §10.3 axis tie: teams face opposite ways, so "right" must flip per team to stay mirror-symmetric.
+        private static int OnAxisSide(HeroCombatant c) => c.TeamId == 0 ? 1 : -1;
 
         // §10.5 — screen a frontmost recently-attacked ally (protection outranks
         // stance), else hold at the stance engagement distance.

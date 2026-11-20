@@ -242,9 +242,12 @@ namespace FantasyManager.Match
             // TacticSlots/Role/Team0Tactics between rounds (§8.8). The engagement distance is the
             // shared EngageHoldMul for both teams (team-tactics §6); the ctor computes this round's
             // tactic factors (§7.3).
+            // Equal-speed cross-team order / tie winner: a seed coin that flips every round, separate from the
+            // round stream (combat-sim-core §6.8 rule 2).
             float hold = _setup.Tuning.EngageHoldMul;
             _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds,
-                _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning);
+                _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning,
+                CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex));
             _accumulator = 0f;
             SetState(MatchState.RoundInProgress);
             Log.Match($"MatchController: round {roundIndex + 1}/{_setup.Config.MaxRounds} start.");

@@ -20,6 +20,14 @@ namespace FantasyManager.Combat
         // Identity — set at assembly, read-only for the lifetime of the sim.
         public string HeroId;
         public int TeamId; // 0 / 1
+
+        /// <summary>
+        /// Order of appearance inside its own team in the sim's input combatants list (0-based). Written by the
+        /// CombatSimulation ctor (combat-sim-core §6.8 rule 1) — every round rewrites the same value from the same
+        /// list. -1 before any sim. Equal-speed processing order and target tie-breaks use it instead of HeroId.
+        /// </summary>
+        public int TeamSlot = -1;
+
         public string ClassId; // three-tier AI targeting (HighestThreat class match) + view coloring
         public string DisplayName;
         public int CharacterId; // view only — never read by the sim (hero-visuals §2/§5.1: model catalog lookup)

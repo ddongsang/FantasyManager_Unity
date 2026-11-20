@@ -16,6 +16,8 @@ namespace FantasyManager.Combat
 
         float HoldMulOf(int teamId);                            // engage-distance mul (§10); game path = Tuning.EngageHoldMul for both (team-tactics §6)
         CombatTuning Tuning { get; }                            // assembly-resolved constants (§13, I5)
+        int TieFirstTeam { get; }                               // combat-sim-core §6.8 — cross-team tie winner (0/1), fixed per round;
+                                                                //   pass to CombatSimulation.IsTieBreakLess for hero-pick ties
 
         HeroCombatant NearestEnemy(HeroCombatant self);
         HeroCombatant NearestAliveAlly(HeroCombatant self);     // excludes Self

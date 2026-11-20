@@ -352,7 +352,8 @@ namespace FantasyManager.Tests.EditMode
 
             sim.Tick();
             Assert.AreEqual(2, obs.Started.Count);
-            Assert.AreSame(a1, obs.Started[0].attacker, "a1 launches first (Seq 0)");
+            // combat-sim-core §6.8: same-team equal speed → TeamSlot (input order), not HeroId — a2 is listed first.
+            Assert.AreSame(a2, obs.Started[0].attacker, "a2 launches first (Seq 0, TeamSlot 0)");
             Assert.AreEqual(obs.Started[0].flight, obs.Started[1].flight, "same impact tick");
 
             bool ended = false;
@@ -360,9 +361,9 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.IsTrue(ended, "Team1 wiped on the impact tick");
             Assert.AreEqual(1, obs.Resolved.Count, "the second arrow fizzled");
-            Assert.AreSame(a1, obs.Resolved[0].attacker);
-            Assert.AreSame(a1, target.LastKilledBy);
-            Assert.AreSame(a1, target.LastAttackedBy);
+            Assert.AreSame(a2, obs.Resolved[0].attacker);
+            Assert.AreSame(a2, target.LastKilledBy);
+            Assert.AreSame(a2, target.LastAttackedBy);
             CollectionAssert.AreEqual(new[] { target }, obs.Died);
             Assert.AreEqual(0, sim.InFlightCount);
         }

@@ -170,6 +170,28 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(l.Position.X, -r.Position.X, 1e-3f);
         }
 
+        // §10.3 (2026-11-20) — a lone flanker is exactly on its own axis (centroid == self).
+        // Team0 takes +1 and team1 takes -1, so both detour to the same screen side.
+        [Test]
+        public void Flank_LoneFlanker_TeamSidesMirror()
+        {
+            HeroCombatant l = Combatant("l", 0, new SimVec2(-500, 100), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant lTarget = Combatant("lt", 1, new SimVec2(500, 100), MoveStats());
+            HeroCombatant r = Combatant("r", 1, new SimVec2(500, 100), MoveStats(), role: Role(position: PositionBehavior.Flank));
+            HeroCombatant rTarget = Combatant("rt", 0, new SimVec2(-500, 100), MoveStats());
+
+            var ctxL = new FakeCombatContext(l, lTarget);
+            var ctxR = new FakeCombatContext(r, rTarget);
+            HeroAi.ApplyMovement(l, lTarget, ctxL, Dt);
+            HeroAi.ApplyMovement(r, rTarget, ctxR, Dt);
+
+            Assert.AreEqual(1, l.FlankSide, "team0 on-axis -> +1 (unchanged)");
+            Assert.AreEqual(-1, r.FlankSide, "team1 on-axis -> -1");
+            Assert.AreEqual(l.Position.Y, r.Position.Y, 1e-3f, "same screen side (mirror image)");
+            Assert.AreEqual(l.Position.X, -r.Position.X, 1e-3f);
+            Assert.AreNotEqual(100f, l.Position.Y, "actually detoured off the straight line");
+        }
+
         [Test]
         public void Flank_SideLatchedUntilRoundReset()
         {

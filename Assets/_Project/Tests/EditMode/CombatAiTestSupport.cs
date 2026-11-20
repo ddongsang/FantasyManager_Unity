@@ -75,6 +75,8 @@ namespace FantasyManager.Tests.EditMode
         public IReadOnlyList<HeroCombatant> Combatants => _combatants;
         public float HoldMulOf(int teamId) => teamId == 0 ? Team0HoldMul : Team1HoldMul;
         public CombatTuning Tuning => TuningValue;
+        public int TieFirstTeamValue = 0; // combat-sim-core §6.8 — the sim's default
+        public int TieFirstTeam => TieFirstTeamValue;
 
         public HeroCombatant NearestEnemy(HeroCombatant self)
         {

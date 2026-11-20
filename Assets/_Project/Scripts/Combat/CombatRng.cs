@@ -29,6 +29,21 @@ namespace FantasyManager.Combat
         public static CombatRng ForRound(int matchSeed, int roundIndex)
             => new CombatRng(unchecked((uint)matchSeed ^ (uint)roundIndex));
 
+        /// <summary>
+        /// combat-sim-core §6.8 rule 2 — the team that goes first on an equal-speed cross-team pair in round
+        /// <paramref name="roundIndex"/>: (SplitMix32(matchSeed ^ 0x7F4A7C15) &amp; 1) ^ (roundIndex &amp; 1). Round 0 is
+        /// decided by the seed, then it alternates every round. Pure separate hash — consumes no round stream,
+        /// so every other draw is unchanged. Returns 0 or 1.
+        /// </summary>
+        public static int TieFirstTeam(int matchSeed, int roundIndex)
+        {
+            unchecked
+            {
+                uint s = (uint)(matchSeed ^ 0x7F4A7C15);
+                return (int)(SplitMix32(ref s) & 1u) ^ (roundIndex & 1);
+            }
+        }
+
         private static uint SplitMix32(ref uint s)
         {
             unchecked
