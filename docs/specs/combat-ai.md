@@ -232,7 +232,7 @@ interface ICombatContext:
     HeroCombatant NearestAliveAlly(HeroCombatant self)  // Self 제외
     HeroCombatant SelectEnemy(HeroCombatant self, TargetSelector sel)   // Nearest/LowestHP/HighestHP
 ```
-- **할당 회피(CLAUDE.md hot path)**: 질의는 `Combatants` 인덱스 순회 + `TeamId`/`IsAlive` 필터로 최소/최대 in-place 계산(리스트 미생성). 최근접 동률 tie-break = `HeroId` 오름차순.
+- **할당 회피(CLAUDE.md hot path)**: 질의는 `Combatants` 인덱스 순회 + `TeamId`/`IsAlive` 필터로 최소/최대 in-place 계산(리스트 미생성). 최근접 동률 tie-break = `TeamSlot` 오름차순, 팀이 다르면 `tieFirstTeam` 팀 먼저(combat-sim-core §6.8, 2026-11-20 — 이전 `HeroId`).
 
 ### 5.2 `HeroAi.DecideTarget` — §11.2가 호출
 Reaction/행동 결정은 §11.2 틱 흐름에 인라인(커밋 로직과 얽힘). 파사드는 이동만 별도 노출:
@@ -473,13 +473,18 @@ ResolveFlankSide(c, engaged, ctx):
     axis = engaged.Position - centroid
     rel  = c.Position - centroid
     cross = axis.X*rel.Y - axis.Y*rel.X                         // < 0 = 축의 우측(RightPerp 쪽)
-    return cross < 0 ? +1 : (cross > 0 ? -1 : +1)                // 정확히 축 위(단독 Flank 등) = 우측(구 동작)
+    if cross < 0: return +1
+    if cross > 0: return -1
+    return c.TeamId == 0 ? +1 : -1                               // 정확히 축 위(단독 Flank 등): 0팀 +1, 1팀 −1 = 화면상 같은 쪽(2026-11-20)
 ```
 - **왜 바꿨나(진영 편향, 2026-11-09)**: 구 규칙은 항상 진행 방향 우측(`RightPerp`) 우회 = **회전 대칭**인데, 실제 배치는 좌우 거울(**반사 대칭**)이라 두 팀의 같은 자리 Flank 유닛이 서로 다른 쪽(한쪽은 자기 바깥, 한쪽은 아군 앞을 가로질러)으로 돌았다. 거울 매치업에서 team1이 구조적으로 유리 — HP×3(시간종료 위주)에서 team0 승률 31~34%. `SideBiasExperiment`가 처리 순서는 무관, 점대칭 배치·Flank 제거 시 해소됨을 확인.
 - **새 규칙의 대칭성**: 반사(x 또는 y 반전)하면 `cross` 부호와 우/좌 수직이 함께 뒤집혀 같은 상대 위치 → 같은 상대 우회. 거울 배치 공정.
 - **래치 이유**: 우회 중 아군 이동·사망으로 중심이 흔들려도 방향이 매 틱 뒤집히지(지터) 않게. 목표가 바뀌어도 유지("내 측면 레인"). 라운드 시작 `ResetRoundAiState`가 0으로 리셋 → 다음 라운드 위치로 재결정.
 - **결정성**: 위치 연산만(RNG 미소비). 입력(위치·처리 순서)이 같으면 결과 동일.
-- **테스트 영향**: 단독 Flank(중심=자신 → cross 0 → 우측)는 구 동작 그대로라 기존 `Flank_ApproachesSideOffset` 유지.
+- **축 위 동률(`cross == 0`, 2026-11-20 정정)**: 위치로 방향을 정할 수 없는 경우. 대표 경우는 **팀에 Flank 영웅 혼자 살아 있을 때**(중심 = 자기 자신 → `rel = 0` → 항상 0). 구 규칙은 두 팀 모두 +1(진행 방향 우측)이었는데, 두 팀은 서로 반대를 보고 있어 0팀 우측 = 화면 한쪽, 1팀 우측 = 화면 반대쪽 → **진영 교환 거울 계약(`combat-sim-core.md` §6.8) 위반**. 새 규칙: 0팀 +1, 1팀 −1 → 두 팀이 화면상 같은 쪽으로 돈다(x 반전 거울에서 같은 상대 우회). 0팀 동작은 그대로, 1팀의 축 위 경우만 바뀐다.
+  - 경계: 판정은 정확히 `cross == 0f`(허용오차 없음). 래치 시점(라운드 첫 우회 접근 틱)에 한 번만 판정하므로, 이후 아군이 죽어 혼자 남아도 이미 래치된 방향은 유지된다. `n == 0`(산 아군 없음)은 호출자가 살아 있어 도달 불가지만 같은 팀별 값을 돌려준다.
+  - 직접 이동 경로 지정 같은 조작이 나중에 생겨도, 조작이 없는 영웅(적 AI·PvP 방어 덱·경로 종료 후)의 자동 판단은 이 규칙을 쓴다.
+- **테스트 영향**: 0팀 단독 Flank는 구 동작 그대로라 기존 `Flank_ApproachesSideOffset` 유지.
 
 ### 10.4 Retreat = `HoldAtDistance(backoff:true)` (제곱거리, 자세 교전거리)
 - §10.2 공유 로직에 흡수. hold band = `[holdDist×Hysteresis, holdDist]`(둘 다 사거리 안). Aggressive면 holdDist 작아 근접 kiting, Defensive면 holdDist=range라 max kiting.
@@ -514,9 +519,9 @@ FindFrontmostAttackedAllyAhead(c, engaged, ctx):
 ### 11.1 원칙 (4단계 §7 + 추가/개선)
 1. **RNG는 `CombatRng`만** — `WeightedPick`이 유일 새 draw. Reaction/조건/이동은 미소비. **개선 I1**: 행동 커밋으로 draw는 "재추첨 필요(RedecideBehavior) & canAct & Reaction 미발동 & 후보 존재" 틱에만.
 2. **Reaction 최근성·이동 잠금 = 카운트다운 타이머**(개선 I4). 절대 시각(`Elapsed`/월드시계) 미참조 — 피격/사망 시 `=timeout`, 공격·시전 시 이동 잠금 세팅(Reaction lock은 타이머 아님 — 표적 사망까지, 2026-11-09 combat-baseline §5), 매 틱 `−dt`. 라운드 경계 음수 델타 버그 구조적 불가. 죽은 개체도 타이머 감소(개선 I6).
-3. **처리 순서 = Speed 내림차순, 동속 HeroId 오름차순**(불변). 결정·이동·피격추적 즉시 적용.
+3. **처리 순서 = Speed 내림차순, 같은 속도는 combat-sim-core §6.8**(팀 간 `tieFirstTeam`, 팀 안 `TeamSlot` — 2026-11-20, 라운드 안 불변). 결정·이동·피격추적 즉시 적용.
 4. **파싱 조립 시 1회**(개선 I3). 틱에 리플렉션 0.
-5. **타겟 tie-break = HeroId 오름차순**.
+5. **타겟 tie-break = `TeamSlot` 오름차순, 팀 간이면 `tieFirstTeam`**(combat-sim-core §6.8 규칙 4).
 6. **분기 비교는 제곱거리**(개선 I2) — 사거리·Distance 조건·Retreat zone 전부 sqrt 없이. sqrt는 `MoveTowards`/`MoveAwayFrom` 이동 벡터 마무리에만(분기 무관). → v2 크로스플랫폼 재시뮬 편차 위험 최소.
 7. **후보 순서 고정** — 슬롯(SlotIndex 순)+역할. WeightedPick만 draw(자세는 이동 레버라 RNG 미소비, §6.3).
 
@@ -664,6 +669,7 @@ Attack(c, target):
 2. `Retreat_HoldBand_NoMove` / `_TooClose_MovesAway`(backoff) / `_TooFar_MovesToward`(제곱거리)
 3. `Flank_ApproachesSideOffset` / `HoldLine_ProtectsFrontAlly`
 3a. **`Flank_GoesAroundOwnSide`**(2026-11-09) — 아군 중심 축의 좌측에 선 Flank 유닛은 좌측으로, 우측은 우측으로 우회. **`Flank_SideIsMirrorSymmetric`** — 같은 배치를 x 반전하면 우회 쪽도 거울로 뒤집힘(구 규칙이면 실패). **`Flank_SideLatchedUntilRoundReset`** — 결정 후 중심이 축을 넘어가도 유지, `ResetRoundAiState` 후 0.
+3b. **`Flank_LoneFlanker_TeamSidesMirror`**(2026-11-20) — 단독 Flank(축 위): 0팀 → +1, 1팀 → −1. 같은 배치를 x 반전하고 팀을 바꾸면 한 걸음 뒤 위치의 y가 같음(화면상 같은 쪽). **`ProcessOrderFairnessTests`에 단독 Flank 진영 교환 거울 테스트 1개 추가** — 도적이 혼자 남는 배치로 `RunToEnd` 결과가 §6.8 계약대로 정확히 거울.
 4. **`Stance_Aggressive_HoldsCloser`** — 같은 Retreat 유닛, HoldMul 0.5 vs 1.0 → hold 수렴 거리 0.5×range vs 1.0×range. Aggressive가 더 앞(작은 holdDist)에서 유지.
 5. `ApproachRole_NoBackoff_WhenTooClose` — Roam/Flank/HoldLine(backoff:false)은 holdDist보다 가까워도 후퇴 안 함(근접 유닛 뒷걸음 방지).
 
@@ -716,6 +722,7 @@ Attack(c, target):
 - [x] **E**: `LastAttackedBy`를 **회피 포함** 갱신(§11.3). (E2)
 - [x] **F**: Reaction = 타겟 override만, 이동은 Position이 지배(§11.2). (F1)
 - ✅ **G (2026-11-09 사용자)**: Flank 우회 방향 = 고정 우측 → **아군 중심 축 기준 자기 쪽 측면, 라운드당 래치**(§10.3). 진영 편향 수정.
+- ✅ **H (2026-11-20 사용자)**: 축 위 동률(`cross == 0`, 단독 Flank) = 두 팀 모두 우측 → **0팀 +1, 1팀 −1**(화면상 같은 쪽, §10.3). 진영 교환 거울 계약(`combat-sim-core.md` §6.8) 보완.
 
 **v2+ 백로그:** 스킬/후퇴 액션 · EnemyCount/EnemyClass 조건 · `PriorityTargetClass`/`InRange` 셀렉터 · 팀 지침 3축 + `TeamInstructionTable` 확장 · ~~30초 전술편집 UI~~(8단계 S6 구현, meta-ui §8.8) · 매니저 override + SaveGame · UtilityScore 인자 강도(design §8.2) · HighestThreat 위협도 점수화 · HoldLine 후방 보호(지형/차단) · Data-driven AI 그래프(Unity Behavior vs 커스텀) · NavMesh + 크로스플랫폼 bit-identical 하드닝.
 
@@ -724,5 +731,6 @@ Attack(c, target):
 ## 구현 상태
 - **구현 완료**(implementer Opus) + **리뷰 통과**(reviewer Opus, BLOCKER/HIGH 0). 리뷰어가 **전투 자세 무효** 규명 → 자세를 **교전거리 레버**로 재설계(§6.3·§10, 사용자 "실효화" 결정 2026-09-18). 자세 재구현 델타 진행 중.
 - **명세 위치**: `docs/specs/combat-ai.md`
-- **마지막 업데이트**: 2026-11-09 (Flank 우회 방향 위치 기반 + 래치 — 진영 편향 수정. §3.1/§10.1/§10.3/§14 G/§15.5 G. 코드 반영: `HeroAi.FlankMove`/`ResolveFlankSide`, `HeroCombatant.FlankSide`)
+- **마지막 업데이트**: 2026-11-20 (Flank 축 위 동률 = 팀별 방향 — 진영 교환 거울 보완. §10.3/§14 G-3b/§15.5 H. 코드 반영 대상: `HeroAi.ResolveFlankSide`)
+- 이전: 2026-11-09 (Flank 우회 방향 위치 기반 + 래치 — 진영 편향 수정. §3.1/§10.1/§10.3/§14 G/§15.5 G. 코드 반영: `HeroAi.FlankMove`/`ResolveFlankSide`, `HeroCombatant.FlankSide`)
 - 이전: 2026-09-18 (자세 메커니즘: utility 곱 → 교전거리 `HoldMul`. §5.1/§6.1/§6.3/§10/§11.2/§13/§14/§15 갱신)

@@ -176,7 +176,8 @@ static class CombatantFactory:
 class CombatSimulation:
     CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval, float roundLength)
     // combatants: 양 팀 합친 리스트. sim이 생성 시 처리 순서를 Speed 내림차순
-    //   (동속도는 HeroId 오름차순)으로 1회 정렬(§6.2, §6.7) — Speed 불변이라 재정렬 불필요
+    //   (같은 속도는 §6.8: 팀 간 tieFirstTeam, 팀 안 TeamSlot)으로 1회 정렬(§6.2, §6.7) — Speed 불변이라 재정렬 불필요
+    //   (2026-11-20) 끝에 int tieFirstTeam = 0 인자 추가 — §6.8
     // rng: CombatRng.ForRound(matchSeed, roundIndex)로 발급된 스트림 (값 복사 보관)
     // tickInterval: 고정 dt = 1 / SimTickRate (기본 1/30)
     // roundLength: 초 (기본 ConstantTable Match_RoundLength_Seconds = 60)
@@ -211,7 +212,7 @@ Tick():
     return false
 ```
 
-- **속도 기반 순차 즉시 적용**(§6.7 확정): 처리 순서 = Speed 내림차순(동속도 HeroId). 같은 틱 안에서 빠른 영웅이 먼저 행동하고 데미지가 즉시 반영 → 뒤 순번은 이미 깎인 HP를 봄. 죽은 대상은 뒤 공격자의 `SelectTarget`에서 제외(오버킬 낭비 없음). 순서가 결정적이라 재현 보장.
+- **속도 기반 순차 즉시 적용**(§6.7 확정): 처리 순서 = Speed 내림차순(같은 속도는 §6.8 — 2026-11-20부터 HeroId 아님). 같은 틱 안에서 빠른 영웅이 먼저 행동하고 데미지가 즉시 반영 → 뒤 순번은 이미 깎인 HP를 봄. 죽은 대상은 뒤 공격자의 `SelectTarget`에서 제외(오버킬 낭비 없음). 순서가 결정적이라 재현 보장.
 - `AttackRange^2`는 `AttackRange * AttackRange` 사전 계산.
 - **종료 시각 오버슈트**: 고정 dt 루프는 `Elapsed >= roundLength`가 되는 **첫 틱**에서 멈추므로, 최종 `Elapsed`는 `[roundLength, roundLength + tickInterval)` 구간(한 틱 ≈33ms 오버슈트 + float 누적오차)에 떨어진다. `roundLength`에 정확히 맞지 않음 — 5단계 UI 타이머/테스트는 이를 감안(TimeExpired 라운드의 `ElapsedSeconds ≈ roundLength`, 정확 일치 아님).
 
@@ -219,7 +220,7 @@ Tick():
 ```
 SelectTarget(c):
     최근접 살아있는 적(TeamId != c.TeamId, IsAlive) — SqrDistance 최소
-    동률이면 HeroId 오름차순 (결정성 tie-break, 처리 순서와 독립)
+    동률이면 TeamSlot 오름차순 (결정성 tie-break — 2026-11-20부터 §6.8 규칙 4, 이전 HeroId)
     적 없으면 null
 ```
 > 6단계에서 `SelectTarget` + 이동 결정이 3계층 AI(작전슬롯/역할/팀지침 + WeightedPick)로 교체된다. 이 단계 시그니처를 훅 포인트로 남긴다.
@@ -252,13 +253,43 @@ sim 코어는 이벤트를 **발행하지 않는다**(순수·헤드리스). 5�
 틱 시작 상태를 스냅샷 → 전원이 그 스냅샷 기준으로 판단·데미지 계산 → 틱 끝에 일괄 적용. 순서 이점 0(완전 대칭), 상호 사망 가능, Speed는 이동 전용. 단점: 오버킬 딜 낭비(스냅샷의 산 대상에 헛딜) + 이중 버퍼로 약간 복잡. RNG draw 순서는 스냅샷에서도 고정 순회가 필요(결정성엔 무방).
 > **전환 조건(언제 스냅샷으로?)**: 속도 기반 선제가 밸런스를 왜곡하거나(빠른 영웅이 치명 틱 독식), 동시성이 게임 정체성에 더 맞다고 판단될 때. 그때 이 문단이 재작업 없는 전환 근거. (사용자 지시 2026-09-16 — 기록 보존)
 
+### 6.8 진영 공정성 — 같은 속도 선후와 동률 기준 (2026-11-20)
+**왜**: 같은 속도의 두 팀 영웅은 `HeroId` 문자열 순으로 선후가 갈렸다. 실험(`T0_*`/`T1_*`)에서는 늘 0팀 먼저, 실제 경기에서는 컬렉션 HeroId 대 `E{프리셋}_{슬롯}`·`Mirror_{i}`의 문자열 비교로 **늘 같은 쪽** 먼저. 같은 조합 거울전에서 이 고정 선후가 0팀 승률을 근접 42%·원거리 56%로 만든다(`Logs/cli/process-order-cause.md`, 600판). PvP에서 진영(레드/블루) 배정이 승률을 바꾸면 안 된다.
+
+**계약 (진영 교환 불변)**: 덱 X·Y, 시드 s에 대해 "X=0팀·Y=1팀·선행 팀 c"의 경기와 "Y=0팀·X=1팀·선행 팀 1−c"의 경기는 **정확히 거울 결과**다(승리 팀 뒤바뀜, 같은 팀 순번 영웅끼리 HP·생사 같음, 종료 시각·사유 같음). 배치가 좌우 거울일 때. 선행 팀은 진영과 무관한 동전이므로 진영별 기대 승률 차이는 0이다. 한 판 안의 선후 운은 남는다(시드가 정함, §6.8 끝 v2 항목).
+
+**규칙**:
+1. **팀 순번(`TeamSlot`)**: sim 생성자가 입력 `combatants` 리스트에서 같은 팀 안 등장 순서(0부터)를 각 영웅의 `HeroCombatant.TeamSlot`에 쓴다. 라운드마다 새 sim이 같은 리스트로 같은 값을 다시 쓴다(값 불변). 실제 경기 리스트 순서 = 라인업 순서(`MatchAssembler`).
+2. **선행 팀(`tieFirstTeam`)**: 생성자 인자 `int tieFirstTeam`(0 또는 1). 생성자에서 정해져 **그 라운드 내내 고정**. 0/1 밖의 값은 `ArgumentOutOfRangeException`.
+   - 실제 경기: `MatchController`가 `CombatRng.TieFirstTeam(matchSeed, roundIndex)`를 넘긴다 = `(SplitMix32(matchSeed ^ 0x7F4A7C15) & 1) ^ (roundIndex & 1)` — 라운드 0은 시드로 정하고 라운드마다 뒤집는다(2라운드 경기는 정확히 1:1, 3라운드는 2:1). **라운드 RNG 스트림을 소비하지 않는다**(별도 해시) — 다른 모든 draw 불변, 서버 재시뮬은 같은 시드로 같은 값.
+   - 생략 시 기본값 0(테스트·실험·도구 호출). 기존 `T0_*`/`T1_*` 동작과 같다.
+3. **처리 순서 정렬 키**: ① `Stats.MoveSpeed` 내림차순(선제 — §6.7 그대로) → ② 팀이 다르면 `tieFirstTeam` 팀 먼저 → ③ 같은 팀이면 `TeamSlot` 오름차순. `HeroId`는 처리 순서에 쓰지 않는다.
+4. **영웅 고르기 동률 기준**: 거리·HP 등이 같은 후보 사이의 tie-break도 `HeroId` 대신 같은 키 — `TeamSlot` 오름차순, 팀이 다르면 `tieFirstTeam` 팀 먼저. 대상: `CombatSimulation`의 최근접 적·최근접 아군·HP 기준 선택, `HeroRoleEvaluator`·`SkillTargeting`의 `IsHeroIdLess`(→ 이름도 바꾼다). 후보 순회 순서는 `_processOrder` 그대로(정렬 키가 거울이므로 첫 후보 우선 규칙도 거울).
+5. **바뀌지 않는 것**: 속도가 다른 영웅 사이의 선제, 라운드 RNG 스트림과 draw 순서 규칙, `HeroId`의 다른 용도(전술 리더 식별·라인업 매칭·로그).
+
+**경계·예외**:
+- 같은 팀 안 같은 속도 → `TeamSlot`(팀 간 동전과 무관).
+- `tieFirstTeam`은 **같은 속도 팀 간 쌍**에만 작용한다. 속도가 다르면 무관.
+- 입력 리스트의 팀 순서(0팀 먼저든 섞였든)는 결과에 영향 없음 — `TeamSlot`은 팀별로 센다.
+- 의도적으로 남기는 비대칭: 배치 자체가 거울이 아니면(예: v1 적 프리셋의 고정 좌표) 계약 밖이다. 진영 교환 불변은 배치가 거울일 때의 sim 계약이다.
+
+**검증**:
+- EditMode 단위: `TieFirstTeam` 결정성·라운드 교대·1만 시드 0/1 비율 50%±1%p. 정렬: 같은 속도 팀 간 쌍이 `tieFirstTeam`대로, 같은 팀 동속은 `HeroId`를 뒤집어 넣어도 `TeamSlot`대로.
+- EditMode **진영 교환 거울 테스트**(핵심): 근접·원거리 조합과 서로 다른 덱(X≠Y), 시드 여러 개 — 위 계약을 정확히(같음 비교) 확인. 실패하면 sim에 다른 진영 비대칭이 남았다는 뜻 → 코드로 덮지 말고 원인 보고.
+- 실험 재측정: `ProcessOrderCauseExperiment` 1부를 실제 동전 경로로 — 모든 조합에서 0팀 승률 50%±4%p.
+- 골든 테스트: 기본값 0과 `TeamSlot`이 기존 `HeroId` 순서와 같은 테스트는 값 불변. 다르게 나오는 골든은 동작 변경이므로 재추출 전에 보고(`.claude/rules/tests.md`).
+
+**기각한 대안**: 틱마다 선후 교대(접촉 틱의 홀짝이 대칭 대전에서 고정 → 새 편향, 전사 거울 49→43%), 라운드 스트림에서 동전 뽑기(뒤 draw 전부 밀림 → 골든·측정 전부 무효), 라운드마다 독립 동전(운 몫 증가), 경기당 동전 1회(한 경기 내내 한쪽).
+
+**v2 백로그 (⏸ v2 PvP 공정성 검증 때)**: 한 판 안의 선후 운까지 없애기 — 같은 속도 영웅 동시 처리(§6.7 스냅샷 대안의 부분 적용) + 영웅별 RNG 스트림. 완벽히 같은 덱끼리는 항상 무승부가 되는 성질이 생긴다. 실제 PvP 데이터에서 선후 운이 문제로 보일 때 판단.
+
 ---
 
 ## 7. 결정성 원칙 (이 단계에서 지키는 계약)
 
 1. **RNG는 오직 `CombatRng`** — `UnityEngine.Random`/`System.Random` 절대 금지(CLAUDE.md). sim은 생성자에서 받은 `CombatRng`만 소비. 라운드 스트림 = `CombatRng.ForRound(matchSeed, roundIndex)`.
 2. **롤 순서 고정** — §3의 Evade→Crit→Variance. 조기 반환 시 이후 draw 미소비.
-3. **처리 순서 고정** — Speed 내림차순, 동속도는 HeroId 오름차순(§6.7). 순차 즉시 적용. 타겟 동률 tie-break = HeroId. (Speed 불변 → 생성 시 1회 정렬)
+3. **처리 순서 고정** — Speed 내림차순, 같은 속도면 팀 간은 `tieFirstTeam` 팀 먼저·같은 팀은 `TeamSlot` 오름차순(§6.7, §6.8). 순차 즉시 적용. 타겟 동률 tie-break = `TeamSlot`(팀 간이면 `tieFirstTeam`) (§6.8). (Speed 불변 → 생성 시 1회 정렬)
 4. **분기 비교는 제곱거리** — sqrt는 부동소수 플랫폼 편차 위험. 사거리/최근접 비교는 `SqrDistance`. (v2 서버 재시뮬 대비)
 5. **쿨다운은 sim-tick dt 구동** — 월드 시계 금지. (UE 2026-07-06 "배속 결정성" 버그 교훈: GAS 쿨다운이 월드 시계로 감소해 배속마다 결과가 갈렸다. 여기선 `TickCooldown(고정 dt)`.)
 6. **고정 dt** — 틱 간격 불변. 배속(5단계)은 프레임당 `Tick()` 호출 횟수만 늘림 → dt 동일 → 결과 동일.

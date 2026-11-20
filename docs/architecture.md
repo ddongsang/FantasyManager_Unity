@@ -117,7 +117,7 @@
 - **`CombatSimulation`** (4단계 구현) — 고정 dt 틱루프, **단일 라운드** 진행기
   - 생성자 `(IReadOnlyList<HeroCombatant>, CombatRng, tickInterval, roundLength, ISimObserver observer=null)`(**5단계 observer 추가**); `Tick()`(1틱, 종료여부 반환)/`RunToEnd()`/`Elapsed` + **`Result`**(종료 후 `RoundResult`, 5단계). `MatchController`가 프레임 delta만큼 `Tick()` 펌핑 — **다중 라운드·HP 누적 구현됨**(§매치 라이프사이클). `observer=null`이면 순수 헤드리스(서버 재시뮬)
   - **시뮬 틱 30Hz(33.3ms) 고정**(ConstantTable `Combat_SimTickRate_Hz`). 배속(5단계)은 프레임당 `Tick()` 호출수만 늘림 → dt 동일 → 결과 동일 (UE 배속 결정성 버그 근본 회피)
-  - **속도기반 순차 즉시적용**(ADR 2026-09-17): 처리순서 = MoveSpeed 내림차순(동속도 HeroId). 스냅샷 동시는 대안 기록(spec §6.7)
+  - **속도기반 순차 즉시적용**(ADR 2026-09-17): 처리순서 = MoveSpeed 내림차순(같은 속도: 팀 간 라운드별 교대 동전 `tieFirstTeam`, 팀 안 `TeamSlot` — ADR 2026-11-20, spec §6.8 진영 공정성). 스냅샷 동시는 대안 기록(spec §6.7)
   - 종료: 한쪽 전멸(즉시) 또는 시간만료 → `RoundResult`. 종료 Elapsed는 `[roundLength, roundLength+tickInterval)` 오버슈트
   - **임시 최근접 타겟팅**(사거리 밖 직선 접근 / 사거리 안 기본공격) — 3계층 AI(6단계) 진입 훅. 도트 누적기(0.5s)·`ICombatEffect`는 스킬 도입 시(계획)
 - **`HeroCombatant`** (POCO, 영웅당 1개) — 매치 중 시뮬 상태

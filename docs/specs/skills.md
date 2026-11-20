@@ -406,7 +406,7 @@ Decide(c, s, ctx):                                          // s = 한 칸 (유�
 | `AllyRecentlyAttacked` | 아군(자신 포함) 중 `AttackedRecency > 0`인 영웅 가운데 HP 비율 최저 | 그런 아군이 있음 |
 | `HasTarget` | 시전자 자신 | `c.CurrentTarget`이 살아있음 |
 | `EnemiesInRadius` | 시전자 자신 | 시전자 중심 `Radius` 안 살아있는 적 수 ≥ `AutoParam` |
-- 동률은 HeroId 오름차순(기존 셀렉터와 같은 규칙). HP 비율 비교는 `CurrentHp / MaxHp` float.
+- 동률은 `TeamSlot` 오름차순, 팀이 다르면 `tieFirstTeam` 팀 먼저(기존 셀렉터와 같은 규칙 — combat-sim-core §6.8, 2026-11-20 이전 HeroId). HP 비율 비교는 `CurrentHp / MaxHp` float.
 - **`TargetInRange`만 사거리를 조건에 넣는다**(적 스킬은 접근하지 않으므로, 사거리 밖이면 의도 자체가 없음). 아군 규칙은 사거리와 무관하게 대상을 고르고, 사거리 밖이면 §8.4 접근.
 - **공통 필터**: `Heal` 부품이 있는 스킬은 HP가 가득인 대상을 고르지 않는다(낭비 방지).
 
