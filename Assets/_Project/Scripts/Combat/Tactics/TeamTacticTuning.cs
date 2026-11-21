@@ -62,7 +62,7 @@ namespace FantasyManager.Combat
         public const float DefaultPhalanxReduceTwo = 0.08f;
         public const float DefaultPhalanxIsolatedPenalty = 0.07f;
         public const float DefaultPhalanxMoveSpeedMul = 0.85f;
-        public const float DefaultFocusFireBonus = 0.2f;
+        public const float DefaultFocusFireBonus = 0.1f;
         public const float DefaultFocusFireLeaderTaken = 0.2f;
         public const float DefaultBurstSeconds = 15f;
         public const float DefaultBurstAttackCooldownMul = 0.8f;

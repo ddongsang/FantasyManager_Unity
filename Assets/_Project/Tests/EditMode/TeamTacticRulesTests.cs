@@ -125,8 +125,8 @@ namespace FantasyManager.Tests.EditMode
             leader.CurrentTarget = t1;
             TacticSide ff = Side(op: OpTactic.FocusFire, leader: leader);
 
-            Assert.AreEqual(1.2f, Mul(a, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
-            Assert.AreEqual(1.2f, Mul(a, t1, TacticDamageKind.Skill, ff, Side(), all), Eps);
+            Assert.AreEqual(1.1f, Mul(a, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
+            Assert.AreEqual(1.1f, Mul(a, t1, TacticDamageKind.Skill, ff, Side(), all), Eps);
             Assert.AreEqual(1f, Mul(a, t1, TacticDamageKind.DoT, ff, Side(), all), "no FocusFire bonus on DoT");
             Assert.AreEqual(1f, Mul(a, t2, TacticDamageKind.BasicAttack, ff, Side(), all), "not the leader's target");
             Assert.AreEqual(1f, Mul(leader, t1, TacticDamageKind.BasicAttack, ff, Side(), all), "the leader's own hit");
@@ -152,7 +152,7 @@ namespace FantasyManager.Tests.EditMode
 
             leader.CurrentTarget = t1; // switched back before the arrival → bonus
             Assert.IsTrue(TeamTacticRules.IsFocusFireHit(archer, t1, leader));
-            Assert.AreEqual(1.2f, Mul(archer, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
+            Assert.AreEqual(1.1f, Mul(archer, t1, TacticDamageKind.BasicAttack, ff, Side(), all), Eps);
         }
 
         [Test]
@@ -213,9 +213,9 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1.30f, Mul(a, target, TacticDamageKind.BasicAttack, Side(op: OpTactic.AllIn),
                 Side(MoveTactic.Phalanx, OpTactic.LastStand), all), Eps);
 
-            // FocusFire +0.2 given with the target as the (other side's) FocusFire leader +0.2 taken.
+            // FocusFire +0.1 given with the target as the (other side's) FocusFire leader +0.2 taken.
             TacticSide targetFf = Side(op: OpTactic.FocusFire, leader: target);
-            Assert.AreEqual(1.4f, Mul(a, target, TacticDamageKind.Skill, Side(op: OpTactic.FocusFire, leader: leader),
+            Assert.AreEqual(1.3f, Mul(a, target, TacticDamageKind.Skill, Side(op: OpTactic.FocusFire, leader: leader),
                 targetFf, all), Eps);
             // DoT: only the taken +0.2 (no FocusFire given bonus).
             Assert.AreEqual(1.2f, Mul(a, target, TacticDamageKind.DoT, Side(op: OpTactic.FocusFire, leader: leader),

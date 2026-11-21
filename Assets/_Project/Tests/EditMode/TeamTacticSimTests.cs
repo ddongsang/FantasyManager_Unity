@@ -238,7 +238,7 @@ namespace FantasyManager.Tests.EditMode
             SkillRecorder plain = Play(NoTactics, out _, out _);
             SkillRecorder ff = Play(Tactics(op: OpTactic.FocusFire, leader: "L"), out HeroCombatant leaderFf, out _);
 
-            Assert.AreEqual(plain.Hits[0].result.Damage * 1.2f, ff.Hits[0].result.Damage, 1e-3f, "a's skill on the leader's target");
+            Assert.AreEqual(plain.Hits[0].result.Damage * 1.1f, ff.Hits[0].result.Damage, 1e-3f, "a's skill on the leader's target");
             Assert.AreEqual(plain.Resolved[0].result.Damage, ff.Resolved[0].result.Damage, "the leader's own basic attack");
             Assert.AreSame(leaderFf, ff.Resolved[0].attacker);
             Assert.AreEqual(30f, ff.Dots[0].damage, 1e-4f, "no FocusFire bonus on DoT");
@@ -272,7 +272,7 @@ namespace FantasyManager.Tests.EditMode
 
             TeamTactics ff = Tactics(op: OpTactic.FocusFire, leader: "L");
             float plain = ArcherHit(NoTactics, false);
-            Assert.AreEqual(plain * 1.2f, ArcherHit(ff, false), 1e-3f, "still the leader's target at arrival");
+            Assert.AreEqual(plain * 1.1f, ArcherHit(ff, false), 1e-3f, "still the leader's target at arrival");
             Assert.AreEqual(plain, ArcherHit(ff, true), 1e-4f, "the leader switched mid-flight → no bonus");
         }
 

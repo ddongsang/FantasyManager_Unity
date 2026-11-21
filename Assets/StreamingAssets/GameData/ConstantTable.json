@@ -435,7 +435,7 @@
         {
             "Key": "Tactic_FocusFire_Bonus",
             "IntValue": 0,
-            "FloatValue": 0.20000000298023225,
+            "FloatValue": 0.10000000149011612,
             "StringValue": ""
         },
         {

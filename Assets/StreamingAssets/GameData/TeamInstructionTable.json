@@ -29,7 +29,7 @@
             "Category": "Op",
             "Value": "FocusFire",
             "DisplayName": "일점사",
-            "Effect": "리더의 표적을 함께 때리면 피해 20% 증가",
+            "Effect": "리더의 표적을 함께 때리면 피해 10% 증가",
             "Cost": "리더가 받는 피해 20% 증가"
         },
         {
