@@ -201,11 +201,12 @@ namespace FantasyManager.Combat
             return max;
         }
 
-        /// <summary>ForcedMarch ratio (§3.1): target / own base speed, only when &gt; 1 (own speed 0 → 1).</summary>
-        public static float ForcedMarchRatio(float teamMaxSpeed, float ownSpeed)
+        /// <summary>ForcedMarch ratio (§3.1): min(target / own base speed, maxRatio), only when &gt; 1
+        /// (own speed 0 → 1; maxRatio ≤ 1 → 1, no effect).</summary>
+        public static float ForcedMarchRatio(float teamMaxSpeed, float ownSpeed, float maxRatio)
         {
             if (!(ownSpeed > 0f)) return 1f;
-            float ratio = teamMaxSpeed / ownSpeed;
+            float ratio = Math.Min(teamMaxSpeed / ownSpeed, maxRatio);
             return ratio > 1f ? ratio : 1f;
         }
 
@@ -220,7 +221,7 @@ namespace FantasyManager.Combat
             {
                 case MoveTactic.ForcedMarch:
                 {
-                    float ratio = ForcedMarchRatio(teamMaxSpeed, c.Stats.MoveSpeed);
+                    float ratio = ForcedMarchRatio(teamMaxSpeed, c.Stats.MoveSpeed, t.ForcedMarchMaxRatio);
                     if (ratio != 1f)
                     {
                         c.TacticMoveMul = ratio;

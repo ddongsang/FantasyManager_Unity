@@ -58,10 +58,10 @@ namespace FantasyManager.Tests.EditMode
             CombatSimulation sim = TacticSim(Units(slow, fast, deadFast, e), Tactics(MoveTactic.ForcedMarch), NoTactics,
                 initialRatio: 0.5f);
 
-            Assert.AreEqual(2f, slow.TacticMoveMul, 1e-6f, "200 / 100 — the dead 400 hero is ignored");
-            Assert.AreEqual(2f, slow.TacticSkillCdMul, 1e-6f);
-            Assert.AreEqual(200f, slow.EffectiveMoveSpeed, 1e-4f);
-            Assert.AreEqual(5f, slow.Skills[0].CooldownRemaining, 1e-5f, "round start: Cooldown × ratio × mul = 5 × 0.5 × 2");
+            Assert.AreEqual(1.25f, slow.TacticMoveMul, 1e-6f, "200 / 100 = 2, capped at 1.25 — the dead 400 hero is ignored");
+            Assert.AreEqual(1.25f, slow.TacticSkillCdMul, 1e-6f);
+            Assert.AreEqual(125f, slow.EffectiveMoveSpeed, 1e-4f);
+            Assert.AreEqual(3.125f, slow.Skills[0].CooldownRemaining, 1e-5f, "round start: Cooldown × ratio × mul = 5 × 0.5 × 1.25");
             Assert.AreEqual(1f, fast.TacticMoveMul, "the fastest hero is unchanged");
             Assert.AreEqual(1f, e.TacticMoveMul, "the other team is untouched");
 
@@ -82,7 +82,7 @@ namespace FantasyManager.Tests.EditMode
 
             Step(sim, rec);
             Assert.AreEqual(1, CountCastsBy(rec, slow));
-            Assert.AreEqual(10f, slow.Skills[0].CooldownRemaining, 1e-5f, "cast: Cooldown × 2");
+            Assert.AreEqual(6.25f, slow.Skills[0].CooldownRemaining, 1e-5f, "cast: Cooldown × 1.25 (capped)");
 
             fast.CurrentHp = 0f; // the fast hero fell in round 1
             TacticSim(Units(slow, fast, e), Tactics(MoveTactic.ForcedMarch), NoTactics, round: 2);

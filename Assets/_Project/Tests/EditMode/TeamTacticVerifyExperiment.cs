@@ -1165,7 +1165,9 @@ namespace FantasyManager.Tests.EditMode
             for (int round = 0; round < MaxRounds; round++)
             {
                 var sim = new CombatSimulation(all, CombatRng.ForRound(seed, round), TickInterval, RoundLength,
-                    null, hold, hold, tuning, tactics[0], tactics[1], tt);
+                    null, hold, hold, tuning, tactics[0], tactics[1], tt,
+                    _useCoin ? CombatRng.TieFirstTeam(seed, round) : 0);
+                _forcedMarchHook?.Invoke(all, tactics);
                 while (!sim.Tick()) { }
                 r = sim.Result;
                 if (r.Reason == RoundEndReason.TeamWiped) break;
@@ -1180,6 +1182,359 @@ namespace FantasyManager.Tests.EditMode
                 float x = team == 0 ? -Layout[i].x : Layout[i].x;
                 all.Add(CombatantFactory.CreateFromCharacter(data, ids[i], $"T{team}_{i}", team,
                     new SimVec2(x, Layout[i].y), skills));
+            }
+        }
+
+        // ── ForcedMarch variants (2026-11-20, melee-mirror reinforcement) ─────────────────────────────────────
+
+        // Off for the older runs (their reports were taken with tieFirstTeam = 0); on for the variant run (§6.8 coin,
+        // the production path).
+        private static bool _useCoin;
+        // Runs right after each round's sim ctor (ApplyRoundTactics done) — overrides the ForcedMarch factors.
+        private static System.Action<List<HeroCombatant>, TeamTactics[]> _forcedMarchHook;
+        private static long _hookHeroes, _hookChanged;
+
+        // (own speed, living-team max, living-team mean) → (move factor, skill-cd factor). null = the real rule.
+        private delegate void FmRule(float speed, float max, float mean, out float move, out float cd);
+
+        private static float RealRatio(float speed, float max) => speed > 0f && max > speed ? max / speed : 1f;
+
+        /// <summary>
+        /// ForcedMarch reinforcement candidates (2026-11-20, design team-tactics §6.10): A = cap the speed-up,
+        /// B = target the living-team MEAN speed instead of the max, C = a steeper skill-cooldown cost. Stage 1 =
+        /// the melee-heavy mirror only (the failing judgement): "현재" plays all 225 cells, each variant replays only
+        /// the 125 cells where either side picks ForcedMarch (others do not read the rule). Coin on (§6.8).
+        /// Report: Logs/cli/forced-march-variants.md.
+        /// </summary>
+        [Test, Timeout(14400000)] // 975 cells, ~60 min expected
+        public void RunForcedMarchVariants()
+        {
+            var data = new BundledJsonProvider();
+            data.LoadAll();
+            Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
+            SkillCatalog skills = SkillCatalog.Build(data);
+            CombatTuning tuning = CombatTuning.Resolve(data);
+            TeamTacticTuning tt = TeamTacticTuning.Resolve(data);
+
+            FmRule Cap(float cap) => (float s, float max, float mean, out float mv, out float cd) =>
+            {
+                mv = Mathf.Min(RealRatio(s, max), cap); cd = mv;
+            };
+            FmRule Pow(float p) => (float s, float max, float mean, out float mv, out float cd) =>
+            {
+                mv = RealRatio(s, max); cd = Mathf.Pow(mv, p);
+            };
+            var variants = new (string name, FmRule rule)[]
+            {
+                ("현재", null),
+                ("A 상한 ×1.2", Cap(1.2f)), ("A 상한 ×1.3", Cap(1.3f)), ("A 상한 ×1.4", Cap(1.4f)),
+                ("B 팀 평균", (float s, float max, float mean, out float mv, out float cd) => { mv = RealRatio(s, mean); cd = mv; }),
+                ("C 쿨 ratio^1.5", Pow(1.5f)), ("C 쿨 ratio^2", Pow(2f)),
+            };
+
+            var matchups = new (string name, int[] a, int[] b)[] { ("근접 중심 미러", Melee, Melee) };
+            int L = Combos.Length;
+            var all = new int[L];
+            for (int i = 0; i < L; i++) all[i] = i;
+
+            var sb = new StringBuilder();
+            sb.AppendLine("# 강행군 보강안 측정 — 근접 중심 미러 (2026-11-20)");
+            sb.AppendLine();
+            sb.AppendLine($"- 실제 sim 전술 + §6.8 동전. 시드 {Seeds}개 × 양쪽 진영 = 칸당 {Seeds * 2}판, 최대 {MaxRounds}라운드, 이월, 전멸 종료. 잡음 ±{Noise:0}%p.");
+            sb.AppendLine("- 변형은 라운드 시작(sim 생성 직후) 강행군 팀의 이속·스킬 쿨 배율을 덮어쓴다. 강행군이 없는 칸은 '현재' 값을 쓴다.");
+            sb.AppendLine("- A = 이속 배율 상한(쿨 대가 = 실제 배율). B = 목표 = 살아 있는 팀 평균 이속(평균보다 빠른 영웅은 그대로). C = 이속 그대로, 쿨 대가 = ratio^p.");
+            sb.AppendLine();
+
+            // Knob sanity (before the long run): the factors each variant gives the melee team at full health.
+            sb.AppendLine("## 레버 확인 — 근접 조합 라운드 시작 배율 (이속 / 쿨)");
+            sb.AppendLine();
+            var speeds = new float[Melee.Length];
+            for (int i = 0; i < Melee.Length; i++)
+                speeds[i] = CombatantFactory.CreateFromCharacter(data, Melee[i], "probe", 0, default, skills).Stats.MoveSpeed;
+            float smax = 0f, ssum = 0f;
+            foreach (float s in speeds) { smax = Mathf.Max(smax, s); ssum += s; }
+            float smean = ssum / speeds.Length;
+            var head = new StringBuilder("| 변형 |");
+            var sep = new StringBuilder("|---|");
+            for (int i = 0; i < Melee.Length; i++) { head.Append($" 슬롯{i} ({speeds[i]:0}) |"); sep.Append("---|"); }
+            sb.AppendLine(head.ToString());
+            sb.AppendLine(sep.ToString());
+            foreach (var (name, rule) in variants)
+            {
+                var row = new StringBuilder($"| {name} |");
+                foreach (float s in speeds)
+                {
+                    float mv, cd;
+                    if (rule == null) { mv = RealRatio(s, smax); cd = mv; }
+                    else rule(s, smax, smean, out mv, out cd);
+                    row.Append($" ×{mv:0.00} / ×{cd:0.00} |");
+                }
+                sb.AppendLine(row.ToString());
+            }
+            sb.AppendLine();
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int played = 0;
+            var full = new float[variants.Length][][,];
+            var fired = new string[variants.Length];
+            _useCoin = true;
+            try
+            {
+                for (int v = 0; v < variants.Length; v++)
+                {
+                    FmRule rule = variants[v].rule;
+                    _hookHeroes = 0; _hookChanged = 0;
+                    _forcedMarchHook = rule == null ? null : (System.Action<List<HeroCombatant>, TeamTactics[]>)((list, tactics) => ApplyFmRule(list, tactics, rule));
+                    var M = new float[L, L];
+                    for (int i = 0; i < L; i++)
+                        for (int j = 0; j < L; j++)
+                        {
+                            bool fm = Combos[i].Move == MoveTactic.ForcedMarch || Combos[j].Move == MoveTactic.ForcedMarch;
+                            if (v > 0 && !fm) { M[i, j] = full[0][0][i, j]; continue; }
+                            M[i, j] = Cell(data, skills, tuning, tt, Melee, Melee, i, j);
+                            played++;
+                        }
+                    full[v] = new[] { M };
+                    fired[v] = rule == null ? "—" : $"{_hookChanged}/{_hookHeroes}";
+                    Debug.Log($"[Experiment] forced-march-variants {variants[v].name} done — {played} cells, {watch.Elapsed.TotalMinutes:0.0} min");
+                }
+            }
+            finally
+            {
+                _forcedMarchHook = null;
+                _useCoin = false;
+            }
+
+            sb.AppendLine("## 요약");
+            sb.AppendLine();
+            sb.AppendLine("| 변형 | 남은 조합 수 | 미러 A3 평균 | 강행군 행 평균 | 강행군·폭발 행 평균 | 배율이 바뀐 영웅(라운드 시작) |");
+            sb.AppendLine("|---|---|---|---|---|---|");
+            var summaries = new Summary[variants.Length];
+            for (int v = 0; v < variants.Length; v++)
+            {
+                summaries[v] = Summarize(full[v], matchups, all);
+                float[,] M = full[v][0];
+                float fmSum = 0f, obSum = 0f; int fmCnt = 0, obCnt = 0;
+                for (int i = 0; i < L; i++)
+                {
+                    if (Combos[i].Move != MoveTactic.ForcedMarch) continue;
+                    for (int j = 0; j < L; j++)
+                    {
+                        fmSum += M[i, j]; fmCnt++;
+                        if (Combos[i].Op == OpTactic.OpeningBurst) { obSum += M[i, j]; obCnt++; }
+                    }
+                }
+                sb.AppendLine($"| {variants[v].name} | {summaries[v].MirrorKept[0]} | {summaries[v].MirrorA3[0]:0}%p | {fmSum / fmCnt:0}% | {obSum / obCnt:0}% | {fired[v]} |");
+            }
+            sb.AppendLine();
+            sb.AppendLine($"- 실행 {played}칸, {watch.Elapsed.TotalMinutes:0}분. 판정 기준 = 남은 조합 2개 이상 + 미러 A3 20~30%p(현재 1개·0%p).");
+            sb.AppendLine();
+
+            for (int v = 0; v < variants.Length; v++)
+            {
+                sb.AppendLine($"# {variants[v].name}");
+                sb.AppendLine();
+                string text = summaries[v].Text;
+                int cut = text.IndexOf("## 요약 — 내 조합 기준", System.StringComparison.Ordinal);
+                sb.Append(cut >= 0 ? text.Substring(0, cut) : text);   // A1/A2 need the other matchups (stage 2)
+                sb.AppendLine("## 행렬");
+                sb.AppendLine();
+                AppendMatrix(sb, full[v][0], all, all);
+                sb.AppendLine();
+            }
+
+            string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "cli"));
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "forced-march-variants.md");
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            Debug.Log($"[Experiment] forced-march-variants report written: {path}");
+        }
+
+        /// <summary>
+        /// Stage 2 (2026-11-20): the cap candidates (variant A ×1.2 / ×1.25 / ×1.3) on all 4 matchups with A1 / A2.
+        /// "현재" plays all 900 cells (coin on). A variant replays a cell only when a ForcedMarch side's composition can
+        /// actually hit the cap — its full-team max/own ratio exceeds it (a death only lowers the living max, so the
+        /// full-team ratio is the ceiling); otherwise the rule cannot change the cell and the "현재" value is reused.
+        /// Report: Logs/cli/forced-march-caps.md.
+        /// </summary>
+        [Test, Timeout(14400000)] // ~2075 cells, ~75–90 min expected
+        public void RunForcedMarchCaps()
+        {
+            var data = new BundledJsonProvider();
+            data.LoadAll();
+            Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
+            SkillCatalog skills = SkillCatalog.Build(data);
+            CombatTuning tuning = CombatTuning.Resolve(data);
+            TeamTacticTuning tt = TeamTacticTuning.Resolve(data);
+
+            var caps = new[] { 0f, 1.2f, 1.25f, 1.3f };   // 0 = 현재 (the real rule)
+            var matchups = new (string name, int[] a, int[] b)[]
+            {
+                ("원거리 혼성 미러", Ranged, Ranged),
+                ("근접 중심 미러", Melee, Melee),
+                ("근접 중심(A) vs 원거리 혼성(B)", Melee, Ranged),
+                ("근접 중심(A) vs 궁수만 5(B)", Melee, AllArcher),
+            };
+            float MaxRatio(int[] comp)
+            {
+                float mx = 0f, mn = float.MaxValue;
+                foreach (int id in comp)
+                {
+                    float s = CombatantFactory.CreateFromCharacter(data, id, "probe", 0, default, skills).Stats.MoveSpeed;
+                    mx = Mathf.Max(mx, s); mn = Mathf.Min(mn, s);
+                }
+                return mx / mn;
+            }
+
+            int L = Combos.Length;
+            var all = new int[L];
+            for (int i = 0; i < L; i++) all[i] = i;
+            var full = new float[caps.Length][][,];
+            var playedPer = new int[caps.Length];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int played = 0;
+            _useCoin = true;
+            try
+            {
+                for (int v = 0; v < caps.Length; v++)
+                {
+                    float cap = caps[v];
+                    _forcedMarchHook = cap <= 0f ? null : (System.Action<List<HeroCombatant>, TeamTactics[]>)((list, tactics) =>
+                        ApplyFmRule(list, tactics, (float s, float max, float mean, out float mv, out float cd) =>
+                        {
+                            mv = Mathf.Min(RealRatio(s, max), cap); cd = mv;
+                        }));
+                    full[v] = new float[matchups.Length][,];
+                    for (int m = 0; m < matchups.Length; m++)
+                    {
+                        bool bindA = cap > 0f && MaxRatio(matchups[m].a) > cap;
+                        bool bindB = cap > 0f && MaxRatio(matchups[m].b) > cap;
+                        var M = new float[L, L];
+                        for (int i = 0; i < L; i++)
+                            for (int j = 0; j < L; j++)
+                            {
+                                bool affected = (bindA && Combos[i].Move == MoveTactic.ForcedMarch)
+                                    || (bindB && Combos[j].Move == MoveTactic.ForcedMarch);
+                                if (v > 0 && !affected) { M[i, j] = full[0][m][i, j]; continue; }
+                                M[i, j] = Cell(data, skills, tuning, tt, matchups[m].a, matchups[m].b, i, j);
+                                played++; playedPer[v]++;
+                            }
+                        full[v][m] = M;
+                        Debug.Log($"[Experiment] forced-march-caps {(cap <= 0f ? "현재" : $"×{cap:0.00}")} {matchups[m].name} done — {played} cells, {watch.Elapsed.TotalMinutes:0.0} min");
+                    }
+                }
+            }
+            finally
+            {
+                _forcedMarchHook = null;
+                _useCoin = false;
+            }
+
+            string VName(int v) => caps[v] <= 0f ? "현재" : $"상한 ×{caps[v]:0.00}";
+            var summaries = new Summary[caps.Length];
+            for (int v = 0; v < caps.Length; v++) summaries[v] = Summarize(full[v], matchups, all);
+
+            float RowMean(float[,] M, System.Func<Combo, bool> pick)
+            {
+                float sum = 0f; int n = 0;
+                for (int i = 0; i < L; i++) if (pick(Combos[i])) for (int j = 0; j < L; j++) { sum += M[i, j]; n++; }
+                return sum / n;
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine("# 강행군 상한 2단계 측정 — 4개 대전 (2026-11-20)");
+            sb.AppendLine();
+            sb.AppendLine($"- 실제 sim 전술 + §6.8 동전. 시드 {Seeds}개 × 양쪽 진영 = 칸당 {Seeds * 2}판, 최대 {MaxRounds}라운드. 잡음 ±{Noise:0}%p.");
+            sb.AppendLine("- 상한 = 강행군 이속 배율 min(max/own, 상한), 스킬 쿨 대가 = 같은 배율. 상한이 닿지 않는 조합(팀 최대 배율 ≤ 상한)의 칸은 '현재' 값을 쓴다.");
+            sb.AppendLine($"- 조합별 최대 배율: 원거리 혼성 ×{MaxRatio(Ranged):0.00}, 근접 중심 ×{MaxRatio(Melee):0.00}, 궁수만 5 ×{MaxRatio(AllArcher):0.00}.");
+            sb.AppendLine($"- 실행 {played}칸, {watch.Elapsed.TotalMinutes:0}분 (변형별 {string.Join(" / ", playedPer)}).");
+            sb.AppendLine();
+            sb.AppendLine("## 비교 요약");
+            sb.AppendLine();
+            var hdr = new StringBuilder("| 항목 |");
+            var sep = new StringBuilder("|---|");
+            for (int v = 0; v < caps.Length; v++) { hdr.Append($" {VName(v)} |"); sep.Append("---|"); }
+            sb.AppendLine(hdr.ToString());
+            sb.AppendLine(sep.ToString());
+            void Line(string label, System.Func<int, string> cell)
+            {
+                var row = new StringBuilder($"| {label} |");
+                for (int v = 0; v < caps.Length; v++) row.Append($" {cell(v)} |");
+                sb.AppendLine(row.ToString());
+            }
+            for (int m = 0; m < matchups.Length; m++)
+            {
+                if (!ReferenceEquals(matchups[m].a, matchups[m].b)) continue;
+                int mm = m;
+                Line($"{matchups[m].name} 미러 A3 평균 (남은 조합 수)", v => $"{summaries[v].MirrorA3[mm]:0}%p ({summaries[v].MirrorKept[mm]})");
+            }
+            Line("A1 열등 건수", v => $"{summaries[v].A1Count}");
+            Line("A2 (레버 단위)", v => summaries[v].A2);
+            for (int m = 0; m < matchups.Length; m++)
+            {
+                int mm = m;
+                Line($"강행군 행 평균 — {matchups[m].name}", v => $"{RowMean(full[v][mm], c => c.Move == MoveTactic.ForcedMarch):0}%");
+                Line($"강행군·일점사(기본) — {matchups[m].name}", v => $"{RowMean(full[v][mm], c => c.Move == MoveTactic.ForcedMarch && c.Op == OpTactic.FocusFire):0}%");
+                Line($"강행군·전력(프리셋 1) — {matchups[m].name}", v => $"{RowMean(full[v][mm], c => c.Move == MoveTactic.ForcedMarch && c.Op == OpTactic.AllIn):0}%");
+                Line($"강행군·폭발 — {matchups[m].name}", v => $"{RowMean(full[v][mm], c => c.Move == MoveTactic.ForcedMarch && c.Op == OpTactic.OpeningBurst):0}%");
+            }
+            sb.AppendLine();
+
+            for (int v = 0; v < caps.Length; v++)
+            {
+                sb.AppendLine($"# {VName(v)}");
+                sb.AppendLine();
+                sb.Append(summaries[v].Text);
+                sb.AppendLine("## 대전별 행렬");
+                sb.AppendLine();
+                for (int m = 0; m < matchups.Length; m++)
+                {
+                    sb.AppendLine($"### {matchups[m].name}");
+                    sb.AppendLine();
+                    AppendMatrix(sb, full[v][m], all, all);
+                    sb.AppendLine();
+                }
+            }
+
+            string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "cli"));
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "forced-march-caps.md");
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            Debug.Log($"[Experiment] forced-march-caps report written: {path}");
+        }
+
+        // Overrides the ForcedMarch factors set by ApplyRoundTactics. The round-start skill cooldowns were already
+        // multiplied by the real ratio → rescale them by new/old so they equal Def-based cooldown × new factor.
+        private static void ApplyFmRule(List<HeroCombatant> list, TeamTactics[] tactics, FmRule rule)
+        {
+            for (int team = 0; team < 2; team++)
+            {
+                if (tactics[team].Move != MoveTactic.ForcedMarch) continue;
+                float max = 0f, sum = 0f; int n = 0;
+                foreach (HeroCombatant c in list)
+                {
+                    if (c.TeamId != team || !c.IsAlive) continue;
+                    max = Mathf.Max(max, c.Stats.MoveSpeed); sum += c.Stats.MoveSpeed; n++;
+                }
+                if (n == 0) continue;
+                float mean = sum / n;
+                foreach (HeroCombatant c in list)
+                {
+                    if (c.TeamId != team || !c.IsAlive) continue;
+                    rule(c.Stats.MoveSpeed, max, mean, out float mv, out float cd);
+                    float oldMove = c.TacticMoveMul, oldCd = c.TacticSkillCdMul;
+                    _hookHeroes++;
+                    if (Mathf.Abs(mv - oldMove) > 1e-4f || Mathf.Abs(cd - oldCd) > 1e-4f) _hookChanged++;
+                    c.TacticMoveMul = mv;
+                    c.TacticSkillCdMul = cd;
+                    if (oldCd > 0f && Mathf.Abs(cd - oldCd) > 1e-6f)
+                    {
+                        float k = cd / oldCd;
+                        SkillState[] sk = c.Skills;
+                        for (int s = 0; s < sk.Length; s++)
+                            if (sk[s].Def != null) sk[s].CooldownRemaining *= k;
+                    }
+                }
             }
         }
     }

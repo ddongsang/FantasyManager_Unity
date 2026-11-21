@@ -379,6 +379,12 @@
             "StringValue": ""
         },
         {
+            "Key": "Tactic_ForcedMarch_MaxRatio",
+            "IntValue": 0,
+            "FloatValue": 1.25,
+            "StringValue": ""
+        },
+        {
             "Key": "Tactic_Skirmish_MoveLock_Seconds",
             "IntValue": 0,
             "FloatValue": 0.4000000059604645,

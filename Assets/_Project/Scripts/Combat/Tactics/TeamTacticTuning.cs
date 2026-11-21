@@ -11,6 +11,9 @@ namespace FantasyManager.Combat
     /// </summary>
     public readonly struct TeamTacticTuning
     {
+        // T1 강행군 (ForcedMarch) — §3.1
+        public readonly float ForcedMarchMaxRatio;          // Tactic_ForcedMarch_MaxRatio (speed-up cap, 2026-11-20)
+
         // T2 유격 (Skirmish) — ranged heroes only (§3.2)
         public readonly float SkirmishMoveLockSeconds;      // Tactic_Skirmish_MoveLock_Seconds
         public readonly float SkirmishBackpedalSpeedMul;    // Tactic_Skirmish_Backpedal_SpeedMul
@@ -76,6 +79,7 @@ namespace FantasyManager.Combat
         public const float DefaultLastStandPerDeath = 0.07f;
         public const int DefaultLastStandMaxStacks = 4;
         public const float DefaultLastStandTaken = 0.08f;
+        public const float DefaultForcedMarchMaxRatio = 1.25f; // §12 measured 2026-11-20 (×1.2/1.25/1.3)
 
         public TeamTacticTuning(
             float skirmishMoveLockSeconds, float skirmishBackpedalSpeedMul, float skirmishAttackCooldownMul,
@@ -87,8 +91,10 @@ namespace FantasyManager.Combat
             float preserveHpFrac, float preserveSeconds, float preserveReturnTaken,
             float allInDamageBonus, float allInUpfrontHpFrac,
             float lastStandPerDeath, int lastStandMaxStacks, float lastStandTaken,
-            int preserveMinEngaged = DefaultPreserveMinEngaged)
+            int preserveMinEngaged = DefaultPreserveMinEngaged,
+            float forcedMarchMaxRatio = DefaultForcedMarchMaxRatio)
         {
+            ForcedMarchMaxRatio = forcedMarchMaxRatio;
             SkirmishMoveLockSeconds = skirmishMoveLockSeconds;
             SkirmishBackpedalSpeedMul = skirmishBackpedalSpeedMul;
             SkirmishAttackCooldownMul = skirmishAttackCooldownMul;
@@ -142,7 +148,8 @@ namespace FantasyManager.Combat
             lastStandPerDeath: DefaultLastStandPerDeath,
             lastStandMaxStacks: DefaultLastStandMaxStacks,
             lastStandTaken: DefaultLastStandTaken,
-            preserveMinEngaged: DefaultPreserveMinEngaged);
+            preserveMinEngaged: DefaultPreserveMinEngaged,
+            forcedMarchMaxRatio: DefaultForcedMarchMaxRatio);
 
         /// <summary>Assembly-time resolve from ConstantTable (§2.3). Missing key → its Default value.</summary>
         public static TeamTacticTuning Resolve(IGameDataProvider data)
@@ -173,7 +180,8 @@ namespace FantasyManager.Combat
                 lastStandPerDeath: data.GetConstant("Tactic_LastStand_PerDeath", d.LastStandPerDeath),
                 lastStandMaxStacks: data.GetConstant("Tactic_LastStand_MaxStacks", d.LastStandMaxStacks),
                 lastStandTaken: data.GetConstant("Tactic_LastStand_Taken", d.LastStandTaken),
-                preserveMinEngaged: data.GetConstant("Tactic_Preserve_MinEngaged", d.PreserveMinEngaged));
+                preserveMinEngaged: data.GetConstant("Tactic_Preserve_MinEngaged", d.PreserveMinEngaged),
+                forcedMarchMaxRatio: data.GetConstant("Tactic_ForcedMarch_MaxRatio", d.ForcedMarchMaxRatio));
         }
     }
 }

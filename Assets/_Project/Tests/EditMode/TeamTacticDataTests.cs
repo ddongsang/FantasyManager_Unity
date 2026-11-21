@@ -123,6 +123,7 @@ namespace FantasyManager.Tests.EditMode
             string[] required =
             {
                 "Combat_EngageHoldMul",
+                "Tactic_ForcedMarch_MaxRatio",
                 "Tactic_Skirmish_MoveLock_Seconds", "Tactic_Skirmish_Backpedal_SpeedMul", "Tactic_Skirmish_AttackCooldownMul",
                 "Tactic_Phalanx_Radius", "Tactic_Phalanx_Reduce_One", "Tactic_Phalanx_Reduce_Two",
                 "Tactic_Phalanx_Isolated_Penalty", "Tactic_Phalanx_MoveSpeedMul",
@@ -140,6 +141,7 @@ namespace FantasyManager.Tests.EditMode
 
             TeamTacticTuning fromCsv = TeamTacticTuning.Resolve(data);
             TeamTacticTuning d = TeamTacticTuning.Default;
+            Assert.AreEqual(d.ForcedMarchMaxRatio, fromCsv.ForcedMarchMaxRatio, 1e-6f);
             Assert.AreEqual(d.SkirmishMoveLockSeconds, fromCsv.SkirmishMoveLockSeconds, 1e-6f);
             Assert.AreEqual(d.SkirmishBackpedalSpeedMul, fromCsv.SkirmishBackpedalSpeedMul, 1e-6f);
             Assert.AreEqual(d.SkirmishAttackCooldownMul, fromCsv.SkirmishAttackCooldownMul, 1e-6f);

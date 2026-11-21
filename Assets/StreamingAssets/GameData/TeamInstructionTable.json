@@ -5,7 +5,7 @@
             "Category": "Move",
             "Value": "ForcedMarch",
             "DisplayName": "강행군",
-            "Effect": "팀 전원이 가장 빠른 영웅의 속도로 이동",
+            "Effect": "느린 영웅이 가장 빠른 영웅 쪽으로 최대 25% 빨라짐",
             "Cost": "빨라진 만큼 스킬 쿨타임 증가"
         },
         {

@@ -302,15 +302,18 @@ namespace FantasyManager.Tests.EditMode
                 Unit("dead", 0, 0f, moveSpeed: 400f, currentHp: 0f), Unit("enemy", 1, 0f, moveSpeed: 900f),
             };
             Assert.AreEqual(250f, TeamTacticRules.TeamMaxMoveSpeed(all, 0), "living teammates only");
-            Assert.AreEqual(2.5f, TeamTacticRules.ForcedMarchRatio(250f, 100f), Eps);
-            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 250f), "fastest hero unchanged");
-            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 0f), "speed 0 → 1");
+            Assert.AreEqual(1.25f, TeamTacticRules.ForcedMarchRatio(250f, 100f, 1.25f), Eps, "2.5 capped at 1.25");
+            Assert.AreEqual(160f / 140f, TeamTacticRules.ForcedMarchRatio(160f, 140f, 1.25f), Eps, "below the cap: unchanged");
+            Assert.AreEqual(1.25f, TeamTacticRules.ForcedMarchRatio(125f, 100f, 1.25f), Eps, "exactly at the cap");
+            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 250f, 1.25f), "fastest hero unchanged");
+            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 0f, 1.25f), "speed 0 → 1");
+            Assert.AreEqual(1f, TeamTacticRules.ForcedMarchRatio(250f, 100f, 1f), "cap ≤ 1 → no effect");
 
             HeroCombatant a = all[0];
             TeamTacticRules.ApplyMoveSlot(a, MoveTactic.ForcedMarch, 250f, in T);
-            Assert.AreEqual(2.5f, a.TacticMoveMul, Eps);
-            Assert.AreEqual(2.5f, a.TacticSkillCdMul, Eps);
-            Assert.AreEqual(250f, a.EffectiveMoveSpeed, 1e-3f);
+            Assert.AreEqual(1.25f, a.TacticMoveMul, Eps, "the cap from the tuning (default 1.25)");
+            Assert.AreEqual(1.25f, a.TacticSkillCdMul, Eps, "cooldown cost = the capped factor");
+            Assert.AreEqual(125f, a.EffectiveMoveSpeed, 1e-3f);
             Assert.AreEqual(1f, a.TacticAttackCdMul);
         }
 
