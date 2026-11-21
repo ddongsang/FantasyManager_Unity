@@ -21,7 +21,7 @@
             "Category": "Move",
             "Value": "Phalanx",
             "DisplayName": "방진",
-            "Effect": "붙어 있으면 받는 피해 감소(최대 12%)",
+            "Effect": "붙어 있으면 받는 피해 감소(최대 8%)",
             "Cost": "혼자면 받는 피해 7% 증가 · 이속 15% 감소"
         },
         {

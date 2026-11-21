@@ -58,8 +58,8 @@ namespace FantasyManager.Combat
         public const float DefaultSkirmishBackpedalSpeedMul = 0.9f;
         public const float DefaultSkirmishAttackCooldownMul = 1.1f;
         public const float DefaultPhalanxRadius = 300f;
-        public const float DefaultPhalanxReduceOne = 0.04f;
-        public const float DefaultPhalanxReduceTwo = 0.12f;
+        public const float DefaultPhalanxReduceOne = 0.02f;
+        public const float DefaultPhalanxReduceTwo = 0.08f;
         public const float DefaultPhalanxIsolatedPenalty = 0.07f;
         public const float DefaultPhalanxMoveSpeedMul = 0.85f;
         public const float DefaultFocusFireBonus = 0.2f;

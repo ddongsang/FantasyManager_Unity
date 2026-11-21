@@ -187,15 +187,15 @@ namespace FantasyManager.Tests.EditMode
             HeroCombatant edge = Unit("edge", 0, 300f); // boundary inclusive
             all.Add(edge);
             Assert.AreEqual(1, TeamTacticRules.CountAlliesInRadius(target, all, 300f));
-            Assert.AreEqual(0.96f, Mul(attacker, target, TacticDamageKind.Skill, Side(), ph, all), Eps, "1 ally −4%");
+            Assert.AreEqual(0.98f, Mul(attacker, target, TacticDamageKind.Skill, Side(), ph, all), Eps, "1 ally −2%");
 
             HeroCombatant retreating = Unit("r", 0, 0f, 150f);
             retreating.RetreatRemaining = 3f; // retreating allies still count (§3.3)
             all.Add(retreating);
-            Assert.AreEqual(0.88f, Mul(attacker, target, TacticDamageKind.DoT, Side(), ph, all), Eps, "2 allies −12%");
+            Assert.AreEqual(0.92f, Mul(attacker, target, TacticDamageKind.DoT, Side(), ph, all), Eps, "2 allies −8%");
 
             all.Add(Unit("n3", 0, -100f));
-            Assert.AreEqual(0.88f, Mul(attacker, target, TacticDamageKind.BasicAttack, Side(), ph, all), Eps, "3 allies −12%");
+            Assert.AreEqual(0.92f, Mul(attacker, target, TacticDamageKind.BasicAttack, Side(), ph, all), Eps, "3 allies −8%");
 
             Assert.AreEqual(1f, Mul(target, attacker, TacticDamageKind.BasicAttack, ph, Side(), all),
                 "Phalanx is a TAKEN term only");

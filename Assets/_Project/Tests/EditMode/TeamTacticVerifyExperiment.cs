@@ -1503,6 +1503,166 @@ namespace FantasyManager.Tests.EditMode
             Debug.Log($"[Experiment] forced-march-caps report written: {path}");
         }
 
+        // ── Phalanx re-measure (2026-11-21, spec team-tactics Q-I) ───────────────────────────────────────────
+
+        private static TeamTacticTuning WithPhalanx(TeamTacticTuning t, float one, float two, float isolated) => new TeamTacticTuning(
+            t.SkirmishMoveLockSeconds, t.SkirmishBackpedalSpeedMul, t.SkirmishAttackCooldownMul,
+            t.PhalanxRadius, one, two, isolated, t.PhalanxMoveSpeedMul,
+            t.FocusFireBonus, t.FocusFireLeaderTaken,
+            t.BurstSeconds, t.BurstAttackCooldownMul, t.BurstMoveSpeedMul,
+            t.TiredSeconds, t.TiredAttackCooldownMul, t.TiredMoveSpeedMul,
+            t.PreserveHpFrac, t.PreserveSeconds, t.PreserveReturnTaken,
+            t.AllInDamageBonus, t.AllInUpfrontHpFrac,
+            t.LastStandPerDeath, t.LastStandMaxStacks, t.LastStandTaken,
+            t.PreserveMinEngaged, t.ForcedMarchMaxRatio);
+
+        /// <summary>
+        /// Phalanx strength variants on all 4 matchups (2026-11-21, spec Q-I), on the production rules (ForcedMarch cap
+        /// ×1.25, §6.8 coin). "현재" (4/12, isolated +7 %) plays all 900 cells; each variant replays only the cells where
+        /// either side picks Phalanx (125 per matchup — the others never read the Phalanx numbers).
+        /// (a) weaker reduction 3/10, 2/8 · (b) isolated penalty +12 % · (c) start condition: 1 ally gives nothing (0/12).
+        /// Report: Logs/cli/phalanx-variants.md.
+        /// </summary>
+        [Test, Timeout(14400000)] // 2900 cells, ~115 min expected
+        public void RunPhalanxVariants()
+        {
+            var data = new BundledJsonProvider();
+            data.LoadAll();
+            Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
+            SkillCatalog skills = SkillCatalog.Build(data);
+            CombatTuning tuning = CombatTuning.Resolve(data);
+            TeamTacticTuning baseTt = TeamTacticTuning.Resolve(data);
+
+            var variants = new (string name, TeamTacticTuning tt)[]
+            {
+                ($"현재 {baseTt.PhalanxReduceOne * 100:0}/{baseTt.PhalanxReduceTwo * 100:0}·혼자+{baseTt.PhalanxIsolatedPenalty * 100:0}", baseTt),
+                ("(a) 3/10", WithPhalanx(baseTt, 0.03f, 0.10f, baseTt.PhalanxIsolatedPenalty)),
+                ("(a) 2/8", WithPhalanx(baseTt, 0.02f, 0.08f, baseTt.PhalanxIsolatedPenalty)),
+                ("(b) 혼자+12", WithPhalanx(baseTt, baseTt.PhalanxReduceOne, baseTt.PhalanxReduceTwo, 0.12f)),
+                ("(c) 0/12", WithPhalanx(baseTt, 0f, baseTt.PhalanxReduceTwo, baseTt.PhalanxIsolatedPenalty)),
+            };
+            var matchups = new (string name, int[] a, int[] b)[]
+            {
+                ("원거리 혼성 미러", Ranged, Ranged),
+                ("근접 중심 미러", Melee, Melee),
+                ("근접 중심(A) vs 원거리 혼성(B)", Melee, Ranged),
+                ("근접 중심(A) vs 궁수만 5(B)", Melee, AllArcher),
+            };
+
+            int L = Combos.Length;
+            var all = new int[L];
+            for (int i = 0; i < L; i++) all[i] = i;
+            var full = new float[variants.Length][][,];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int played = 0;
+            _useCoin = true;
+            try
+            {
+                for (int v = 0; v < variants.Length; v++)
+                {
+                    full[v] = new float[matchups.Length][,];
+                    for (int m = 0; m < matchups.Length; m++)
+                    {
+                        var M = new float[L, L];
+                        for (int i = 0; i < L; i++)
+                            for (int j = 0; j < L; j++)
+                            {
+                                bool ph = Combos[i].Move == MoveTactic.Phalanx || Combos[j].Move == MoveTactic.Phalanx;
+                                if (v > 0 && !ph) { M[i, j] = full[0][m][i, j]; continue; }
+                                M[i, j] = Cell(data, skills, tuning, variants[v].tt, matchups[m].a, matchups[m].b, i, j);
+                                played++;
+                            }
+                        full[v][m] = M;
+                        Debug.Log($"[Experiment] phalanx-variants {variants[v].name} {matchups[m].name} done — {played} cells, {watch.Elapsed.TotalMinutes:0.0} min");
+                    }
+                }
+            }
+            finally { _useCoin = false; }
+
+            var summaries = new Summary[variants.Length];
+            for (int v = 0; v < variants.Length; v++) summaries[v] = Summarize(full[v], matchups, all);
+
+            float RowMean(float[,] M, System.Func<Combo, bool> pick)
+            {
+                float sum = 0f; int n = 0;
+                for (int i = 0; i < L; i++) if (pick(Combos[i])) for (int j = 0; j < L; j++) { sum += M[i, j]; n++; }
+                return sum / n;
+            }
+            // Mirror: the combo with the highest row mean, and the best response against it.
+            string TopAndCounter(float[,] M)
+            {
+                int top = 0; float topMean = float.MinValue;
+                for (int i = 0; i < L; i++)
+                {
+                    float s = 0f; for (int j = 0; j < L; j++) s += M[i, j];
+                    if (s / L > topMean) { topMean = s / L; top = i; }
+                }
+                int best = 0;
+                for (int r = 1; r < L; r++) if (M[r, top] > M[best, top]) best = r;
+                return $"{Combos[top].Name} {topMean:0}% / {Combos[best].Name} {M[best, top]:0}%";
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine("# 방진 재측정 — 4개 대전 (2026-11-21, spec Q-I)");
+            sb.AppendLine();
+            sb.AppendLine($"- 실제 sim 전술(강행군 상한 ×{baseTt.ForcedMarchMaxRatio:0.00}) + §6.8 동전. 시드 {Seeds}개 × 양쪽 진영 = 칸당 {Seeds * 2}판, 최대 {MaxRounds}라운드. 잡음 ±{Noise:0}%p.");
+            sb.AppendLine("- 방진 수치 = 아군 1명 감소 / 2명 이상 감소 · 혼자 벌칙(받는 피해 %). 변형은 방진이 한쪽이라도 있는 칸만 다시 돌리고 나머지는 '현재' 값.");
+            sb.AppendLine($"- 실행 {played}칸, {watch.Elapsed.TotalMinutes:0}분.");
+            sb.AppendLine();
+            sb.AppendLine("## 비교 요약");
+            sb.AppendLine();
+            var hdr = new StringBuilder("| 항목 |");
+            var sep = new StringBuilder("|---|");
+            foreach (var (name, _) in variants) { hdr.Append($" {name} |"); sep.Append("---|"); }
+            sb.AppendLine(hdr.ToString());
+            sb.AppendLine(sep.ToString());
+            void Line(string label, System.Func<int, string> cell)
+            {
+                var row = new StringBuilder($"| {label} |");
+                for (int v = 0; v < variants.Length; v++) row.Append($" {cell(v)} |");
+                sb.AppendLine(row.ToString());
+            }
+            for (int m = 0; m < matchups.Length; m++)
+            {
+                if (!ReferenceEquals(matchups[m].a, matchups[m].b)) continue;
+                int mm = m;
+                Line($"{matchups[m].name} A3 (남은 조합)", v => $"{summaries[v].MirrorA3[mm]:0}%p ({summaries[v].MirrorKept[mm]})");
+                Line($"{matchups[m].name} 1위 / 그 천적", v => TopAndCounter(full[v][mm]));
+            }
+            Line("A1 열등 건수", v => $"{summaries[v].A1Count}");
+            Line("A2 (레버 단위)", v => summaries[v].A2);
+            for (int m = 0; m < matchups.Length; m++)
+            {
+                int mm = m;
+                Line($"기동 평균 강행군/유격/방진 — {matchups[m].name}", v =>
+                    $"{RowMean(full[v][mm], c => c.Move == MoveTactic.ForcedMarch):0}/{RowMean(full[v][mm], c => c.Move == MoveTactic.Skirmish):0}/{RowMean(full[v][mm], c => c.Move == MoveTactic.Phalanx):0}");
+                Line($"방진·일점사 — {matchups[m].name}", v => $"{RowMean(full[v][mm], c => c.Move == MoveTactic.Phalanx && c.Op == OpTactic.FocusFire):0}%");
+            }
+            sb.AppendLine();
+
+            for (int v = 0; v < variants.Length; v++)
+            {
+                sb.AppendLine($"# {variants[v].name}");
+                sb.AppendLine();
+                sb.Append(summaries[v].Text);
+                sb.AppendLine("## 대전별 행렬");
+                sb.AppendLine();
+                for (int m = 0; m < matchups.Length; m++)
+                {
+                    sb.AppendLine($"### {matchups[m].name}");
+                    sb.AppendLine();
+                    AppendMatrix(sb, full[v][m], all, all);
+                    sb.AppendLine();
+                }
+            }
+
+            string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "cli"));
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "phalanx-variants.md");
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            Debug.Log($"[Experiment] phalanx-variants report written: {path}");
+        }
+
         // Overrides the ForcedMarch factors set by ApplyRoundTactics. The round-start skill cooldowns were already
         // multiplied by the real ratio → rescale them by new/old so they equal Def-based cooldown × new factor.
         private static void ApplyFmRule(List<HeroCombatant> list, TeamTactics[] tactics, FmRule rule)
