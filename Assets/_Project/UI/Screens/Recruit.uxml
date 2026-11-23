@@ -16,7 +16,6 @@
 
         <ui:VisualElement name="recruit-body" class="recruit-body">
             <ui:VisualElement name="slot-list" class="slot-list" />
-            <ui:Label name="status-label" class="recruit-status recruit-screen-status" text="" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

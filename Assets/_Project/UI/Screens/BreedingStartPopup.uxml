@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <!-- Breeding start popup (acquisition spec 10.7, mockup 07). Shown as an OVERLAY dialog (ScreenStack.Push with
          overlay true), same frame as the recruit popup: the dim backdrop blocks input below and a click that
-         starts and ends on it cancels. Three columns left to right: parent 1 slot, center (cost, status, start
+         starts and ends on it cancels. Three columns left to right: parent 1 slot, center (cost, start
          button), parent 2 slot. BreedingStartPopup puts a collection card into a parent card host once a parent is
          picked; clicking a parent slot opens the collection in pick mode. -->
     <ui:VisualElement name="breeding-popup-root" class="overlay-root">
@@ -22,7 +22,6 @@
                     <ui:VisualElement name="breeding-center" class="breeding-center">
                         <ui:VisualElement class="breeding-capsule" picking-mode="Ignore" />
                         <ui:Label name="cost-label" class="text-body breeding-cost" text="" />
-                        <ui:Label name="status-label" class="recruit-status breeding-status" text="" />
                         <ui:Button name="btn-start" class="btn btn--primary recruit-action" text="교배 시작" />
                     </ui:VisualElement>
 

@@ -19,21 +19,23 @@ namespace FantasyManager.UI
         public Action<IReadOnlyList<string>> OnStarted;     // Start succeeded, called just before the popup closes
         public Action RequestBack;                         // ✕ / backdrop → UiRoot.HandleBack (cancel)
         public Action Close;                               // success → ScreenStack.Pop
+        public ToastLayer Toast;                           // shared toast (spec §19); null = warn + no-op
     }
 
     /// <summary>
     /// Recruit start popup (acquisition spec §10.5, mockup 10 right side). Overlay dialog like
     /// HeroDetailScreen: ✕ / backdrop click / Esc = cancel. Content: title "모집 · 슬롯 {n}", 4-column tag grid
     /// (Class then Personality, RecruitTagTable file order; at MaxTags the unselected buttons disable), info box,
-    /// status label, "모집 시작 · Gold {cost}" (disabled + reason when gold is short or the slot is not
-    /// startable). Start → <c>recruit.Start(slot, tags)</c>: success → <c>OnStarted</c> then <c>Close</c>;
-    /// failure → reason shown, popup stays. Re-evaluates on wallet.Changed. Ctor-injected deps only; every
+    /// "모집 시작 · Gold {cost}" (dimmed with .btn--blocked but still clickable when gold is short or the slot
+    /// is not startable; a blocked click toasts the reason). Start → <c>recruit.Start(slot, tags)</c>:
+    /// success → <c>OnStarted</c> then <c>Close</c>; failure → failure toast, popup stays. Re-evaluates on wallet.Changed. Ctor-injected deps only; every
     /// binding goes through the base helpers (ctor ↔ Dispose).
     /// </summary>
     public sealed class RecruitStartPopup : ScreenController
     {
         private const string TagButtonClass = "tag-btn";
         private const string TagButtonOnClass = "tag-btn--on";
+        private const string BlockedClass = "btn--blocked";
 
         private sealed class TagButton
         {
@@ -48,11 +50,9 @@ namespace FantasyManager.UI
 
         private readonly VisualElement _backdrop;
         private readonly Label _tagSummary;
-        private readonly Label _status;
         private readonly Button _startButton;
 
         private bool _pressStartedOnBackdrop;
-        private string _actionError;   // last failed Start text; cleared on the next user action / wallet change
 
         public RecruitStartPopup(RecruitStartPopupArgs args)
             : base(args?.Tree)
@@ -60,7 +60,6 @@ namespace FantasyManager.UI
             _args = args ?? new RecruitStartPopupArgs();
 
             _tagSummary = Require<Label>("tag-summary");
-            _status = Require<Label>("status-label");
             _startButton = Require<Button>("btn-start");
             SetText(Require<Label>("popup-title"), $"모집 · 슬롯 {_args.SlotIndex + 1}");
 
@@ -148,14 +147,8 @@ namespace FantasyManager.UI
 
             SetText(_startButton, $"모집 시작 · Gold {recruit.GoldCost:N0}");
             AcquisitionFailReason reason = StartBlocker(recruit);
-            _startButton?.SetEnabled(reason == AcquisitionFailReason.None);
-
-            string text = _actionError ?? AcquisitionText.Of(reason);
-            if (_status != null)
-            {
-                SetText(_status, text ?? string.Empty);
-                _status.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
-            }
+            // Never SetEnabled(false): a blocked button stays clickable and toasts the reason (spec §19.5.1).
+            _startButton?.EnableInClassList(BlockedClass, reason != AcquisitionFailReason.None);
         }
 
         // Why the start button is disabled (None = startable). The service re-validates the slot itself.
@@ -173,12 +166,7 @@ namespace FantasyManager.UI
 
         // ── Input ────────────────────────────────────────────────────────
 
-        // A stale failure text (e.g. "골드가 부족합니다") must not outlive the wallet change that fixes it.
-        private void OnWalletChanged(CurrencyId _)
-        {
-            _actionError = null;
-            Refresh();
-        }
+        private void OnWalletChanged(CurrencyId _) => Refresh();
 
         private void ToggleTag(string token)
         {
@@ -188,23 +176,39 @@ namespace FantasyManager.UI
             {
                 _args.OnTagsChanged?.Invoke(_selected.ToArray());
             }
-            _actionError = null;
             Refresh();
+        }
+
+        private void ShowFailureToast(string text)
+        {
+            if (_args.Toast == null)
+            {
+                Log.Warn($"RecruitStartPopup: ToastLayer missing — '{text}' not shown.");
+                return;
+            }
+            _args.Toast.Show(text, ToastKind.Failure);
         }
 
         private void OnStartClicked()
         {
             if (IsDisposed || _args.Recruit == null) return;
 
+            // Recompute now — the Refresh-time value may be stale (spec §19.5.1).
+            AcquisitionFailReason blocker = StartBlocker(_args.Recruit);
+            if (blocker != AcquisitionFailReason.None)
+            {
+                ShowFailureToast(AcquisitionText.Of(blocker));
+                return;
+            }
+
             RecruitStartOutcome outcome = _args.Recruit.Start(_args.SlotIndex, _selected);
             if (!outcome.Success)
             {
-                _actionError = AcquisitionText.Of(outcome.Reason);
+                ShowFailureToast(AcquisitionText.Of(outcome.Reason));
                 Refresh();
                 return;
             }
 
-            _actionError = null;
             _args.OnStarted?.Invoke(_selected.ToArray());
             _args.Close?.Invoke();
         }

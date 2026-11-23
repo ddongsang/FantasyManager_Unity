@@ -33,7 +33,6 @@
             <ui:DropdownField name="tactic-move" label="기동" class="formation-field formation-bar-field" />
             <ui:DropdownField name="tactic-op" label="운영" class="formation-field formation-bar-field" />
             <ui:Label name="tactic-desc" class="tactic-desc" text="" picking-mode="Ignore" />
-            <ui:Label name="status-label" class="formation-status" text="" picking-mode="Ignore" />
             <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장">
             <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />
         </ui:Button>

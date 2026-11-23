@@ -23,6 +23,7 @@ namespace FantasyManager.UI
         public Action PopTop;                         // overlay close (ScreenStack.Pop)
         public Action RequestBack;                    // ← button / popup cancel → UiRoot.HandleBack
         public Action<string> OpenHero;               // result card → HeroDetail overlay
+        public ToastLayer Toast;                      // shared toast (spec §19); passed on to the start popup
     }
 
     /// <summary>
@@ -56,10 +57,7 @@ namespace FantasyManager.UI
         private readonly Dictionary<string, string> _tagNames = new();
 
         private readonly Label _slotUsage;
-        private readonly Label _status;
         private readonly IVisualElementScheduledItem _poll;
-
-        private string _actionError;      // last failed claim / skip text; cleared on the next user action / OnShow
 
         public RecruitScreen(RecruitScreenArgs args)
             : base(args?.Tree)
@@ -67,7 +65,6 @@ namespace FantasyManager.UI
             _args = args ?? new RecruitScreenArgs();
 
             _slotUsage = Require<Label>("slot-usage");
-            _status = Require<Label>("status-label");
 
             VisualElement currencyContainer = Require<VisualElement>("currency-bar");
             if (currencyContainer != null && _args.Wallet != null)
@@ -96,7 +93,6 @@ namespace FantasyManager.UI
 
         public override void OnShow()
         {
-            _actionError = null;
             Refresh();
             _poll?.Resume();
         }
@@ -161,11 +157,6 @@ namespace FantasyManager.UI
             }
 
             SetText(_slotUsage, RecruitUiRules.UsageText(inUse, configured));
-            if (_status != null)
-            {
-                SetText(_status, _actionError ?? string.Empty);
-                SetDisplay(_status, !string.IsNullOrEmpty(_actionError));
-            }
         }
 
         private bool CanAffordSkip(in RecruitSlotView view) =>
@@ -186,12 +177,7 @@ namespace FantasyManager.UI
 
         // ── Input ────────────────────────────────────────────────────────
 
-        // A stale failure text must not outlive the wallet change that fixes it.
-        private void OnWalletChanged(CurrencyId _)
-        {
-            _actionError = null;
-            Refresh();
-        }
+        private void OnWalletChanged(CurrencyId _) => Refresh();
 
         // Empty card → start popup for that slot. Preserved extra slots (>= configured) are claim-only.
         private void OnEmptyClicked(int slot)
@@ -205,10 +191,10 @@ namespace FantasyManager.UI
                 return;
             }
 
-            _actionError = null;
             _args.PushOverlay(new RecruitStartPopup(new RecruitStartPopupArgs
             {
                 Tree = _args.StartPopupTree,
+                Toast = _args.Toast,
                 Recruit = _args.Recruit,
                 Wallet = _args.Wallet,
                 Data = _args.Data,
@@ -241,18 +227,27 @@ namespace FantasyManager.UI
             ShowResult(_args.Recruit.SkipAndClaim(slot), tagsText);
         }
 
+        private void ShowFailureToast(string text)
+        {
+            if (_args.Toast == null)
+            {
+                Log.Warn($"RecruitScreen: ToastLayer missing — '{text}' not shown.");
+                return;
+            }
+            _args.Toast.Show(text, ToastKind.Failure);
+        }
+
         private string SlotTagsText(int slot) => TagsText(_args.Recruit.GetSlot(slot).TagTokens);
 
         private void ShowResult(AcquireOutcome outcome, string tagsText)
         {
             if (!outcome.Success)
             {
-                _actionError = AcquisitionText.Of(outcome.Reason);
+                ShowFailureToast(AcquisitionText.Of(outcome.Reason));
                 Refresh();
                 return;
             }
 
-            _actionError = null;
             Refresh(); // the claimed slot is empty now
 
             if (_args.PushOverlay == null || _args.ResultTree == null)

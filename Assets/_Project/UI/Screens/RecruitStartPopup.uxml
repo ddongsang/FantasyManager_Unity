@@ -17,7 +17,6 @@
                         <ui:Label name="tag-summary" class="text-body" text="" />
                         <ui:Label name="tag-hint-wait" class="text-soft recruit-hint" text="대기 시간은 결과(등급 편향)입니다. 긴 대기는 좋은 결과의 신호입니다." />
                     </ui:VisualElement>
-                    <ui:Label name="status-label" class="recruit-status" text="" />
                     <ui:Button name="btn-start" class="btn btn--primary recruit-action" text="모집 시작" />
                 </ui:VisualElement>
             </ui:VisualElement>

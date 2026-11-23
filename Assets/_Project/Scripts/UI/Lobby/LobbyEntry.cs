@@ -117,6 +117,7 @@ namespace FantasyManager.UI
                     Presets = presets,
                     Stage = stage,
                     Modal = ui.Modal,
+                    Toast = ui.Toast,
                     RequestBack = ui.HandleBack,
                     Close = () => ui.Stack.Pop(),
                 }));
@@ -146,6 +147,7 @@ namespace FantasyManager.UI
                     PopTop = () => ui.Stack.Pop(),
                     RequestBack = ui.HandleBack,
                     OpenHero = OpenHeroDetail,
+                    Toast = ui.Toast,
                 }));
             }
 
@@ -174,6 +176,7 @@ namespace FantasyManager.UI
                     PopTop = () => ui.Stack.Pop(),
                     RequestBack = ui.HandleBack,
                     OpenHero = OpenHeroDetail,
+                    Toast = ui.Toast,
                 }));
             }
 
@@ -207,6 +210,7 @@ namespace FantasyManager.UI
                     PopTop = () => ui.Stack.Pop(),
                     RequestBack = ui.HandleBack,
                     OpenHero = OpenHeroDetail,
+                    Toast = ui.Toast,
                 }));
             }
 

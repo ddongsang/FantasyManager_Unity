@@ -26,6 +26,7 @@ namespace FantasyManager.UI
         public Action PopTop;                         // overlay close (ScreenStack.Pop)
         public Action RequestBack;                    // ← button / popup cancel → UiRoot.HandleBack
         public Action<string> OpenHero;               // result "상세 보기" → LobbyEntry.OpenHeroDetail (clears NEW)
+        public ToastLayer Toast;                      // shared toast (spec §19); passed on to the start popup
     }
 
     /// <summary>
@@ -55,10 +56,7 @@ namespace FantasyManager.UI
         private readonly BreedingParentSelection _selection = new();
 
         private readonly Label _slotUsage;
-        private readonly Label _status;
         private readonly IVisualElementScheduledItem _poll;
-
-        private string _actionError;      // last failed claim / skip text; cleared on the next user action / OnShow
 
         public BreedingScreen(BreedingScreenArgs args)
             : base(args?.Tree)
@@ -66,7 +64,6 @@ namespace FantasyManager.UI
             _args = args ?? new BreedingScreenArgs();
 
             _slotUsage = Require<Label>("slot-usage");
-            _status = Require<Label>("status-label");
 
             VisualElement currencyContainer = Require<VisualElement>("currency-bar");
             if (currencyContainer != null && _args.Wallet != null && _args.Breeding != null)
@@ -95,7 +92,6 @@ namespace FantasyManager.UI
 
         public override void OnShow()
         {
-            _actionError = null;
             Refresh();
             _poll?.Resume();
         }
@@ -148,11 +144,6 @@ namespace FantasyManager.UI
             }
 
             SetText(_slotUsage, RecruitUiRules.UsageText(inUse, configured));
-            if (_status != null)
-            {
-                SetText(_status, _actionError ?? string.Empty);
-                SetDisplay(_status, !string.IsNullOrEmpty(_actionError));
-            }
         }
 
         private bool CanAffordSkip(in BreedingSlotView view) =>
@@ -181,12 +172,7 @@ namespace FantasyManager.UI
 
         // ── Input ────────────────────────────────────────────────────────
 
-        // A stale failure text must not outlive the wallet change that fixes it.
-        private void OnWalletChanged(CurrencyId _)
-        {
-            _actionError = null;
-            Refresh();
-        }
+        private void OnWalletChanged(CurrencyId _) => Refresh();
 
         // Empty card → start popup for that slot. Preserved extra slots (>= configured) are claim-only.
         private void OnEmptyClicked(int slot)
@@ -200,10 +186,10 @@ namespace FantasyManager.UI
                 return;
             }
 
-            _actionError = null;
             _args.PushOverlay(new BreedingStartPopup(new BreedingStartPopupArgs
             {
                 Tree = _args.StartPopupTree,
+                Toast = _args.Toast,
                 CardTree = _args.CardTree,
                 CollectionTree = _args.CollectionTree,
                 Breeding = _args.Breeding,
@@ -216,6 +202,16 @@ namespace FantasyManager.UI
                 RequestBack = _args.RequestBack,
                 Close = _args.PopTop,
             }));
+        }
+
+        private void ShowFailureToast(string text)
+        {
+            if (_args.Toast == null)
+            {
+                Log.Warn($"BreedingScreen: ToastLayer missing — '{text}' not shown.");
+                return;
+            }
+            _args.Toast.Show(text, ToastKind.Failure);
         }
 
         private void OnClaimClicked(int slot)
@@ -234,12 +230,11 @@ namespace FantasyManager.UI
         {
             if (!outcome.Success)
             {
-                _actionError = AcquisitionText.Of(outcome.Reason);
+                ShowFailureToast(AcquisitionText.Of(outcome.Reason));
                 Refresh();
                 return;
             }
 
-            _actionError = null;
             Refresh(); // the claimed slot is empty now
 
             if (_args.PushOverlay == null || _args.ResultTree == null)

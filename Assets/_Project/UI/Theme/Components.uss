@@ -119,6 +119,52 @@
 }
 .btn--primary:disabled { background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: var(--color-panel-3); }
 
+/* Blocked (spec §19.5.1): looks like disabled but stays clickable (click shows the reason as a toast).
+   Compound selectors (class + class[:pseudo]) out-rank .btn--primary:hover/:active so hover/active change nothing. */
+.btn--blocked,
+.btn--blocked:hover,
+.btn--blocked:active {
+    background-color: var(--color-panel-3);
+    border-color: var(--color-border);
+    color: var(--color-ink-faint);
+    translate: 0 0;
+}
+.btn--primary.btn--blocked,
+.btn--primary.btn--blocked:hover,
+.btn--primary.btn--blocked:active {
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: var(--color-panel-3);
+    color: var(--color-ink-faint);
+    translate: 0 0;
+}
+
+/* ---- Toast (spec §19.3): flat band plate (same family as .field-hint) + kind-colored left stripe
+   (same idea as the hero cards' class stripe). Square corners, solid band. Fade via class toggle. ---- */
+.toast {
+    position: absolute;
+    bottom: 300px;                   /* TODO provisional: above the formation bottom list; tune in smoke */
+    align-self: center;
+    flex-direction: row;
+    align-items: center;
+    max-width: 70%;
+    padding-left: 18px; padding-right: 24px; padding-top: 10px; padding-bottom: 10px;
+    border-left-width: 6px;
+    border-left-color: var(--color-gold);
+    border-bottom-width: 2px;
+    border-bottom-color: var(--color-band-line);
+    background-color: var(--color-band);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.3s;
+}
+.toast--visible { opacity: 1; transition-duration: 0.15s; }
+.toast--success { border-left-color: var(--color-win); }
+.toast--failure { border-left-color: var(--color-lose); }
+.toast-icon { margin-right: 10px; font-size: 22px; -unity-font-style: bold; }
+.toast--success .toast-icon { color: var(--color-win); }
+.toast--failure .toast-icon { color: var(--color-lose); }
+.toast-text { font-size: 22px; color: var(--color-panel); white-space: normal; flex-shrink: 1; }
+
 /* ---- Chips / badges (flat sporty: square chip; badge = parallelogram, white SVG + tint) ---- */
 .chip {
     padding: 4px 10px;
@@ -871,7 +917,6 @@
     background-image: url("../Sprites/Common/icon_crown.png");
     -unity-background-scale-mode: scale-to-fit;
 }
-.formation-status { margin-right: 20px; font-size: 18px; color: var(--color-on-band-soft); }
 .formation-primary {
     align-self: stretch;
     min-width: 420px; min-height: 0;
@@ -951,14 +996,6 @@
     width: 88px; height: 44px;
     background-image: url("../Sprites/LobbyFlat/chevrons.svg");
     -unity-background-scale-mode: scale-to-fit;
-}
-.gacha-status {
-    align-self: flex-end;
-    margin-top: 12px;
-    padding-left: 14px; padding-right: 14px; padding-top: 6px; padding-bottom: 6px;
-    font-size: 18px;
-    color: var(--color-panel);
-    background-color: var(--color-band);
 }
 
 /* ---- Acquire result overlay (spec §10.4, mockup 05b) — reuses .overlay-dim / .overlay-dialog. ---- */
@@ -1093,7 +1130,6 @@
     -unity-slice-right: 10;
     -unity-background-image-tint-color: var(--color-band-line);
 }
-.recruit-screen-status { margin-top: 24px; font-size: 20px; -unity-text-align: middle-center; }
 .popup-body { padding-left: 32px; padding-right: 32px; padding-top: 28px; padding-bottom: 28px; }
 .toolbar-btn { margin-right: 14px; min-height: 48px; }
 /* Tag grid: UI Toolkit has no CSS grid, so 4 columns = flex-wrap with 22.5% width + 2 x 1% margin per button. */
@@ -1132,7 +1168,6 @@
     color: var(--color-panel);
 }
 .recruit-hint { margin-top: 6px; white-space: normal; font-size: 17px; }
-.recruit-status { margin-top: 10px; font-size: 18px; color: var(--color-lose); white-space: normal; }
 .recruit-action { min-height: 64px; margin-top: 14px; font-size: 26px; align-self: flex-end; min-width: 260px; }
 
 /* ---- Breeding (acquisition spec §10.6 / §10.7, mockup 06 / 07; flat sporty). Longhand only. ---- */
@@ -1194,7 +1229,6 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 .breeding-cost { margin-bottom: 6px; font-size: 20px; -unity-text-align: middle-center; white-space: normal; }
-.breeding-status { -unity-text-align: middle-center; }
 .breeding-center .recruit-action { align-self: stretch; min-width: 0; }
 
 /* Pick mode (collection, spec §10.9): greyed card + reason label.

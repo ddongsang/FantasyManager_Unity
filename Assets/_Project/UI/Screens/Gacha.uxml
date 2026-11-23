@@ -47,7 +47,6 @@
                         <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />
                     </ui:Button>
                 </ui:VisualElement>
-                <ui:Label name="status-label" class="gacha-status" text="" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

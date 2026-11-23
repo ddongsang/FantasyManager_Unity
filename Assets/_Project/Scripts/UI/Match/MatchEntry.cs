@@ -139,8 +139,9 @@ namespace FantasyManager.UI
                 Presets = null, // no preset tabs / saving in TacticEdit (no Changed subscription either)
                 Stage = _stage,
                 Modal = ui.Modal,
+                Toast = ui.Toast,
                 RequestBack = ui.HandleBack,
-                Close = null,   // back is not allowed (expiry = auto-confirm)
+                Close = null,  // back is not allowed (expiry = auto-confirm)
                 InitialDraft = controller.PlayerDraftCopy(),
                 OnPrimary = _ => controller.EndTacticEdit(),
                 OnDraftChanged = d => controller.ApplyPlayerTactics(d),
@@ -171,6 +172,7 @@ namespace FantasyManager.UI
                 Presets = GameServices.DeckPresets,
                 Stage = _stage,
                 Modal = ui.Modal,
+                Toast = ui.Toast,
                 RequestBack = ui.HandleBack,
                 // Confirmed "전투 준비를 취소하고 로비로" (the screen shows the confirm first).
                 Close = () => GameServices.SceneFlow?.LoadLobby(),

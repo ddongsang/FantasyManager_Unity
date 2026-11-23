@@ -31,11 +31,13 @@ namespace FantasyManager.Tests.EditMode
         private string _savePath;
         private FormationScreen _screen;
         private ModalLayer _modal;
+        private ToastLayer _toast;
         private int _closeCount;
 
         [TearDown]
         public void TearDown()
         {
+            _toast?.DisposeAll();
             _modal?.DisposeAll();
             _screen?.Dispose();
             if (_savePath != null && File.Exists(_savePath)) File.Delete(_savePath);
@@ -105,6 +107,7 @@ namespace FantasyManager.Tests.EditMode
             }
 
             _modal = new ModalLayer(new VisualElement(), ConfirmRoot);
+            _toast = new ToastLayer(new VisualElement());
             _closeCount = 0;
 
             LogAssert.Expect(LogType.Warning, new Regex("no FormationStage")); // stage-less by design here
@@ -119,6 +122,7 @@ namespace FantasyManager.Tests.EditMode
                 Presets = presets,
                 Stage = null,
                 Modal = _modal,
+                Toast = _toast,
                 Close = () => _closeCount++,
                 OnPrimary = onPrimary,
                 InitialPresetIndex = initialPresetIndex,
@@ -463,7 +467,8 @@ namespace FantasyManager.Tests.EditMode
             s.CompleteListDrop("a1", -500f, 0f);
             for (int i = 0; i < 3; i++) s.CompleteListDrop("x" + i, -500f, i * 100f);
             Assert.IsFalse(s.StartListDragForTest("x3"), "lineup full");
-            StringAssert.Contains("최대", s.StatusText);
+            StringAssert.Contains("최대", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
         }
 
         [Test]
@@ -478,7 +483,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(s.CompleteListDrop("x3", -500f, 400f));
             Assert.IsFalse(s.Draft.Contains("x3"));
             Assert.AreEqual(5, s.Draft.Count);
-            StringAssert.Contains("최대", s.StatusText);
+            StringAssert.Contains("최대", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
         }
 
         [Test]
@@ -850,7 +856,8 @@ namespace FantasyManager.Tests.EditMode
             s.Draft.Remove("w1");
             s.OnPrimaryClicked();
             Assert.IsNull(received);
-            StringAssert.Contains("1명 이상", s.StatusText);
+            StringAssert.Contains("1명 이상", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
         }
 
         [Test]
@@ -999,7 +1006,8 @@ namespace FantasyManager.Tests.EditMode
             s.OnPrimaryClicked();
 
             Assert.IsFalse(presets.IsValid(2));
-            StringAssert.Contains("1명 이상", s.StatusText);
+            StringAssert.Contains("1명 이상", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
         }
 
         [Test]
@@ -1012,7 +1020,8 @@ namespace FantasyManager.Tests.EditMode
             s.OnPrimaryClicked();
 
             Assert.IsFalse(s.Draft.IsDirty);
-            Assert.AreEqual("저장했습니다.", s.StatusText);
+            Assert.AreEqual("저장했습니다.", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Success, _toast.CurrentKind);
             Assert.AreEqual(2, presets.Get(0).Heroes.Count);
         }
 
@@ -1026,7 +1035,8 @@ namespace FantasyManager.Tests.EditMode
             s.OnPrimaryClicked();
 
             Assert.IsTrue(s.Draft.IsDirty);
-            StringAssert.Contains("실패", s.StatusText);
+            StringAssert.Contains("실패", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
         }
 
         private static DeckPresetData PresetSeed()

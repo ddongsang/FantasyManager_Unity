@@ -33,6 +33,8 @@ namespace FantasyManager.UI
         private VisualElement _modalLayer;
         private ScreenStack _stack;
         private ModalLayer _modal;
+        private VisualElement _toastLayer;
+        private ToastLayer _toast;
         private InputAction _cancel;
         private bool _fontWarned;
 
@@ -46,6 +48,11 @@ namespace FantasyManager.UI
         public ModalLayer Modal
         {
             get { EnsureBuilt(); return _modal; }
+        }
+
+        public ToastLayer Toast
+        {
+            get { EnsureBuilt(); return _toast; }
         }
 
         // Matched pair with OnDisable (CLAUDE.md Events): -= then +=.
@@ -71,10 +78,17 @@ namespace FantasyManager.UI
             _cancel = null;
         }
 
+        // Toast clock (meta-ui §19.4): real time, clamped inside Advance. No-op when no toast.
+        private void Update()
+        {
+            _toast?.Advance(Time.unscaledDeltaTime);
+        }
+
         // Scene-unload safety net (spec §10): persistent-service subscriptions
         // held by scene-scoped controllers must be released.
         private void OnDestroy()
         {
+            _toast?.DisposeAll();
             _modal?.DisposeAll();
             _stack?.DisposeAll();
         }
@@ -128,6 +142,8 @@ namespace FantasyManager.UI
             {
                 _screenLayer = CreateLayer("screen-layer");
                 _modalLayer = CreateLayer("modal-layer");
+                _toastLayer = CreateLayer("toast-layer");
+                _toast = new ToastLayer(_toastLayer);
                 _stack = new ScreenStack(_screenLayer);
                 UiScreenCatalog catalog = _catalog;
                 _modal = new ModalLayer(_modalLayer,
@@ -138,10 +154,12 @@ namespace FantasyManager.UI
                 // Root replaced: detach layers from the dead root, keep their contents.
                 _screenLayer.RemoveFromHierarchy();
                 _modalLayer.RemoveFromHierarchy();
+                _toastLayer.RemoveFromHierarchy();
             }
 
             root.Add(_screenLayer);
-            root.Add(_modalLayer); // added last = drawn above the screens
+            root.Add(_modalLayer); // drawn above the screens
+            root.Add(_toastLayer); // added last = drawn above the modal dim
             _builtRoot = root;
         }
 
@@ -188,7 +206,8 @@ namespace FantasyManager.UI
             Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(panel, flipped);
 
             VisualElement picked = panel.Pick(panelPos);
-            return picked != null && picked != _builtRoot && picked != _screenLayer && picked != _modalLayer;
+            return picked != null && picked != _builtRoot && picked != _screenLayer && picked != _modalLayer
+                && picked != _toastLayer;
         }
     }
 }

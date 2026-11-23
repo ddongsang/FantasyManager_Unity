@@ -27,8 +27,9 @@ namespace FantasyManager.UI
         public IDeckPresets Presets;
         public FormationStage Stage;            // pawns + field (Lobby stage / Match map)
         public ModalLayer Modal;
+        public ToastLayer Toast;                // shared toast (spec §19); null = warn + no-op
 
-        public Action RequestBack;              // ← button → UiRoot.HandleBack (goes through OnBackRequested)
+        public Action RequestBack;             // ← button → UiRoot.HandleBack (goes through OnBackRequested)
         public Action Close;                    // unconditional close after a confirmed leave (DeckEdit = Stack.Pop)
 
         // S5/S6 seams — unused in DeckEdit.
@@ -149,7 +150,7 @@ namespace FantasyManager.UI
         private readonly DropdownField _tacticOp;    // 운영 slot
         private readonly Label _tacticDesc;          // two-line description under the pair
         private readonly VisualElement _leaderChip;  // crown-only chip, parented to the first lineup hero's name label (§8.4)
-        private readonly Label _status;
+        private readonly ToastLayer _toast;
         private readonly Button _btnPrimary;
 
         // Option lists (built once)
@@ -186,6 +187,7 @@ namespace FantasyManager.UI
             _stage = args.Stage;
             _field = _stage != null ? _stage.Field : null; // Unity null check (destroyed stage = null)
             _modal = args.Modal;
+            _toast = args.Toast;
             _requestBack = args.RequestBack;
             _close = args.Close;
             _onPrimary = args.OnPrimary;
@@ -236,7 +238,6 @@ namespace FantasyManager.UI
             var chipIcon = new VisualElement { name = "leader-chip-icon", pickingMode = PickingMode.Ignore };
             chipIcon.AddToClassList("leader-crown-icon");
             _leaderChip.Add(chipIcon);
-            _status = Require<Label>("status-label");
             _btnPrimary = Require<Button>("btn-primary");
             _fieldArea = Require<VisualElement>("field-area");
 
@@ -679,7 +680,6 @@ namespace FantasyManager.UI
 
             RefreshTabs();
             RefreshOwnedList();
-            SetStatus(string.Empty);
             RefreshTitle();
         }
 
@@ -834,7 +834,7 @@ namespace FantasyManager.UI
             if (_draft.Contains(heroId)) return false;
             if (_draft.IsFull)
             {
-                SetStatus(LineupFullText);
+                ShowToast(LineupFullText, ToastKind.Failure);
                 return false;
             }
 
@@ -1016,7 +1016,7 @@ namespace FantasyManager.UI
                 }
                 else if (overFieldArea)
                 {
-                    SetStatus("필드 바닥 위에 놓아 주세요."); // over the field but the ray missed the ground
+                    ShowToast("필드 바닥 위에 놓아 주세요.", ToastKind.Failure); // over the field but the ray missed the ground
                 }
             }
             EndListDrag(); // releases capture + despawns any uncommitted preview (a plain tap → ClickEvent)
@@ -1055,7 +1055,7 @@ namespace FantasyManager.UI
             if (_draft.Contains(dragHeroId)) return false; // lineup heroes are moved on the field
             if (_draft.IsFull)
             {
-                SetStatus(LineupFullText);
+                ShowToast(LineupFullText, ToastKind.Failure);
                 return false;
             }
 
@@ -1641,7 +1641,6 @@ namespace FantasyManager.UI
         // apply, spec §8.8) — so expiry has nothing left to flush.
         private void OnDraftChanged()
         {
-            SetStatus(string.Empty);
             RefreshTitle();
             RefreshTacticBar(); // lineup changes move the weak-Skirmish suffix and the leader chip (§8.3/§8.4)
             RebindOwned(); // in-lineup / full state
@@ -1694,7 +1693,7 @@ namespace FantasyManager.UI
         {
             if (_draft.Count == 0)
             {
-                SetStatus("영웅을 1명 이상 배치해야 전투를 시작할 수 있습니다.");
+                ShowToast("영웅을 1명 이상 배치해야 전투를 시작할 수 있습니다.", ToastKind.Failure);
                 return;
             }
             if (_onPrimary == null)
@@ -1725,7 +1724,7 @@ namespace FantasyManager.UI
             }
             if (_draft.Count == 0)
             {
-                SetStatus("영웅을 1명 이상 배치해야 저장할 수 있습니다.");
+                ShowToast("영웅을 1명 이상 배치해야 저장할 수 있습니다.", ToastKind.Failure);
                 return;
             }
 
@@ -1739,20 +1738,19 @@ namespace FantasyManager.UI
             {
                 Log.Error($"FormationScreen: saving preset {_presetIndex} failed (stored copy missing or " +
                     $"hero count {stored?.Heroes?.Count ?? 0} != {expected}).");
-                SetStatus("저장에 실패했습니다.");
+                ShowToast("저장에 실패했습니다.", ToastKind.Failure);
                 return;
             }
 
             _draft.MarkClean();
             RefreshTitle();
-            SetStatus("저장했습니다.");
+            ShowToast("저장했습니다.", ToastKind.Success);
         }
 
         // ── Test seams (EditMode: no panel → no UITK event dispatch) ─────
         internal FormationDraft Draft => _draft;
         internal int PresetIndex => _presetIndex;
         internal string SelectedHeroId => _selectedHeroId;
-        internal string StatusText => _status?.text;
         internal VisualElement TacticList => _tacticList;
         internal ListDragPhase ListDragPhase => _drag.Phase;
 
@@ -1829,9 +1827,14 @@ namespace FantasyManager.UI
 
         private static string OrUnset(string s) => string.IsNullOrEmpty(s) ? UnsetLabel : s;
 
-        private void SetStatus(string text)
+        private void ShowToast(string text, ToastKind kind)
         {
-            if (_status != null) _status.text = text;
+            if (_toast == null)
+            {
+                Log.Warn($"FormationScreen: ToastLayer missing — '{text}' not shown.");
+                return;
+            }
+            _toast.Show(text, kind);
         }
 
         private static void SetText(VisualElement parent, string labelName, string text)

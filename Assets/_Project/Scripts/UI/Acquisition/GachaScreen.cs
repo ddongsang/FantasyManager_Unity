@@ -22,6 +22,7 @@ namespace FantasyManager.UI
         public Action PopTop;                         // result close (ScreenStack.Pop)
         public Action RequestBack;                    // ← button → UiRoot.HandleBack
         public Action<string> OpenHero;               // result card → HeroDetail overlay
+        public ToastLayer Toast;                      // shared toast (spec §19); null = warn + no-op
     }
 
     /// <summary>
@@ -29,8 +30,8 @@ namespace FantasyManager.UI
     /// <see cref="IGachaService.GetBanners"/> (selection transient, first selected),
     /// selected-banner panel with the shared pity counters, 1/10 pull buttons enabled
     /// by <see cref="IPlayerWallet.CanAfford(CurrencyId,long)"/> and re-evaluated on
-    /// wallet.Changed. Pull success → AcquireResultScreen overlay; failure → status
-    /// label. Counters refresh on OnShow (i.e. after the result closes) — they have
+    /// wallet.Changed. Pull success → AcquireResultScreen overlay; failure → failure
+    /// toast. Counters refresh on OnShow (i.e. after the result closes) — they have
     /// no change event (spec §13). Bindings: ctor ↔ Dispose via the base helpers.
     /// </summary>
     public sealed class GachaScreen : ScreenController
@@ -48,7 +49,6 @@ namespace FantasyManager.UI
         private readonly Label _bannerRateUp;
         private readonly Label _pityLabel;
         private readonly Label _rateUpLabel;
-        private readonly Label _status;
         private readonly Button _pull1;
         private readonly Button _pull10;
 
@@ -64,7 +64,6 @@ namespace FantasyManager.UI
             _bannerRateUp = Require<Label>("banner-rateup");
             _pityLabel = Require<Label>("pity-label");
             _rateUpLabel = Require<Label>("rateup-label");
-            _status = Require<Label>("status-label");
             _pull1 = Require<Button>("btn-pull-1");
             _pull10 = Require<Button>("btn-pull-10");
 
@@ -94,7 +93,6 @@ namespace FantasyManager.UI
 
         public override void OnShow()
         {
-            SetStatus(null);
             RefreshPanel();
         }
 
@@ -138,7 +136,6 @@ namespace FantasyManager.UI
                 if (i == _selected) _tabs[i].AddToClassList(TabActiveClass);
                 else _tabs[i].RemoveFromClassList(TabActiveClass);
             }
-            SetStatus(null);
             RefreshPanel();
         }
 
@@ -186,11 +183,14 @@ namespace FantasyManager.UI
             return cost >= 0 && (_args.Wallet == null || _args.Wallet.CanAfford(CurrencyId.Ticket, cost));
         }
 
-        private void SetStatus(string text)
+        private void ShowFailureToast(string text)
         {
-            if (_status == null) return;
-            _status.text = text ?? string.Empty;
-            _status.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
+            if (_args.Toast == null)
+            {
+                Log.Warn($"GachaScreen: ToastLayer missing — '{text}' not shown.");
+                return;
+            }
+            _args.Toast.Show(text, ToastKind.Failure);
         }
 
         private static void SetVisible(VisualElement element, bool visible)
@@ -215,11 +215,10 @@ namespace FantasyManager.UI
             RefreshPanel();
             if (!outcome.Success)
             {
-                SetStatus(AcquisitionText.Of(outcome.Reason));
+                ShowFailureToast(AcquisitionText.Of(outcome.Reason));
                 return;
             }
 
-            SetStatus(null);
             if (_args.PushOverlay == null || _args.ResultTree == null)
             {
                 Log.Error("GachaScreen: AcquireResult UXML / push delegate missing — result not shown (heroes were added).");
