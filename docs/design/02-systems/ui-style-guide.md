@@ -176,6 +176,7 @@ Gold `#E0A92F` · Gem `#3FABD0` · Ticket `#D066A0` · Essence(혈통) `#8A6FCE`
 ## 9. 공용 팝업 = 모달 레이어 + 헬퍼
 
 확인/취소·삭제(위험)·알림·보상 획득·토스트·로딩은 **화면마다 만들지 않고** 한 공용 컴포넌트로. CommonUI 모달 레이어 + `ShowConfirm / ShowAlert / ShowReward` 헬퍼 → 각 화면은 **호출만**. 오버레이 레이어라 화면 위젯과 독립. (전술 편집의 "준비 완료" 확인도 이 컴포넌트를 부르는 것.) 기존 `UConfirmPopupWidget` = 이 계열(ADR 2026-07-24 바인딩 라이프사이클 주의).
+- **구현 상태(Unity, 2026-11-21)**: 확인 = `ModalLayer.ShowConfirm` · 토스트 = `ToastLayer.Show(text, Success/Failure)`(band 사각 판 + 종류색 왼쪽 띠·아이콘, 대기열, meta-ui §19). `ShowAlert`/`ShowReward`는 미구현.
 
 ## 10. 영웅 데이터 카드 (차별화 핵심)
 

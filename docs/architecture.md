@@ -39,7 +39,7 @@
 
 - **부트스트랩**: `GameBootstrap` (**`App` asmdef = 컴포지션 루트**, `RuntimeInitializeOnLoadMethod(BeforeSceneLoad)` static 클래스) — 영속 서비스 생성 + `GameServices` 로케이터에 등록. 씬을 넘어 유지(정적 서비스)
 - **씬 구성**: `Lobby` / `Match` 2개 (DeckEdit 전용 씬 없음 — 덱 편집은 로비 안 "편성 무대", ADR 2026-09-30). 전환은 `SceneFlow`(Core, 동기 `LoadScene` v1 — 비동기/로딩화면은 Addressables 도입 시)
-- **로비 매니저**: LobbyUI 오브젝트 = `UIDocument` + `UiRoot`(**sealed**, 레이어·테마·`ScreenStack`·정리 소유) + `LobbyEntry`(sealed, 첫 화면 push). 상속 대신 컴포넌트 분리 (ADR 2026-09-30, 2026-10-01 보강)
+- **로비 매니저**: LobbyUI 오브젝트 = `UIDocument` + `UiRoot`(**sealed**, 레이어 3개(화면·모달·토스트 — `ToastLayer`, spec meta-ui §19)·테마·`ScreenStack`·정리 소유) + `LobbyEntry`(sealed, 첫 화면 push). 상속 대신 컴포넌트 분리 (ADR 2026-09-30, 2026-10-01 보강)
 - **매치 매니저**: `MatchController` (Match 씬, **권한자**, 자체 시뮬 루프) — 매치 상태 머신 / 라운드 / 시뮬 호출 / 강제 종료. UE `AMatchGameMode` 대응
 - **매치 상태**: `MatchState` (POCO/직렬화, `MatchController` 보유) — MatchPhase / CurrentRound / MatchElapsedTime / TacticEditElapsed / SpeedMultiplier / TeamA·B AccumulatedHP / Outcome. UE `AMatchGameState` 대응(단 v1은 로컬, 복제는 v2 Netcode)
 - **편성 필드**: `FormationField`/`FormationPawn`/`FormationStage` (Match asmdef `Formation/`) — 3D 드래그 배치 컴포넌트 1벌을 **로비 임시 평지 무대**(덱 편집, 로딩 0)와 **Match 실제 맵**(전투 준비·TacticEdit)이 공유(상속 대신 구성). 배치는 sim 2D 저장, 높이는 `IGroundHeightSampler`로 배치 시 보정(v1 `FlatGround`). ADR 2026-09-30 · spec `meta-ui.md` §7

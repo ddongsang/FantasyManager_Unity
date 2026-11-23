@@ -73,7 +73,8 @@ Assets/_Project/UI/
 [Scene GameObject] UIDocument + UiRoot(sealed, 카탈로그 참조) + 진입 컴포넌트(LobbyEntry / MatchEntry)
               └─ rootVisualElement (Theme.uss/Components.uss 적용)
                    ├─ #screen-layer   ← ScreenStack이 화면 push/pop (최상단만 표시)
-                   └─ #modal-layer    ← 팝업(ConfirmPopup) — 화면 위, 배경 딤 + 입력 차단
+                   ├─ #modal-layer    ← 팝업(ConfirmPopup) — 화면 위, 배경 딤 + 입력 차단
+                   └─ #toast-layer    ← 토스트(ToastLayer) — 맨 위, 입력 통과 (§19, 2026-11-21)
 ```
 - **`ScreenController`**(추상, 순수 C#, `IDisposable`):
   - ctor(`VisualTreeAsset tree`, 의존 서비스들) → `Root = tree.Instantiate()`; `Q<>` 조회 캐시 + **이벤트 구독**(`-=` 후 `+=`).
@@ -86,7 +87,7 @@ Assets/_Project/UI/
 - **`ModalLayer`**: ctor(`VisualElement layer`, `Func<VisualElement> confirmRootFactory`) — 패널 없이 테스트 가능. `bool ShowConfirm(title, body, okLabel, cancelLabel, Action onOk, Action onCancel = null)` — 이미 열려 있으면 false. v1 동시 1개. 팝업(`ConfirmPopup`)도 `ScreenController` 파생 → 닫힐 때 Dispose.
 - **뒤로가기**: Input System `UI/Cancel`(Esc / Android Back) → `UiRoot`가 모달 먼저 닫고, 없으면 `Top.OnBackRequested()` → false면 `Pop()`.
 - **`UiScreenCatalog`**(ScriptableObject, ✅Q4): 화면/컴포넌트 `VisualTreeAsset` + `Theme`/`Components` `StyleSheet` 참조 모음. 각 Scene의 `UiRoot`는 `[SerializeField]`로 **카탈로그 1개만** 참조 → 인스펙터 배선 1곳, Lobby·Match 공유.
-- **`UiRoot`**(**`sealed`** MonoBehaviour, `[RequireComponent(UIDocument)]`, `[DefaultExecutionOrder(-50)]` — 사용자 결정 2026-10-01, **상속 금지**): 카탈로그 스타일·폰트 적용 · 레이어 생성 · 스택/모달 소유 · 뒤로가기 입력(`OnEnable` ↔ `OnDisable`) · `OnDestroy`에서 모달→스택 `DisposeAll`. API = `Catalog` / `Stack` / `Modal`(첫 접근 시 lazy·멱등 빌드) / `HandleBack()` / `IsPointerOverUi()`. **UIDocument 루트 교체 감지**(비활성→재활성/PanelSettings 변경 시 UIDocument가 루트 재생성) → 스타일 재적용 + 두 레이어를 새 루트로 이동(스택 보존).
+- **`UiRoot`**(**`sealed`** MonoBehaviour, `[RequireComponent(UIDocument)]`, `[DefaultExecutionOrder(-50)]` — 사용자 결정 2026-10-01, **상속 금지**): 카탈로그 스타일·폰트 적용 · 레이어 생성 · 스택/모달 소유 · 뒤로가기 입력(`OnEnable` ↔ `OnDisable`) · `OnDestroy`에서 모달→스택 `DisposeAll`. API = `Catalog` / `Stack` / `Modal` / `Toast`(§19)(첫 접근 시 lazy·멱등 빌드) / `HandleBack()` / `IsPointerOverUi()`. **UIDocument 루트 교체 감지**(비활성→재활성/PanelSettings 변경 시 UIDocument가 루트 재생성) → 스타일 재적용 + 두 레이어를 새 루트로 이동(스택 보존).
 - **진입 컴포넌트**(`sealed`, `[RequireComponent(UiRoot)]`): Scene별 첫 화면을 push — `LobbyEntry`(§5) / `MatchEntry`(§8.9). 별도 컴포넌트라 Unity 메시지(`Start`/`OnDestroy` 등)를 자유롭게 선언해도 `UiRoot` 정리를 가리지 않음. *기각: 상속(`UiRoot` 파생) — Unity는 메시지를 이름으로 찾아 호출하므로 파생 클래스가 같은 이름을 선언하면 기반 정리(`DisposeAll`)가 조용히 누락됨. virtual+`base` 호출안도 `base` 누락 위험이 남아 기각.*
 
 ### 2.2 3D 위 UI 오버레이 규칙
@@ -605,10 +606,150 @@ MatchHud "로비로" ──► SceneFlow.LoadLobby
 - 서버 재시뮬 입력 = (draft + seed) + 라운드별 `ApplyPlayerTactics` 기록 — v2 결정성 계약.
 - 가계도 전체(4세대) · 상속 출처 색 · 교배 결과 화면(9단계에서 상세 재사용).
 - 다크 UI 테마 · 로비 이벤트/배너 · 비동기 로딩.
+- (§19 토스트) 대기열이 길 때 처리(v2 서버 알림·퀘스트/업적 도입 시 — 예: 대기 3개 이상이면 유지 시간 단축, 같은 종류 "외 N건" 묶기) · 토스트 탭해서 바로 닫기 · 여러 줄 동시 표시(쌓기) · 행동 버튼이 붙은 토스트("되돌리기") · `ShowAlert`/`ShowReward` 공용 팝업(style-guide §9의 나머지).
+
+---
+
+## 19. 공용 토스트 (T1, 2026-11-21)
+
+> 짧은 결과 문구("저장했습니다." 등)를 화면 위에 잠깐 띄웠다가 저절로 사라지게 하는 **공용 컴포넌트 1개**. style-guide §9 "토스트는 화면마다 만들지 않고 공용 컴포넌트로"의 구현. 각 화면은 `Show(text, kind)`만 부른다.
+> **왜 지금**: 편성 화면의 `status-label`이 아래 바 안에 있어서 문구가 들어오면 전술 설명 레이아웃을 밀어낸다(2026-11-21 Play Mode). 같은 `status-label` 패턴이 획득 화면 5곳에도 있어 한 번에 통일한다.
+
+### 19.1 결정 (사용자 2026-11-21)
+| 항목 | 결정 |
+|---|---|
+| 표시 시간 | **1.8초 유지 + 0.3초 페이드아웃** (나타날 때 0.15초 페이드인 — 1.8초 안에 포함) |
+| 연달아 뜰 때 | **대기열, 상한 없음** — 앞 토스트가 다 사라진 뒤 다음 것을 보여 줌. 같은 문구는 한 번만 등록(연타 방지) (§19.4) |
+| 성공/실패 구분 | **아이콘만 색 구분** — 배경·글자는 같음. 성공 = `✔` `--color-win`, 실패 = `!` `--color-lose` |
+| 범위 | **`status-label` 6곳 전부** — 편성 / 가챠 / 영입 / 브리딩 / 영입 시작 팝업 / 교배 시작 팝업. 라벨은 6곳 모두 없앤다 |
+| 시작 팝업 막힘 사유 | **토스트로** — 시작 버튼은 흐리게 보이되 클릭 가능, 막힌 채 누르면 사유 토스트 (§19.5.1). UE `genetics.md` "회색 + 클릭 가능 → 토스트"와 같은 패턴 |
+
+### 19.2 구조
+```
+rootVisualElement
+  ├─ #screen-layer
+  ├─ #modal-layer
+  └─ #toast-layer   ← 신규. 맨 마지막에 add = 확인 팝업 딤보다 위에 그림. picking-mode Ignore
+        └─ .toast (알약 1개, 재사용)
+              ├─ Label .toast-icon   ("✔" / "!")
+              └─ Label .toast-text
+```
+- **`ToastLayer`**(UI/Framework, `sealed`, 순수 C#): ctor(`VisualElement layer`) — 패널 없이 테스트 가능(`ModalLayer`와 같은 방식). 알약 요소 3개는 **ctor에서 C#으로 만들고 USS 클래스만 붙인다** — 요소가 3개뿐이라 UXML·카탈로그 칸을 두지 않음(Editor 배선 0). 모양은 전부 USS.
+  - `void Show(string text, ToastKind kind)` — 화면이 부르는 유일한 호출. `void Advance(float frameSeconds)` — `UiRoot.Update` 전용 프레임 입력(§19.4 시계).
+  - `void DisposeAll()` — 대기열·현재 토스트 비우고 숨김, 타이머 정지. 멱등.
+  - 테스트 시임(`internal`): `void Tick(float seconds)` · `string CurrentText`(없으면 null) · `ToastKind CurrentKind` · `bool IsVisible` · `int PendingCount` · `string LastAcceptedText`(마지막으로 받아들인 `Show` 문구 — 대기열에 있어도).
+- **`ToastKind`**(enum, `ToastLayer.cs` 안 — 이 타입에만 쓰임): `Success`, `Failure`.
+- **`UiRoot`**: `#toast-layer` 생성(다른 두 레이어와 같은 `CreateLayer`) + `ToastLayer` 소유 + `public ToastLayer Toast`(lazy·멱등 빌드, `Stack`/`Modal`과 같음). 루트 교체 시 세 레이어 모두 새 루트로 이동. `OnDestroy` 순서 = **토스트 → 모달 → 스택** `DisposeAll`.
+- **화면 주입**: 아래 6개 Args에 `public ToastLayer Toast;` 추가. `LobbyEntry`/`MatchEntry`가 `ui.Toast`를 넣고, 두 시작 팝업은 부모 화면(`RecruitScreen`/`BreedingScreen`)이 자기 `Toast`를 넘긴다.
+  `FormationScreenArgs` · `GachaScreenArgs` · `RecruitScreenArgs` · `BreedingScreenArgs` · `RecruitStartPopupArgs` · `BreedingStartPopupArgs`
+  - `Toast == null`이면 화면 헬퍼가 `Log.Warn("{화면}: ToastLayer missing — '{text}' not shown.")` 후 무시(배선 누락은 눈에 띄게, 크래시는 없이). EditMode 테스트는 `new ToastLayer(new VisualElement())`를 넣는다.
+
+### 19.3 모양 (USS, `Components.uss`)
+- 기존 UI와 같은 계열(2026-11-23 스모크 피드백으로 개정 — 목업의 반투명 알약은 "따로 노는" 느낌이라 기각): 편성 힌트 라벨(`.field-hint`)과 같은 **band 단색 사각 판** + 영웅 카드의 클래스 띠처럼 **왼쪽 6px 종류색 띠** + 밝은 글자 + 왼쪽 아이콘.
+- `.toast`: `position: absolute` · 가로 가운데(`left:0; right:0` 안에서 `align-self: center` — 구현이 편한 방식으로) · `bottom: 300px` **(TODO 잠정 — 편성 화면 아래 리스트 위. 스모크에서 조정)** · `max-width: 70%` · 글자 줄바꿈 허용 · 모서리 0 · padding 10px 24px(왼쪽 18px) · 배경 `--color-band` · 아래 2px `--color-band-line` · 왼쪽 띠 `.toast--success` → `--color-win`, `.toast--failure` → `--color-lose` · `picking-mode: Ignore`(요소 3개 모두 C#에서 지정).
+- `.toast-text`: 22px(잠정) · `--color-panel`(힌트 라벨과 같은 글자색).
+- `.toast-icon`: 22px · 굵게 · `.toast--success` → `--color-win`, `.toast--failure` → `--color-lose`. 아이콘과 글자 사이 10px.
+- 페이드: `.toast` 기본 `opacity: 0; transition-property: opacity; transition-duration: 0.3s`, `.toast--visible` = `opacity: 1; transition-duration: 0.15s`(도착 상태의 duration이 쓰이므로 들어올 때 0.15초, 나갈 때 0.3초). C#은 클래스만 토글한다.
+- 새 토큰 없음 — 기존 `--color-band` · `--color-band-line` · `--color-win` · `--color-lose` · `--color-panel`만 사용.
+- **글리프 확인**: `✔`(U+2714)가 Noto Sans KR 아틀라스에 없을 수 있다 → 스모크 확인 항목. □로 보이면 아틀라스에 글자 추가(사용자 Editor 작업, 2026-11-21 Black 아틀라스 추가와 같은 절차). `!`는 기본 ASCII라 문제없음.
+
+### 19.4 타이밍과 경계 (Checklist §6)
+**시계** (2026-11-21 리뷰 HIGH 반영 개정): `UiRoot.Update`가 매 프레임 `Toast.Advance(Time.unscaledDeltaTime)`을 부르고, `Advance`는 dt를 **최대 0.25초로 잘라** `Tick`에 넘긴다(`Advance` = public 프레임 입력, `Tick` = internal 자르지 않는 시임). 실제 시간이라 `Time.timeScale`과 무관하다(v1은 `timeScale`을 쓰지 않음 — 전투 중 옵션 메뉴 같은 일시정지에서도 토스트가 뜰 일은 없다고 봄). 0.25초 상한 덕분에 에디터·기기가 잠깐 멈춘 뒤에도 유지 1.8초가 한 번에 끝나지 않는다. 토스트가 없으면 아무것도 하지 않는다. 테스트는 `Tick`을 직접 부르고, 상한은 `Advance`로 확인한다. *기각: UITK 스케줄러(`schedule.Execute().Every()` + Pause/Resume) — 다시 켤 때 첫 `deltaTime`에 쉬던 시간이 들어올 수 있어 토스트가 깜빡하고 사라질 위험(초안).*
+
+**한 토스트의 수명** (현재 토스트 = 최대 1개)
+1. **표시 시작**: 문구·아이콘·종류 클래스 설정 → `.toast--visible` 추가 → 유지 타이머 **1.8초**를 이 순간부터 잰다(페이드인 0.15초 포함).
+2. 유지 타이머 ≤ 0 → `.toast--visible` 제거(0.3초 페이드아웃 시작) → 페이드 타이머 **0.3초**.
+3. 페이드 타이머 ≤ 0 → 현재 토스트 없음. 대기열이 있으면 **같은 Tick 안에서** 맨 앞을 꺼내 1로. 없으면 타이머 정지.
+- 한 `Tick`의 dt가 남은 시간보다 커도 단계를 하나만 넘긴다(긴 프레임 뒤 문구가 안 보이고 건너뛰는 일 방지). 잘린 시간은 버림.
+- 한 토스트 = 2.1초. 대기열에 상한이 없으므로 N개가 한꺼번에 오면 마지막 문구는 약 2.1×N초 뒤 사라진다(예: 서버 알림·업적 10개 = 약 21초). v1에서 이렇게 몰리는 경로는 없다 — 몰릴 때의 처리(빨리 넘기기·묶어 보이기)는 §18 백로그.
+
+**`Show(text, kind)` 규칙** (위에서부터 처음 맞는 것 하나)
+| 상황 | 동작 |
+|---|---|
+| `text`가 null·빈 문자열·공백뿐 | 무시(로그 없음). 예전 `SetStatus(string.Empty)` 지우기 호출은 **없앤다**(§19.5) |
+| 현재 토스트 없음 | 즉시 표시 시작 |
+| 현재 토스트와 **문구·종류가 같음** (유지 중이든 페이드 중이든) | 대기열에 넣지 않고 현재 것을 다시 표시 시작(유지 1.8초 리셋, 페이드 중이면 다시 나타남). 같은 실패를 연타해도 쌓이지 않음 |
+| 대기열 **어딘가에** 문구·종류가 같은 항목이 이미 있음 | 무시(자리 유지 — 앞으로 당기거나 뒤로 보내지 않음). A·B를 번갈아 연타해도 A·B 한 번씩만 남음 |
+| 그 밖 | 대기열 맨 뒤에 추가. **상한 없음**(사용자 2026-11-21 — 서버 알림·퀘스트·업적이 한꺼번에 와도 버리지 않음) |
+- 중복 판단 = 문구(`string.Equals`, Ordinal)와 종류가 **둘 다** 같을 때. 같은 문구라도 성공/실패가 다르면 별개. 이미 표시가 끝나 사라진 문구는 기억하지 않는다 — 다 사라진 뒤 같은 문구가 오면 새로 뜬다.
+- 따라서 대기열에는 같은 항목이 두 번 들어가지 않고, 연타로 늘어날 수 있는 길이는 서로 다른 문구 수까지다.
+
+**스코프**: 토스트는 **Scene 수명**(UiRoot 소유)이다. 화면 Push/Pop·Dispose·확인 팝업 열림과 무관하게 끝까지 보인다 — 의도(예: "저장했습니다." 직후 뒤로가기 → 로비에서 마저 사라짐). 토스트는 문구만 들고 있고 화면 콜백을 잡지 않으므로 화면이 먼저 사라져도 안전. Scene 언로드 = `UiRoot.OnDestroy` → `DisposeAll`로 소멸(Lobby→Match로 넘어가지 않음).
+**입력**: 토스트는 클릭·드래그를 막지 않고(`picking-mode: Ignore` 전부) 뒤로가기(`UI/Cancel`)도 소비하지 않는다. `IsPointerOverUi`는 레이어 3개를 모두 무시해야 한다(편성 필드 드래그가 토스트 아래에서도 동작).
+
+### 19.5 호출 지점 이전
+| 화면 | 지금 | 바뀐 뒤 |
+|---|---|---|
+| `FormationScreen` | `SetStatus(LineupFullText)` ×2 · "필드 바닥 위에 놓아 주세요." · 전투 시작 막힘 "영웅을 1명 이상…" · 저장 막힘 "영웅을 1명 이상…" · "저장에 실패했습니다." | `Toast(…, Failure)` |
+| | `SetStatus("저장했습니다.")` | `Toast(…, Success)` |
+| | `SetStatus(string.Empty)` ×2 (화면 진입 · `OnDraftChanged`) | **삭제** — 토스트는 스스로 사라진다. draft를 바꿔도 직전 실패 토스트는 끝까지 보임(최대 2.1초, 의도) |
+| `GachaScreen` | 뽑기 실패 `SetStatus(AcquisitionText.Of(reason))` / 성공·진입 시 `SetStatus(null)` | 실패 = `Toast(…, Failure)` / 지우기 호출 삭제 |
+| `RecruitScreen` · `BreedingScreen` | 수령·즉시 완료 실패 → `_actionError` 저장 → `Refresh`가 라벨에 표시, 다음 행동·`OnShow`에서 지움 | 실패 = `Toast(…, Failure)`. `_actionError` 필드와 라벨 갱신 코드 삭제 |
+| `RecruitStartPopup` · `BreedingStartPopup` | 라벨 = `_actionError ?? 시작 막힘 사유`, 막히면 시작 버튼 `SetEnabled(false)` | 라벨 삭제 + `_actionError` 삭제. 시작 버튼 규칙 = §19.5.1 |
+
+#### 19.5.1 시작 팝업의 시작 버튼 (사용자 2026-11-21)
+- 막힘 사유 = 지금과 같은 함수: 영입 `RecruitStartPopup.StartBlocker`(`AcquisitionText.Of`로 문구) / 교배 `BreedingUiRules.StartBlockText`. 판정 순서·문구는 바꾸지 않는다.
+- **버튼은 항상 클릭 가능**(`SetEnabled`를 쓰지 않음). 사유가 있으면 `Refresh`가 `.btn--blocked` 클래스를 붙이고, 없으면 뗀다. `.btn--blocked` 모양 = 기존 `.btn--primary:disabled`와 같게(흐린 배경 + `--color-ink-faint` 글자). 단 hover/active 변화는 없앤다(눌릴 것처럼 보이지 않게).
+- **클릭 시** (`OnStartClicked`, 위에서부터):
+  1. 막힘 사유를 **그 순간 다시 계산**(`Refresh` 때 값을 믿지 않음 — 지갑이 그새 바뀌었을 수 있음). 사유 있음 → `Toast(사유, Failure)`, `Start`를 부르지 않음, 팝업 유지.
+  2. 사유 없음 → `Start` 호출. 실패 → `Toast(AcquisitionText.Of(outcome.Reason), Failure)` + 팝업 유지(이중 방어 경로). 성공 → 지금처럼 팝업 닫힘(토스트 없음 — 진행 중 카드가 결과).
+- 막힌 버튼을 연타 → 같은 문구 → §19.4 규칙으로 쌓이지 않음.
+- **보이는 것의 변화(의도)**: 팝업을 연 순간에는 사유 문구가 안 보이고 버튼이 흐린 것만 보인다. 교배의 부모 자격 사유("쿨다운 중", "최종 세대")는 부모 칸 카드의 회색 + 사유 라벨(acquisition §10.9)이 계속 보여 주므로 정보가 사라지지 않는다. 골드·에센스 부족은 가운데 비용 줄과 재화 바로 알 수 있다.
+- 키보드/게임패드로 버튼에 포커스한 뒤 확인을 눌러도 같은 `ClickEvent` 경로라 같은 규칙.
+
+- 지우는 것: 6개 UXML(`Formation` · `Gacha` · `Recruit` · `Breeding` · `RecruitStartPopup` · `BreedingStartPopup`)의 `status-label` 요소, `.formation-status` · `.gacha-status` · `.recruit-status` · `.recruit-screen-status` · `.breeding-status` USS 규칙(다른 곳에서 안 쓰면). 시작 팝업 가운데 칸이 라벨 높이만큼 줄어드는 것은 스모크에서 확인.
+- `FormationScreen.StatusText` 테스트 시임 삭제 → 테스트는 `ToastLayer.LastAcceptedText`/`CurrentKind`로 확인.
+- 실패 사유 문구는 그대로 `AcquisitionText.Of(reason)`.
+
+### 19.6 라이프사이클 · 이벤트 · 통신 (Checklist §1~§3)
+- **수명**: `UiRoot.EnsureBuilt`(첫 `Stack`/`Modal`/`Toast` 접근)에서 생성 → Scene 끝 `UiRoot.OnDestroy`에서 `DisposeAll`. Lobby·Match 각 Scene에 하나씩, Scene을 넘지 않음.
+- **이벤트**: 발행·구독 없음. 시간은 `UiRoot.Update`가 `Advance`로 밀어 넣는다(`UiRoot`가 파괴되면 자연히 멈춤). UITK `RegisterCallback`·스케줄러 없음.
+- **통신**: 화면 → `_args.Toast.Show(text, kind)` (직접 호출, 단방향). 토스트는 화면을 모름. §10 이벤트 표·§11 통신도에 추가할 항목 없음(호출만).
+
+### 19.7 Mental Simulation (Checklist §4)
+- 덱 편집 → 영웅 5명 배치 → 6번째를 리스트에서 드래그 → 놓음 → `LineupFullText` 실패 토스트. 아래 바 레이아웃 그대로. 바로 한 번 더 시도 → 같은 문구 → 대기열 없이 1.8초 리셋. ✅
+- 저장 → "저장했습니다."(✔ 초록) → 0.5초 뒤 Esc → `OnBackRequested` → 화면 Pop → 로비에서 토스트가 마저 사라짐. ✅
+  - "wait, Esc를 토스트가 먹나?" → 소비 안 함. 모달 없음 → 스택 처리. ✅
+- 저장 실패 직후 0.3초 안에 저장 성공 → 실패 토스트 끝까지(2.1초) → 성공 토스트. 성공을 2초 늦게 보는 것은 대기열 선택의 대가(§19.1). ✅
+- 미저장 상태로 탭 전환 → 확인 팝업(딤) 위에 직전 토스트가 보이고, 팝업 버튼 클릭이 토스트 아래에서도 됨. ✅
+- 영입 팝업, 골드 부족 → 시작 버튼 흐림(`.btn--blocked`). 누름 → `Start` 안 부름 + "골드가 부족합니다" 토스트, 팝업 유지. 다른 화면에서 골드를 얻고 돌아옴 → `wallet.Changed` → `Refresh` → 흐림 해제 → 누름 → 시작. ✅
+  - "wait, `Refresh` 뒤 지갑이 바뀌었는데 이벤트가 늦으면?" → 클릭 순간 사유를 다시 계산(§19.5.1 ①). ✅
+- 교배 팝업, 부모 1명만 선택 → 버튼 흐림 → 누름 → 부모 미선택 사유 토스트. 부모 2 칸 클릭 → 컬렉션 pick → 선택 → 돌아옴 → 흐림 해제. ✅
+- 영입 팝업, 막힘 없음 → 누름 → 그 사이 슬롯 상태가 바뀜(이중 방어 경로) → `Start` 실패 → 팝업 유지 + 실패 토스트. ✅
+- 가챠 10연 → 티켓 부족 → 실패 토스트. 결과 화면은 안 뜸. ✅
+- Match 전투 준비(Setup)에서 영웅을 모두 빼고 "전투 시작" → 실패 토스트(Match Scene의 `UiRoot`). TacticEdit(30초)에는 토스트를 띄우는 경로가 없다 — 추가·제거·리스트 드래그·저장이 모두 막힌 모드라서. ✅
+  - "wait, Match Scene에도 토스트가 있나?" → `MatchEntry`가 `ui.Toast` 주입(Setup·TacticEdit 둘 다). ✅
+
+### 19.8 단위 테스트 (EditMode, `ToastLayerTests` 신규 + 기존 수정)
+- `ToastLayer`: 첫 Show 즉시 표시 · 1.8초 뒤 `IsVisible` false · 2.1초 뒤 `CurrentText` null · 대기열 순서 · 같은 문구 리셋(대기열 0) · 대기열 중간에 있는 문구 다시 Show → 무시 + 순서 불변 · A·B 번갈아 10번 → `PendingCount` 1(현재 A + 대기 B) · 같은 문구 다른 종류 = 별개 · 표시가 끝난 문구 다시 Show → 새로 뜸 · 서로 다른 문구 20개 → 20개 모두 순서대로(버림 없음) · 빈/공백 무시 · 긴 dt 1회 = 한 단계만 · `Advance(5f)` = 0.25초만 흐름(유지 중이면 계속 유지) · `DisposeAll` 멱등 + 이후 Show 정상 · 종류 클래스 토글(`.toast--success`/`--failure`).
+- `FormationScreenTests`: `StatusText` 단언 6곳 → `toast.LastAcceptedText` + `CurrentKind`(저장 성공 = Success, 나머지 Failure).
+- 획득: 가챠 실패 · 영입/브리딩 수령 실패 → 토스트 1건.
+- 두 시작 팝업: 막힘 있음 → 버튼 `enabledSelf` true + `.btn--blocked` 붙음 · 누름 → `Start` 호출 0회 + 사유 토스트 · 막힘 해소(`wallet.Changed` / 부모 선택) → 클래스 떨어짐 · 막힘 없이 `Start` 실패 → 실패 토스트 + 팝업 유지 · 성공 → 팝업 닫힘 + 토스트 0건. 기존 "버튼 비활성" 단언(`BreedingUiTests` 등)은 이 규칙으로 교체.
+- (EditMode 불가 → 스모크) 페이드 모양, 위치, 글리프, 실제 시간 흐름.
+
+### 19.9 구현 · 스모크
+- **슬라이스 1개(T1)**: `ToastLayer` + `UiRoot` + USS/토큰 + 6곳 이전 + 테스트. 잘 정해진 UI 작업이라 **Sonnet 구현 / Sonnet 리뷰** 제안.
+- Editor 작업(사용자): 없음(UXML·카탈로그 칸 추가 없음). 단, ✔ 글리프가 없으면 아틀라스 추가.
+- **Play Mode 스모크**: ① 편성 화면 저장 → 토스트 위치·모양·페이드, 아래 바가 안 밀림 ② 라인업 가득 연타 → 쌓이지 않음 ③ 빈 라인업으로 저장("1명 이상" 실패) 직후 영웅 배치 + 저장 성공 → 실패 토스트가 끝난 뒤 성공 토스트(대기열 순서) ④ ✔ 글리프 ⑤ 영입·교배 팝업: 막힌 버튼이 흐리게 보이고(hover 변화 없음) 누르면 사유 토스트, 라벨이 빠진 가운데 칸 모양 ⑥ Match 전투 준비(Setup)에서 영웅을 모두 빼고 "전투 시작" → 실패 토스트(Match Scene 주입 확인) ⑦ 토스트가 떠 있을 때 그 아래 필드 드래그 동작.
+
+### 19.10 Spec 동기화 (같은 사이클)
+- 이 문서 §2.1 구조도에 `#toast-layer` 추가 + `UiRoot` API에 `Toast`.
+- `acquisition.md` §10 가챠(실패 → 상태 라벨) · 영입 시작 팝업("골드 부족 시 비활성 + 사유", "실패 시 팝업에 사유") · 교배 시작 팝업("부족 시 사유", "실패 = 팝업 유지 + 사유", "사유 표시 + 시작 비활성") · §16 테스트 표 영입 팝업 행("실패 → 팝업 유지 + 사유") 문장 → "막히면 버튼 흐림 + 누르면 사유 토스트, 시작 실패 = 토스트 + 팝업 유지"(이 문서 §19.5.1 참조).
+- `ui-style-guide.md` §9 공용 팝업에 "토스트 = `ToastLayer.Show`, 구현됨".
+
+### 19.11 Open Questions (Checklist §5)
+**이번 단계 차단 항목: 없음** — §19.1 네 가지 확정으로 구현 착수 가능(GO 대기).
+- ✅ 표시 시간 1.8초 + 페이드 0.3초 / 대기열 / 아이콘만 색 구분 / 6곳 전부 (사용자 2026-11-21).
+- ✅ 시작 팝업 막힘 사유도 토스트 — 버튼 흐림 + 클릭 가능, 누르면 사유 토스트(§19.5.1, 사용자 2026-11-21). *기각: 라벨 유지(초안) — 라벨을 남기면 6곳 통일이 깨지고, 부모 자격 사유는 부모 칸이 이미 보여 줌.*
+- ⏸ 위치 `bottom: 300px` · 글자 26px · padding — 다시 볼 시점 = T1 Play Mode 스모크.
+- ✅ 대기열 상한 없음 + 같은 문구·종류는 현재·대기열 통틀어 한 번만(사용자 2026-11-21). *기각: 상한 3 + 오래된 것 버림(초안) — 서버 알림·업적이 몰리면 알림이 사라짐.*
+- ⏸ 대기열이 길 때 처리(빨리 넘기기·"외 N건" 묶기) — 다시 볼 시점 = v2 서버 알림·퀘스트/업적 도입 시(§18).
+- ✅ ✔ 글리프 — 정상 표시(2026-11-23 스모크 확인).
 
 ---
 
 ## 구현 상태
 - **명세**: v2(3D 편성 필드) 확정. 
 - **S1 구현 완료**(2026-10-01, implementer/reviewer Opus — 리뷰 BLOCKER/HIGH 0, MED 1·LOW 1 반영: 단조 스탬프 / LoadAiData (SlotIndex,Id) 정렬). **S2 구현 완료**(2026-10-02, Sonnet — 리뷰 HIGH(UiRoot 상속) → sealed 분리 반영, CLI + Play Mode 스모크 통과). **S3 구현 완료**(2026-10-02). **S4-0 완료**(2026-10-06, 제네릭 데이터 조회). **S4 구현 완료**(2026-10-07, Opus 구현 / Sonnet 리뷰 4회 — 스모크 피드백으로 UE `match-ui` §12~§14 확정 결정 복원: 하단 가로 리스트·드래그 배치·실제 폰 미리보기·구역 밖 제거·컨텍스트 팝업·자동 선택 없음·머리 위 이름 라벨 / 신규: 겹침 방지·구역 밖 표시 / 번복: 재배치 Esc = 원위치. Play Mode 스모크 통과). **S5 구현 완료**(2026-10-08, UE 대조표 선행 → Opus 구현/리뷰(결정성 유지) — 전투 준비(Match 실제 맵·적 미리보기·탭 transient·전투 시작 게이트) + 작전 8행·▲▼ 복원 + 빈 슬롯 비활성(자동 켜짐/꺼짐) + 하단 리스트 직접 드래그 스크롤(마우스·터치) + `MatchEntry`/`MatchState.Formation`. Play Mode 스모크 통과). **S6 구현 완료**(2026-10-12, UE §14 대조표 선행 → Opus 구현 / Sonnet 리뷰(BLOCKER/HIGH 0, LOW 3 반영) — TacticEdit 30초(편집 즉시 반영·관전 카메라·HUD 카운트다운·`EndTacticEdit` 가드·생존 HeroView 선택) + MatchEnd 판정(정규화 HP %)·로비로 + `MatchHud` UI 이관 + HUD↔UITK 순서(UITK 위) + TMP 한글 fallback. Play Mode 스모크 통과). **8단계 메타 UI 완료.** 이전 메모: `DeckPresetData.TeamStance` 문자열 → `CombatStance` 파싱(Balanced fallback) 필요.
-- **마지막 업데이트**: 2026-10-12
+- **T1 공용 토스트 완료**(2026-11-23, §19) — Sonnet 구현 / Sonnet 리뷰(HIGH 1: 스케줄러 재개 dt → `UiRoot.Update` + 0.25초 상한으로 §19.4 먼저 개정 / MED 1: 획득 테스트 추가). EditMode 1245 중 실패 0. Play Mode 스모크 ①~⑧ 통과, 모양은 스모크 피드백으로 §19.3 개정(band 사각 판 + 종류색 왼쪽 띠).
+- **마지막 업데이트**: 2026-11-23

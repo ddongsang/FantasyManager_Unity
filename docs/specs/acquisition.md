@@ -456,7 +456,7 @@ GameBootstrap.InitializeServices:
 - 배너 탭 목록(`GetBanners()` → 버튼 N개, v1 = 1개, 선택 상태 transient) + 선택 배너 패널: 이름 · "{RateUp 캐릭 이름} 등장 확률 UP"(RateUp 0이면 숨김) · "10연 SR+ 보장" · **"천장 {p} / 60 · SSR 확정"** · "픽업 확정 {r} / 120".
 - **배치(플랫 스포티 2026-10-20, style-guide §7a)**: 배너 목록 = **왼쪽 세로 목록**(`banner-tabs` = ScrollView, 선택 = 잉크 면 + 금색 왼쪽 줄) · 선택 배너의 **캐릭터 그림 = 화면 전체 배경**(v1 placeholder) · 오른쪽 = 배너 정보 패널 + 1회(보조) / 10회(큰 금색 블록) 버튼. 배너 썸네일·`PICK UP` 캡션은 배너 데이터가 필요해 보류.
 - 버튼: "1회 소환 · 🎫 1" / "10회 소환 · 🎫 10" — `wallet.CanAfford`로 enabled, `Changed` 구독으로 재평가.
-- 클릭 → `Pull` → 성공: `AcquireResultScreen` overlay push / 실패: 상태 라벨에 `AcquisitionText.Of(reason)`.
+- 클릭 → `Pull` → 성공: `AcquireResultScreen` overlay push / 실패: 토스트 `AcquisitionText.Of(reason)`(meta-ui §19, 2026-11-21).
 - 목업의 💎 가격은 v2(보석→티켓 구매) — v1은 티켓.
 
 ### 10.4 `AcquireResultScreen` (목업 05b, overlay — 가챠 결과) — *A5 개정 2026-10-20: 영입은 §10.4a로 분리*
@@ -503,7 +503,7 @@ GameBootstrap.InitializeServices:
   - **빈 슬롯**: 점선(대체: 진한 테두리) + "＋" + **"모집 시작 ▸"** → 클릭 시 **모집 팝업**(아래). 설정 개수 밖 보존 슬롯(§7.2)은 빈 카드로 표시하지 않음(수령 후 사라짐).
   - **진행 중**: "● 모집 중" + 큰 `HH:MM:SS` + **이 슬롯에 고른 태그(작게, 0개면 "태그 없음")** + "보석 {cost} 즉시 완료" 버튼(젬 부족 시 비활성). 결과 캐릭터 비노출.
   - **완료**: "모집 완료" + 고른 태그 + **"수령"** 버튼.
-- **모집 팝업 `RecruitStartPopup`**(overlay, `ScreenStack.Push(overlay:true)` — 영웅 상세와 같은 방식, ✕/배경/Esc = 취소): 제목 "모집 · 슬롯 {n}" + 태그 그리드(4열, Class → Personality 순, 파일 순서, 최대 `MaxTags` 초과 시 미선택 버튼 비활성) + 안내 박스("선택 태그: … — 해당 태그 영웅 등장 확률↑ (유일 조건 아님)" + "대기 시간은 결과(등급 편향) — 긴 대기 = 좋은 결과의 신호") + 상태 라벨 + **"모집 시작 · Gold {cost}"**(골드 부족 시 비활성 + 사유). 시작 → `Start(slot, tags)` → 성공 시 팝업 닫힘 → 그 카드가 진행 중으로 / 실패 시 팝업에 사유 표시.
+- **모집 팝업 `RecruitStartPopup`**(overlay, `ScreenStack.Push(overlay:true)` — 영웅 상세와 같은 방식, ✕/배경/Esc = 취소): 제목 "모집 · 슬롯 {n}" + 태그 그리드(4열, Class → Personality 순, 파일 순서, 최대 `MaxTags` 초과 시 미선택 버튼 비활성) + 안내 박스("선택 태그: … — 해당 태그 영웅 등장 확률↑ (유일 조건 아님)" + "대기 시간은 결과(등급 편향) — 긴 대기 = 좋은 결과의 신호") + **"모집 시작 · Gold {cost}"**(골드 부족 등 막히면 흐림 + 클릭 가능, 누르면 사유 토스트 — meta-ui §19.5.1). 시작 → `Start(slot, tags)` → 성공 시 팝업 닫힘 → 그 카드가 진행 중으로 / 실패 시 팝업 유지 + 실패 토스트.
   - 태그 선택은 **화면(RecruitScreen) 수명 동안 기억** → 다음 팝업에 이전 선택이 미리 채워짐(반복 모집 편의).
 - 수령/스킵 결과 → **`RecruitResultScreen`(1명 리빌, §10.4a — A5 개정 2026-10-20)**. (A3~A3.2 = `AcquireResultScreen` 1장 그리드였음.)
 - 서비스 API(A3.1 그대로): `Start(int slotIndex, IReadOnlyList<string> tagTokens)` · `RecruitSlotView.TagTokens` · `ConfiguredSlotCount`.
@@ -527,8 +527,8 @@ GameBootstrap.InitializeServices:
 - **교배 편성 팝업 `BreedingStartPopup`**(overlay, 영입 팝업과 같은 프레임, ✕/배경/Esc = 취소) — 목업 07 내용:
   - 가로 3분할: **[부모1 칸]** · **[가운데: 비용 "Gold 1,000 · 에센스 3" + 상태/사유 라벨 + "교배 시작"]** · **[부모2 칸]**. 부모 칸 = 선택 시 컬렉션 카드 모양(`CollectionCardBinder` 재사용), 미선택 시 "＋ 부모 선택".
   - 부모 칸 클릭 → `CollectionScreen` **pick 모드** push(§10.9, 팝업 위) → 카드 탭 → `OnPicked(heroId)` → pop → 팝업으로 복귀해 칸 갱신. 다른 부모는 `ExcludeHeroId`로 목록에서 제외.
-  - "교배 시작": 부모 2명 + 자원 충분일 때 활성(부족 시 사유). 클릭 → `Start(slot, p1, p2)` → 성공 = 팝업 닫힘 + 그 카드 진행 중 + **부모 선택 초기화**(UE §15.3 소비) / 실패 = 팝업 유지 + 사유(클릭-확정 사이 상태 변화 이중 방어).
-  - 부모 선택은 **화면 수명 동안 기억**(팝업 취소 후 다시 열면 유지 — 영입 태그 기억과 동일), 시작 성공 시 비움. 다시 열 때 기억된 부모가 그새 자격을 잃었으면(쿨다운 등) 칸은 유지하되 사유 표시 + 시작 비활성.
+  - "교배 시작": 부모 2명 + 자원이 충분하지 않으면 흐림 + 클릭 가능, 누르면 사유 토스트(meta-ui §19.5.1). 막힘 없이 클릭 → `Start(slot, p1, p2)` → 성공 = 팝업 닫힘 + 그 카드 진행 중 + **부모 선택 초기화**(UE §15.3 소비) / 실패 = 팝업 유지 + 실패 토스트(클릭-확정 사이 상태 변화 이중 방어).
+  - 부모 선택은 **화면 수명 동안 기억**(팝업 취소 후 다시 열면 유지 — 영입 태그 기억과 동일), 시작 성공 시 비움. 다시 열 때 기억된 부모가 그새 자격을 잃었으면(쿨다운 등) 칸은 유지하되 칸에 사유 표시 + 시작 버튼 흐림(누르면 사유 토스트).
   - 예상 결과("SSR 15% · G3")는 **v2**(§19 교배 미리보기).
 - 수령/스킵 → **전용 교배 결과 화면 `BreedingResultScreen`**(§10.8, 목업 07b — 사용자 2026-10-13: 영입 결과와 달리 **가계도가 크게 보여야 함**).
 - 서비스 API(§8.2 개정): `Start(int slotIndex, string parent1Id, string parent2Id)`(영입과 같이 슬롯 지정 — 빈 슬롯 아니면 `SlotBusy`, 설정 개수 밖 `InvalidSlot`) · `BreedingSlotView` += `Parent1Id`/`Parent2Id`(입력 — 결과 아님, ✅Q-A4-1 노출) · `ConfiguredSlotCount`.
@@ -684,7 +684,7 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 | `BreedingSlotServiceTests` | 자격 우선순위(세대 > 쿨다운) · 자원 부족 사유 순서 · Start 커밋(쿨다운 양친·자원·PendingChild) · 시간 합산 · Claim 후 컬렉션 · 손상 슬롯 로드 방어 · 시드 동일 → 자식 Genetic 동일 |
 | `HeroBadgeTests` (A3.1) | 획득 3경로 NEW 부여 / 스타터 미부여 · `ClearBadge(New)`가 다른 비트 보존 · 바뀐 게 없으면 `Changed`·저장 없음 · `CountWithBadge` · 세이브 라운드트립 · 이전 세이브(필드 없음) = 0 |
 | `RecruitScreen`/슬롯 선택 (A3.1) | `Start(slot, tags)` 선택 슬롯 지정 · 사용 중 슬롯 `SlotBusy` · 기본 선택 규칙(완료 → 빈 → 0) · `RecruitSlotView.TagTokens` 노출 · 진행 중 결과 비노출 |
-| 영입 팝업·카드 (A3.2) | 빈 카드 클릭 → onEmptyClicked(i) · 진행/완료 카드 본문 클릭 무동작 · 팝업 시작 성공 → 팝업 닫힘 + 그 슬롯 진행 중 · 실패 → 팝업 유지 + 사유 · 태그 선택이 다음 팝업에 유지 · `ClearBadge(heroId, New)` 단건 해제·다른 영웅/비트 보존 · 상세 열기 경로가 NEW 해제 + 저장 · "모두 확인" 버튼 표시 조건 |
+| 영입 팝업·카드 (A3.2) | 빈 카드 클릭 → onEmptyClicked(i) · 진행/완료 카드 본문 클릭 무동작 · 팝업 시작 성공 → 팝업 닫힘 + 그 슬롯 진행 중 · 막힘 → 버튼 흐림 + 누르면 사유 토스트(`Start` 미호출) · 실패 → 팝업 유지 + 실패 토스트 · 태그 선택이 다음 팝업에 유지 · `ClearBadge(heroId, New)` 단건 해제·다른 영웅/비트 보존 · 상세 열기 경로가 NEW 해제 + 저장 · "모두 확인" 버튼 표시 조건 |
 | `CollectionPickTests` | Exclude 제외 · DisabledReason 회색 카드 탭 무시 · OnPicked 1회 |
 | `GameBootstrapTests` | 신규 서비스 등록 · 기존 세이브(Wallet 없음) 초기 지급 |
 | `UxmlTemplateTests` | 신규 UXML 4 + 컴포넌트 1 파싱(비어 있지 않음) · A5: `RecruitResult.uxml` |
