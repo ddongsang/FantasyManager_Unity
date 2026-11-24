@@ -646,8 +646,8 @@ rootVisualElement
 
 ### 19.3 모양 (USS, `Components.uss`)
 - 기존 UI와 같은 계열(2026-11-23 스모크 피드백으로 개정 — 목업의 반투명 알약은 "따로 노는" 느낌이라 기각): 편성 힌트 라벨(`.field-hint`)과 같은 **band 단색 사각 판** + 영웅 카드의 클래스 띠처럼 **왼쪽 6px 종류색 띠** + 밝은 글자 + 왼쪽 아이콘.
-- `.toast`: `position: absolute` · 가로 가운데(`left:0; right:0` 안에서 `align-self: center` — 구현이 편한 방식으로) · `bottom: 300px` **(TODO 잠정 — 편성 화면 아래 리스트 위. 스모크에서 조정)** · `max-width: 70%` · 글자 줄바꿈 허용 · 모서리 0 · padding 10px 24px(왼쪽 18px) · 배경 `--color-band` · 아래 2px `--color-band-line` · 왼쪽 띠 `.toast--success` → `--color-win`, `.toast--failure` → `--color-lose` · `picking-mode: Ignore`(요소 3개 모두 C#에서 지정).
-- `.toast-text`: 22px(잠정) · `--color-panel`(힌트 라벨과 같은 글자색).
+- `.toast`: `position: absolute` · 가로 가운데(`left:0; right:0` 안에서 `align-self: center` — 구현이 편한 방식으로) · `bottom: 300px`(편성 화면 아래 리스트 위. Play Mode 확인 2026-11-24) · `max-width: 70%` · 글자 줄바꿈 허용 · 모서리 0 · padding 10px 24px(왼쪽 18px) · 배경 `--color-band` · 아래 2px `--color-band-line` · 왼쪽 띠 `.toast--success` → `--color-win`, `.toast--failure` → `--color-lose` · `picking-mode: Ignore`(요소 3개 모두 C#에서 지정).
+- `.toast-text`: 22px · `--color-panel`(힌트 라벨과 같은 글자색).
 - `.toast-icon`: 22px · 굵게 · `.toast--success` → `--color-win`, `.toast--failure` → `--color-lose`. 아이콘과 글자 사이 10px.
 - 페이드: `.toast` 기본 `opacity: 0; transition-property: opacity; transition-duration: 0.3s`, `.toast--visible` = `opacity: 1; transition-duration: 0.15s`(도착 상태의 duration이 쓰이므로 들어올 때 0.15초, 나갈 때 0.3초). C#은 클래스만 토글한다.
 - 새 토큰 없음 — 기존 `--color-band` · `--color-band-line` · `--color-win` · `--color-lose` · `--color-panel`만 사용.
@@ -741,7 +741,7 @@ rootVisualElement
 **이번 단계 차단 항목: 없음** — §19.1 네 가지 확정으로 구현 착수 가능(GO 대기).
 - ✅ 표시 시간 1.8초 + 페이드 0.3초 / 대기열 / 아이콘만 색 구분 / 6곳 전부 (사용자 2026-11-21).
 - ✅ 시작 팝업 막힘 사유도 토스트 — 버튼 흐림 + 클릭 가능, 누르면 사유 토스트(§19.5.1, 사용자 2026-11-21). *기각: 라벨 유지(초안) — 라벨을 남기면 6곳 통일이 깨지고, 부모 자격 사유는 부모 칸이 이미 보여 줌.*
-- ⏸ 위치 `bottom: 300px` · 글자 26px · padding — 다시 볼 시점 = T1 Play Mode 스모크.
+- ✅ 위치 `bottom: 300px` · 글자 22px · padding — Play Mode 확인(2026-11-24): 여러 화면에서 괜찮음. 현재 값 확정.
 - ✅ 대기열 상한 없음 + 같은 문구·종류는 현재·대기열 통틀어 한 번만(사용자 2026-11-21). *기각: 상한 3 + 오래된 것 버림(초안) — 서버 알림·업적이 몰리면 알림이 사라짐.*
 - ⏸ 대기열이 길 때 처리(빨리 넘기기·"외 N건" 묶기) — 다시 볼 시점 = v2 서버 알림·퀘스트/업적 도입 시(§18).
 - ✅ ✔ 글리프 — 정상 표시(2026-11-23 스모크 확인).
