@@ -30,13 +30,13 @@
 - [ ] 첫 플레이어블 프로토타입
 
 ## 최근 완료
-- 2026-11-19: **progress 아카이빙 + 경로별 함정 규칙** — `progress-archive.md` 신설(140KB → 14KB, 문구 무수정·누락 대조 0), end-of-day "짧게 유지" 규칙, 함정 메모 24개 → `.claude/rules/`(ui-toolkit / tests / editor-authoring, 해당 경로 작업 때만 읽힘), 숨은 열린 일 3건 막힘으로 이관.
 - 2026-11-20: **근접 미러 원인 측정 + 진영 공정성** — `MeleeMirrorCauseExperiment`·`ProcessOrderCauseExperiment`, combat-sim-core §6.8(동전 + `TeamSlot`), Flank 축 위 팀별 방향, `ProcessOrderFairnessTests`.
 - 2026-11-20: **강행군 상한 ×1.25** — 보강안 측정 2단계(975 + 2,075칸, `RunForcedMarchVariants`·`RunForcedMarchCaps`), spec team-tactics §3.1·§12 Q-H, `ForcedMarchMaxRatio` 구현·테스트.
 - 2026-11-21: **방진 2/8** — 방진 변형 측정(`RunPhalanxVariants`, 2,900칸), spec team-tactics §3.3·§12 Q-I ✅ / Q-J 추가, 상수·CSV·JSON·테스트.
 - 2026-11-21: **일점사 +10 + 측정 종료** — 일점사 변형 측정(`RunFocusFireVariants`, 2,196칸), spec team-tactics §3.4·§12 Q-J ✅ / Q-K ⏸, 상수·CSV·JSON·테스트(Rules·Sim).
 - 2026-11-23: **공용 토스트 T1** — spec meta-ui §19(+ acquisition §10·style-guide §9 동기화), `ToastLayer`·`UiRoot`·USS, 편성·가챠·영입·브리딩·시작 팝업 2곳 이전, `ToastLayerTests`·`AcquisitionToastTests`.
 - 2026-11-24: **Play Mode 전술 체감 확인** — combat-baseline Q6 ✅ · Q3 다시 볼 시점 변경, meta-ui §19 토스트 값 확정, team-tactics Q-K 사례 1건, 새 과제(박진감·전술 체감) 등록.
+- 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -94,3 +94,4 @@
 
 ## 미래의 나에게 메모
 - **다음 세션 시작점 (2026-11-25)**: ➡️ Play Mode 전술 체감 확인 완료. 다음 = 박진감(A) / 전술 가시성(B) 과제의 방향을 design 문서에서 정하기 + 3라운드가 필요한지 결정. B는 지금 가진 걸로 손댈 수 있고, A는 밸런스에 영향이 있어 범위부터 정한다.
+- **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
