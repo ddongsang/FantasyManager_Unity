@@ -181,9 +181,10 @@
 - **파이프라인**: `Assets/_Project/Data/*.csv`(사람 편집) → CSV→JSON 임포터(Editor) → `StreamingAssets/GameData/{Table}.json`(테이블당 1파일, `{rows:[]}` 래퍼) → `BundledJsonProvider.LoadAll()` → POCO(DTO) → `IGameDataProvider`
 - **v1 구현 완료 (2026-09-15, spec `static-data-pipeline.md`)**: DTO 17종(Data, engine-agnostic) + `CsvToJsonImporter`(메뉴 트리거, quote 인식 파서 + 검증 + UE종속필드 reshape) + `BundledJsonProvider`(**Core** — `Log` 의존, `GetConstant<T>` + 리치 getter 19). JSON=`JsonUtility`(ADR 2026-09-14). UE 종속 필드는 변환기에서 reshape(FLinearColor→hex / 에셋경로→키 / GameplayTag→id).
 - **v2**: 동일 JSON 스키마를 서버가 서빙(`ServerJsonProvider`). 스키마 = 클라 DTO = 서버 계약 공유
-- **17개 테이블** (스키마·잠정값 재활용):
+- **21개 테이블** (2026-11-25 기준, 아래는 대표 표만 — 스키마·잠정값 재활용):
   - `CharacterTable` — 1세대 영웅 카탈로그(외형/스탯/기본 발현형 + ClassId + Grade). RowKey int
   - `PersonalityDominanceTable` / `SkillBasicDominanceTable` — 인자 dominance
+  - `LeaderTraitTable` — 리더 자질(리더 효과 종류·Param1~3·dominance). 필수 표 (deck-leader §3.1, 2026-11-25)
   - `ConstantTable` — 공용 상수(교배 비용/시간, 슬롯 수, 초기값, Match/Season 키). Key=문자열(의미 있는 키)
   - `HeroClassTable` — 5 클래스 정의(AttackRange/Evade/Crit/CritMul + ClassColor/ClassIcon)
   - `TacticConditionTable` / `TacticActionTable` / `DefaultTacticTable` — §5 작전 슬롯
@@ -197,6 +198,7 @@
 - **v1 로컬**: JSON 직렬화 → `Application.persistentDataPath` (`SaveService` + `SaveData` POCO). UE SaveGame 대응
   - 단일 슬롯. 여러 서비스(PlayerInfo/HeroCollection/BreedingSlot/RecruitSlot/DeckPreset/Season/Gacha)가 하나의 `SaveData`에 자기 필드 기여
   - 저장 시점: 가챠/교배 시작·수령, 자원 변경, 앱 종료
+  - **schema 2 (2026-11-25, 덱 리더)**: `SchemaVersion < 2` 세이브는 `save.v1.bak`으로 복사한 뒤 새 세이브로 초기화(클로즈드 테스트라 이전 마이그레이션 없음, ADR 2026-11-25)
 - **v2 백엔드**: 서버측 영속(비동기 PvP 위해). JSON DTO 그대로 HTTP wrapper로 교체(Server-Auth 호환)
 
 ## 클래스 시스템

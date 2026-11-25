@@ -150,6 +150,8 @@ public class ParentSnapshot
     public int Generation;
     public int PersonalityPoolSize;
     public int BasicSkillPoolSize;
+    public int ExpressedLeaderTrait;   // deck-leader §2 (2026-11-25)
+    public int LeaderTraitPoolSize;
 
     public bool IsEmpty() => CharacterId == 0;
     public bool IsValid() => !IsEmpty();
@@ -167,6 +169,8 @@ public class HeroGeneticInfo
     public int ExpressedBasicSkill;
     public AllelePool PersonalityPool = new();   // 다음 세대 전달용
     public AllelePool BasicSkillPool   = new();
+    public int ExpressedLeaderTrait;     // 출생 시 1회 결정 (deck-leader §2)
+    public AllelePool LeaderTraitPool  = new();
     public int Generation = 1;           // 1 = 가챠/영입, 최대 4
     public ParentSnapshot Parent1 = new();
     public ParentSnapshot Parent2 = new();
@@ -181,7 +185,7 @@ public class HeroGeneticInfo
 ```
 IsValid():
     if CharacterId == 0: false
-    if ExpressedPersonality == 0 or ExpressedBasicSkill == 0: false
+    if ExpressedPersonality == 0 or ExpressedBasicSkill == 0 or ExpressedLeaderTrait == 0: false
     if Generation < 1 or Generation > 4: false
     if Generation == 1: Parent1/Parent2 모두 IsEmpty 여야 함
     else:              Parent1/Parent2 모두 IsValid 여야 함
@@ -227,13 +231,15 @@ public class HeroInfo
 ```
 
 ```
-InitializeFirstGen(heroId, owner, characterId, personality, skill):
+InitializeFirstGen(heroId, owner, characterId, personality, skill, leaderTrait):
     HeroId = heroId;  OwnerPlayerId = owner;  DisplayName = ""
     Genetic.CharacterId = characterId
     Genetic.ExpressedPersonality = personality
     Genetic.ExpressedBasicSkill  = skill
     Genetic.PersonalityPool.AddAllele(personality, 2)   // 동형접합
     Genetic.BasicSkillPool.AddAllele(skill, 2)
+    Genetic.ExpressedLeaderTrait = leaderTrait
+    Genetic.LeaderTraitPool.AddAllele(leaderTrait, 2)
     Genetic.Generation = 1
     Genetic.Parent1 = new();  Genetic.Parent2 = new()   // 빈 스냅샷
     Genetic.BirthSeed = 0

@@ -100,6 +100,7 @@ CLAUDE.md "단계마다 확인": **이 스펙 검토·승인(GO) 후 구현 착�
   public string SpawnClassKey;      // ⚠ UE BP 경로 → 프리팹 키로 reshape (Q1)
   public int BaseHP, BaseAttack, BaseDefense, BaseSpeed;
   public int InitialPersonalityId, InitialBasicSkillId;
+  public int InitialLeaderTraitId;  // deck-leader §3.2 (2026-11-25)
   public string ClassId;            // "Warrior" 등 (HeroClassTable.ClassId 참조)
   public string Grade;              // N/R/SR/SSR — 등급 단일 출처 (acquisition §3.1, 2026-10-12). 런타임 해석 = HeroGrades.Of
 }
@@ -108,6 +109,10 @@ CLAUDE.md "단계마다 확인": **이 스펙 검토·승인(GO) 후 구현 착�
 }
 [Serializable] public class SkillBasicAlleleData {   // SkillBasicDominanceTable
   public int Id; public string AlleleName; public string Dominance;
+}
+[Serializable] public class LeaderTraitData {        // LeaderTraitTable (deck-leader §3.1, 2026-11-25)
+  public int Id; public string DisplayName, Description, EffectType;
+  public float Param1, Param2, Param3; public string Dominance;
 }
 ```
 

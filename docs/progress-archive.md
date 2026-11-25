@@ -482,3 +482,8 @@
 
 ## 최근 완료 (moved 2026-11-24, 커밋 전 마무리 훅)
 - 2026-11-19: **progress 아카이빙 + 경로별 함정 규칙** — `progress-archive.md` 신설(140KB → 14KB, 문구 무수정·누락 대조 0), end-of-day "짧게 유지" 규칙, 함정 메모 24개 → `.claude/rules/`(ui-toolkit / tests / editor-authoring, 해당 경로 작업 때만 읽힘), 숨은 열린 일 3건 막힘으로 이관.
+
+## 현재 집중 작업 · 최근 완료 · 막힘 (moved 2026-11-25, 덱 리더 L1)
+- **(이전)** **공용 토스트 T1** (2026-11-23) — spec meta-ui §19. `ToastLayer`(UiRoot 세 번째 레이어, `UiRoot.Update` + `unscaledDeltaTime` 0.25초 상한, 대기열 상한 없음 + 같은 문구·종류는 한 번만) + `status-label` 6곳 전부 토스트로(시작 팝업 = 막히면 버튼 흐림 + 누르면 사유 토스트). Sonnet 구현·리뷰(HIGH 1: 스케줄러 재개 시 dt 폭주 → `Update` 방식으로 스펙 먼저 고침) → EditMode 1245 중 실패 0 → Play Mode 스모크 통과(모양은 피드백으로 기존 UI 계열 band 사각 판 + 종류색 왼쪽 띠로 개정). **다음 = Play Mode로 전술 체감·3라운드 빈도 확인.**
+- 2026-11-20: **근접 미러 원인 측정 + 진영 공정성** — `MeleeMirrorCauseExperiment`·`ProcessOrderCauseExperiment`, combat-sim-core §6.8(동전 + `TeamSlot`), Flank 축 위 팀별 방향, `ProcessOrderFairnessTests`.
+- (막힘, 해결 2026-11-25 → `deck-leader.md`) ~~**덱 리더 기능** (team-tactics ⏸ Q13, 2026-11-13 분리) — 덱 편성·저장·UI, 다른 전술·영웅 활용까지 걸린 독립 과제. 팀 전술은 막지 않음(v1 일점사 리더 = 라인업 슬롯 0). 디자인할 때 일점사를 덱 리더로 바꾸고 재측정.~~
