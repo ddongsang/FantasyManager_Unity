@@ -84,6 +84,21 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(Has(isolated, StatusIcon.DamageTakenDown));
         }
 
+        // team-tactics §9.2 (2026-11-25): the taken icons judge the PRODUCT. LastStand +0.08 with Phalanx (2 allies)
+        // −0.08 sums to 0 (the old rule: no icon) but multiplies to 1.08 × 0.92 = 0.9936 → "damage taken down".
+        [Test]
+        public void TakenIcons_JudgeTheProduct_NotTheSum()
+        {
+            HeroCombatant h = Hero("a", 0, 0f);
+            var all = new List<HeroCombatant> { h, Hero("b", 0, 10f), Hero("c", 0, 20f) };
+            var side = new TacticSide(MoveTactic.Phalanx, OpTactic.LastStand, null);
+            Assert.AreEqual((1f + Tuning.LastStandTaken) * (1f - Tuning.PhalanxReduceTwo),
+                TeamTacticRules.TakenProduct(h, in side, all, in Tuning), 1e-6f);
+            uint m = Mask(h, in side, all);
+            Assert.IsTrue(Has(m, StatusIcon.DamageTakenDown));
+            Assert.IsFalse(Has(m, StatusIcon.DamageTakenUp));
+        }
+
         [Test]
         public void PreserveReturnIcon_OnlyWhenRetreatReturned()
         {

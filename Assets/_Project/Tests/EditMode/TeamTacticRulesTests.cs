@@ -6,8 +6,8 @@ using static FantasyManager.Tests.EditMode.SkillTestSupport;
 namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
-    /// team-tactics spec §11.1 TeamTacticRulesTests — the pure rules: the §4 damage table term by term (additive,
-    /// DoT without the FocusFire bonus, Phalanx n = 0/1/2/3, LastStand cap, dead / self leader, the leader's target
+    /// team-tactics spec §11.1 TeamTacticRulesTests — the pure rules: the §4 damage table term by term (given terms
+    /// add, taken terms multiply — 2026-11-25 ADR "피해 공식"; DoT without the FocusFire bonus, Phalanx n = 0/1/2/3, LastStand cap, dead / self leader, the leader's target
     /// read at the moment of the call = projectile arrival), plus the §3 round-start helpers.
     /// </summary>
     public class TeamTacticRulesTests
@@ -201,25 +201,43 @@ namespace FantasyManager.Tests.EditMode
                 "Phalanx is a TAKEN term only");
         }
 
+        // §4 (2026-11-25): max(0, 1 + Σ given) × Π max(0, 1 + taken_i) — expected values computed from the formula.
         [Test]
-        public void Terms_AddUp_NotMultiply()
+        public void GivenTermsAdd_TakenTermsMultiply()
         {
             HeroCombatant leader = Unit("L", 0, 0f), a = Unit("a", 0, 0f);
             HeroCombatant target = Unit("t", 1, 100f); // alone → Phalanx +7%
             leader.CurrentTarget = target;
             var all = new List<HeroCombatant> { leader, a, target, Unit("deadAlly", 0, -500f, currentHp: 0f) };
 
-            // AllIn +0.15 given; target side LastStand +0.08 + Phalanx isolated +0.07.
-            Assert.AreEqual(1.30f, Mul(a, target, TacticDamageKind.BasicAttack, Side(op: OpTactic.AllIn),
+            // AllIn +0.15 given; target side LastStand +0.08 then Phalanx isolated +0.07 — each its own factor.
+            float expected = (1f + 0.15f) * (1f + 0.08f) * (1f + 0.07f); // 1.3289…, not the additive 1.30
+            Assert.AreEqual(expected, Mul(a, target, TacticDamageKind.BasicAttack, Side(op: OpTactic.AllIn),
                 Side(MoveTactic.Phalanx, OpTactic.LastStand), all), Eps);
 
             // FocusFire +0.1 given with the target as the (other side's) FocusFire leader +0.2 taken.
             TacticSide targetFf = Side(op: OpTactic.FocusFire, leader: target);
-            Assert.AreEqual(1.3f, Mul(a, target, TacticDamageKind.Skill, Side(op: OpTactic.FocusFire, leader: leader),
-                targetFf, all), Eps);
-            // DoT: only the taken +0.2 (no FocusFire given bonus).
+            Assert.AreEqual((1f + 0.1f) * (1f + 0.2f), Mul(a, target, TacticDamageKind.Skill,
+                Side(op: OpTactic.FocusFire, leader: leader), targetFf, all), Eps, "1.32, not 1.30");
+            // DoT: only the taken +0.2 (no FocusFire given bonus) → a single term keeps its old value.
             Assert.AreEqual(1.2f, Mul(a, target, TacticDamageKind.DoT, Side(op: OpTactic.FocusFire, leader: leader),
                 targetFf, all), Eps);
+        }
+
+        // A single given term = exactly 1 + g, a single taken term = exactly 1 + t (bit-identical to the old formula).
+        [Test]
+        public void SingleTerm_ExactlyTheOldValue()
+        {
+            HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
+            var all = new List<HeroCombatant> { a, t };
+            // Expected = the pre-change shape `float mul = 1f + sum` (sum = the one term), pinned to single precision
+            // like the rule — an unpinned `1f + x` may be evaluated wider by Mono and never equal a float.
+            float oldGiven = (float)(1f + T.AllInDamageBonus);
+            float oldTaken = (float)(1f + T.LastStandTaken);
+            float given = Mul(a, t, TacticDamageKind.BasicAttack, Side(op: OpTactic.AllIn), Side(), all);
+            float taken = Mul(a, t, TacticDamageKind.BasicAttack, Side(), Side(op: OpTactic.LastStand), all);
+            Assert.IsTrue(oldGiven == given, $"given: {oldGiven:R} vs {given:R}");
+            Assert.IsTrue(oldTaken == taken, $"taken: {oldTaken:R} vs {taken:R}");
         }
 
         [Test]
@@ -262,15 +280,16 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(1f, Mul(a, t, TacticDamageKind.BasicAttack, Side(), Side(op: OpTactic.AllIn), all),
                 "the flag means nothing unless the target's team plays Preserve");
 
-            // Additive with Phalanx: alone +0.07 → 1.17.
-            Assert.AreEqual(1.17f, Mul(a, t, TacticDamageKind.Skill, Side(), Side(MoveTactic.Phalanx, OpTactic.Preserve), all), Eps);
+            // With Phalanx (alone +0.07): two taken factors, table order Phalanx → Preserve → 1.07 × 1.1.
+            Assert.AreEqual((1f + 0.07f) * (1f + 0.1f),
+                Mul(a, t, TacticDamageKind.Skill, Side(), Side(MoveTactic.Phalanx, OpTactic.Preserve), all), Eps);
 
             t.ResetRoundAiState();
             Assert.IsFalse(t.RetreatReturned, "the cost never carries into the next round");
         }
 
         [Test]
-        public void GivenTeamSum_TakenSum_MatchDamageMul()
+        public void GivenTeamSum_TakenProduct_MatchDamageMul()
         {
             HeroCombatant a = Unit("a", 0, 0f), t = Unit("t", 1, 100f);
             var all = new List<HeroCombatant> { a, t, Unit("deadAlly", 0, -500f, currentHp: 0f) };
@@ -278,11 +297,12 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual(0.07f, TeamTacticRules.GivenTeamSum(a, in ls, all, in T), Eps, "LastStand 1 fallen");
             Assert.AreEqual(0.15f, TeamTacticRules.GivenTeamSum(a, in allIn, all, in T), Eps);
-            Assert.AreEqual(0.15f, TeamTacticRules.TakenSum(t, in ls, all, in T), Eps, "LastStand +0.08 + Phalanx alone +0.07");
-            Assert.AreEqual(0f, TeamTacticRules.TakenSum(t, in allIn, all, in T));
+            Assert.AreEqual((1f + 0.08f) * (1f + 0.07f), TeamTacticRules.TakenProduct(t, in ls, all, in T), Eps,
+                "LastStand ×1.08 then Phalanx alone ×1.07");
+            Assert.AreEqual(1f, TeamTacticRules.TakenProduct(t, in allIn, all, in T), "no taken term → 1");
 
-            Assert.AreEqual(1f + TeamTacticRules.GivenTeamSum(a, in allIn, all, in T) + TeamTacticRules.TakenSum(t, in ls, all, in T),
-                Mul(a, t, TacticDamageKind.BasicAttack, allIn, ls, all), Eps, "DamageMul = 1 + given + taken");
+            Assert.AreEqual((1f + TeamTacticRules.GivenTeamSum(a, in allIn, all, in T)) * TeamTacticRules.TakenProduct(t, in ls, all, in T),
+                Mul(a, t, TacticDamageKind.BasicAttack, allIn, ls, all), Eps, "DamageMul = (1 + given) × taken product");
 
             // FocusFire's given bonus depends on the target → never part of GivenTeamSum.
             HeroCombatant leader = Unit("L", 0, 0f);

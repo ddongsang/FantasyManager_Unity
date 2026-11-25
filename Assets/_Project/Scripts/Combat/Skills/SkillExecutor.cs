@@ -8,6 +8,8 @@ namespace FantasyManager.Combat
     /// and projectile arrivals (step ①), TickStatuses as step ①b. Every random draw goes through the
     /// sim's CombatRng passed by ref (Damage parts only — Heal/Shield/StatMod/DoT/Taunt never roll).
     /// Deaths go through the sim's shared kill helper (same writes/order as a basic-attack kill).
+    /// Deck-leader hooks (deck-leader §7): damage scaling + GuardOath trigger at the Damage part and DoT hit, the
+    /// received-heal factor at the Heal part, the GuardOath countdown in ①b — all through the sim, none draws RNG.
     /// No per-tick allocation: the target buffer is sized once to the combatant count; status lists are
     /// compacted in place.
     /// </summary>
@@ -20,6 +22,7 @@ namespace FantasyManager.Combat
         private readonly float _dt;
         private readonly int _dotIntervalTicks;
         private readonly HeroCombatant[] _targets;   // reused per ApplyAt (single-threaded, never re-entered)
+        private bool _refundUsed;                    // deck-leader §7.4 — "ApplyAt-local" SkillKillRefund flag, reset at each ApplyAt
 
         internal SkillExecutor(CombatSimulation sim, List<HeroCombatant> processOrder, ISkillObserver observer,
             CombatTuning tuning, float tickInterval)
@@ -100,6 +103,7 @@ namespace FantasyManager.Combat
             if (detonation) _observer?.OnSkillDetonated(caster, skill, center);
 
             int n = CollectTargets(caster, primary, skill, area, center);
+            _refundUsed = false; // deck-leader §7.4 — SkillKillRefund at most once per ApplyAt call
             for (int i = 0; i < n; i++)
             {
                 HeroCombatant t = _targets[i];
@@ -172,12 +176,14 @@ namespace FantasyManager.Combat
                     AttackResult r = CombatMath.ComputeSkillDamage(caster.Stats, t.RollStats, power, ref rng);
                     if (!r.Evaded)
                     {
-                        // Team-tactic multiplier (team-tactics §4, site 2): after the roll, before ApplyDamage; the
-                        // final value goes to OnSkillHit too. Mul 1 → untouched (bit-identical).
-                        float mul = _sim.TacticDamageMul(caster, t, TacticDamageKind.Skill);
-                        if (mul != 1f) r.Damage *= mul;
+                        // Team-tactic + leader multiplier (team-tactics §4 site 2, deck-leader §7.2): after the roll,
+                        // before ApplyDamage (given add, taken multiply); the final value goes to OnSkillHit too.
+                        // No term → untouched (bit-identical).
+                        // BonusDamage is observer-only (deck-leader §8.3.2).
+                        r.Damage = _sim.ScaleDamage(caster, t, TacticDamageKind.Skill, r.Damage, out r.BonusDamage);
                         float hpLost = ApplyDamageObserved(t, r.Damage, out float absorbed);
                         _sim.ApplyHitStunIfLanded(t, caster, hpLost, absorbed); // combat-baseline §12.1 — caster's kind
+                        _sim.AfterDamageApplied(t, hpLost);                     // deck-leader §7.6 GuardOath trigger
                     }
 
                     // Same target-side AI writes as a basic attack, evade included (decision E2).
@@ -185,13 +191,17 @@ namespace FantasyManager.Combat
                     t.AttackedRecency = _tuning.ReactionTimeoutSeconds;
 
                     _observer?.OnSkillHit(caster, t, skill, in r);
-                    if (!t.IsAlive) _sim.HandleKill(t, caster); // alive → dead (targets are alive on entry)
+                    if (!t.IsAlive) // alive → dead (targets are alive on entry); skill kill → SkillKillRefund (§7.4)
+                    {
+                        _sim.HandleKill(t, caster, TacticDamageKind.Skill, skill, ref _refundUsed);
+                    }
                     return !r.Evaded;
                 }
 
                 case SkillEffectType.Heal:
                 {
-                    float amount = t.Heal(caster.Stats.Attack * ef.Power);
+                    // deck-leader §7.5 — the target team's HealReceivedUp factor (exactly t.Heal(...) without it).
+                    float amount = _sim.ApplySkillHeal(t, caster.Stats.Attack * ef.Power);
                     _observer?.OnHealed(caster, t, skill, amount);
                     return true;
                 }
@@ -254,6 +264,11 @@ namespace FantasyManager.Combat
                 HeroCombatant c = _processOrder[h];
                 if (!c.IsAlive) continue;
 
+                // deck-leader §7.6 — GuardOath countdown for living heroes, from the tick AFTER the trigger (a trigger
+                // in this tick's step ① must not lose a tick here); before this hero's DoT so a DoT-triggered oath
+                // also starts counting next tick. 0 for every hero without a running oath → skipped.
+                if (c.GuardOathTicks > 0 && c.GuardOathStartTick != _sim.TickCount) c.GuardOathTicks--;
+
                 if (c.Statuses.Count > 0 && !TickStatusList(c)) continue; // died from a DoT hit — all cleared
 
                 // Shield ends when its ticks run out OR it was drained to 0 by damage (MED-4).
@@ -303,16 +318,15 @@ namespace FantasyManager.Combat
 
                 if (s.Type == SkillEffectType.DoT && --s.IntervalRemaining <= 0)
                 {
-                    // Per-hit value fixed at application; the team-tactic multiplier (team-tactics §4, site 3 —
-                    // no FocusFire bonus for DoT) is applied per hit, judged now. Mul 1 → untouched.
-                    float damage = s.Value;
-                    float mul = _sim.TacticDamageMul(s.Source, c, TacticDamageKind.DoT);
-                    if (mul != 1f) damage *= mul;
-                    ApplyDamageObserved(c, damage);
+                    // Per-hit value fixed at application; the team-tactic + leader multiplier (team-tactics §4 site 3 —
+                    // no FocusFire bonus for DoT; deck-leader §7.2) is applied per hit, judged now. No term → untouched.
+                    float damage = _sim.ScaleDamage(s.Source, c, TacticDamageKind.DoT, s.Value, out _);
+                    float hpLost = ApplyDamageObserved(c, damage);
+                    _sim.AfterDamageApplied(c, hpLost); // deck-leader §7.6 GuardOath trigger
                     _observer?.OnDotTick(s.Source, c, damage);
                     if (!c.IsAlive)
                     {
-                        _sim.HandleKill(c, s.Source); // clears the list — stop touching it
+                        _sim.HandleKill(c, s.Source, TacticDamageKind.DoT); // clears the list — stop touching it
                         return false;
                     }
                     s.IntervalRemaining = s.IntervalTicks;

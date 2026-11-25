@@ -42,24 +42,33 @@ namespace FantasyManager.Match
         /// 5 heroes are assembled.
         /// Team tactics (team-tactics §7.1): <paramref name="moveTactic"/> / <paramref name="opTactic"/> = the
         /// battle draft's enum NAMES (DeckPresetData.MoveTactic/OpTactic) via ParseTactics; the enemy's come from
-        /// the picked preset. Leader = each team's first assembled hero.
+        /// the picked preset.
+        /// Leader (deck-leader §6.1): player = DeckLeaderRules.Resolve(the ACTUALLY assembled Team0 ids in order,
+        /// <paramref name="leaderHeroId"/>) — a leader dropped by assembly (deleted / duplicate) or none given → the
+        /// first assembled hero, silently; enemy = the preset's LeaderSlot hero (out of range / empty slot → Warn +
+        /// first assembled hero); mirror fallback → first hero. Not interim. Every hero's LeaderTrait is resolved
+        /// from one per-match LeaderTraitCatalog (anyone may become an interim leader).
         /// </summary>
         public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
-            string moveTactic = null, string opTactic = null)
+            string moveTactic = null, string opTactic = null, string leaderHeroId = null)
         {
             // skills §3.4 — one catalog per match, shared by both teams (heroes share SkillDef instances).
             SkillCatalog skills = SkillCatalog.Build(data);
+            // deck-leader §1/§6.1 — same pattern for leader traits (unknown EffectType warns once, at build).
+            LeaderTraitCatalog leaderTraits = LeaderTraitCatalog.Build(data);
 
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
-            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills);
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, out TeamTactics enemySlots);
+            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits);
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits,
+                out TeamTactics enemySlots, out string enemyLeaderId);
 
-            // team-tactics §7.1 — slots + leader (first assembled hero; filled even when not FocusFire so a
-            // between-rounds switch has one), then the view-facing leader flag (FocusFire teams only).
+            // team-tactics §7.1 / deck-leader §6.1 — slots + leader (filled even when not FocusFire: it drives the
+            // leader effect and a between-rounds switch to FocusFire), then the view-facing FocusFire flag.
             TeamTactics playerSlots = ParseTactics(moveTactic, opTactic);
-            var team0Tactics = new TeamTactics(playerSlots.Move, playerSlots.Op, FirstHeroId(team0));
-            var team1Tactics = new TeamTactics(enemySlots.Move, enemySlots.Op, FirstHeroId(team1));
+            var team0Tactics = new TeamTactics(playerSlots.Move, playerSlots.Op,
+                DeckLeaderRules.Resolve(HeroIdsOf(team0), leaderHeroId));
+            var team1Tactics = new TeamTactics(enemySlots.Move, enemySlots.Op, enemyLeaderId);
             RefreshLeaderFlags(team0, team0Tactics);
             RefreshLeaderFlags(team1, team1Tactics);
 
@@ -104,6 +113,36 @@ namespace FantasyManager.Match
 
         private static string FirstHeroId(List<HeroCombatant> team) =>
             team != null && team.Count > 0 && team[0] != null ? team[0].HeroId : null;
+
+        // Assembly-time only (allocates): the team's hero ids in assembly order (DeckLeaderRules input, deck-leader §5.2).
+        private static List<string> HeroIdsOf(List<HeroCombatant> team)
+        {
+            var ids = new List<string>(team != null ? team.Count : 0);
+            if (team == null) return ids;
+            for (int i = 0; i < team.Count; i++) ids.Add(team[i]?.HeroId);
+            return ids;
+        }
+
+        /// <summary>
+        /// deck-leader §6.3 — replaces a team's current leader (the interim leader of the 30 s window) and recomputes
+        /// the FocusFire view flag. Slots are kept. false = missing setup / id (nothing changed). Callers validate the
+        /// hero (MatchController: a living hero of that team).
+        /// </summary>
+        public static bool SetLeader(MatchSetup setup, int teamId, string heroId, bool interim)
+        {
+            if (setup == null || string.IsNullOrEmpty(heroId)) return false;
+            if (teamId == 0)
+            {
+                setup.Team0Tactics = setup.Team0Tactics.WithLeader(heroId, interim);
+                RefreshLeaderFlags(setup.Team0, setup.Team0Tactics);
+            }
+            else
+            {
+                setup.Team1Tactics = setup.Team1Tactics.WithLeader(heroId, interim);
+                RefreshLeaderFlags(setup.Team1, setup.Team1Tactics);
+            }
+            return true;
+        }
 
         // IsTacticLeader (match-scoped, view-read, §9) = the leader of a FocusFire team; everyone else false.
         private static void RefreshLeaderFlags(List<HeroCombatant> team, TeamTactics tactics)
@@ -171,7 +210,9 @@ namespace FantasyManager.Match
                 }
             }
 
-            // team-tactics §7.2 — the draft's slots replace Team0's (leader id kept); Team1 untouched.
+            // team-tactics §7.2 — the draft's slots replace Team0's; the leader (id AND interim flag) is kept — the
+            // draft's LeaderHeroId is NOT applied mid-match (deck-leader §6.3: only the 30 s interim pick changes it).
+            // Team1 untouched.
             TeamTactics slots = ParseTactics(draft.MoveTactic, draft.OpTactic);
             setup.Team0Tactics = setup.Team0Tactics.WithSlots(slots.Move, slots.Op);
             RefreshLeaderFlags(setup.Team0, setup.Team0Tactics);
@@ -213,7 +254,8 @@ namespace FantasyManager.Match
         }
 
         private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
-            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills)
+            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills,
+            LeaderTraitCatalog leaderTraits)
         {
             var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
             if (lineup == null) return team0;
@@ -245,7 +287,8 @@ namespace FantasyManager.Match
                 }
 
                 var pos = new SimVec2(zone.ClampX(entry.PosX), zone.ClampY(entry.PosY));
-                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos, skills: skills);
+                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos, skills: skills,
+                    leaderTraits: leaderTraits);
 
                 // Override the class default (already resolved by Create) with the
                 // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
@@ -264,13 +307,15 @@ namespace FantasyManager.Match
         // §3.3 — EnemyPreset consumption via PickEnemyPreset. Empty/failed
         // presets -> mirror fallback (safety net, enemy-preset.md §0).
         private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            SkillCatalog skills, out TeamTactics enemySlots)
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, out TeamTactics enemySlots, out string leaderId)
         {
             EnemyPresetData picked = PickEnemyPreset(data, matchSeed);
             if (picked == null)
             {
                 enemySlots = TeamTactics.Default(); // mirror fallback = no preset → default tactics (team-tactics §10)
-                return BuildMirrorFallback(data, playerHeroes, skills);
+                List<HeroCombatant> mirror = BuildMirrorFallback(data, playerHeroes, skills, leaderTraits);
+                leaderId = FirstHeroId(mirror);     // deck-leader §6.1 — mirror: first hero
+                return mirror;
             }
 
             // team-tactics §2.4 — unlike the player draft, an EMPTY preset cell warns too (un-reimported JSON / data hole).
@@ -284,30 +329,61 @@ namespace FantasyManager.Match
             var team1 = new List<HeroCombatant>(5);
             // combat-ai §4.2 — enemy role is overridden per preset slot (Position/
             // Target/Reaction); tactic slots stay class-based (as for the player).
-            AddEnemySlot(data, skills, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
+            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
                 picked.Slot0_Position, picked.Slot0_Target, picked.Slot0_Reaction);
-            AddEnemySlot(data, skills, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
+            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
                 picked.Slot1_Position, picked.Slot1_Target, picked.Slot1_Reaction);
-            AddEnemySlot(data, skills, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
+            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
                 picked.Slot2_Position, picked.Slot2_Target, picked.Slot2_Reaction);
-            AddEnemySlot(data, skills, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
+            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
                 picked.Slot3_Position, picked.Slot3_Target, picked.Slot3_Reaction);
-            AddEnemySlot(data, skills, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
+            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
                 picked.Slot4_Position, picked.Slot4_Target, picked.Slot4_Reaction);
 
+            leaderId = ResolveEnemyLeader(picked, team1);
             return team1;
         }
 
-        private static void AddEnemySlot(IGameDataProvider data, SkillCatalog skills, List<HeroCombatant> team1, int presetId,
-            int slotIndex, int charId, float posX, float posY, string posBehavior, string targetPriority, string reaction)
+        // deck-leader §3.3 / §6.1 — the preset's LeaderSlot (0~4) names the leader; out of range or an empty slot
+        // (CharId 0) → Warn + the first assembled hero. A filled slot is always assembled (AddEnemySlot skips only
+        // CharId 0), so its combatant id E{preset}_{slot} is in team1.
+        private static string ResolveEnemyLeader(EnemyPresetData picked, List<HeroCombatant> team1)
+        {
+            int slot = picked.LeaderSlot;
+            if (slot >= 0 && slot <= 4 && SlotCharId(picked, slot) != 0) return EnemyCombatantId(picked.Id, slot);
+
+            string first = FirstHeroId(team1);
+            Log.Warn($"[Match] MatchAssembler: enemy preset {picked.Id} LeaderSlot {slot} is out of range or an empty slot " +
+                $"-> leader = first assembled hero '{first ?? "-"}'.");
+            return first;
+        }
+
+        private static int SlotCharId(EnemyPresetData p, int slot)
+        {
+            switch (slot)
+            {
+                case 0: return p.Slot0_CharId;
+                case 1: return p.Slot1_CharId;
+                case 2: return p.Slot2_CharId;
+                case 3: return p.Slot3_CharId;
+                case 4: return p.Slot4_CharId;
+                default: return 0;
+            }
+        }
+
+        private static string EnemyCombatantId(int presetId, int slotIndex) => $"E{presetId}_{slotIndex}";
+
+        private static void AddEnemySlot(IGameDataProvider data, SkillCatalog skills, LeaderTraitCatalog leaderTraits,
+            List<HeroCombatant> team1, int presetId, int slotIndex, int charId, float posX, float posY, string posBehavior,
+            string targetPriority, string reaction)
         {
             if (charId == 0) return; // empty slot -> skip
 
-            string combatantId = $"E{presetId}_{slotIndex}";
+            string combatantId = EnemyCombatantId(presetId, slotIndex);
             // Enemy presets carry both skills too (skills §3.4); tactic slots stay class-default, so the auto
             // flags computed by the factory stand (only the role is overridden below).
             HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1,
-                new SimVec2(posX, posY), skills);
+                new SimVec2(posX, posY), skills, leaderTraits);
 
             // Override the class-default role with the preset slot's role (§4.2).
             // Fallback = the fixed FallbackRole (HoldLine/Nearest/Independent),
@@ -322,7 +398,7 @@ namespace FantasyManager.Match
         // CharacterIds onto the opposite side (X sign flipped, "우측 배치")
         // so a match can still be assembled (enemy-preset.md §0).
         private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes,
-            SkillCatalog skills)
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits)
         {
             PlayerZone zone = PlayerZone.FromData(data);
             float mirroredX = -zone.XMax;
@@ -334,7 +410,7 @@ namespace FantasyManager.Match
                 int characterId = playerHeroes[i].Genetic.CharacterId;
                 string combatantId = $"Mirror_{i}";
                 team1.Add(CombatantFactory.CreateFromCharacter(data, characterId, combatantId, teamId: 1,
-                    new SimVec2(mirroredX, y), skills));
+                    new SimVec2(mirroredX, y), skills, leaderTraits)); // mirror: the character's initial trait (§6.1)
             }
             return team1;
         }

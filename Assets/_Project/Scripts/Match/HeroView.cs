@@ -439,7 +439,8 @@ namespace FantasyManager.Match
 
         // team-tactics §9.2: status icon row. The side is rebuilt from the LIVE tactics (leader resolved from the current
         // roster; the sim's round-start "dead leader = null" differs only for a dead leader, whose own row is hidden
-        // anyway). Same sums as the sim's DamageMul via TeamTacticRules; allocation-free, read-only.
+        // anyway). Same helpers as the sim's DamageMul via TeamTacticRules (given SUM, taken PRODUCT — §4/§9.2
+        // 2026-11-25); allocation-free, read-only.
         private void ReconcileStatusIcons(int team)
         {
             if (_statusIcons == null) return;

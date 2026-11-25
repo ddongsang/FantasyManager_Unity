@@ -28,6 +28,25 @@ namespace FantasyManager.Combat
     }
 
     /// <summary>
+    /// The pieces of one DamageMul (observer-only bookkeeping — the sim never reads them back into state).
+    /// FocusBonus = the FocusFire given term actually added (0 for DoT); LeaderGiven = the leader given term added to
+    /// the given sum; LeaderExecute = the part of LeaderGiven that is ExecuteDamageUp (target-dependent — the orange
+    /// "+N", deck-leader §8.3.2); LeaderTaken = the leader taken term (its factor = max(0, 1 + LeaderTaken));
+    /// GivenFactor = max(0, 1 + given sum); TakenProduct = Π max(0, 1 + taken term) over every applied taken term
+    /// (1 when none); TakenProductExceptLeader = the same product without the leader factor.
+    /// </summary>
+    public struct DamageTerms
+    {
+        public float FocusBonus;
+        public float LeaderGiven;
+        public float LeaderExecute;
+        public float LeaderTaken;
+        public float GivenFactor;
+        public float TakenProduct;
+        public float TakenProductExceptLeader;
+    }
+
+    /// <summary>
     /// Pure team-tactic rules (team-tactics §3–§5) shared by the sim and the tests. No RNG, no allocation —
     /// in-place scans of the combatant list only. Never touches IGameDataProvider (numbers come in as
     /// TeamTacticTuning, resolved at assembly).
@@ -36,40 +55,101 @@ namespace FantasyManager.Combat
     {
         // ── §4 Damage multiplier ────────────────────────────────────────
         /// <summary>
-        /// max(0, 1 + given terms + taken terms) — ADDITIVE (§4 table). Given (attacker's team): AllIn +bonus;
-        /// LastStand +perDeath × min(maxStacks, dead allies of the attacker); FocusFire +bonus when
-        /// <see cref="IsFocusFireHit"/> (never for DoT). Taken (target's team): LastStand +taken; FocusFire
-        /// +leaderTaken when the target IS the leader; Preserve +returnTaken when the target came back from its retreat
-        /// (§5.1, 2026-11-17); Phalanx isolated +penalty / 1 ally −one / 2+ allies −two.
-        /// Returns exactly 1 when no term applies (callers then skip the multiply — bit-identical).
+        /// max(0, 1 + Σ given) × Π max(0, 1 + taken_i) — given terms ADD, taken terms MULTIPLY (§4, 2026-11-25 ADR
+        /// "피해 공식"). Given (attacker's team): AllIn +bonus; LastStand +perDeath × min(maxStacks, dead allies of the
+        /// attacker); FocusFire +bonus when <see cref="IsFocusFireHit"/> (never for DoT). Taken (target's team, table
+        /// order): LastStand +taken; FocusFire +leaderTaken when the target IS the leader; Phalanx isolated +penalty /
+        /// 1 ally −one / 2+ allies −two; Preserve +returnTaken when the target came back from its retreat (§5.1).
+        /// Returns exactly 1 when no term applies (callers then skip the multiply — bit-identical); a single given term
+        /// gives exactly 1 + g and a single taken term exactly 1 + t (the pre-2026-11-25 values).
         /// <paramref name="attacker"/> may be null (only the taken terms apply).
         /// </summary>
         public static float DamageMul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind,
             in TacticSide attackerSide, in TacticSide targetSide, IReadOnlyList<HeroCombatant> combatants,
             in TeamTacticTuning t)
         {
-            if (target == null) return 1f;
-            float sum = 0f;
+            LeaderSide none = default;
+            return DamageMul(attacker, target, kind, in attackerSide, in targetSide, in none, in none, 0f, combatants,
+                in t, out _);
+        }
 
-            // Given terms (attacker's team). The Op switch is exclusive, so FocusFire never mixes with the team terms.
+        /// <summary>
+        /// The full §4 multiplier with the deck-leader terms (deck-leader §7.2), fixed float order:
+        /// ① G = tactic given terms (table order) + leader given term, by addition → m = 1 + G, floored at 0;
+        /// ② for every applied taken term in table order (tactic taken terms, then the leader taken term):
+        /// m *= max(0, 1 + t). No taken term → no multiply. Leader terms come from <see cref="LeaderRules.GivenTerm"/>
+        /// (attacker's team side) / <see cref="LeaderRules.TakenTerm"/> (target's team side), judged now; a side with no
+        /// active leader effect adds nothing (its branch is skipped, so a leader-less call is bit-identical to the
+        /// tactic-only overload). <paramref name="tickStartElapsed"/> = the round time at the start of the current tick
+        /// (OpeningRush). <paramref name="terms"/> reports the pieces (observer bookkeeping only).
+        /// </summary>
+        public static float DamageMul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind,
+            in TacticSide attackerSide, in TacticSide targetSide, in LeaderSide attackerLead, in LeaderSide targetLead,
+            float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t, out DamageTerms terms)
+        {
+            terms = default;
+            terms.GivenFactor = 1f;
+            terms.TakenProduct = 1f;
+            terms.TakenProductExceptLeader = 1f;
+            if (target == null) return 1f;
+            float given = 0f;
+
+            // ① Given terms (attacker's team). The Op switch is exclusive, so FocusFire never mixes with the team terms.
             if (attacker != null)
             {
                 if (attackerSide.Op == OpTactic.FocusFire)
                 {
                     if (kind != TacticDamageKind.DoT && IsFocusFireHit(attacker, target, attackerSide.Leader))
-                        sum += t.FocusFireBonus;
+                    {
+                        given += t.FocusFireBonus;
+                        terms.FocusBonus = t.FocusFireBonus;
+                    }
                 }
                 else
                 {
-                    AddGivenTeamTerms(ref sum, attacker, in attackerSide, combatants, in t);
+                    AddGivenTeamTerms(ref given, attacker, in attackerSide, combatants, in t);
+                }
+
+                // Leader given term (deck-leader §7.2) — after the tactic given terms, into the same sum.
+                if (attackerLead.Trait != null)
+                {
+                    float lg = LeaderRules.GivenTerm(attacker, target, in attackerLead, tickStartElapsed);
+                    if (lg != 0f)
+                    {
+                        given = (float)(given + lg);
+                        terms.LeaderGiven = lg;
+                        if (attackerLead.Effect == LeaderEffectType.ExecuteDamageUp) terms.LeaderExecute = lg;
+                    }
                 }
             }
 
-            AddTakenTerms(ref sum, target, in targetSide, combatants, in t);
+            // Every intermediate is pinned to single precision with (float) (ComputeFlightTicks discipline): Mono may
+            // evaluate float arithmetic wider, and an unpinned value would differ by JIT. 1 + g is exact in any wider
+            // format, so the pinned result is round32(1 + g) — the same value the pre-2026-11-25 `float mul = 1f + sum`
+            // produced (it was rounded at the latest by the float return).
+            float m = (float)(1f + given);
+            if (!(m > 0f)) m = 0f;
+            terms.GivenFactor = m;
 
-            if (sum == 0f) return 1f;
-            float mul = 1f + sum;
-            return mul > 0f ? mul : 0f;
+            // ② Taken terms (target's team) — each its own factor, tactic terms then the leader term.
+            bool anyTaken = false;
+            float product = 1f;
+            MulTakenTerms(ref m, ref product, ref anyTaken, target, in targetSide, combatants, in t);
+            terms.TakenProductExceptLeader = product;
+
+            if (targetLead.Trait != null)
+            {
+                float lt = LeaderRules.TakenTerm(target, in targetLead);
+                if (lt != 0f)
+                {
+                    MulFactor(ref m, ref product, ref anyTaken, lt);
+                    terms.LeaderTaken = lt;
+                }
+            }
+            terms.TakenProduct = product;
+
+            if (given == 0f && !anyTaken) return 1f; // no term at all → exactly 1 (callers skip the multiply)
+            return m;
         }
 
         /// <summary>
@@ -85,15 +165,54 @@ namespace FantasyManager.Combat
         }
 
         /// <summary>
-        /// All taken terms of <paramref name="target"/> (§4) — LastStand, FocusFire leader, Preserve return, Phalanx.
-        /// Shared by <see cref="DamageMul"/> and the status-icon row (§9.2).
+        /// The tactic-only GivenTeamSum plus the target-independent leader given term (MeleeDamageUp / OpeningRush — deck-leader §8.3.1), in the
+        /// DamageMul order. The target-dependent terms (FocusFire bonus, ExecuteDamageUp) are never here.
         /// </summary>
-        public static float TakenSum(HeroCombatant target, in TacticSide targetSide,
+        public static float GivenTeamSum(HeroCombatant attacker, in TacticSide attackerSide, in LeaderSide attackerLead,
+            float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            float sum = GivenTeamSum(attacker, in attackerSide, combatants, in t);
+            float lg = LeaderRules.GivenTeamTerm(attacker, in attackerLead, tickStartElapsed);
+            if (lg != 0f) sum = (float)(sum + lg);
+            return sum;
+        }
+
+        /// <summary>
+        /// The taken product of <paramref name="target"/> (§4): Π max(0, 1 + t) over its tactic taken terms (LastStand,
+        /// FocusFire leader, Phalanx, Preserve return — table order); 1 when none. The SAME helper DamageMul multiplies
+        /// with, shared with the status-icon row (§9.2: "taken" icons judge this product against 1).
+        /// </summary>
+        public static float TakenProduct(HeroCombatant target, in TacticSide targetSide,
             IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
-            float sum = 0f;
-            if (target != null) AddTakenTerms(ref sum, target, in targetSide, combatants, in t);
-            return sum;
+            float m = 1f, product = 1f;
+            bool any = false;
+            if (target != null) MulTakenTerms(ref m, ref product, ref any, target, in targetSide, combatants, in t);
+            return product;
+        }
+
+        /// <summary>
+        /// The tactic TakenProduct × the leader taken factor (LeaderAuraTakenDown by the hero's own position, GuardOath —
+        /// deck-leader §8.3.1), in the DamageMul order.
+        /// </summary>
+        public static float TakenProduct(HeroCombatant target, in TacticSide targetSide, in LeaderSide targetLead,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            float m = 1f, product = 1f;
+            bool any = false;
+            if (target == null) return product;
+            MulTakenTerms(ref m, ref product, ref any, target, in targetSide, combatants, in t);
+            float lt = LeaderRules.TakenTerm(target, in targetLead);
+            if (lt != 0f) MulFactor(ref m, ref product, ref any, lt);
+            return product;
+        }
+
+        /// <summary>One taken factor (§4): max(0, 1 + term), pinned to single precision (= round32(1 + t), the old
+        /// single-taken-term value).</summary>
+        public static float TakenFactor(float term)
+        {
+            float f = (float)(1f + term);
+            return f > 0f ? f : 0f;
         }
 
         // Accumulates into the caller's sum in the original term order (float addition order kept).
@@ -115,24 +234,37 @@ namespace FantasyManager.Combat
             }
         }
 
-        private static void AddTakenTerms(ref float sum, HeroCombatant target, in TacticSide targetSide,
-            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        // Multiplies each applied tactic taken term into m (and the running product) in the §4 TABLE order:
+        // LastStand cost → FocusFire leader cost → Phalanx → Preserve return cost (float multiplication order fixed).
+        private static void MulTakenTerms(ref float m, ref float product, ref bool any, HeroCombatant target,
+            in TacticSide targetSide, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
             switch (targetSide.Op)
             {
                 case OpTactic.LastStand:
-                    sum += t.LastStandTaken;
+                    MulFactor(ref m, ref product, ref any, t.LastStandTaken);
                     break;
                 case OpTactic.FocusFire:
                     if (targetSide.Leader != null && ReferenceEquals(target, targetSide.Leader))
-                        sum += t.FocusFireLeaderTaken;
-                    break;
-                case OpTactic.Preserve:
-                    if (target.RetreatReturned) sum += t.PreserveReturnTaken;
+                        MulFactor(ref m, ref product, ref any, t.FocusFireLeaderTaken);
                     break;
             }
 
-            if (targetSide.Move == MoveTactic.Phalanx) sum += PhalanxTerm(target, combatants, in t);
+            if (targetSide.Move == MoveTactic.Phalanx)
+                MulFactor(ref m, ref product, ref any, PhalanxTerm(target, combatants, in t));
+
+            if (targetSide.Op == OpTactic.Preserve && target.RetreatReturned)
+                MulFactor(ref m, ref product, ref any, t.PreserveReturnTaken);
+        }
+
+        // Each step pinned to single precision. With m = 1 and one factor: (float)(1 × f) = f exactly, so a single
+        // taken term gives round32(1 + t) — bit-identical to the old additive result.
+        private static void MulFactor(ref float m, ref float product, ref bool any, float term)
+        {
+            float f = TakenFactor(term);
+            m = (float)(m * f);
+            product = (float)(product * f);
+            any = true;
         }
 
         /// <summary>
@@ -276,6 +408,8 @@ namespace FantasyManager.Combat
         /// <summary>
         /// The round's FocusFire leader (§3.4/§7.3 step 5): the team's hero whose HeroId = LeaderHeroId — only when
         /// Op is FocusFire and that hero is alive at round start; otherwise null (no effect/cost this round).
+        /// LeaderHeroId is the team's CURRENT leader, interim leaders included (deck-leader §6.4) — so once the 30 s
+        /// window names an interim leader, FocusFire follows it from the next round (no "no successor" rule).
         /// </summary>
         public static HeroCombatant ResolveLeader(IReadOnlyList<HeroCombatant> combatants, int teamId, in TeamTactics tactics)
         {

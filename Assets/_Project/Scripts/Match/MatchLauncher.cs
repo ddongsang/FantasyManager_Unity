@@ -159,9 +159,10 @@ namespace FantasyManager.Match
             MatchSetup setup;
             try
             {
-                // team-tactics §7.1 — the draft's two tactic NAMES are parsed inside Build (ParseTactics).
+                // team-tactics §7.1 — the draft's two tactic NAMES are parsed inside Build (ParseTactics);
+                // deck-leader §6.1 — the draft's leader id is resolved against the assembled Team0 there too.
                 setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, draft.Heroes, MatchSeed, _cfg,
-                    draft.MoveTactic, draft.OpTactic);
+                    draft.MoveTactic, draft.OpTactic, draft.LeaderHeroId);
             }
             catch (Exception e)
             {

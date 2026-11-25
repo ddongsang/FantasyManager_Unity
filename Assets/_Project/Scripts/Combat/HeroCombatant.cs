@@ -91,6 +91,16 @@ namespace FantasyManager.Combat
         public bool RetreatReturned;                // Preserve (§5.1): came back from this round's retreat → takes +ReturnTaken (view reads it, §9.2)
         public bool IsTacticLeader;                 // FocusFire leader — MATCH-scoped, set by MatchAssembler (view reads it, §9)
 
+        // ── Deck leader (deck-leader §7.1). LeaderTrait = this hero's effect IF it leads (match-scoped, resolved once at
+        //    assembly for EVERY hero — anyone may become an interim leader; null = none → no leader branch runs).
+        //    The rest is round-scoped (ResetRoundAiState) and stays neutral (1 / false / 0) on a team whose leader has
+        //    no such effect → the pre-leader arithmetic is untouched (bit-identical, §7.0).
+        public LeaderTraitDef LeaderTrait;
+        public float LeaderMoveMul = 1f;            // OpeningRush move factor, refreshed at each tick start (§7.3)
+        public bool GuardOathUsed;                  // GuardOath: this round's one trigger is spent (§7.6)
+        public int GuardOathTicks;                  // GuardOath: ticks left of the taken-damage reduction (> 0 = on)
+        public int GuardOathStartTick = -1;         // sim tick count of the trigger — the ①b countdown skips that tick (§7.6 "from the next tick")
+
         /// <summary>
         /// Enemy-side pick predicate (team-tactics §5.2): alive and not retreating. Every enemy-target selection uses
         /// this instead of IsAlive; ally-side picks (heal / shield) keep IsAlive. Equals IsAlive when no Preserve.
@@ -171,6 +181,7 @@ namespace FantasyManager.Combat
                 float v = ApplyStatMods(StatKind.MoveSpeed, Stats.MoveSpeed);
                 if (TacticMoveMul != 1f) v *= TacticMoveMul;
                 if (TacticPhaseMoveMul != 1f) v *= TacticPhaseMoveMul;
+                if (LeaderMoveMul != 1f) v *= LeaderMoveMul; // deck-leader §7.1 — after the tactic factors
                 return v;
             }
         }
@@ -255,6 +266,10 @@ namespace FantasyManager.Combat
             RetreatRemaining = 0f;          // team-tactics §5.1 — one Preserve retreat per hero per round
             RetreatUsed = false;
             RetreatReturned = false;        // the return cost never carries into the next round
+            LeaderMoveMul = 1f;             // deck-leader §7.1 — round-scoped leader state
+            GuardOathUsed = false;
+            GuardOathTicks = 0;
+            GuardOathStartTick = -1;
         }
 
         /// <summary>
@@ -319,6 +334,7 @@ namespace FantasyManager.Combat
             TauntTicks = 0;
             SkillApproachTarget = null;
             RetreatRemaining = 0f; // team-tactics §5.1 — a corpse is not "retreating" (view icon, review 2026-11-13)
+            GuardOathTicks = 0;    // deck-leader §7.6 — the reduction ends with its hero
         }
     }
 }

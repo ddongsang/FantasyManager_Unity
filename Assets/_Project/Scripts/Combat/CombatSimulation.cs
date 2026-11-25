@@ -19,6 +19,10 @@ namespace FantasyManager.Combat
     /// Team tactics (team-tactics spec §3–§5): round-start multipliers, OpeningBurst phases, Preserve retreat,
     /// enemy-pick exclusion of retreating heroes and one damage multiplier at the three damage sites — all
     /// inert for TeamTactics.None (bit-identical), and none of it draws RNG.
+    /// Deck leader (deck-leader spec §7): the round's LeaderSide per team, leader terms in the SAME damage multiplier at
+    /// the three damage sites, the OpeningRush move factor at tick start, the kill hook (KillHeal / SkillKillRefund),
+    /// the received-heal factor and GuardOath — every branch skipped for a team with no leader effect (no leader,
+    /// null trait, the legacy ctors), no RNG anywhere.
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
@@ -51,10 +55,20 @@ namespace FantasyManager.Combat
         private readonly TeamTacticTuning _tacticTuning;
         private readonly TacticSide _side0;
         private readonly TacticSide _side1;
-        private readonly bool _anyTacticDamage;   // any side adds a damage term → DamageMul consulted
+        private readonly bool _anyTacticDamage;   // any side (tactic OR leader effect) adds a damage term → DamageMul consulted
         private readonly bool _anyBurst;          // OpeningBurst phase refresh at tick start
         private readonly bool _preserve0;         // Preserve retreat rules active per team
         private readonly bool _preserve1;
+
+        // Deck leader (deck-leader §7.1/§7.7) — the round's leader per team (alive at round start, else empty) and the
+        // per-effect gates. All false / empty without a leader effect → every leader branch is skipped (§7.0).
+        private readonly ILeaderObserver _leaderObserver; // = observer as ILeaderObserver, cast once (§8.6)
+        private readonly LeaderSide _lead0;
+        private readonly LeaderSide _lead1;
+        private readonly bool _anyRush;           // OpeningRush move factor refresh at tick start (§7.3)
+        private readonly bool _anyGuardOath;      // GuardOath trigger check after damage (§7.6)
+        private readonly bool _anyKillHook;       // KillHeal / SkillKillRefund after a kill (§7.4)
+        private float _tickStartElapsed;          // Elapsed before this tick's advance — OpeningRush judgement (§7.2/§7.3)
 
         // Arena half extents (combat-baseline §4), resolved once from the tuning. A non-positive value
         // (degenerate tuning, e.g. default(CombatTuning)) falls back to the spec default rather than
@@ -166,8 +180,24 @@ namespace FantasyManager.Combat
                 TeamTacticRules.ResolveLeader(_processOrder, 0, in team0Tactics));
             _side1 = new TacticSide(team1Tactics.Move, team1Tactics.Op,
                 TeamTacticRules.ResolveLeader(_processOrder, 1, in team1Tactics));
-            _anyTacticDamage = _side0.AffectsDamage || _side1.AffectsDamage;
+
+            // deck-leader §7.7 step 6 — the round's leader side: LeaderHeroId's hero if alive now, with its trait.
+            _leaderObserver = observer as ILeaderObserver;
+            _lead0 = LeaderRules.ResolveSide(_processOrder, 0, team0Tactics.LeaderHeroId);
+            _lead1 = LeaderRules.ResolveSide(_processOrder, 1, team1Tactics.LeaderHeroId);
+            _anyRush = _lead0.Effect == LeaderEffectType.OpeningRush || _lead1.Effect == LeaderEffectType.OpeningRush;
+            _anyGuardOath = _lead0.Effect == LeaderEffectType.GuardOath || _lead1.Effect == LeaderEffectType.GuardOath;
+            _anyKillHook = IsKillHookEffect(_lead0.Effect) || IsKillHookEffect(_lead1.Effect);
+
+            // §7.2 — the damage multiplier is consulted when a tactic OR a leader effect can add a term.
+            _anyTacticDamage = _side0.AffectsDamage || _side1.AffectsDamage || _lead0.AffectsDamage || _lead1.AffectsDamage;
+
+            // §7.7 step 7 — OpeningRush first-tick value (round time 0); the tick-start refresh keeps it from tick 1 on.
+            if (_anyRush) RefreshRushMove(0f);
         }
+
+        private static bool IsKillHookEffect(LeaderEffectType e) =>
+            e == LeaderEffectType.KillHeal || e == LeaderEffectType.SkillKillRefund;
 
         // team-tactics §7.3 steps 2–4. 2) every hero back to neutral, then the 기동 slot's fixed factors (ForcedMarch
         // target = this round's living fastest teammate) and the OpeningBurst first phase; 3) ForcedMarch skill
@@ -223,6 +253,20 @@ namespace FantasyManager.Combat
             }
         }
 
+        // deck-leader §7.3 — OpeningRush move factor of the rush team(s) for a tick starting at tickStartElapsed: 1 + P2
+        // while the leader lives and the round time is under P1, else 1. Judged at TICK START (after RefreshBurstPhase),
+        // so a leader falling mid-tick switches the speed off from the NEXT tick (damage terms stop at once, §7.2).
+        private void RefreshRushMove(float tickStartElapsed)
+        {
+            for (int i = 0; i < _processOrder.Count; i++)
+            {
+                HeroCombatant c = _processOrder[i];
+                LeaderSide lead = LeadOf(c.TeamId);
+                if (lead.Effect != LeaderEffectType.OpeningRush) continue;
+                c.LeaderMoveMul = LeaderRules.RushMoveMul(in lead, tickStartElapsed);
+            }
+        }
+
         // §6.8 rule 3 — ① base MoveSpeed descending → ② different teams: the _tieFirstTeam team first →
         // ③ same team: TeamSlot ascending. A total order over distinct heroes (TeamSlot unique per team), so the
         // unstable List.Sort is still deterministic.
@@ -260,7 +304,9 @@ namespace FantasyManager.Combat
         // One tick. Returns true when the round has ended this tick (spec §11.2).
         public bool Tick()
         {
+            _tickStartElapsed = Elapsed;                // deck-leader §7.2/§7.3 — this tick's start time
             if (_anyBurst) RefreshBurstPhase(Elapsed); // team-tactics §3.5 — by the round time at tick start
+            if (_anyRush) RefreshRushMove(Elapsed);    // deck-leader §7.3 — same point, after the burst phase
             Elapsed += _tickInterval;
             _tickCount++;
 
@@ -544,11 +590,12 @@ namespace FantasyManager.Combat
             // Team-tactic damage multiplier (team-tactics §4, site 1): after the roll (made at launch), before
             // ApplyDamage, judged NOW (a projectile's FocusFire check uses the leader's target at arrival). The final
             // value is written back so OnAttackResolved / damage numbers see the applied damage. Mul 1 → untouched.
+            // Given terms add, taken terms multiply (§4, ADR 2026-11-25); the leader terms join the same multiplier
+            // (deck-leader §7.2). BonusDamage is observer-only (§8.3.2).
             AttackResult r = result;
             if (!r.Evaded)
             {
-                float mul = TacticDamageMul(attacker, target, TacticDamageKind.BasicAttack);
-                if (mul != 1f) r.Damage *= mul;
+                r.Damage = ScaleDamage(attacker, target, TacticDamageKind.BasicAttack, r.Damage, out r.BonusDamage);
 
                 // ApplyDamage arithmetic unchanged; the shield read + event are observer-only (skills §9 MED-1).
                 float shieldBefore = target.ShieldHp;
@@ -556,6 +603,7 @@ namespace FantasyManager.Combat
                 float absorbed = shieldBefore - target.ShieldHp;
                 _skillObserver?.OnDamageTaken(target, hpLost, absorbed);
                 ApplyHitStunIfLanded(target, attacker, hpLost, absorbed); // combat-baseline §12.1
+                AfterDamageApplied(target, hpLost);                       // deck-leader §7.6 GuardOath trigger
             }
 
             target.LastAttackedBy = attacker;
@@ -564,7 +612,7 @@ namespace FantasyManager.Combat
             _observer?.OnAttackResolved(attacker, target, in r);
             if (!target.IsAlive) // alive -> dead transition (guarded above)
             {
-                HandleKill(target, attacker);
+                HandleKill(target, attacker, TacticDamageKind.BasicAttack);
             }
         }
 
@@ -603,13 +651,110 @@ namespace FantasyManager.Combat
         /// (skills §9.2: one helper, same writes in the same order). Callers guarantee the transition happened
         /// on this call (the target was alive before the damage). The killer may already be dead (ranged /
         /// projectile skill / DoT source) — Avenger skips dead killers via its IsAlive check.
+        /// Deck leader (§7.4): then the leader kill hook — <paramref name="kind"/> = the damage that killed (basic /
+        /// skill Damage part / DoT).
         /// </summary>
-        internal void HandleKill(HeroCombatant target, HeroCombatant killer)
+        internal void HandleKill(HeroCombatant target, HeroCombatant killer, TacticDamageKind kind)
+        {
+            bool unused = false;
+            HandleKill(target, killer, kind, null, ref unused);
+        }
+
+        /// <summary>
+        /// The skill Damage-part form: <paramref name="skill"/> = the killing SkillDef; <paramref name="refundUsed"/> =
+        /// the caller's once-per-ApplyAt SkillKillRefund flag (§7.4 — an area skill killing several refunds once).
+        /// </summary>
+        internal void HandleKill(HeroCombatant target, HeroCombatant killer, TacticDamageKind kind, SkillDef skill,
+            ref bool refundUsed)
         {
             target.LastKilledBy = killer;
             target.KilledRecency = _tuning.ReactionTimeoutSeconds; // Avenger trigger (decays even while dead, §11.2)
             target.ClearStatusesOnDeath();                         // skills §4.2 — no event (view clears on death)
             _observer?.OnHeroDied(target);
+
+            if (_anyKillHook) LeaderOnKill(killer, kind, skill, ref refundUsed); // deck-leader §7.4 — after the kill handling
+        }
+
+        // deck-leader §7.4 — KillHeal (any damage kind) / SkillKillRefund (skill Damage part only, once per ApplyAt).
+        // Both need the killer ALIVE and its team's leader alive now. A heal is not damage: no hit stun, no reaction record.
+        private void LeaderOnKill(HeroCombatant killer, TacticDamageKind kind, SkillDef skill, ref bool refundUsed)
+        {
+            if (killer == null || !killer.IsAlive) return;
+            LeaderSide lead = LeadOf(killer.TeamId);
+            if (!lead.IsActive) return;
+
+            switch (lead.Effect)
+            {
+                case LeaderEffectType.KillHeal:
+                {
+                    // Every kill heals (an area skill killing 3 heals 3 times, §7.4). Not boosted by HealReceivedUp
+                    // (§7.4/§7.5) — a team has one leader effect anyway.
+                    float healed = killer.Heal((float)(killer.Stats.MaxHp * lead.Trait.P1)); // pinned single precision
+                    if (_leaderObserver != null)
+                    {
+                        _leaderObserver.OnLeaderEffect(lead.Leader, killer, LeaderEffectType.KillHeal, healed);
+                        // No proc when nothing was restored (full HP) — no floating text for a zero (§8.6, user 2026-11-25).
+                        if (healed > 0f) _leaderObserver.OnLeaderProc(lead.Leader, killer, LeaderEffectType.KillHeal);
+                    }
+                    break;
+                }
+                case LeaderEffectType.SkillKillRefund:
+                {
+                    if (kind != TacticDamageKind.Skill || skill == null || refundUsed) return;
+                    SkillState[] slots = killer.Skills;
+                    for (int i = 0; i < slots.Length; i++)
+                    {
+                        if (!ReferenceEquals(slots[i].Def, skill)) continue;
+                        float before = slots[i].CooldownRemaining;
+                        float keep = (float)(1f - lead.Trait.P1);                        // pinned single precision
+                        slots[i].CooldownRemaining = (float)(before * keep);
+                        refundUsed = true;
+                        if (_leaderObserver != null)
+                        {
+                            float refunded = (float)(before - slots[i].CooldownRemaining);
+                            _leaderObserver.OnLeaderEffect(lead.Leader, killer, LeaderEffectType.SkillKillRefund, refunded);
+                            // No proc when the cooldown was already 0 — nothing to show (§8.6, user 2026-11-25).
+                            if (refunded > 0f) _leaderObserver.OnLeaderProc(lead.Leader, killer, LeaderEffectType.SkillKillRefund);
+                        }
+                        return; // the slot holding that SkillDef — first match
+                    }
+                    break;
+                }
+            }
+        }
+
+        // deck-leader §7.6 — GuardOath trigger, right after damage ACTUALLY reduced the target's HP (all three damage
+        // sites). Does not reduce the triggering hit; the countdown runs from the next tick's ①b.
+        internal void AfterDamageApplied(HeroCombatant target, float hpLost)
+        {
+            if (!_anyGuardOath || !(hpLost > 0f) || !target.IsAlive) return;
+            LeaderSide lead = LeadOf(target.TeamId);
+            if (!LeaderRules.ShouldTriggerGuardOath(target, in lead)) return;
+
+            target.GuardOathUsed = true;
+            target.GuardOathTicks = LeaderRules.GuardOathTicks(lead.Trait.P2, _tickInterval);
+            target.GuardOathStartTick = _tickCount;
+            _leaderObserver?.OnLeaderProc(lead.Leader, target, LeaderEffectType.GuardOath); // trigger moment (§8.6/§9.2)
+        }
+
+        /// <summary>
+        /// deck-leader §7.5 — a skill Heal part on <paramref name="target"/>: the target team's received-heal factor
+        /// (HealReceivedUp, leader alive now) or the plain heal. Returns the HP actually restored. Without the effect
+        /// it is exactly <c>target.Heal(amount)</c> (bit-identical).
+        /// </summary>
+        internal float ApplySkillHeal(HeroCombatant target, float amount)
+        {
+            LeaderSide lead = LeadOf(target.TeamId);
+            float mul = LeaderRules.HealReceivedMul(in lead);
+            if (mul == 1f) return target.Heal(amount);
+
+            // Leader path only — every intermediate pinned to single precision (the plain path above stays exactly the
+            // pre-leader expression shape; SkillGolden covers it).
+            float before = target.CurrentHp;
+            float plain = (float)(Math.Min(target.Stats.MaxHp, (float)(before + amount)) - before); // cap-applied unboosted heal
+            float healed = target.Heal((float)(amount * mul));
+            _leaderObserver?.OnLeaderEffect(lead.Leader, target, LeaderEffectType.HealReceivedUp, (float)(healed - plain));
+            return healed;
         }
 
         // ── Skills (skills §7.1 steps 3–4) ───────────────────────────────
@@ -684,19 +829,80 @@ namespace FantasyManager.Combat
         public HeroCombatant FocusLeaderOf(int teamId) => teamId == 0 ? _side0.Leader : _side1.Leader;
 
         /// <summary>
-        /// §4 — the ONE damage multiplier for all three damage sites (basic-attack ApplyHit, the skill Damage part,
-        /// a DoT hit). Exactly 1 when no side's tactic adds a damage term (the callers then skip the multiply).
+        /// This round's leader side of a team (deck-leader §6.2/§7.1): the current leader if it was alive at round
+        /// start, with its trait; empty otherwise. Read-only (view status icons, stats leader registration).
         /// </summary>
-        internal float TacticDamageMul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind)
+        public LeaderSide LeaderSideOf(int teamId) => LeadOf(teamId);
+
+        /// <summary>Round time at the start of the current (last-run) tick — the OpeningRush clock (deck-leader §7.2).</summary>
+        public float TickStartElapsed => _tickStartElapsed;
+
+        /// <summary>Ticks run so far this round (the tick being run, while inside Tick).</summary>
+        public int TickCount => _tickCount;
+
+        /// <summary>
+        /// §4 + deck-leader §7.2 — the ONE damage scaling for all three damage sites (basic-attack ApplyHit, the skill
+        /// Damage part, a DoT hit): rolled × max(0, 1 + given sum) × Π max(0, 1 + taken term), judged now (given terms
+        /// add, taken terms multiply — ADR 2026-11-25). Returns <paramref name="rolled"/> untouched when no side can add
+        /// a term or no term applies (bit-identical).
+        /// Observer-only outputs (§8.3.2 / §8.6, T = the taken product): <paramref name="bonusDamage"/> =
+        /// rolled × (FocusFire bonus + ExecuteDamageUp term) × T, clamped to [0, returned damage], 0 for DoT;
+        /// OnLeaderEffect given = rolled × leader given term × T (subject = attacker), taken = the damage the leader
+        /// factor removed = rolled × max(0, 1 + G) × T_except_leader × (1 − leader factor) (subject = target).
+        /// Neither feeds back into the sim.
+        /// </summary>
+        internal float ScaleDamage(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind, float rolled,
+            out float bonusDamage)
         {
-            if (!_anyTacticDamage || target == null) return 1f;
+            bonusDamage = 0f;
+            if (!_anyTacticDamage || target == null) return rolled;
+
             TacticSide attackerSide = attacker != null ? SideOf(attacker.TeamId) : default;
             TacticSide targetSide = SideOf(target.TeamId);
-            return TeamTacticRules.DamageMul(attacker, target, kind, in attackerSide, in targetSide, _processOrder,
-                in _tacticTuning);
+            LeaderSide attackerLead = attacker != null ? LeadOf(attacker.TeamId) : default;
+            LeaderSide targetLead = LeadOf(target.TeamId);
+            float mul = TeamTacticRules.DamageMul(attacker, target, kind, in attackerSide, in targetSide,
+                in attackerLead, in targetLead, _tickStartElapsed, _processOrder, in _tacticTuning, out DamageTerms terms);
+            // rolled × mul is exact in any wider format (24-bit × 24-bit mantissas), so the pinned value is the single
+            // rounding of the exact product — identical to the pre-leader `r.Damage *= mul` / `damage *= mul` stores.
+            float damage = mul != 1f ? (float)(rolled * mul) : rolled;
+
+            // Observer-only values below — pinned step by step so every runtime reports the same numbers.
+            if (kind != TacticDamageKind.DoT)
+            {
+                float targeted = (float)(terms.FocusBonus + terms.LeaderExecute);
+                if (targeted != 0f)
+                {
+                    // The taken product scales the bonus share too, so it can't exceed the final damage; the clamp
+                    // to [0, damage] only guards bad data (a negative term).
+                    float bonus = (float)((float)(rolled * targeted) * terms.TakenProduct);
+                    if (!(bonus > 0f)) bonus = 0f;
+                    bonusDamage = bonus < damage ? bonus : damage;
+                }
+            }
+
+            if (_leaderObserver != null)
+            {
+                if (terms.LeaderGiven != 0f)
+                {
+                    float added = (float)((float)(rolled * terms.LeaderGiven) * terms.TakenProduct);
+                    _leaderObserver.OnLeaderEffect(attackerLead.Leader, attacker, attackerLead.Effect, added);
+                }
+                if (terms.LeaderTaken != 0f)
+                {
+                    float cut = (float)(1f - TeamTacticRules.TakenFactor(terms.LeaderTaken));
+                    float without = (float)((float)(rolled * terms.GivenFactor) * terms.TakenProductExceptLeader);
+                    float prevented = (float)(without * cut);
+                    _leaderObserver.OnLeaderEffect(targetLead.Leader, target, targetLead.Effect, prevented);
+                }
+            }
+
+            return damage;
         }
 
         private TacticSide SideOf(int teamId) => teamId == 0 ? _side0 : _side1; // struct copy, no allocation
+
+        private LeaderSide LeadOf(int teamId) => teamId == 0 ? _lead0 : _lead1;   // struct copy, no allocation
 
         // §5.1 — one retreating turn: no target decision, skill or attack; move straight away from the nearest
         // living enemy at EffectiveMoveSpeed unless move-locked or hit-stunned (baseline rule kept); arena clamp; then the

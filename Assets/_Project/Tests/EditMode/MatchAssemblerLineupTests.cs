@@ -339,8 +339,9 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(OpTactic.FocusFire, bad2.Op);
         }
 
+        // deck-leader §6.1 (§11.2 rename): no deck LeaderHeroId → the first ASSEMBLED hero.
         [Test]
-        public void Build_DraftTactics_ToTeam0_LeaderIsFirstAssembledHero()
+        public void Build_DraftTactics_ToTeam0_NoDeckLeader_LeaderIsFirstAssembledHero()
         {
             FakeGameData data = ProviderWithPresets();
             // ghost (missing) and a duplicate are skipped → the first ASSEMBLED hero is "arc".
@@ -354,9 +355,113 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(MoveTactic.Skirmish, setup.Team0Tactics.Move);
             Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op);
             Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId);
+            Assert.IsFalse(setup.Team0Tactics.LeaderIsInterim);
             Assert.IsTrue(setup.Team0[0].IsTacticLeader, "FocusFire team → leader flag on");
             Assert.IsFalse(setup.Team0[1].IsTacticLeader);
             Assert.AreEqual(TeamTacticTuning.DefaultPhalanxRadius, setup.TacticTuning.PhalanxRadius); // Resolve fallback
+        }
+
+        // ── deck-leader §6.1 — deck leader / enemy LeaderSlot / traits ──
+
+        [Test]
+        public void Build_DeckLeader_IsTeam0Leader()
+        {
+            FakeGameData data = ProviderWithPresets();
+            var lineup = new List<LineupEntryData> { Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
+
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), "Skirmish", "FocusFire", "arc");
+
+            Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId);
+            Assert.IsFalse(setup.Team0Tactics.LeaderIsInterim);
+            Assert.IsFalse(setup.Team0[0].IsTacticLeader);
+            Assert.IsTrue(setup.Team0[1].IsTacticLeader, "FocusFire flag on the deck leader");
+        }
+
+        [Test]
+        public void Build_DeckLeaderNotAssembled_FirstAssembledHero()
+        {
+            FakeGameData data = ProviderWithPresets();
+            var lineup = new List<LineupEntryData> { Entry("ghost", -300f, 0f), Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
+
+            // A leader that isn't in the collection (deleted) is skipped by assembly → the first assembled hero.
+            Assert.AreEqual("war", MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), null, null, "ghost")
+                .Team0Tactics.LeaderHeroId);
+            // A leader not in this lineup at all → same.
+            Assert.AreEqual("war", MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), null, null, "war2")
+                .Team0Tactics.LeaderHeroId);
+            Assert.AreEqual("war", MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), null, null, string.Empty)
+                .Team0Tactics.LeaderHeroId);
+        }
+
+        [Test]
+        public void Build_EnemyLeaderSlot_NamesThatSlot_OutOfRangeWarnsFirst()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            var preset = new EnemyPresetData
+            {
+                Id = 1, EnemyMoveTactic = "Skirmish", EnemyOpTactic = "FocusFire", LeaderSlot = 2,
+                Slot0_CharId = MetaUiTestSupport.ArcherCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
+                Slot2_CharId = MetaUiTestSupport.WarriorCharId, Slot2_PosX = 600f, Slot2_PosY = 100f,
+            };
+            data.Add(preset);
+
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
+            Assert.AreEqual("E1_2", setup.Team1Tactics.LeaderHeroId);
+            Assert.IsFalse(setup.Team1[0].IsTacticLeader);
+            Assert.IsTrue(setup.Team1[1].IsTacticLeader);
+
+            preset.LeaderSlot = 5;
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 5"));
+            Assert.AreEqual("E1_0", MatchAssembler.Build(data, Heroes(), 0, Cfg()).Team1Tactics.LeaderHeroId);
+
+            preset.LeaderSlot = 1; // empty slot
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 1"));
+            Assert.AreEqual("E1_0", MatchAssembler.Build(data, Heroes(), 0, Cfg()).Team1Tactics.LeaderHeroId);
+        }
+
+        [Test]
+        public void Build_LeaderTraits_ResolvedForEveryHero_PlayerExpressed_EnemyAndMirrorInitial()
+        {
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            data.Add(new LeaderTraitData { Id = 1, EffectType = "MeleeDamageUp", Param1 = 0.08f },
+                new LeaderTraitData { Id = 4, EffectType = "KillHeal", Param1 = 0.1f });
+            // The enemy characters lead with their InitialLeaderTraitId (replaces the Warrior row in place).
+            data.Add(new CharacterData
+            {
+                Id = MetaUiTestSupport.WarriorCharId, DisplayName = "Warrior", BaseHP = 500, BaseAttack = 40, BaseDefense = 20,
+                BaseSpeed = 90, ClassId = "Warrior", Grade = "N", InitialLeaderTraitId = 4,
+            });
+            var lineup = new List<LineupEntryData> { Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
+
+            // Mirror fallback first (no presets): mirror heroes use the character's initial trait.
+            MatchSetup mirror = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg());
+            Assert.AreEqual(LeaderEffectType.MeleeDamageUp, mirror.Team0[0].LeaderTrait.EffectType, "player: expressed trait 1");
+            Assert.AreEqual(LeaderEffectType.MeleeDamageUp, mirror.Team0[1].LeaderTrait.EffectType);
+            Assert.AreEqual(LeaderEffectType.KillHeal, mirror.Team1[0].LeaderTrait.EffectType, "mirror of the Warrior: 4");
+            Assert.IsNull(mirror.Team1[1].LeaderTrait, "Archer: InitialLeaderTraitId 0 → none");
+            Assert.AreEqual("Mirror_0", mirror.Team1Tactics.LeaderHeroId);
+
+            data.Add(Preset(1, MetaUiTestSupport.WarriorCharId));
+            MatchSetup preset = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg());
+            Assert.AreEqual(LeaderEffectType.KillHeal, preset.Team1[0].LeaderTrait.EffectType, "enemy preset: initial trait");
+            Assert.AreSame(preset.Team0[0].LeaderTrait, preset.Team0[1].LeaderTrait, "one def per trait per match");
+        }
+
+        [Test]
+        public void ApplyTactics_KeepsLeaderIdAndInterimFlag()
+        {
+            FakeGameData data = ProviderWithPresets();
+            var lineup = new List<LineupEntryData> { Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
+            MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), null, null, "war");
+            Assert.IsTrue(MatchAssembler.SetLeader(setup, 0, "arc", interim: true));
+
+            var draft = new DeckPresetData { Heroes = lineup, MoveTactic = "Phalanx", OpTactic = "FocusFire", LeaderHeroId = "war" };
+            Assert.IsTrue(MatchAssembler.ApplyTactics(data, setup, draft));
+            Assert.AreEqual(MoveTactic.Phalanx, setup.Team0Tactics.Move);
+            Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId, "the draft's leader is not applied mid-match");
+            Assert.IsTrue(setup.Team0Tactics.LeaderIsInterim);
+            Assert.IsTrue(setup.Team0[1].IsTacticLeader);
+            Assert.IsFalse(setup.Team0[0].IsTacticLeader);
         }
 
         [Test]
@@ -372,8 +477,10 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(setup.Team0[1].IsTacticLeader);
         }
 
+        // deck-leader §3.3 (§11.2 update): LeaderSlot 0 (the default) on an EMPTY slot 0 → Warn + the first assembled
+        // hero (slot 1's combatant).
         [Test]
-        public void Build_EnemyPresetColumns_ToTeam1_LeaderIsFirstNonEmptySlot()
+        public void Build_EnemyPresetColumns_ToTeam1_EmptyLeaderSlot_WarnsFirstAssembledHero()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             data.Add(new EnemyPresetData
@@ -384,6 +491,7 @@ namespace FantasyManager.Tests.EditMode
                 Slot2_CharId = MetaUiTestSupport.WarriorCharId, Slot2_PosX = 600f, Slot2_PosY = 100f,
             });
 
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 0"));
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
 
             Assert.AreEqual(MoveTactic.Skirmish, setup.Team1Tactics.Move);

@@ -22,8 +22,9 @@ namespace FantasyManager.Match
 
     /// <summary>
     /// Pure decisions of the status icon row (team-tactics §9.2), EditMode-tested. Read-only sim state in, a bit mask
-    /// (bit = <see cref="StatusIcon"/> value) out. The damage icons use the SAME sums as the sim's DamageMul
-    /// (TeamTacticRules.GivenTeamSum / TakenSum) so icons and sim can never disagree. No allocation.
+    /// (bit = <see cref="StatusIcon"/> value) out. The damage icons use the SAME helpers as the sim's DamageMul
+    /// (TeamTacticRules.GivenTeamSum = the given sum, TakenProduct = the taken product) so icons and sim can never
+    /// disagree. No allocation.
     /// </summary>
     internal static class StatusIconRules
     {
@@ -57,9 +58,10 @@ namespace FantasyManager.Match
             float given = TeamTacticRules.GivenTeamSum(self, in side, combatants, in tuning);
             if (given > Epsilon) mask |= Bit(StatusIcon.DamageGivenUp);
 
-            float taken = TeamTacticRules.TakenSum(self, in side, combatants, in tuning);
-            if (taken > Epsilon) mask |= Bit(StatusIcon.DamageTakenUp);
-            else if (taken < -Epsilon) mask |= Bit(StatusIcon.DamageTakenDown);
+            // Taken terms multiply (team-tactics §4/§9.2, 2026-11-25) → the icon judges the taken PRODUCT against 1.
+            float taken = TeamTacticRules.TakenProduct(self, in side, combatants, in tuning);
+            if (taken > 1f + Epsilon) mask |= Bit(StatusIcon.DamageTakenUp);
+            else if (taken < 1f - Epsilon) mask |= Bit(StatusIcon.DamageTakenDown);
 
             float attackCd = self.TacticAttackCdMul * self.TacticPhaseAttackCdMul;
             if (attackCd < 1f - Epsilon) mask |= Bit(StatusIcon.AttackSpeedUp);

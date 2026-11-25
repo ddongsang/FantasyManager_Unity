@@ -8,13 +8,16 @@ namespace FantasyManager.Match
     /// order (first, second); neither may mutate sim state.
     /// Skills (skills spec §13.6): also an ISkillObserver — skill events go to whichever children implement
     /// ISkillObserver (cast once here, like CombatSimulation does), in the same (first, second) order.
+    /// Deck leader (deck-leader §8.6): also an ILeaderObserver, forwarded the same way.
     /// </summary>
-    public sealed class CompositeSimObserver : ISimObserver, ISkillObserver
+    public sealed class CompositeSimObserver : ISimObserver, ISkillObserver, ILeaderObserver
     {
         private readonly ISimObserver _first;
         private readonly ISimObserver _second;
         private readonly ISkillObserver _firstSkill;
         private readonly ISkillObserver _secondSkill;
+        private readonly ILeaderObserver _firstLeader;
+        private readonly ILeaderObserver _secondLeader;
 
         public CompositeSimObserver(ISimObserver first, ISimObserver second)
         {
@@ -22,6 +25,22 @@ namespace FantasyManager.Match
             _second = second;
             _firstSkill = first as ISkillObserver;
             _secondSkill = second as ISkillObserver;
+            _firstLeader = first as ILeaderObserver;
+            _secondLeader = second as ILeaderObserver;
+        }
+
+        // ── ILeaderObserver (deck-leader §8.6) ───────────────────────────
+
+        public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
+        {
+            _firstLeader?.OnLeaderEffect(leader, subject, type, amount);
+            _secondLeader?.OnLeaderEffect(leader, subject, type, amount);
+        }
+
+        public void OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type)
+        {
+            _firstLeader?.OnLeaderProc(leader, subject, type);
+            _secondLeader?.OnLeaderProc(leader, subject, type);
         }
 
         public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)

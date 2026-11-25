@@ -13,13 +13,28 @@ namespace FantasyManager.Match
     /// Skills (skills spec §13.6, ✅Q3): skill Damage hits and DoT ticks count too, on the same basis as a
     /// basic attack (raw damage, overkill included, evades excluded); a DoT tick is credited to its source.
     /// Healing is not counted (v1).
+    /// Deck leader (deck-leader §8.6): also an ILeaderObserver — accumulates each Team0 leader's contribution (the
+    /// enemy's is never shown, D8). One row per Team0 hero that led at least one round (original + interim → 2 rows),
+    /// registered by MatchController at round start (<see cref="NoteRoundLeader"/>) so a zero contribution still shows.
     /// </summary>
-    public sealed class MatchStatsCollector : ISimObserver, ISkillObserver
+    public sealed class MatchStatsCollector : ISimObserver, ISkillObserver, ILeaderObserver
     {
         private readonly List<HeroCombatant> _team0;                 // assembly order = MVP tie-break
         private readonly Dictionary<HeroCombatant, float> _dealt;    // Team0 heroes only
         private float _team0Dealt;
         private float _team0Taken;
+
+        // deck-leader §8.6 — per-leader contribution, pre-populated for every Team0 hero (any may become an interim
+        // leader) so an effect event only updates an existing key (no per-event allocation).
+        private readonly Dictionary<HeroCombatant, float> _leaderAmount;
+        private readonly List<LeaderRow> _leaders = new List<LeaderRow>(2); // first-leadership order
+
+        private struct LeaderRow
+        {
+            public HeroCombatant Hero;
+            public LeaderEffectType Effect;
+            public bool IsInterim;
+        }
 
         /// <param name="team0">Team0 in assembly order (MVP tie → earlier entry wins). Copied.</param>
         public MatchStatsCollector(IReadOnlyList<HeroCombatant> team0)
@@ -27,13 +42,49 @@ namespace FantasyManager.Match
             int count = team0 != null ? team0.Count : 0;
             _team0 = new List<HeroCombatant>(count);
             _dealt = new Dictionary<HeroCombatant, float>(count > 0 ? count : 1);
+            _leaderAmount = new Dictionary<HeroCombatant, float>(count > 0 ? count : 1);
             for (int i = 0; i < count; i++)
             {
                 HeroCombatant hero = team0[i];
                 if (hero == null || _dealt.ContainsKey(hero)) continue;
                 _team0.Add(hero);
                 _dealt[hero] = 0f;
+                _leaderAmount[hero] = 0f;
             }
+        }
+
+        /// <summary>
+        /// deck-leader §8.6 — registers <paramref name="leader"/> as a Team0 round leader (MatchController calls it at
+        /// every round start with the round's LeaderSide.Leader). Ignored: null, not Team0, no trait (no effect →
+        /// nothing to show), not a Team0 hero given to the ctor, or already registered (its first interim flag stays).
+        /// </summary>
+        public void NoteRoundLeader(HeroCombatant leader, bool isInterim)
+        {
+            if (leader == null || leader.TeamId != 0 || leader.LeaderTrait == null) return;
+            if (!_leaderAmount.ContainsKey(leader) || IndexOfLeader(leader) >= 0) return;
+            _leaders.Add(new LeaderRow { Hero = leader, Effect = leader.LeaderTrait.EffectType, IsInterim = isInterim });
+        }
+
+        // ── ILeaderObserver (deck-leader §8.6) ───────────────────────────
+
+        public void OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type) { } // view-only (floating text)
+
+        public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
+        {
+            if (leader == null || leader.TeamId != 0) return; // D8 — the enemy's contribution is not shown
+            if (!_leaderAmount.TryGetValue(leader, out float sum)) return;
+            _leaderAmount[leader] = sum + amount;
+            // A leader seen only through events (no round registration — tests / tools): register on first event.
+            if (IndexOfLeader(leader) < 0) _leaders.Add(new LeaderRow { Hero = leader, Effect = type, IsInterim = false });
+        }
+
+        private int IndexOfLeader(HeroCombatant hero)
+        {
+            for (int i = 0; i < _leaders.Count; i++)
+            {
+                if (ReferenceEquals(_leaders[i].Hero, hero)) return i;
+            }
+            return -1;
         }
 
         public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds)
@@ -106,6 +157,21 @@ namespace FantasyManager.Match
                 }
             }
 
+            var leaderRows = new List<LeaderContributionStat>(_leaders.Count);
+            for (int i = 0; i < _leaders.Count; i++)
+            {
+                LeaderRow row = _leaders[i];
+                leaderRows.Add(new LeaderContributionStat
+                {
+                    HeroId = row.Hero.HeroId,
+                    DisplayName = row.Hero.DisplayName,
+                    LeaderTraitId = row.Hero.LeaderTrait != null ? row.Hero.LeaderTrait.Id : 0,
+                    Effect = row.Effect,
+                    IsInterim = row.IsInterim,
+                    Amount = _leaderAmount[row.Hero],
+                });
+            }
+
             return new MatchStatsSnapshot
             {
                 BattleSeconds = battleSeconds,
@@ -115,8 +181,24 @@ namespace FantasyManager.Match
                 Team0DamageTaken = _team0Taken,
                 MvpHeroId = mvpId,
                 MvpDamage = mvpDamage,
+                LeaderContributions = leaderRows,
             };
         }
+    }
+
+    /// <summary>
+    /// One Team0 leader's contribution (deck-leader §8.6) — raw accumulated amount (the screen rounds it). Amount unit
+    /// by Effect: damage added (MeleeDamageUp / OpeningRush / ExecuteDamageUp), damage prevented (LeaderAuraTakenDown /
+    /// GuardOath), HP healed (KillHeal), extra HP healed (HealReceivedUp), cooldown seconds removed (SkillKillRefund).
+    /// </summary>
+    public sealed class LeaderContributionStat
+    {
+        public string HeroId;
+        public string DisplayName;
+        public int LeaderTraitId;          // LeaderTraitTable Id (effect name lookup), 0 if unknown
+        public LeaderEffectType Effect;
+        public bool IsInterim;             // led first as an interim leader (silver crown)
+        public float Amount;
     }
 
     /// <summary>Display-only match statistics (rewards-season spec §6.3).</summary>
@@ -132,5 +214,8 @@ namespace FantasyManager.Match
         /// <summary>Team0 hero with the most damage dealt; null when nobody dealt any.</summary>
         public string MvpHeroId;
         public float MvpDamage;
+
+        /// <summary>Team0 leaders in first-leadership order (deck-leader §8.6). Empty, never null, from Snapshot.</summary>
+        public List<LeaderContributionStat> LeaderContributions = new List<LeaderContributionStat>();
     }
 }

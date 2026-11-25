@@ -192,9 +192,11 @@ namespace FantasyManager.Combat
         /// Player hero → combatant. <paramref name="skills"/> (skills §3.4): genetic slot = the hero's
         /// expressed basic skill, class slot = HeroClassData.ClassSkillId. null (old callers / tests) → both
         /// slots empty → exactly the pre-skill behavior (the §14.1 bit-identity basis).
+        /// <paramref name="leaderTraits"/> (deck-leader §6.1): LeaderTrait = the hero's ExpressedLeaderTrait from the
+        /// per-match catalog; null (old callers / tests) → no leader trait → no leader effect (bit-identical).
         /// </summary>
         public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position,
-            SkillCatalog skills = null)
+            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null)
         {
             CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
@@ -246,6 +248,7 @@ namespace FantasyManager.Combat
                 Role = role,
             };
             AttachSkills(combatant, skills, hero.Genetic.ExpressedBasicSkill, cls);
+            combatant.LeaderTrait = leaderTraits?.Find(hero.Genetic.ExpressedLeaderTrait); // deck-leader §6.1 — every hero
             return combatant;
         }
 
@@ -285,7 +288,7 @@ namespace FantasyManager.Combat
         /// (no duplication of the data-error defense).
         /// </summary>
         public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos,
-            SkillCatalog skills = null)
+            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null)
         {
             CharacterData ch = data.GetById<CharacterData>(characterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
@@ -329,6 +332,8 @@ namespace FantasyManager.Combat
             };
             // skills §3.4 — enemy presets carry both skills too: genetic = the character's initial skill.
             AttachSkills(combatant, skills, ch?.InitialBasicSkillId ?? 0, cls);
+            // deck-leader §6.1 — enemy / mirror heroes lead with the character's initial leader trait.
+            combatant.LeaderTrait = leaderTraits?.Find(ch?.InitialLeaderTraitId ?? 0);
             return combatant;
         }
     }
