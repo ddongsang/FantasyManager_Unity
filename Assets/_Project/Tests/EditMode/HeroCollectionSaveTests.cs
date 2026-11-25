@@ -31,7 +31,7 @@ namespace FantasyManager.Tests.EditMode
             var writerCollection = new HeroCollection(writerSave);
 
             var hero = new HeroInfo();
-            hero.InitializeFirstGen("hero-1", "owner-1", 7, 2, 3);
+            hero.InitializeFirstGen("hero-1", "owner-1", 7, 2, 3, 4);
             writerCollection.Add(hero);
             writerCollection.Save();
 

@@ -115,7 +115,7 @@ namespace FantasyManager.Tests.EditMode
             data.Add(new CharacterData
             {
                 Id = 1, DisplayName = "W", BaseHP = 1000, BaseAttack = 80, BaseDefense = 50, BaseSpeed = 100,
-                InitialPersonalityId = 1, InitialBasicSkillId = 1, ClassId = "Warrior", Grade = "N",
+                InitialPersonalityId = 1, InitialBasicSkillId = 1, InitialLeaderTraitId = 1, ClassId = "Warrior", Grade = "N",
             });
             data.Add(new HeroClassData { Id = 1, ClassId = "Warrior", BaseAttackRange = 200f, BaseCritMultiplier = 1.5f, ClassSkillId = warriorClassSkill });
             data.Add(ShippedRows());
@@ -125,7 +125,7 @@ namespace FantasyManager.Tests.EditMode
         private static HeroInfo Hero(int expressedSkill)
         {
             var hero = new HeroInfo();
-            hero.InitializeFirstGen("hero-1", "owner", 1, 1, expressedSkill);
+            hero.InitializeFirstGen("hero-1", "owner", 1, 1, expressedSkill, 1);
             return hero;
         }
 

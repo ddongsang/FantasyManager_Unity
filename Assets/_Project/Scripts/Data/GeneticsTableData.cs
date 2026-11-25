@@ -26,6 +26,7 @@ namespace FantasyManager.Data
         public int InitialBasicSkillId;
         public string ClassId;            // HeroClassTable.ClassId reference (e.g. "Warrior")
         public string Grade;              // N/R/SR/SSR — SINGLE SOURCE of hero grade (acquisition spec §3.1); parse via HeroGrades.Of
+        public int InitialLeaderTraitId;  // deck-leader §3.2 — LeaderTraitTable Id; appended LAST (old JSON = 0)
     }
 
     [Serializable]
@@ -48,6 +49,29 @@ namespace FantasyManager.Data
     public class PersonalityDominanceTable
     {
         public List<PersonalityAlleleData> rows;
+    }
+
+    // deck-leader §3.1 — leader-trait allele (third pool). Param1~3 meaning depends on EffectType (spec §7);
+    // EffectType stays string (Data cannot reference Combat's LeaderEffectType).
+    [Serializable]
+    public class LeaderTraitData : IIntKeyedRow
+    {
+        int IIntKeyedRow.RowKey => Id;
+
+        public int Id;
+        public string DisplayName;
+        public string Description;
+        public string EffectType;
+        public float Param1;
+        public float Param2;
+        public float Param3;
+        public string Dominance;          // "Dominant"/"Recessive" kept as string (PersonalityAlleleData precedent)
+    }
+
+    [Serializable]
+    public class LeaderTraitTable
+    {
+        public List<LeaderTraitData> rows;
     }
 
     [Serializable]

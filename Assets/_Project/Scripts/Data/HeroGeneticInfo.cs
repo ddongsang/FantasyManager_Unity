@@ -16,6 +16,8 @@ namespace FantasyManager.Data
         public int Generation;
         public int PersonalityPoolSize;
         public int BasicSkillPoolSize;
+        public int ExpressedLeaderTrait;  // deck-leader §2 — appended LAST; old saves = 0
+        public int LeaderTraitPoolSize;
 
         public bool IsEmpty() => CharacterId == 0;
         public bool IsValid() => !IsEmpty();
@@ -34,6 +36,8 @@ namespace FantasyManager.Data
         public int ExpressedBasicSkill;
         public AllelePool PersonalityPool = new(); // carried forward to offspring
         public AllelePool BasicSkillPool = new();
+        public int ExpressedLeaderTrait; // deck-leader §2 — decided once at birth (LeaderTraitTable Id)
+        public AllelePool LeaderTraitPool = new(); // third pool, carried forward to offspring
         public int Generation = 1; // 1 = gacha/recruit, capped at 4 (design)
         public ParentSnapshot Parent1 = new();
         public ParentSnapshot Parent2 = new();
@@ -46,6 +50,7 @@ namespace FantasyManager.Data
         {
             if (CharacterId == 0) return false;
             if (ExpressedPersonality == 0 || ExpressedBasicSkill == 0) return false;
+            if (ExpressedLeaderTrait == 0) return false; // deck-leader §2
             if (Generation < 1 || Generation > 4) return false;
 
             if (Generation == 1)

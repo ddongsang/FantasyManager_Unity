@@ -50,6 +50,7 @@ namespace FantasyManager.Editor
             bool okRecruitTime = TryConvertRecruitTimeTable(dataFolder, out var recruitTimeRows);
             bool okEssenceType = TryConvertEssenceTypeTable(dataFolder, out var essenceTypeRows);
             bool okSkill = TryConvertSkillTable(dataFolder, out var skillRows);
+            bool okLeaderTrait = TryConvertLeaderTraitTable(dataFolder, out var leaderTraitRows);
 
             // ── Phase 2: cross-table reference checks — warning only (spec §13 Q11) ──
             if (okCharacter && okHeroClass)
@@ -132,6 +133,25 @@ namespace FantasyManager.Editor
                 }
             }
 
+            // deck-leader §3.2/§3.3: leader-trait references (warning only, never blocks JSON).
+            if (okCharacter && okLeaderTrait)
+            {
+                var traitIds = new HashSet<int>(leaderTraitRows.Select(t => t.Id));
+                foreach (var c in characterRows)
+                {
+                    if (!traitIds.Contains(c.InitialLeaderTraitId))
+                        Log.Warn($"CharacterTable: Id={c.Id} InitialLeaderTraitId {c.InitialLeaderTraitId} not found in LeaderTraitTable.");
+                }
+            }
+            if (okEnemyPreset)
+            {
+                foreach (var p in enemyPresetRows)
+                {
+                    if (p.LeaderSlot < 0 || p.LeaderSlot > 4)
+                        Log.Warn($"EnemyPresetTable: Id={p.Id} LeaderSlot {p.LeaderSlot} out of range 0~4.");
+                }
+            }
+
             // ── Phase 3: write (only for tables that passed Phase 1) ──
             int success = 0;
             success += WriteIfOk(okConstant, outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });
@@ -154,8 +174,9 @@ namespace FantasyManager.Editor
             success += WriteIfOk(okRecruitTime, outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
             success += WriteIfOk(okEssenceType, outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
             success += WriteIfOk(okSkill, outputFolder, "SkillTable", new SkillTable { rows = skillRows });
+            success += WriteIfOk(okLeaderTrait, outputFolder, "LeaderTraitTable", new LeaderTraitTable { rows = leaderTraitRows });
 
-            const int totalTables = 20;
+            const int totalTables = 21;
             Log.Info($"CsvToJsonImporter: converted {success}/{totalTables} tables (failed {totalTables - success}).");
 
             AssetDatabase.Refresh();
@@ -193,7 +214,7 @@ namespace FantasyManager.Editor
         private static bool TryConvertCharacterTable(string dataFolder, out List<CharacterData> rows) =>
             TryConvertTable(
                 "CharacterTable", dataFolder,
-                new[] { "---", "DisplayName", "SpawnClass", "BaseHP", "BaseAttack", "BaseDefense", "BaseSpeed", "InitialPersonalityId", "InitialBasicSkillId", "ClassId", "Grade" },
+                new[] { "---", "DisplayName", "SpawnClass", "BaseHP", "BaseAttack", "BaseDefense", "BaseSpeed", "InitialPersonalityId", "InitialBasicSkillId", "ClassId", "Grade", "InitialLeaderTraitId" },
                 (row, idx) => new CharacterData
                 {
                     Id = Int(row, idx, "---"),
@@ -207,6 +228,7 @@ namespace FantasyManager.Editor
                     InitialBasicSkillId = Int(row, idx, "InitialBasicSkillId"),
                     ClassId = Str(row, idx, "ClassId"),
                     Grade = Str(row, idx, "Grade"),
+                    InitialLeaderTraitId = Int(row, idx, "InitialLeaderTraitId"),
                 },
                 r => r.Id.ToString(),
                 out rows);
@@ -219,6 +241,25 @@ namespace FantasyManager.Editor
                 {
                     Id = Int(row, idx, "---"),
                     AlleleName = Str(row, idx, "AlleleName"),
+                    Dominance = Str(row, idx, "Dominance"),
+                },
+                r => r.Id.ToString(),
+                out rows);
+
+        // deck-leader §3.1 — Param1~3 meaning varies by EffectType; unused = 0.
+        private static bool TryConvertLeaderTraitTable(string dataFolder, out List<LeaderTraitData> rows) =>
+            TryConvertTable(
+                "LeaderTraitTable", dataFolder,
+                new[] { "---", "DisplayName", "Description", "EffectType", "Param1", "Param2", "Param3", "Dominance" },
+                (row, idx) => new LeaderTraitData
+                {
+                    Id = Int(row, idx, "---"),
+                    DisplayName = Str(row, idx, "DisplayName"),
+                    Description = Str(row, idx, "Description"),
+                    EffectType = Str(row, idx, "EffectType"),
+                    Param1 = Float(row, idx, "Param1"),
+                    Param2 = Float(row, idx, "Param2"),
+                    Param3 = Float(row, idx, "Param3"),
                     Dominance = Str(row, idx, "Dominance"),
                 },
                 r => r.Id.ToString(),
@@ -343,6 +384,7 @@ namespace FantasyManager.Editor
             }
             expected.Add("EnemyMoveTactic");
             expected.Add("EnemyOpTactic");
+            expected.Add("LeaderSlot"); // deck-leader §3.3 — appended LAST
             return expected.ToArray();
         }
 
@@ -376,6 +418,7 @@ namespace FantasyManager.Editor
 
                     EnemyMoveTactic = Str(row, idx, "EnemyMoveTactic"),
                     EnemyOpTactic = Str(row, idx, "EnemyOpTactic"),
+                    LeaderSlot = LeaderSlotOrZero(row, idx),
                 },
                 r => r.Id.ToString(),
                 out rows);
@@ -674,6 +717,10 @@ namespace FantasyManager.Editor
             if (!int.TryParse(raw, out int v)) throw new FormatException($"column '{column}' value '{raw}' is not a valid int");
             return v;
         }
+
+        // deck-leader §3.3: empty LeaderSlot cell = 0; non-empty must be a valid int.
+        private static int LeaderSlotOrZero(string[] row, Dictionary<string, int> idx) =>
+            string.IsNullOrWhiteSpace(row[idx["LeaderSlot"]]) ? 0 : Int(row, idx, "LeaderSlot");
 
         private static long Long(string[] row, Dictionary<string, int> idx, string column)
         {

@@ -22,6 +22,14 @@ namespace FantasyManager.Genetics
             return ExpressFromPool(pool, dominance, tuning, ref rng);
         }
 
+        // Leader trait (deck-leader §2.2): same path as personality — straight weighted pick, NO mutation.
+        public static int ExpressLeaderTrait(
+            AllelePool pool, IReadOnlyDictionary<int, AlleleDominance> dominance,
+            GeneticsTuning tuning, ref GeneticsRng rng)
+        {
+            return ExpressFromPool(pool, dominance, tuning, ref rng);
+        }
+
         // Basic skill: weighted pick + mutation post-process (§5.3).
         public static int ExpressBasicSkill(
             AllelePool pool, IReadOnlyDictionary<int, AlleleDominance> dominance,

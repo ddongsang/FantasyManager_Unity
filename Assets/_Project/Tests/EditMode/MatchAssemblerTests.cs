@@ -23,7 +23,7 @@ namespace FantasyManager.Tests.EditMode
         private static HeroInfo MakeHero(string heroId, int characterId)
         {
             var hero = new HeroInfo();
-            hero.InitializeFirstGen(heroId, "owner-1", characterId, 2, 3);
+            hero.InitializeFirstGen(heroId, "owner-1", characterId, 2, 3, 1);
             return hero;
         }
 

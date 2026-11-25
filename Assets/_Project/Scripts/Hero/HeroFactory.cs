@@ -26,7 +26,8 @@ namespace FantasyManager.Hero
                 ownerId,
                 characterId,
                 character.InitialPersonalityId,
-                character.InitialBasicSkillId);
+                character.InitialBasicSkillId,
+                character.InitialLeaderTraitId);
             return hero;
         }
     }

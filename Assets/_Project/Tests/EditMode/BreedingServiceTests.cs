@@ -24,15 +24,16 @@ namespace FantasyManager.Tests.EditMode
             {
                 data.Add(new PersonalityAlleleData { Id = id, AlleleName = $"P{id}", Dominance = "Dominant" });
                 data.Add(new SkillBasicAlleleData { Id = id, AlleleName = $"S{id}", Dominance = "Dominant" });
+                data.Add(new LeaderTraitData { Id = id, DisplayName = $"L{id}", Dominance = "Dominant" });
             }
             return data;
         }
 
         private static HeroInfo FirstGen(string heroId, int characterId, int personality, int basicSkill,
-            string owner = Owner)
+            string owner = Owner, int leaderTrait = 1)
         {
             var hero = new HeroInfo();
-            hero.InitializeFirstGen(heroId, owner, characterId, personality, basicSkill);
+            hero.InitializeFirstGen(heroId, owner, characterId, personality, basicSkill, leaderTrait);
             return hero;
         }
 
@@ -47,9 +48,10 @@ namespace FantasyManager.Tests.EditMode
                     CharacterId = 1,
                     ExpressedPersonality = 1,
                     ExpressedBasicSkill = 1,
+                    ExpressedLeaderTrait = 1,
                     Generation = 4,
-                    Parent1 = new ParentSnapshot { CharacterId = 1, ExpressedPersonality = 1, ExpressedBasicSkill = 1, Generation = 3, PersonalityPoolSize = 2, BasicSkillPoolSize = 2 },
-                    Parent2 = new ParentSnapshot { CharacterId = 2, ExpressedPersonality = 2, ExpressedBasicSkill = 2, Generation = 3, PersonalityPoolSize = 2, BasicSkillPoolSize = 2 },
+                    Parent1 = new ParentSnapshot { CharacterId = 1, ExpressedPersonality = 1, ExpressedBasicSkill = 1, ExpressedLeaderTrait = 1, Generation = 3, PersonalityPoolSize = 2, BasicSkillPoolSize = 2, LeaderTraitPoolSize = 2 },
+                    Parent2 = new ParentSnapshot { CharacterId = 2, ExpressedPersonality = 2, ExpressedBasicSkill = 2, ExpressedLeaderTrait = 2, Generation = 3, PersonalityPoolSize = 2, BasicSkillPoolSize = 2, LeaderTraitPoolSize = 2 },
                 },
             };
         }
@@ -187,6 +189,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(a.BirthSeed, b.BirthSeed);
             Assert.IsTrue(a.PersonalityPool.Equals(b.PersonalityPool));
             Assert.IsTrue(a.BasicSkillPool.Equals(b.BasicSkillPool));
+            Assert.AreEqual(a.ExpressedLeaderTrait, b.ExpressedLeaderTrait);
+            Assert.IsTrue(a.LeaderTraitPool.Equals(b.LeaderTraitPool));
             AssertSnapshotEqual(a.Parent1, b.Parent1);
             AssertSnapshotEqual(a.Parent2, b.Parent2);
         }
@@ -199,6 +203,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(a.Generation, b.Generation);
             Assert.AreEqual(a.PersonalityPoolSize, b.PersonalityPoolSize);
             Assert.AreEqual(a.BasicSkillPoolSize, b.BasicSkillPoolSize);
+            Assert.AreEqual(a.ExpressedLeaderTrait, b.ExpressedLeaderTrait);
+            Assert.AreEqual(a.LeaderTraitPoolSize, b.LeaderTraitPoolSize);
         }
     }
 }

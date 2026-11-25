@@ -61,9 +61,29 @@ namespace FantasyManager.Core
             }
         }
 
+        public const string V1BackupFileName = "save.v1.bak";
+
         private void MigrateIfNeeded(SaveData d)
         {
-            // SchemaVersion bump → field migration hook.
+            // deck-leader §4: schema < 2 → back up the old file, then start a fresh save (design D7).
+            if (d == null || d.SchemaVersion >= SaveData.CurrentSchemaVersion) return;
+
+            try
+            {
+                if (File.Exists(_path))
+                {
+                    string dir = Path.GetDirectoryName(_path);
+                    string backup = Path.Combine(string.IsNullOrEmpty(dir) ? string.Empty : dir, V1BackupFileName);
+                    File.Copy(_path, backup, overwrite: true);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"[Save] v1 backup failed, continuing with reset: {e.Message}");
+            }
+
+            Log.Warn("[Save] schema 1 → 2: save reset (deck-leader)");
+            Data = new SaveData();
         }
     }
 }

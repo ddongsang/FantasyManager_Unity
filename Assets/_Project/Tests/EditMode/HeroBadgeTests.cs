@@ -58,7 +58,7 @@ namespace FantasyManager.Tests.EditMode
         private static CharacterData Char(int id) => new CharacterData
         {
             Id = id, DisplayName = "C" + id, ClassId = "Warrior", Grade = "R",
-            InitialPersonalityId = 1, InitialBasicSkillId = 1,
+            InitialPersonalityId = 1, InitialBasicSkillId = 1, InitialLeaderTraitId = 1,
         };
 
         private static HeroInfo HeroWith(string id, int badges)

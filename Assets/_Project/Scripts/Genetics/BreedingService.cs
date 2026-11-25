@@ -88,7 +88,7 @@ namespace FantasyManager.Genetics
             }
 
             // 3. One RNG instance shared by ref below. The FIXED draw order
-            //    (parentPick → personality → basic skill) is exactly what makes
+            //    (parentPick → personality → basic skill → leader trait) is exactly what makes
             //    (parents, seed) → child.Genetic reproducible — do NOT reorder.
             var rng = new GeneticsRng((uint)seed);
 
@@ -103,17 +103,23 @@ namespace FantasyManager.Genetics
                 AllelePool.Merge(parent1.Genetic.PersonalityPool, parent2.Genetic.PersonalityPool);
             AllelePool childBasicSkillPool =
                 AllelePool.Merge(parent1.Genetic.BasicSkillPool, parent2.Genetic.BasicSkillPool);
+            AllelePool childLeaderTraitPool =
+                AllelePool.Merge(parent1.Genetic.LeaderTraitPool, parent2.Genetic.LeaderTraitPool);
 
             // 6. Tuning + dominance dictionaries from the provider.
             var tuning = new GeneticsTuning(data);
             Dictionary<int, AlleleDominance> personalityDom = BuildDominance(data.GetRows<PersonalityAlleleData>());
             Dictionary<int, AlleleDominance> skillDom = BuildDominance(data.GetRows<SkillBasicAlleleData>());
+            Dictionary<int, AlleleDominance> leaderTraitDom = BuildDominance(data.GetRows<LeaderTraitData>());
 
-            // 7. Expression draws — order fixed: personality then basic skill.
+            // 7. Expression draws — order fixed: personality, basic skill, then leader trait (LAST — deck-leader §2.2,
+            //    so the earlier draws stay byte-identical for a given seed).
             int expressedPersonality =
                 AlleleExpression.ExpressPersonality(childPersonalityPool, personalityDom, tuning, ref rng);
             int expressedBasicSkill =
                 AlleleExpression.ExpressBasicSkill(childBasicSkillPool, skillDom, tuning, ref rng);
+            int expressedLeaderTrait =
+                AlleleExpression.ExpressLeaderTrait(childLeaderTraitPool, leaderTraitDom, tuning, ref rng);
 
             // 8. Frozen parent snapshots for lineage.
             ParentSnapshot p1Snap = MakeSnapshot(parent1);
@@ -133,6 +139,8 @@ namespace FantasyManager.Genetics
                     ExpressedBasicSkill = expressedBasicSkill,
                     PersonalityPool = childPersonalityPool,
                     BasicSkillPool = childBasicSkillPool,
+                    ExpressedLeaderTrait = expressedLeaderTrait,
+                    LeaderTraitPool = childLeaderTraitPool,
                     Generation = childGen,
                     Parent1 = p1Snap,
                     Parent2 = p2Snap,
@@ -157,6 +165,8 @@ namespace FantasyManager.Genetics
             Generation = h.Genetic.Generation,
             PersonalityPoolSize = h.Genetic.PersonalityPool.TotalCount(),
             BasicSkillPoolSize = h.Genetic.BasicSkillPool.TotalCount(),
+            ExpressedLeaderTrait = h.Genetic.ExpressedLeaderTrait,
+            LeaderTraitPoolSize = h.Genetic.LeaderTraitPool.TotalCount(),
         };
 
         // Two overloads because the DTOs share the (Id, Dominance) shape but no
@@ -167,6 +177,17 @@ namespace FantasyManager.Genetics
             if (rows != null)
             {
                 foreach (PersonalityAlleleData r in rows)
+                    dict[r.Id] = GeneticsEnumParse.ParseDominance(r.Dominance);
+            }
+            return dict;
+        }
+
+        private static Dictionary<int, AlleleDominance> BuildDominance(IReadOnlyList<LeaderTraitData> rows)
+        {
+            var dict = new Dictionary<int, AlleleDominance>(rows?.Count ?? 0);
+            if (rows != null)
+            {
+                foreach (LeaderTraitData r in rows)
                     dict[r.Id] = GeneticsEnumParse.ParseDominance(r.Dominance);
             }
             return dict;

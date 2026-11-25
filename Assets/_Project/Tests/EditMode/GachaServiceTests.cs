@@ -60,7 +60,7 @@ namespace FantasyManager.Tests.EditMode
         private static CharacterData Char(int id, string grade) => new CharacterData
         {
             Id = id, DisplayName = "C" + id, ClassId = "Warrior", Grade = grade,
-            InitialPersonalityId = 1, InitialBasicSkillId = 1,
+            InitialPersonalityId = 1, InitialBasicSkillId = 1, InitialLeaderTraitId = 1,
         };
 
         private static FakeGameData Data(int rateUpId, params (int rowId, int charId, float prob)[] rows)

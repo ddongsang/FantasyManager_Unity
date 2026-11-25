@@ -64,7 +64,7 @@ namespace FantasyManager.Tests.EditMode
         public void GameBootstrap_ExistingSaveWithoutWallet_GrantsOnce()
         {
             // Pre-9단계 save: a file whose JSON has no Wallet section at all.
-            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\"}");
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":2,\"UserId\":\"abc\"}");
 
             Init();
             long goldAfterFirstBoot = GameServices.Wallet.Get(CurrencyId.Gold);
@@ -131,7 +131,7 @@ namespace FantasyManager.Tests.EditMode
         {
             // UserId set (no EnsureLocalUserId save) + wallet already granted (no grant save) + no Season
             // section → the ONLY reason to save is the season's first-run init (ModifiedOnLoad).
-            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":2,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
 
             var save = new CountingSaveService(_tempSavePath);
             GameBootstrap.InitializeServices(save);
@@ -153,7 +153,7 @@ namespace FantasyManager.Tests.EditMode
         public void GameBootstrap_ExistingSaveWithoutSeason_InitializesOnce_KeepsRp()
         {
             // Pre-10단계 save: wallet already granted, no Season section.
-            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":1,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
+            File.WriteAllText(_tempSavePath, "{\"SchemaVersion\":2,\"UserId\":\"abc\",\"Wallet\":{\"Initialized\":true,\"Gold\":5}}");
 
             Init();
             Assert.IsTrue(GameServices.Save.Data.Season.Initialized);

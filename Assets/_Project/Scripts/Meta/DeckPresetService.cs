@@ -95,6 +95,10 @@ namespace FantasyManager.Meta
             }
 
             DeckPresetData stored = preset.DeepCopy();
+            // deck-leader §5.3: the stored leader id is always a lineup member ("" when the lineup is empty).
+            var lineupIds = new List<string>(stored.Heroes.Count);
+            foreach (LineupEntryData entry in stored.Heroes) lineupIds.Add(entry?.HeroId);
+            stored.LeaderHeroId = DeckLeaderRules.Resolve(lineupIds, stored.LeaderHeroId) ?? string.Empty;
             stored.InUse = true; // a written slot is in use; IsValid additionally requires >= 1 hero
             _save.Data.DeckPresets[index] = stored;
             _save.Data.LastUsedPresetIndex = index;

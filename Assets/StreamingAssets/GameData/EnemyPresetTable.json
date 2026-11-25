@@ -33,7 +33,8 @@
             "Slot4_Target": "LowestHP",
             "Slot4_Reaction": "Assistant",
             "EnemyMoveTactic": "ForcedMarch",
-            "EnemyOpTactic": "AllIn"
+            "EnemyOpTactic": "AllIn",
+            "LeaderSlot": 0
         },
         {
             "Id": 2,
@@ -68,7 +69,8 @@
             "Slot4_Target": "LowestHP",
             "Slot4_Reaction": "Assistant",
             "EnemyMoveTactic": "Phalanx",
-            "EnemyOpTactic": "Preserve"
+            "EnemyOpTactic": "Preserve",
+            "LeaderSlot": 0
         }
     ]
 }

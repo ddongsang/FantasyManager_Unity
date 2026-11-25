@@ -50,7 +50,7 @@ namespace FantasyManager.Data
         // Gen-1 init. Caller pre-reads initial alleles from CharacterTable
         // (see HeroFactory) — this method just applies them.
         public void InitializeFirstGen(string heroId, string ownerPlayerId, int characterId,
-            int initialPersonality, int initialBasicSkill)
+            int initialPersonality, int initialBasicSkill, int initialLeaderTrait)
         {
             HeroId = heroId;
             OwnerPlayerId = ownerPlayerId;
@@ -61,6 +61,8 @@ namespace FantasyManager.Data
             Genetic.ExpressedBasicSkill = initialBasicSkill;
             Genetic.PersonalityPool.AddAllele(initialPersonality, 2); // homozygous
             Genetic.BasicSkillPool.AddAllele(initialBasicSkill, 2);
+            Genetic.ExpressedLeaderTrait = initialLeaderTrait; // deck-leader §2.1
+            Genetic.LeaderTraitPool.AddAllele(initialLeaderTrait, 2);
             Genetic.Generation = 1;
             Genetic.Parent1 = new ParentSnapshot();
             Genetic.Parent2 = new ParentSnapshot();

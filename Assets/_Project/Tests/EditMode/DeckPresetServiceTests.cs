@@ -179,13 +179,13 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void OldSave_WithoutPresetFields_LoadsAsEmptyNormalized()
         {
-            // Pre-8단계 save JSON (no DeckPresets / LastUsedPresetIndex keys).
-            File.WriteAllText(_path, "{\"SchemaVersion\":1,\"UserId\":\"u1\",\"Heroes\":[]}");
+            // Pre-8단계 save JSON (no DeckPresets / LastUsedPresetIndex keys). Schema 2 = current (a schema-1 file is reset, deck-leader §4).
+            File.WriteAllText(_path, "{\"SchemaVersion\":2,\"UserId\":\"u1\",\"Heroes\":[]}");
             SaveService save = LoadedSave();
 
             var service = new DeckPresetService(new FakeGameData(), save);
 
-            Assert.AreEqual(1, save.Data.SchemaVersion);
+            Assert.AreEqual(2, save.Data.SchemaVersion);
             Assert.AreEqual(3, save.Data.DeckPresets.Count);
             Assert.AreEqual(0, service.LastUsedIndex);
         }

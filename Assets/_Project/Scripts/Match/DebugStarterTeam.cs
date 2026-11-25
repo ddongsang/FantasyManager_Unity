@@ -37,7 +37,7 @@ namespace FantasyManager.Match
                 CharacterData ch = characters[i];
                 var hero = new HeroInfo();
                 hero.InitializeFirstGen(Guid.NewGuid().ToString("N"), ownerId,
-                    ch.Id, ch.InitialPersonalityId, ch.InitialBasicSkillId);
+                    ch.Id, ch.InitialPersonalityId, ch.InitialBasicSkillId, ch.InitialLeaderTraitId);
                 heroes.Add(hero);
             }
 

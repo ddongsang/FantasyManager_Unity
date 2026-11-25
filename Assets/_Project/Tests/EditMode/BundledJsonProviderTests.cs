@@ -14,7 +14,7 @@ namespace FantasyManager.Tests.EditMode
     /// Exercises BundledJsonProvider against a scratch fixture folder (test-only
     /// constructor seam — mirrors SaveService's overridePath) instead of the real
     /// StreamingAssets/GameData, which only exists after the CSV→JSON converter
-    /// has been run at least once. All 18 core tables are seeded with an empty-rows
+    /// has been run at least once. All 19 core tables are seeded with an empty-rows
     /// fixture so LoadAll() reports IsLoaded=true with no spurious errors; each
     /// test then overwrites just the table(s) it needs.
     /// </summary>
@@ -46,6 +46,7 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("RecruitTagTable", new RecruitTagTable { rows = new List<RecruitTagData>() });
             WriteTable("RecruitTimeTable", new RecruitTimeTable { rows = new List<RecruitTimeData>() });
             WriteTable("EssenceTypeTable", new EssenceTypeTable { rows = new List<EssenceTypeData>() });
+            WriteTable("LeaderTraitTable", new LeaderTraitTable { rows = new List<LeaderTraitData>() }); // required (deck-leader §3.1)
         }
 
         [TearDown]
@@ -200,7 +201,20 @@ namespace FantasyManager.Tests.EditMode
             }
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
-            Assert.AreEqual(20, registered.Count, "20 tables (18 core + graceful TeamInstructionTable + SkillTable)");
+            Assert.AreEqual(21, registered.Count, "21 tables (19 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable)");
+        }
+
+        [Test]
+        public void Provider_MissingLeaderTraitTable_IsError_AndNotLoaded()
+        {
+            File.Delete(Path.Combine(_fixtureFolder, "LeaderTraitTable.json"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("LeaderTraitTable"));
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("one or more core tables failed"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsFalse(provider.IsLoaded);
         }
 
         [Test]

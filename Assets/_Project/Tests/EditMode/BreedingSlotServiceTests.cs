@@ -60,6 +60,7 @@ namespace FantasyManager.Tests.EditMode
             {
                 data.Add(new PersonalityAlleleData { Id = id, AlleleName = $"P{id}", Dominance = "Dominant" });
                 data.Add(new SkillBasicAlleleData { Id = id, AlleleName = $"S{id}", Dominance = "Dominant" });
+                data.Add(new LeaderTraitData { Id = id, DisplayName = $"L{id}", Dominance = "Dominant" });
             }
             return data;
         }
@@ -82,11 +83,13 @@ namespace FantasyManager.Tests.EditMode
                     CharacterId = characterId,
                     ExpressedPersonality = personality,
                     ExpressedBasicSkill = skill,
+                    ExpressedLeaderTrait = 1,
                     Generation = generation,
                 },
             };
             hero.Genetic.PersonalityPool.AddAllele(personality, 2);
             hero.Genetic.BasicSkillPool.AddAllele(skill, 2);
+            hero.Genetic.LeaderTraitPool.AddAllele(1, 2);
             if (generation > 1)
             {
                 hero.Genetic.Parent1 = Snapshot(characterId, personality, skill, generation - 1);
@@ -98,7 +101,7 @@ namespace FantasyManager.Tests.EditMode
         private static ParentSnapshot Snapshot(int characterId, int personality, int skill, int generation) => new ParentSnapshot
         {
             CharacterId = characterId, ExpressedPersonality = personality, ExpressedBasicSkill = skill,
-            Generation = generation, PersonalityPoolSize = 2, BasicSkillPoolSize = 2,
+            ExpressedLeaderTrait = 1, Generation = generation, PersonalityPoolSize = 2, BasicSkillPoolSize = 2, LeaderTraitPoolSize = 2,
         };
 
         // Heroes "a" and "b" (gen 1, ready) are always present.

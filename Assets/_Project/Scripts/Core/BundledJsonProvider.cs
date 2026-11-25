@@ -14,7 +14,7 @@ namespace FantasyManager.Core
     /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 20 small JSON files read once at boot (18 core + 2 graceful)
+    /// load: v1 desktop only, 21 small JSON files read once at boot (19 core + 2 graceful)
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
     ///
@@ -150,14 +150,19 @@ namespace FantasyManager.Core
             var skillBasicTable = LoadTableOrNull<SkillBasicDominanceTable>("SkillBasicDominanceTable", ref allOk);
             Register(skillBasicTable?.rows, "skill-basic allele", "id");
 
+            // LeaderTraitTable (deck-leader §3.1) is REQUIRED like PersonalityDominanceTable: missing/failed → Error + IsLoaded=false.
+            var leaderTraitTable = LoadTableOrNull<LeaderTraitTable>("LeaderTraitTable", ref allOk);
+            List<LeaderTraitData> leaderTraits = Register(leaderTraitTable?.rows, "leader trait", "id");
+            int leaderTraitCount = leaderTraits.Count;
+
             // SkillTable is loaded GRACEFULLY too (skills §2.2) — before the CSV re-import the game must
             // still boot and fight with no skills (every SkillCatalog.Find → null). Same Warn-not-Error rule.
             int skillCount = LoadSkills();
 
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows, " +
-                $"{skillCount} skill rows; 20 tables total).");
+            if (allOk) Log.Info($"BundledJsonProvider: all 19 core tables loaded ({teamInstructionCount} team-instruction rows, " +
+                $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows; 21 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 

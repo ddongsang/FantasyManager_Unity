@@ -84,7 +84,7 @@ namespace FantasyManager.Tests.EditMode
         private static CharacterData Char(int id, string grade) => new CharacterData
         {
             Id = id, DisplayName = "C" + id, ClassId = "Warrior", Grade = grade,
-            InitialPersonalityId = 1, InitialBasicSkillId = 1,
+            InitialPersonalityId = 1, InitialBasicSkillId = 1, InitialLeaderTraitId = 1,
         };
 
         private static RecruitPoolData Pool(int id, int charId, int weight, params string[] tags) =>

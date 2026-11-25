@@ -211,6 +211,8 @@ namespace FantasyManager.Data
 
         public string EnemyMoveTactic; // team-tactics §2.4 — MoveTactic enum name (empty/unknown -> default + Warn)
         public string EnemyOpTactic;   // OpTactic enum name
+
+        public int LeaderSlot;         // deck-leader §3.3 — 0~4, appended LAST (old JSON = 0)
     }
 
     [Serializable]

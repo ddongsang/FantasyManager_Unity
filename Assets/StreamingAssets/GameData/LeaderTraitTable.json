@@ -1,0 +1,84 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "DisplayName": "선봉 맹세",
+            "Description": "근접 아군이 주는 피해 8% 증가",
+            "EffectType": "MeleeDamageUp",
+            "Param1": 0.07999999821186066,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 2,
+            "DisplayName": "기선 제압",
+            "Description": "라운드 시작 10초 동안 아군 이동 속도 20% · 주는 피해 10% 증가",
+            "EffectType": "OpeningRush",
+            "Param1": 10.0,
+            "Param2": 0.20000000298023225,
+            "Param3": 0.10000000149011612,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 3,
+            "DisplayName": "연쇄 마법",
+            "Description": "스킬로 적을 쓰러뜨리면 그 스킬의 남은 쿨다운 50% 감소",
+            "EffectType": "SkillKillRefund",
+            "Param1": 0.5,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 4,
+            "DisplayName": "전리품 사냥꾼",
+            "Description": "적을 쓰러뜨린 아군이 최대 HP의 10% 회복",
+            "EffectType": "KillHeal",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 5,
+            "DisplayName": "축복",
+            "Description": "아군이 받는 치유 20% 증가",
+            "EffectType": "HealReceivedUp",
+            "Param1": 0.20000000298023225,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 6,
+            "DisplayName": "깃발 아래로",
+            "Description": "리더 반경 4m 안의 아군이 받는 피해 10% 감소",
+            "EffectType": "LeaderAuraTakenDown",
+            "Param1": 400.0,
+            "Param2": 0.10000000149011612,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 7,
+            "DisplayName": "사냥 본능",
+            "Description": "HP 50% 미만인 적에게 주는 피해 10% 증가",
+            "EffectType": "ExecuteDamageUp",
+            "Param1": 0.5,
+            "Param2": 0.10000000149011612,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 8,
+            "DisplayName": "수호 맹세",
+            "Description": "아군 HP가 라운드 중 처음 30% 아래로 떨어지면 3초간 받는 피해 40% 감소",
+            "EffectType": "GuardOath",
+            "Param1": 0.30000001192092898,
+            "Param2": 3.0,
+            "Param3": 0.4000000059604645,
+            "Dominance": "Recessive"
+        }
+    ]
+}

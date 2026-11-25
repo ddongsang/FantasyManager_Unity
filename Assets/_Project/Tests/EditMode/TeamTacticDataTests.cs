@@ -72,14 +72,14 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void EnemyPresetTableCsv_TacticColumnsLast_PresetValues()
+        public void EnemyPresetTableCsv_TacticColumns_PresetValues()
         {
             List<string[]> table = ReadCsv("EnemyPresetTable");
             string[] header = table[0];
             Assert.IsTrue(CsvTableValidator.HeaderMatches(header, CsvToJsonImporter.EnemyPresetColumns()),
                 "header = importer columns: " + string.Join(",", header));
-            Assert.AreEqual("EnemyMoveTactic", header[header.Length - 2]);
-            Assert.AreEqual("EnemyOpTactic", header[header.Length - 1]);
+            CollectionAssert.Contains(header, "EnemyMoveTactic"); // LeaderSlot is the last column (deck-leader §3.3)
+            CollectionAssert.Contains(header, "EnemyOpTactic");
             CollectionAssert.DoesNotContain(header, "EnemyStance");
 
             Dictionary<string, int> idx = Index(header);

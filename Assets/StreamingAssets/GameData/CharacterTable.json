@@ -11,7 +11,8 @@
             "InitialPersonalityId": 1,
             "InitialBasicSkillId": 1,
             "ClassId": "Warrior",
-            "Grade": "SSR"
+            "Grade": "SSR",
+            "InitialLeaderTraitId": 1
         },
         {
             "Id": 2,
@@ -24,7 +25,8 @@
             "InitialPersonalityId": 3,
             "InitialBasicSkillId": 2,
             "ClassId": "Archer",
-            "Grade": "SR"
+            "Grade": "SR",
+            "InitialLeaderTraitId": 2
         },
         {
             "Id": 3,
@@ -37,7 +39,8 @@
             "InitialPersonalityId": 2,
             "InitialBasicSkillId": 2,
             "ClassId": "Mage",
-            "Grade": "SR"
+            "Grade": "SR",
+            "InitialLeaderTraitId": 3
         },
         {
             "Id": 4,
@@ -50,7 +53,8 @@
             "InitialPersonalityId": 6,
             "InitialBasicSkillId": 6,
             "ClassId": "Rogue",
-            "Grade": "R"
+            "Grade": "R",
+            "InitialLeaderTraitId": 4
         },
         {
             "Id": 5,
@@ -63,7 +67,8 @@
             "InitialPersonalityId": 5,
             "InitialBasicSkillId": 3,
             "ClassId": "Healer",
-            "Grade": "R"
+            "Grade": "R",
+            "InitialLeaderTraitId": 5
         },
         {
             "Id": 6,
@@ -76,7 +81,8 @@
             "InitialPersonalityId": 4,
             "InitialBasicSkillId": 7,
             "ClassId": "Warrior",
-            "Grade": "SR"
+            "Grade": "SR",
+            "InitialLeaderTraitId": 6
         },
         {
             "Id": 7,
@@ -89,7 +95,8 @@
             "InitialPersonalityId": 6,
             "InitialBasicSkillId": 5,
             "ClassId": "Rogue",
-            "Grade": "SR"
+            "Grade": "SR",
+            "InitialLeaderTraitId": 7
         },
         {
             "Id": 8,
@@ -102,7 +109,8 @@
             "InitialPersonalityId": 5,
             "InitialBasicSkillId": 4,
             "ClassId": "Healer",
-            "Grade": "SR"
+            "Grade": "SR",
+            "InitialLeaderTraitId": 8
         }
     ]
 }

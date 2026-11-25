@@ -78,6 +78,7 @@ namespace FantasyManager.Data
         public List<LineupEntryData> Heroes = new(); // max 5
         public string MoveTactic = DefaultMoveTactic; // MoveTactic enum name (기동 slot)
         public string OpTactic = DefaultOpTactic;     // OpTactic enum name (운영 slot)
+        public string LeaderHeroId = string.Empty;    // deck-leader §5.1 — "" = first lineup hero (DeckLeaderRules.Resolve)
 
         public DeckPresetData DeepCopy()
         {

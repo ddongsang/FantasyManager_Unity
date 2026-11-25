@@ -44,12 +44,12 @@ namespace FantasyManager.Tests.EditMode
             provider.Add(new CharacterData
             {
                 Id = 1, DisplayName = "Warrior", BaseHP = 100, BaseAttack = 10, BaseDefense = 5, BaseSpeed = 50,
-                InitialPersonalityId = 1, InitialBasicSkillId = 1, ClassId = "Warrior", Grade = "N",
+                InitialPersonalityId = 1, InitialBasicSkillId = 1, ClassId = "Warrior", Grade = "N", InitialLeaderTraitId = 1,
             });
             provider.Add(new CharacterData
             {
                 Id = 2, DisplayName = "Archer", BaseHP = 90, BaseAttack = 15, BaseDefense = 3, BaseSpeed = 60,
-                InitialPersonalityId = 1, InitialBasicSkillId = 1, ClassId = "Archer", Grade = "N",
+                InitialPersonalityId = 1, InitialBasicSkillId = 1, ClassId = "Archer", Grade = "N", InitialLeaderTraitId = 2,
             });
 
             var save = NewSave();

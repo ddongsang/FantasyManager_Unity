@@ -158,7 +158,7 @@ namespace FantasyManager.Tests.EditMode
             {
                 var h = new HeroInfo();
                 h.InitializeFirstGen($"H{i + 1}", "owner", chars[i].Id, chars[i].InitialPersonalityId,
-                    chars[i].InitialBasicSkillId);
+                    chars[i].InitialBasicSkillId, chars[i].InitialLeaderTraitId);
                 heroes.Add(h);
             }
 
