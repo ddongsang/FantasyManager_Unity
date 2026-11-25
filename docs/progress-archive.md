@@ -487,3 +487,8 @@
 - **(이전)** **공용 토스트 T1** (2026-11-23) — spec meta-ui §19. `ToastLayer`(UiRoot 세 번째 레이어, `UiRoot.Update` + `unscaledDeltaTime` 0.25초 상한, 대기열 상한 없음 + 같은 문구·종류는 한 번만) + `status-label` 6곳 전부 토스트로(시작 팝업 = 막히면 버튼 흐림 + 누르면 사유 토스트). Sonnet 구현·리뷰(HIGH 1: 스케줄러 재개 시 dt 폭주 → `Update` 방식으로 스펙 먼저 고침) → EditMode 1245 중 실패 0 → Play Mode 스모크 통과(모양은 피드백으로 기존 UI 계열 band 사각 판 + 종류색 왼쪽 띠로 개정). **다음 = Play Mode로 전술 체감·3라운드 빈도 확인.**
 - 2026-11-20: **근접 미러 원인 측정 + 진영 공정성** — `MeleeMirrorCauseExperiment`·`ProcessOrderCauseExperiment`, combat-sim-core §6.8(동전 + `TeamSlot`), Flank 축 위 팀별 방향, `ProcessOrderFairnessTests`.
 - (막힘, 해결 2026-11-25 → `deck-leader.md`) ~~**덱 리더 기능** (team-tactics ⏸ Q13, 2026-11-13 분리) — 덱 편성·저장·UI, 다른 전술·영웅 활용까지 걸린 독립 과제. 팀 전술은 막지 않음(v1 일점사 리더 = 라인업 슬롯 0). 디자인할 때 일점사를 덱 리더로 바꾸고 재측정.~~
+
+## 현재 집중 작업 · 최근 완료 · 메모 (moved 2026-11-25, 덱 리더 L2)
+- **(이전)** **Play Mode 전술 체감 확인** (2026-11-24) — 집중 사격 움찔 문제없음(combat-baseline Q6 ✅), 기준선 수치 어색함 없음(Q3 유지), 토스트 값 확정(meta-ui §19). 3라운드까지 간 판은 0회(모두 2라운드, 방진 + 일점사 + 뭉쳐 배치로 1라운드 1회). 새 과제: 전투 박진감과 전술 체감 부족(아래 막힘). **다음 = 그 과제의 방향을 design 문서에서 정하기.**
+- 2026-11-20: **강행군 상한 ×1.25** — 보강안 측정 2단계(975 + 2,075칸, `RunForcedMarchVariants`·`RunForcedMarchCaps`), spec team-tactics §3.1·§12 Q-H, `ForcedMarchMaxRatio` 구현·테스트.
+- **다음 세션 시작점 (2026-11-25)**: ➡️ Play Mode 전술 체감 확인 완료. 다음 = 박진감(A) / 전술 가시성(B) 과제의 방향을 design 문서에서 정하기 + 3라운드가 필요한지 결정. B는 지금 가진 걸로 손댈 수 있고, A는 밸런스에 영향이 있어 범위부터 정한다.

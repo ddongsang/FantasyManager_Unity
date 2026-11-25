@@ -45,9 +45,12 @@
 | `Combat/Tactics/TeamTacticRules.cs` | `ResolveLeader`: "라운드 시작 때 살아 있음"은 그대로, 리더 ID가 임시 리더로 바뀌므로 후임 규칙이 자연히 생김(§6.4) |
 | `Combat/CombatSimulation.cs` | 리더 측(`LeaderSide`) 해석, 피해 3곳 + 치유 1곳 + 처치 1곳 + 틱 시작 1곳 훅(§7) |
 | `Combat/Skills/SkillExecutor.cs` | 치유 배율, 스킬 처치 쿨 환급 훅 |
-| `Combat/Leader/ILeaderObserver.cs` (신규) | 결과 화면 기여용 관찰 전용 이벤트(§8.6) |
+| `Combat/Leader/ILeaderObserver.cs` (신규) | 관찰 전용 이벤트 `OnLeaderEffect`·`OnLeaderProc` (§8.6) |
+| `Combat/Leader/LeaderTraitCatalog.cs` (신규, L2 구현 기록) | 경기당 1개 리더 자질 해석 캐시(`SkillCatalog`와 같은 방식). 중복 ID = 첫 행 + Warn, 없는 ID = ID당 Warn 1번 |
+| `Match/CompositeSimObserver.cs` | `ILeaderObserver` 전달 (L2) |
+| (L2 공개 API 기록) | `MatchController.InterimPicked`·`LeaderIdOf`·`IsLeaderInterim`·`RoundLeaderSide`, `CombatSimulation.LeaderSideOf`·`TickStartElapsed`·`TickCount`, `MatchAssembler.SetLeader` — L3 화면이 읽는다 |
 | `Match/MatchAssembler.cs` | 리더 = 덱 `LeaderHeroId` / 적 `LeaderSlot`, `ApplyTactics`는 리더 유지 |
-| `Match/MatchController.cs` | 30초 창 임시 리더: `NeedsInterimLeader`, `SetInterimLeader`, 창 끝 자동 지정(§6.3) |
+| `Match/MatchController.cs` | 30초 창 임시 리더: `InterimPickOpen`·`InterimPicked`·`InterimCandidateId`, `SetInterimLeader`, 창 끝 자동 지정(§6.3) |
 | `Match/MatchStatsCollector.cs` | `ILeaderObserver` 구현, 스냅샷에 리더 기여 줄 |
 | `UI/Formation/*`, `UI/Screens/Formation.uxml`, `UI/Theme/Components.uss` | 리더 지정 버튼, 리더 칩 규칙, 아래 바 리더 요약·높이 136px, 30초 창 임시 리더(§8.1·§8.1.1·§8.2) |
 | `Match/Visuals/TacticVfxRules.cs`·`TacticVfxView.cs` | 임시 리더 왕관 색(§8.3) |
@@ -136,6 +139,7 @@
 - 적: `LeaderSlot`의 영웅(§3.3).
 - `LeaderIsInterim = false`.
 - `Build(lineup, ...)` 시그니처에 `string leaderHeroId = null` 추가(`moveTactic`·`opTactic` 옆). 컬렉션 경로(`Build(data, heroes, seed, cfg)`)는 null → 첫 영웅.
+- 미러(적 프리셋 데이터를 읽지 못했을 때의 비상 경로, enemy-preset §0): 적 리더 = 미러 팀 첫 영웅 (2026-11-25).
 - 각 `HeroCombatant.LeaderTrait` = 그 영웅의 리더 자질 해석 결과(플레이어 = `ExpressedLeaderTrait`, 적·미러 = 캐릭터 `InitialLeaderTraitId`). **모든 영웅**에 채운다(임시 리더가 될 수 있으므로).
 - `IsTacticLeader`(뷰 플래그)는 그대로 "일점사 팀의 리더"만. 왕관은 §8.3이 `LeaderHeroId`로 따로 그린다(지금과 같음).
 
@@ -148,9 +152,10 @@
 ### 6.3 30초 창 — 임시 리더 (`MatchController`)
 - `TacticEdit`에 들어갈 때(`SetState(TacticEdit)` 직전) 팀마다 현재 리더 생존 확인:
   - **적(Team1)**: 죽었으면 즉시 자동 지정 → `Team1Tactics = WithLeader(LeaderRules.AutoInterim(Team1), interim: true)`.
-  - **플레이어(Team0)**: 죽었으면 `NeedsInterimLeader = true`, `InterimCandidateId = LeaderRules.AutoInterim(Team0)`(미리보기 왕관용).
-- `SetInterimLeader(heroId)`: TacticEdit 상태 + `NeedsInterimLeader` + 그 영웅이 Team0의 **살아 있는** 영웅일 때만 → `Team0Tactics = WithLeader(heroId, interim: true)`, `NeedsInterimLeader = false`, true. 그 밖에는 false(아무것도 안 바뀜). 같은 창에서 다시 고르기: 이미 고른 임시 리더가 있으면 **다시 고를 수 있다**(창이 끝날 때까지) — `NeedsInterimLeader`는 "원래 리더가 죽어 있는 창"을 뜻하는 `InterimPickOpen`으로 이름을 바꿔 창 끝까지 true로 둔다.
+  - **플레이어(Team0)**: 죽었으면 `InterimPickOpen = true`, `InterimCandidateId = LeaderRules.AutoInterim(Team0)`(미리보기 왕관용).
+- `SetInterimLeader(heroId)`: TacticEdit 상태 + `InterimPickOpen` + 그 영웅이 Team0의 **살아 있는** 영웅일 때만 → `Team0Tactics = WithLeader(heroId, interim: true)`, `InterimPicked = true`, true. 그 밖에는 false(아무것도 안 바뀜). 같은 창에서 **다시 고를 수 있다**(창이 끝날 때까지) — `InterimPickOpen`("원래 리더가 죽어 있는 창")은 창 끝까지 true로 남는다.
 - `EndTacticEdit`(준비 완료·만료 공통): `InterimPickOpen`인데 아직 안 골랐으면 → `AutoInterim(Team0)` 지정. 그다음 `InterimPickOpen = false`.
+- 리더 ID가 비어 있으면(디버그 경로) 쓰러진 리더와 같이 취급해 임시 리더 선택을 연다 (2026-11-25, L2 구현 기록).
 - `LeaderRules.AutoInterim(team)` = 팀 목록(조립 순서 = `TeamSlot` 순서)에서 **살아 있는 첫 영웅의 HeroId**. 아무도 없으면 null(전멸 = 경기 끝이라 창이 열리지 않는다).
 - 리더가 살아 있으면 30초 창에서 리더를 바꿀 수 없다: `SetInterimLeader`는 false.
 - `ApplyTactics`(초안 적용)는 리더를 건드리지 않는다(`WithSlots`가 리더 ID·임시 여부를 유지).
@@ -179,9 +184,10 @@
 - `ResetRoundAiState`에 `LeaderMoveMul = 1`, `GuardOathUsed = false`, `GuardOathTicks = 0` 추가.
 - `EffectiveMoveSpeed`: 기존 곱 뒤에 `if (LeaderMoveMul != 1f) v *= LeaderMoveMul;`.
 
-### 7.2 피해 배율 — 팀 전술과 한 번에 합산
-- 리더 항은 `TeamTacticRules.DamageMul`의 **같은 합(sum)**에 더한다: `mul = max(0, 1 + 전술 항 + 리더 항)`. 따로 곱하지 않는다(team-tactics §4 "한 곳에서 덧셈" 원칙).
-- 순서: 전술 주는 항 → **리더 주는 항** → 전술 받는 항 → **리더 받는 항** (float 덧셈 순서 고정).
+### 7.2 피해 배율 — 팀 전술과 한 곳에서 (주는 건 합, 받는 건 곱)
+- 리더 항은 `TeamTacticRules.DamageMul`의 같은 계산에 들어간다 (team-tactics §4, 2026-11-25 개정): `mul = max(0, 1 + 전술 주는 항 + 리더 주는 항) × Π max(0, 1 + 받는 항 각각)`.
+- 순서: 주는 합 = 전술 주는 항 → **리더 주는 항** (덧셈). 받는 곱 = 전술 받는 항 → **리더 받는 항** (각각 곱). float 순서 고정.
+- ~~`mul = max(0, 1 + 전술 항 + 리더 항)` 한 번에 덧셈~~ (2026-11-25 L2 리뷰 후 개정 — 감소가 겹쳐 무적·상한 낭비가 생기는 문제, ADR "피해 공식").
 - `_anyTacticDamage`는 "전술 또는 리더 효과 중 하나라도 피해 항을 더할 수 있음"으로 넓힌다.
 - 쓰는 곳 3곳 그대로: 기본 공격 `ApplyHit`, 스킬 피해 `ApplyEffect(Damage)`, 지속 피해 `TickStatusList`.
 
@@ -209,7 +215,9 @@
 | 4 전리품 사냥꾼 | killer가 리더 팀, **killer 생존**, 리더 생존 | killer `Heal(MaxHp × P1)` (치유 배율 §7.5 적용 대상 아님 — 리더 효과는 팀당 하나라 겹칠 일이 없지만 규칙은 명시) |
 | 3 연쇄 마법 | kind = **스킬 피해**(DoT 아님), killer가 리더 팀, killer 생존, 리더 생존 | 그 스킬 슬롯 `CooldownRemaining *= (1 − P1)` |
 
-- "그 스킬 슬롯" = 처치한 `SkillDef`를 가진 killer의 슬롯. 범위 스킬로 여러 명을 쓰러뜨리면 **한 번만** 줄인다(같은 `ApplyAt` 호출 안에서 첫 처치 때만 — `ApplyAt` 지역 플래그).
+- "그 스킬 슬롯" = 처치한 `SkillDef`를 가진 killer의 슬롯. 범위 스킬로 여러 명을 쓰러뜨리면 **한 번만** 줄인다(같은 `ApplyAt` 호출 안에서 첫 처치 때만 — `ApplyAt` 지역 플래그). 그 `SkillDef`가 killer의 어느 슬롯에도 없으면 환급 없음(플래그도 쓰지 않음).
+- 연쇄 마법 `P1`은 **0~1**: 효과 해석(`LeaderTraitDef`) 때 0~1로 자르고, 벗어나면 Warn (2026-11-25).
+- 전리품 사냥꾼은 **처치마다** 회복한다 — 범위 스킬로 3명을 쓰러뜨리면 3번(사용자 2026-11-25, 연쇄 마법의 "한 번만"과 다름).
 - 처치당한 쪽이 리더 자신이면: 리더가 쓰러진 뒤라 효과 없음(리더 생존 조건). 리더가 적을 처치하면서 같은 순간 살아 있으면 정상 적용.
 - 회복은 피해가 아니므로 피격 경직·반응 기록 없음.
 
@@ -281,11 +289,11 @@
 |---|---|---|
 | 선봉 맹세 | 근접 아군 "주는 피해↑" 아이콘 | 리더 주는 항이 `GivenTeamSum`에 들어감(영웅 자신 기준 조건) |
 | 기선 제압 | 10초 동안 "주는 피해↑" + "이속↑" | 위 + 아이콘 규칙의 이속 곱에 `LeaderMoveMul` 포함 |
-| 깃발 아래로 | 반경 안 아군 "받는 피해↓" (반경을 드나들면 켜졌다 꺼짐) | 리더 받는 항이 `TakenSum`에 들어감(영웅 위치 기준) |
-| 수호 맹세 | 3초 동안 "받는 피해↓" + 발동 순간 떠오르는 글자 **`수호`** | `TakenSum` + `OnLeaderEffect(GuardOath)` → 뷰 글자 |
+| 깃발 아래로 | 반경 안 아군 "받는 피해↓" (반경을 드나들면 켜졌다 꺼짐) | 리더 받는 항이 받는 곱 `TakenProduct`에 들어감(영웅 위치 기준) |
+| 수호 맹세 | 3초 동안 "받는 피해↓" + 발동 순간 떠오르는 글자 **`수호`** | 받는 곱(아이콘) + `OnLeaderProc(GuardOath, subject = 발동한 아군)` → 그 아군 위 글자 |
 | 축복 | **새 아이콘 "받는 치유↑"** | `StatusIcon.HealReceivedUp = 8` (버프, 마지막 칸) — 리더 팀 + 리더 생존 + 축복이면 켬 |
-| 전리품 사냥꾼 | 회복 숫자 **`+N`** (기존 초록 회복 숫자) | `OnLeaderEffect(KillHeal, 실제 회복량)` → 뷰 `ShowHeal` (회복 0.5 미만은 기존 규칙대로 생략) |
-| 연쇄 마법 | 시전자 위 떠오르는 글자 **`쿨다운↓`** | `OnLeaderEffect(SkillKillRefund)` → 뷰 글자 |
+| 전리품 사냥꾼 | 회복 숫자 **`+N`** (기존 초록 회복 숫자) | `OnLeaderEffect(KillHeal, subject = 처치한 아군, 실제 회복량)` → 그 아군 `ShowHeal` (회복 0.5 미만은 기존 규칙대로 생략) |
+| 연쇄 마법 | 시전자 위 떠오르는 글자 **`쿨다운↓`** | `OnLeaderProc(SkillKillRefund, subject = 시전자)` → 그 시전자 위 글자 |
 | 사냥 본능 | 피해 숫자 옆 **주황 `+N`** (§8.3.2) | `AttackResult.BonusDamage` |
 
 - 상태 아이콘 아트: `HealReceivedUp` 자리 표시 아이콘은 `FantasyManager/Art/Generate Status Icon Placeholders` 메뉴에 추가해 만든다(파일 이름 규칙 그대로). `MatchLauncher._statusIconSprites` 배열 9칸 — **사용자 Editor 작업**(배열 늘리고 스프라이트 끌어 넣기, 새 칸은 0으로 채워지므로 확인).
@@ -293,7 +301,7 @@
 
 ### 8.3.2 대상별 보너스 분리 표시 — 주황 `+N` (✅ 2026-11-25)
 - 대상: **대상에 따라 달라지는 주는 항**만 — 일점사 보너스(team-tactics §3.4)와 사냥 본능. 상시 버프(선봉 맹세, 강행군 등)는 분리하지 않는다(아이콘으로 보임, 모든 숫자에 `+N`이 붙는 것을 막음).
-- sim: `AttackResult`에 `float BonusDamage` (관찰 전용, sim이 읽지 않음). 피해 배율을 적용하는 곳(기본 공격 `ApplyHit`, 스킬 피해)에서 `BonusDamage = 굴린 피해 × (일점사 보너스 항 + 사냥 본능 항)`. 배율 결과가 `max(0, …)`로 잘린 경우 `BonusDamage = min(BonusDamage, 최종 피해)`.
+- sim: `AttackResult`에 `float BonusDamage` (관찰 전용, sim이 읽지 않음). 피해 배율을 적용하는 곳(기본 공격 `ApplyHit`, 스킬 피해)에서 `BonusDamage = 굴린 피해 × (일점사 보너스 항 + 사냥 본능 항) × 받는 곱`(§7.2의 받는 곱과 같은 값) — 받는 쪽 감소가 보너스 몫에도 같은 비율로 걸리므로 보너스는 최종 피해를 넘지 않는다(2026-11-25 개정 — 곱 공식으로 바뀌며 "잘린 경우 min" 규칙은 필요 없어짐). 안전장치로 `0 ≤ BonusDamage ≤ 최종 피해`로 자른다(데이터가 음수 보너스를 줄 때 대비).
 - 뷰: 본 숫자 = `round(최종 피해 − BonusDamage)`(기존 색·최소 1 규칙), 그 오른쪽에 `+round(BonusDamage)` **주황 `#FF9A3C`**, 본 숫자의 0.75배 크기. 반올림 값이 1 미만이면 붙이지 않는다. 회피·보호막 전부 흡수 표시는 기존 그대로(보너스 없음).
 - 지속 피해(DoT)는 분리하지 않는다(v1, `OnDotTick` 경로). 일점사는 원래 DoT에 적용되지 않으므로 해당되는 것은 사냥 본능의 DoT 몫뿐.
 - 양 팀 모두 표시(D8·team-tactics Q6 — 이름 비공개, 효과 표시).
@@ -308,19 +316,25 @@
 - 자식 발현 확률 미리보기: 지금 성격·스킬에도 미리보기 표가 없다(코드 확인 2026-11-25) → v1 없음(⏸ Q-L7). design §6의 "브리딩 미리보기" 문구를 이에 맞게 고친다(§12).
 
 ### 8.6 결과 화면 — 리더 기여 (design D10)
-- 관찰 전용 인터페이스 `ILeaderObserver.OnLeaderEffect(HeroCombatant leader, LeaderEffectType type, float amount)` — 관찰자가 `ILeaderObserver`도 구현하면 sim이 부른다(`ISkillObserver`와 같은 캐스트 방식). sim 상태를 바꾸지 않는다. 서버 재시뮬은 null.
-- 효과별로 세는 값:
+- 관찰 전용 인터페이스 `ILeaderObserver` (2026-11-25 L2 리뷰 후 개정 — 화면이 글자를 띄울 영웅을 알아야 함):
+  - `OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)` — 기여 수치(결과 화면 집계). 매 피해·회복·환급마다.
+  - `OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type)` — **발동 순간** 한 번(떠오르는 글자용): 수호 맹세 발동, 전리품 회복, 연쇄 마법 환급. 피해 배율형 효과는 발동 이벤트가 없다.
+  - **실제로 바뀐 게 없으면 발동 이벤트를 보내지 않는다** (사용자 2026-11-25): 전리품 회복량 = 0(체력이 가득 참), 연쇄 마법으로 줄인 쿨다운 = 0(이미 0)이면 `OnLeaderProc` 없음 → 화면에 글자가 뜨지 않는다. `OnLeaderEffect`(집계)는 0이어도 보낸다(합계에 영향 없음).
+  - `subject` = 효과가 일어난 영웅: 수호 맹세 = 발동한 아군, 전리품 사냥꾼 = 처치한 아군, 연쇄 마법 = 시전자, 축복 = 치유받은 아군, 주는 피해형(선봉 맹세·기선 제압·사냥 본능) = 공격자, 받는 피해형(깃발 아래로·수호 맹세 감소) = 맞은 아군.
+  - 관찰자가 `ILeaderObserver`도 구현하면 sim이 부른다(`ISkillObserver`와 같은 캐스트 방식, `CompositeSimObserver`가 전달). sim 상태를 바꾸지 않는다. 서버 재시뮬은 null.
+- 효과별로 세는 값 (§7.2 공식 기준, `r` = 굴린 피해, `G` = 주는 합, `T` = 받는 곱):
 
 | 효과 | amount | 결과 화면 문구 |
 |---|---|---|
-| 선봉 맹세·기선 제압·사냥 본능 | 리더 주는 항이 더한 피해 = 굴린 피해 × 리더 주는 항 | `늘어난 피해 {N}` |
-| 깃발 아래로·수호 맹세 | 리더 받는 항이 줄인 피해 = 굴린 피해 × \|리더 받는 항\| | `막은 피해 {N}` |
+| 선봉 맹세·기선 제압·사냥 본능 | 리더 주는 항이 더한 피해 = `r × 리더 주는 항 × T` | `늘어난 피해 {N}` |
+| 깃발 아래로·수호 맹세 | 리더 받는 항이 줄인 피해 = (리더 받는 항이 없을 때의 피해) − (실제 피해) = `r × max(0,1+G) × T_리더 제외 × (1 − max(0, 1 + 리더 받는 항))` | `막은 피해 {N}` |
 | 전리품 사냥꾼 | 실제 회복량(`Heal` 반환값) | `회복 {N}` |
 | 축복 | 늘어난 회복량 = 배율 적용 회복 − 배율 없는 회복(상한 반영 후) | `늘어난 치유 {N}` |
 | 연쇄 마법 | 줄인 쿨다운 초 | `쿨다운 {N}초 단축` |
 
-- "굴린 피해" = 배율 적용 전 값(전술·리더 항 합 이전). 합이 0 아래로 잘린 경우(`max(0, …)`)에도 리더 항 기준 값 그대로 센다(표시 근사 — 결과에 영향 없음).
+- "굴린 피해" = 배율 적용 전 값.
 - `MatchStatsCollector`는 **Team0 리더만** 센다(D8 — 적 리더 기여는 표시하지 않음). 리더별로 따로 모은다(원래 리더 + 임시 리더 → 줄 2개).
+- **줄이 생기는 규칙** (2026-11-25): 라운드 시작 때 살아 있고 리더 효과(`LeaderTrait`)가 있는 Team0 리더마다 한 줄(기여 0이어도). 임시 표시는 그 영웅이 처음 리더가 된 시점 기준. 리더 효과가 없는 리더(없는 ID·잘못된 효과 이름)는 줄이 없고 경고 로그만 남는다 — 데이터 검증기(progress "다음 할 일")가 이런 데이터를 막는다는 전제.
 - 결과 화면: 기존 통계 칸 아래 `리더 효과` 소제목 + 리더마다 한 줄 `👑 {영웅 이름} · {효과 이름} — {문구}` (임시 리더는 은색 왕관). 수치는 정수 반올림. 기여 0이어도 줄은 보인다(`늘어난 피해 0`).
 
 ## 9. 라이프사이클 · 이벤트 · 통신
@@ -340,7 +354,8 @@
 ### 9.2 이벤트 인벤토리
 | 이벤트 | 발생 | 구독 | 모든 경로에서 일관? |
 |---|---|---|---|
-| `ILeaderObserver.OnLeaderEffect` (신규) | sim: 피해 3곳·치유·처치 훅·수호 맹세 발동 | `MatchStatsCollector`(Team0 리더만), `MatchViewObserver`(양 팀, 순간 글자·회복 숫자) |
+| `ILeaderObserver.OnLeaderEffect(leader, subject, type, amount)` (신규) | sim: 피해 3곳·치유·처치 훅 | `MatchStatsCollector`(Team0 리더만), `MatchViewObserver`(양 팀, 전리품 회복 숫자) | 피해 3곳은 같은 헬퍼, 처치 훅은 `HandleKill` 한 곳 |
+| `ILeaderObserver.OnLeaderProc(leader, subject, type)` (신규, 2026-11-25) | sim: 수호 맹세 발동·전리품 회복·연쇄 마법 환급 순간 | `MatchViewObserver`(양 팀, 떠오르는 글자) | 발동 지점마다 1번 — 수호 맹세는 3곳 피해 직후 공통 헬퍼 |
 | `AttackResult.BonusDamage` (기존 이벤트에 칸 추가) | `ApplyHit`·스킬 피해 | 뷰 피해 숫자(주황 `+N`) | 기본 공격(근접·투사체 도착)·스킬 피해 모두 같은 헬퍼에서 채움. DoT는 0 | 피해 3곳 모두 같은 헬퍼에서 부름. 처치 훅은 `HandleKill` 한 곳(기본·스킬·DoT 공통). 치유는 스킬 치유 한 곳 + 전리품 회복 한 곳 |
 | `ISimObserver.OnHeroDied` (기존) | 리더 사망 포함 | 뷰(왕관은 생존을 매 프레임 읽으므로 이벤트 불필요) | 변경 없음 |
 | 임시 리더 지정 | `SetInterimLeader` / `EndTacticEdit` 자동 | 이벤트 없음 — 편성 화면은 `MatchController` 값을 다시 읽고, 왕관은 매 프레임 읽음 | 준비 완료·만료 두 경로 모두 `EndTacticEdit` 한 곳 |
@@ -358,6 +373,11 @@
 - 전술: 양 팀 기본 전술(강행군·일점사) 고정.
 - 판정(TODO 잠정): 효과 있음 쪽 승률이 **4개 대전 모두 42~58%** 안 → 통과. 벗어난 효과는 수치를 줄이거나 늘려 다시 잰다(효과마다 최대 2회).
 - 칸 수와 예상 시간은 실행 전에 다시 세서 알린다.
+
+### 10.3 피해 공식 변경 확인 (2026-11-25 추가)
+- 피해 공식이 "주는 건 합, 받는 건 곱"으로 바뀌어(team-tactics §4), team-tactics §12 측정(덧셈 방식)과 값이 조금 다르다. 전면 재측정 대신 **리더 효과 없음** 조건으로 team-tactics §12의 4개 대전 기준 칸을 한 번 다시 돌려, 11-21 결과와 비교한다.
+- 판정(TODO 잠정): 전술 조합별 승률 변화 ±3%p 이내 → 통과. 넘는 조합은 사용자와 논의.
+- L4 측정 시작 전에 칸 수·예상 시간을 함께 알린다.
 
 ### 10.2 일점사 재측정 — 임시 리더 규칙
 - team-tactics §12 일점사 칸만 다시(11-21 `RunFocusFireVariants`의 +10/리더+20 열). 비교 기준 = 근접 미러 일점사 평균 51%.
@@ -427,6 +447,7 @@
 - ✅ **Q-L3 측정 합격선** — 리더 효과 개별 42~58%, 일점사 근접 미러 평균 ≤ 54%로 시작, 결과를 보고 조정(§10).
 - ⏸ **Q-L4 연쇄 마법 — DoT 처치 포함** — v1 제외(스킬 피해 부분 처치만). 다시 볼 시점 = DoT 스킬을 가진 마법사가 생길 때.
 - ✅ **Q-L5 효과 표시** (사용자 2026-11-25) — 축복 아이콘 추가 + 순간 글자(`수호`·`쿨다운↓`·회복 `+N`) + 대상별 보너스(일점사·사냥 본능) 주황 `+N` 분리 표시(§8.3.1·§8.3.2).
+- ✅ **Q-L8 L2 리뷰 결정** (사용자 2026-11-25): (1) `ILeaderObserver`에 대상 영웅 + 발동 이벤트 분리(§8.6) (2) 피해 공식 "주는 건 합, 받는 건 곱"(§7.2, team-tactics §4, ADR) → 주황 `+N`은 받는 곱이 같이 걸려 최종 피해를 넘지 않음(§8.3.2) (3) 연쇄 마법 P1 0~1 제한 + Warn(§7.4), 데이터 범위 검사는 별도 데이터 검증기 과제 (4) 리더 효과 없는 리더 = 결과 줄 없음 + Warn, 검증기가 막음(§8.6) (5) 전리품 사냥꾼 처치마다 회복(§7.4) (6) 미러 적 리더 = 첫 영웅(§6.1).
 - ⏸ **Q-L7 브리딩 자식 발현 확률 미리보기** — 성격·스킬·리더 자질 모두 없음. 다시 볼 시점 = 브리딩 UX 개선(가계도 UX, genetics §10) 때.
 - ⏸ **Q-L6 결과 화면 적 리더 기여** — v1 비표시(D8). 다시 볼 시점 = 리플레이·전투 분석 기능(v2).
 - ✅ 리더 지정·효과·사망 대가·임시 리더·자동 지정·세이브 초기화·비공개·왕관 색·결과 기여 = design D1~D10.

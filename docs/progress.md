@@ -4,9 +4,10 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**덱 리더 L1** (2026-11-25) — v1 종료 선언 전 마지막 과제(사용자). design `deck-leader.md` 확정(D1~D10, 리더 효과 카탈로그 13묶음 43종 — 유니콘 오버로드·에르피스 참고, v1 = 캐릭터 8명 배정 8종, 라운드 사이 효과 E 묶음 삭제) → spec 확정(Q-L1~L5, 효과 표시 + 주황 `+N`, 아래 바 리더 요약 136px) → ADR 1 + 연동 문서 7곳 정정 → L1(리더 자질 유전·데이터·세이브 초기화 schema 2·`DeckLeaderRules`) Sonnet 구현·리뷰(MED 2: 필수 표, 골든 값 → spec 먼저) → 변경 전 코드에서 골든 값 6개 추출 → EditMode 1,277 중 실패 0. **다음 = L2 sim(Opus 구현·리뷰).**
+**덱 리더 L2** (2026-11-25) — Opus 구현·리뷰. 조립(덱 리더·적 `LeaderSlot`·영웅마다 리더 자질) + 30초 창 임시 리더(적 자동, 플레이어 선택·재선택·자동) + 일점사 = 현재 리더 + 리더 효과 8종 sim + `ILeaderObserver`(대상 영웅 + 발동 이벤트, 값 0이면 발동 없음) + `BonusDamage` + 결과 기여 집계. 리뷰 중 **피해 공식을 "주는 건 합, 받는 건 곱"으로 변경**(ADR, team-tactics §4 — 감소가 겹쳐도 무적·낭비 없음, 효과 하나면 이전과 같은 값). 새 계산은 `(float)` 단정밀도 고정(Mono 중간값 정밀도로 경계 테스트 실패). EditMode 1,344 중 실패 0. **다음 = L3 표시(Sonnet).**
 
-**(이전)** **Play Mode 전술 체감 확인** (2026-11-24) — 집중 사격 움찔 문제없음(combat-baseline Q6 ✅), 기준선 수치 어색함 없음(Q3 유지), 토스트 값 확정(meta-ui §19). 3라운드까지 간 판은 0회(모두 2라운드, 방진 + 일점사 + 뭉쳐 배치로 1라운드 1회). 새 과제: 전투 박진감과 전술 체감 부족(아래 막힘). **다음 = 그 과제의 방향을 design 문서에서 정하기.**
+**(이전)** **덱 리더 L1** (2026-11-25) — v1 종료 선언 전 마지막 과제(사용자). design `deck-leader.md` 확정(D1~D10, 리더 효과 카탈로그 13묶음 43종 — 유니콘 오버로드·에르피스 참고, v1 = 캐릭터 8명 배정 8종, 라운드 사이 효과 E 묶음 삭제) → spec 확정(Q-L1~L5, 효과 표시 + 주황 `+N`, 아래 바 리더 요약 136px) → ADR 1 + 연동 문서 7곳 정정 → L1(리더 자질 유전·데이터·세이브 초기화 schema 2·`DeckLeaderRules`) Sonnet 구현·리뷰(MED 2: 필수 표, 골든 값 → spec 먼저) → 변경 전 코드에서 골든 값 6개 추출 → EditMode 1,277 중 실패 0. **다음 = L2 sim(Opus 구현·리뷰).**
+
 
 
 
@@ -31,13 +32,13 @@
 - [ ] 첫 플레이어블 프로토타입
 
 ## 최근 완료
-- 2026-11-20: **강행군 상한 ×1.25** — 보강안 측정 2단계(975 + 2,075칸, `RunForcedMarchVariants`·`RunForcedMarchCaps`), spec team-tactics §3.1·§12 Q-H, `ForcedMarchMaxRatio` 구현·테스트.
 - 2026-11-21: **방진 2/8** — 방진 변형 측정(`RunPhalanxVariants`, 2,900칸), spec team-tactics §3.3·§12 Q-I ✅ / Q-J 추가, 상수·CSV·JSON·테스트.
 - 2026-11-21: **일점사 +10 + 측정 종료** — 일점사 변형 측정(`RunFocusFireVariants`, 2,196칸), spec team-tactics §3.4·§12 Q-J ✅ / Q-K ⏸, 상수·CSV·JSON·테스트(Rules·Sim).
 - 2026-11-23: **공용 토스트 T1** — spec meta-ui §19(+ acquisition §10·style-guide §9 동기화), `ToastLayer`·`UiRoot`·USS, 편성·가챠·영입·브리딩·시작 팝업 2곳 이전, `ToastLayerTests`·`AcquisitionToastTests`.
 - 2026-11-24: **Play Mode 전술 체감 확인** — combat-baseline Q6 ✅ · Q3 다시 볼 시점 변경, meta-ui §19 토스트 값 확정, team-tactics Q-K 사례 1건, 새 과제(박진감·전술 체감) 등록.
 - 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
 - 2026-11-25: **덱 리더 design·spec + L1** — design·spec `deck-leader.md`, ADR "덱 리더", genetics·team-tactics·hero-data-model·static-data-pipeline 정정, `LeaderTraitTable`·리더 자질 풀·세이브 schema 2·`DeckLeaderRules`, `LeaderTraitGeneticsTests`(골든 6)·`DeckLeaderRulesTests`·`SaveMigrationTests`.
+- 2026-11-25: **덱 리더 L2 + 피해 공식 변경** — `Combat/Leader/`(규칙·카탈로그·관찰자), `CombatSimulation` 리더 훅·`ScaleDamage`, `TeamTacticRules` 합×곱 공식, `MatchAssembler`·`MatchController` 임시 리더, `MatchStatsCollector` 기여, ADR "피해 공식", `Leader*Tests`·`BonusDamageTests`·`InterimLeaderTests`.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -52,7 +53,8 @@
 > - [x] **영웅 3D 비주얼** — spec `hero-visuals.md` §15. [x] V0 Addressables → [x] V1 매치 모델+애니 → [x] V2 편성 무대 모델(2026-10-23, + 방향·링 깜빡임·구역 표시 자동 배치) → [x] P1 sim 투사체(2026-10-27) → [x] V3 투사체 뷰(2026-10-27)
 > - [x] **스킬 시스템** — spec `skills.md` §16. [x] K1 sim 코어(2026-10-29) → [x] K2 데이터·UI·신규 영웅·돌연변이(2026-11-02) → [x] K3 애니·떠다니는 글자·자리 표시 VFX(2026-11-02)
 > - [x] **팀 전술 재설계** (v1 완료 2026-11-21) — [x] 측정 도구 + 진영 편향 수정(2026-11-09) → [x] design 원칙 + 합격 기준 + 레버 후보(T1~T17) → [x] 기준선 재조정 `combat-baseline.md`(2026-11-10) → [x] Q7 레버 구조(안 B, 칸 2개) → [x] 기동 칸 측정(2026-11-11) → [x] 두 번째 칸 + 2칸 조합 측정, v1 목록 확정(2026-11-13) → [x] spec 전 결정(Q15·Q5·Q6) → [x] spec(2026-11-13) → [x] 구현(1단계 시뮬·데이터·조립 ✅ / 2단계 UI ✅, 2026-11-16) → [x] Play Mode 확인(A7) → [x] §12 재측정(K=1, 보존 대가 +10%, 2026-11-17) → [x] 상태 아이콘 줄(2026-11-18) → [⏸] 결사 보강(2026-11-18 보류) → [x] 근접 미러 원인 측정 + 진영 공정성(2026-11-20) → [x] 근접 미러 보강(강행군 상한 ×1.25, 2026-11-20) → [x] 방진 재측정(2/8, 2026-11-21) → [x] 일점사 재측정(+10, 2026-11-21) → [x] v1 수치 측정 종료(남은 약점 = Q-K ⏸ 플레이테스트)
-> - [~] **덱 리더** (v1 마지막 과제) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [ ] L2 sim(Opus) → [ ] L3 표시 → [ ] L4 측정 → [ ] Play Mode
+> - [~] **덱 리더** (v1 마지막 과제) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [x] L2 sim(Opus) → [ ] L3 표시 → [ ] L4 측정(§10.1 리더 효과 + §10.2 일점사 + §10.3 피해 공식 확인) → [ ] Play Mode
+> - [ ] **데이터 검증기** (사용자 2026-11-25) — 임포터 검증 규칙을 한곳에 모아 ID 참조·값 범위·enum 이름을 확인, 오류면 JSON을 만들지 않음. 커밋 훅: CSV가 바뀌었는데 마지막 검증 결과가 통과가 아니면 커밋 차단(검증 결과 파일만 읽음, Unity 실행 없음). 덱 리더와 별도 과제.
 > - [ ] **v1 종료 선언** (덱 리더 뒤) — ADR + progress 이월 꼬리표 `[v1 잔여]`/`[v2]` + `first-playable.md` 상태 + CLAUDE.md Release Stages "(current)" 이동
 
 ## 막힘 / 미해결 질문
@@ -69,6 +71,7 @@
 - **전투 박진감 / 전술 체감 부족** (Play Mode 2026-11-24, 사용자) — SD 캐릭터에 전반적인 움직임이 느려 스타일리시하게 느껴지지 않고, 전술이 적용되고 있다는 느낌이 잘 안 든다. 두 갈래: A 박진감(이동·공격·애니 속도, 히트스톱·흔들림·밀림·타격 VFX, 카메라, SD 에셋 한계 — 속도를 바꾸면 측정해 둔 밸런스가 흔들림) / B 전술 가시성(라운드 시작 전술 배너, 발동 순간 표시, 결과 화면 전술 기여, 아이콘 겹침). 구현 전에 design 문서에서 방향부터 정한다. → A 박진감 = **급하지 않아 보류**(사용자 2026-11-25). B 일부는 덱 리더 표시(주황 `+N` = 일점사 보너스)로 들어감.
 - **맵 지형·이동 지점 지정** (사용자 희망 2026-11-25) — 평지·직선 돌진이 단조롭다. v1 종료 뒤 v2 첫 과제 후보. 추천: 경로 찾기 = sim 안 격자 A*(Unity NavMesh는 결정성·테스트 때문에 sim 밖), 이동 지정 = 배치·30초 창에서만, 맵 1개 + 높이 없는 장애물. design부터.
 - **캐릭터 풀 확장** (2026-11-25) — 덱 리더 뒤 별도 과제(v2 후보). 병목 = 3D 모델(지금 8명이 모델 5개 공유, 외형 = 전략 신호 규칙과 충돌). 리더 효과는 카탈로그(`deck-leader.md` §4.2)에서 고른다.
+- **기존 sim float 계산 미고정** (⏸ 2026-11-25) — 방진 반경·이동 속도·전력 투구 HP 등 기존 계산은 `(float)` 고정이 없다. 같은 런타임에서는 결정적이지만 고정하면 기존 골든 값이 바뀔 수 있다. 다시 볼 시점 = v2 서버 재시뮬 결정성 하드닝.
 - **테스트 동률 흔적 정리** (2026-11-20) — `FakeCombatContext` 동률 기준을 §6.8로, `NearestTie_BreaksByHeroIdAscending` 이름, HeroId 주석 6곳(HitStunTests, CombatProjectileTests:235, MatchStatsCollectorTests:282, MeleeGoldenTests:18/106, SkillSimTests:668). 다음에 해당 파일 손댈 때.
 - **`HeroGrades.Of` 이관** (A1 리뷰 LOW, 2026-10-13 — 2026-11-19 메모에서 옮김) — 컬렉션·결과 화면이 등급 문자열을 직접 읽음(`CollectionCardBinder`, `RecruitResultScreen`, `BreedingResultScreen`의 `character?.Grade`). 다음에 해당 파일을 손댈 때 `HeroGrades.Of`로 이관.
 - **스펙 동기화 점검** (⏸ 2026-10-13 메모에서 옮김, 다시 볼 시점 = 다음 스펙 정리 때) — genetics-breeding / hero-data-model / meta-ui / match-flow / migration §7 반영 여부 + UE 시절 스펙의 SUPERSEDED 표기(현재 2곳뿐).
@@ -97,6 +100,6 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-11-26, L2 뒤)**: ➡️ 덱 리더 L3 표시(spec §8 — 편성 리더 지정·아래 바 리더 요약 136px·30초 창 임시 리더·왕관 은색·효과별 표시 §8.3.1·주황 `+N` §8.3.2·결과 화면 §8.6·컬렉션·브리딩 결과) — Sonnet. 화면이 읽을 L2 API = spec §1 표 "L2 공개 API". 전리품 회복 숫자는 `OnLeaderEffect`, 글자는 `OnLeaderProc`에서만. Editor 작업 1건(`MatchLauncher._statusIconSprites` 8 → 9칸). 그다음 L4 측정(칸 수·예상 시간 먼저 알림).
 - **다음 세션 시작점 (2026-11-26)**: ➡️ 덱 리더 L2(spec §6·§7·§8.3.2의 `BonusDamage`·§8.6 관찰자) — **Opus 구현·리뷰**(결정성). 브리프: spec 빈칸은 질문으로, 리더 없는 경로는 비트 동일(기존 골든 재사용), team-tactics "리더 = 첫 조립 영웅" 테스트 이름·내용 갱신(§11.2). 그다음 L3 표시 → Editor 작업 1건(`MatchLauncher._statusIconSprites` 8 → 9칸) → L4 측정(시작 전 칸 수·예상 시간 알림). 업데이트 후 첫 실행 = 세이브 초기화(`save.v1.bak` 백업).
-- **다음 세션 시작점 (2026-11-25)**: ➡️ Play Mode 전술 체감 확인 완료. 다음 = 박진감(A) / 전술 가시성(B) 과제의 방향을 design 문서에서 정하기 + 3라운드가 필요한지 결정. B는 지금 가진 걸로 손댈 수 있고, A는 밸런스에 영향이 있어 범위부터 정한다.
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
