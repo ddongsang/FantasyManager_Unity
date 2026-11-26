@@ -132,7 +132,7 @@
 ## Release Stages
 > Three-stage release plan. Use these labels consistently in all specs, ADRs, and design docs.
 
-- **MVP (v1) — First playable prototype (current)**
+- **MVP (v1) — First playable prototype (closed 2026-11-26, ADR)** — leftover items are tagged in `docs/progress.md`.
   - Closed test (developers + a few internal beta testers)
   - Single machine / Play Mode / no networking infra
   - All v2 infra is stubbed: matchmaking server, dedicated server, HTTP backend, defender-setup persistence
@@ -141,7 +141,7 @@
   - Simple straight-line movement (no NavMesh)
   - Gacha / breeding / league = code stubs, no production polish
   - Goal: progress.md first-playable-prototype milestone
-- **v2 — First public release**
+- **v2 — First public release (current)**
   - Matchmaking server + HTTP backend live (replaces v1 stubs); static data served from backend (`ServerJsonProvider`)
   - Server-side result verification (clients simulate, server re-simulates with the same seed)
   - Gameplay surface complete: Rogue / Healer characters added, UI polished, season system live
@@ -155,7 +155,7 @@
   - Hit-rate + evade-rate combined formula (currently evade-only)
   - Per-class damage variance differentiation
 
-> When writing v1 content and a v2/v3+ item surfaces, place it in the spec's v2 backlog section with the appropriate stage label. Body stays light, backlog gets the details.
+> When writing current-stage content and a later-stage item surfaces, place it in the spec's backlog section with the appropriate stage label. Body stays light, backlog gets the details.
 
 ## Documentation Conventions
 - **v2 expansion backlog**: each `docs/specs/{name}.md` ends with a standalone backlog section for v2-only items. When a v2-only item surfaces while writing v1 content, reference it briefly from the body and put the details in the backlog. Discoverability first, body stays light. Promote to a global `docs/v2-backlog.md` index only when spec count grows ≥ 5.
