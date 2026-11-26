@@ -469,7 +469,7 @@ enum StatusKind { Shield, Taunt, Haste, Slow, DefenseUp, DefenseDown, Poison }  
 | `OnHealed` | §6.3 Heal | ✔ | 뷰(회복 숫자) |
 | `OnStatusApplied` | §5 적용 함수 1곳 (갱신 포함 — 매번 발생) | ✔ | 뷰(상태 VFX 켜기/유지) |
 | `OnStatusEnded` | ①b — 자연 만료, 보호막 흡수량 소진, 도발 시전자 사망 | **본인 사망·라운드 리셋 때는 발생 안 함** → 뷰가 `PlayDeath`와 라운드 시작(§9.3)에서 상태 VFX를 직접 전부 끈다 | 뷰 |
-| `OnDamageTaken` | 피해 적용 3경로(기본 공격 `ApplyHit`·스킬 Damage·DoT) 모두 `ApplyDamage` 직후 | ✔ 세 경로 동일 | 뷰(떠다니는 숫자 — 실제 HP 감소, 전부 흡수면 "흡수") |
+| `OnDamageTaken` | 피해 적용 3경로(기본 공격 `ApplyHit`·스킬 Damage·DoT) 모두 `ApplyDamage` 직후 | ✔ 세 경로 동일 | 뷰(떠다니는 숫자 — 적용된 피해 − 흡수(2026-11-25), 전부 흡수면 "흡수") |
 | `OnDotTick` | ①b | ✔ | 뷰(독 피해 숫자), 통계 |
 | `OnHeroDied`(기존) | 기본 공격·스킬 피해·DoT 세 경로 모두 같은 사망 처리 블록 | 세 경로 공통 헬퍼로 묶는다(구현 지시) ✔ | 기존 |
 
@@ -587,7 +587,7 @@ Match 씬 로드
 ### 13.2 떠다니는 글자 (`FloatingTextPool`)
 - 씬 배치 MonoBehaviour(Match 씬, 사용자가 배치 + `[SerializeField] TMP_FontAsset _font` = `NotoSansKR-Black TMP SDF`). 3D `TextMeshPro`를 코드로 만들어 풀링(프리팹 불필요), 카메라를 향해 billboard, 위로 떠오르며 0.8초 페이드.
 - 종류: 스킬 이름(흰색, 크게, 영웅 머리 위), 회복(초록 "+120"), 스킬 피해·DoT 피해(주황/보라 숫자), **기본 공격 피해 숫자(흰색, 치명은 크게 — ✅Q1)**, 회피("MISS"). 숫자는 `MatchViewObserver`가 `DamageNumberGate`로 `OnDamageTaken`과 원 이벤트를 짝지어 `HeroView.ShowDamageNumber`로 띄운다(이벤트 1건당 1개). `ShowHit`은 피격 연출과 MISS만 맡는다.
-- 숫자는 **실제 HP 감소량**(`OnDamageTaken.hpLost` — 보호막 흡수분 제외)을 쓴다. 보호막이 다 막으면 "0" 대신 "흡수"(하늘색). 회피("MISS")는 기존 `OnAttackResolved`/`OnSkillHit`의 `Evaded`로.
+- 숫자는 ~~**실제 HP 감소량**(`OnDamageTaken.hpLost` — 보호막 흡수분 제외)~~ → **적용된 피해 − 보호막 흡수량**(원 이벤트의 최종 피해 `AttackResult.Damage`/DoT 피해 − `OnDamageTaken.absorbed`)을 쓴다 (2026-11-25 개정, deck-leader §8.3.2 — 마지막 한 방에서 남은 HP보다 큰 피해가 그대로 보인다. HP는 숫자로 보이지 않으므로 문제없음). 보호막이 일부를 막으면 그만큼 빠진 숫자, 다 막으면 "0" 대신 "흡수"(하늘색) — 판정은 지금처럼 `hpLost`·`absorbed`로. 회피("MISS")는 기존 `OnAttackResolved`/`OnSkillHit`의 `Evaded`로.
 - 연출 시간은 매치 배속을 따른다(기존 애니 배속 연동과 같은 시간 스케일).
 
 ### 13.3 `SkillVisualCatalog` (Addressable SO, 주소 `SkillVisualCatalog`)
@@ -620,7 +620,7 @@ StatusVisualEntry
 - `MatchViewObserver : ISimObserver, ISkillObserver` — 각 이벤트를 `HeroView` 메서드로 라우팅(`ShowSkillCast`, `ShowDetonation`, `ShowHit`, `ShowDamageNumber`, `ShowHeal`). 상태 이벤트는 라우팅하지 않는다(§13.5). Unity-null 확인은 기존과 같은 방식.
 - `CompositeSimObserver`: 두 자식 중 `ISkillObserver`인 쪽에 전달하도록 `ISkillObserver` 구현.
 - `MatchStatsCollector : ISkillObserver` — **스킬 피해·DoT 피해도 팀 피해 통계·영웅별 피해(MVP)에 넣는다**(✅Q3). 기본 공격과 같은 기준(원시 피해량, 오버킬 포함, 회피 제외 — rewards-season Q3). DoT는 `source` 영웅의 기여로 센다. 회복은 통계 밖(v1).
-- 피해 숫자 표시와 통계는 서로 다른 값이다(숫자 = 실제 HP 감소, 통계 = 원시 피해 — 기존 통계 기준 유지). 보호막 때문에 둘이 달라질 수 있으며 의도한 차이다.
+- 피해 숫자 표시와 통계는 서로 다른 값이다(숫자 = 적용된 피해 − 보호막 흡수(2026-11-25 개정), 통계 = 원시 피해 — 기존 통계 기준 유지). 보호막 때문에 둘이 달라질 수 있으며 의도한 차이다.
 - 투사체 스킬의 투사체 뷰: 기존 `ProjectilePool`을 재사용(`OnSkillCast`의 `flightSeconds > 0`이면 발사). **대상이 비행 중에 죽어도 사라지지 않고** 대상의 마지막 위치까지 날아간다(✅Q5 — sim이 그 자리에서 터뜨림). 착탄 VFX는 `OnSkillDetonated`의 중심 좌표에서.
 
 ---
