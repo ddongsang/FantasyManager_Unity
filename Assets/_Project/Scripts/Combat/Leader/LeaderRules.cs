@@ -71,10 +71,10 @@ namespace FantasyManager.Combat
         }
 
         /// <summary>
-        /// §6.3 — the automatic interim leader: the HeroId of the first LIVING hero of <paramref name="team"/> in list
+        /// §6.3 — the automatic leader: the HeroId of the first LIVING hero of <paramref name="team"/> in list
         /// order (assembly order = TeamSlot order). null when nobody is alive (a wipe ends the match — no window).
         /// </summary>
-        public static string AutoInterim(IReadOnlyList<HeroCombatant> team)
+        public static string AutoLeader(IReadOnlyList<HeroCombatant> team)
         {
             if (team == null) return null;
             for (int i = 0; i < team.Count; i++)

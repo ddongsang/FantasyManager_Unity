@@ -148,7 +148,7 @@ namespace FantasyManager.Match
             Team0MaxHp = SumMaxHp(setup.Team0);
             Team1MaxHp = SumMaxHp(setup.Team1);
 
-            CloseInterimWindow();
+            LeaderAutoReplaced = false;
             _roundIndex = 0;
             StartRound(_roundIndex);
             return true;
@@ -176,13 +176,10 @@ namespace FantasyManager.Match
         public IReadOnlyList<HeroCombatant> TeamOf(int teamId) =>
             _setup == null ? null : teamId == 0 ? _setup.Team0 : _setup.Team1;
 
-        // ── Deck leader (deck-leader §6.2/§6.3) — read-only view input + the interim-leader command ──
+        // ── Deck leader (deck-leader §6.2/§6.3) — read-only view input + the SetLeader command ──
 
-        /// <summary>A team's CURRENT leader id (interim included; null before Begin) — deck-leader §6.2.</summary>
+        /// <summary>A team's CURRENT leader id (null before Begin) — deck-leader §6.2.</summary>
         public string LeaderIdOf(int teamId) => TacticsOf(teamId).LeaderHeroId;
-
-        /// <summary>true when a team's current leader was set in a 30 s window (silver crown, §8.3).</summary>
-        public bool IsLeaderInterim(int teamId) => TacticsOf(teamId).LeaderIsInterim;
 
         /// <summary>
         /// This round's leader side (leader alive at round start + trait; empty before Begin / between matches) — the
@@ -192,31 +189,31 @@ namespace FantasyManager.Match
         public LeaderSide RoundLeaderSide(int teamId) => _sim != null ? _sim.LeaderSideOf(teamId) : default;
 
         /// <summary>
-        /// §6.3 — the 30 s window was opened with Team0's leader dead: the player may pick (and re-pick) an interim
-        /// leader until the window ends. false outside TacticEdit or while the leader lives.
+        /// The sim's round time at the start of its last-run tick (CombatSimulation.TickStartElapsed) — the OpeningRush
+        /// clock the status-icon row feeds the leader-aware rules (§8.3.1). 0 before the first round. Read-only.
         /// </summary>
-        public bool InterimPickOpen { get; private set; }
-
-        /// <summary>§6.3 — the automatic interim leader if the player picks none (preview crown); null when the pick isn't open.</summary>
-        public string InterimCandidateId { get; private set; }
-
-        /// <summary>§6.3 — the player picked an interim leader in this window (SetInterimLeader succeeded at least once).</summary>
-        public bool InterimPicked { get; private set; }
+        public float RoundTickStartElapsed => _sim != null ? _sim.TickStartElapsed : 0f;
 
         /// <summary>
-        /// §6.3 — names Team0's interim leader. Only in TacticEdit, only while <see cref="InterimPickOpen"/> (the
-        /// original leader is dead — a living leader can't be replaced), and only for a LIVING Team0 hero; re-picking
-        /// in the same window is allowed. Otherwise false and nothing changes.
+        /// §6.3 — Team0's leader had fallen when the current 30 s window opened and was replaced automatically
+        /// (AutoLeader). Reset to false at every window entry; read-only (the formation screen toasts once).
         /// </summary>
-        public bool SetInterimLeader(string heroId)
+        public bool LeaderAutoReplaced { get; private set; }
+
+        /// <summary>
+        /// §6.3 — names Team0's leader. Only in TacticEdit and only for a LIVING Team0 hero (a living leader may be
+        /// replaced; any number of times). The current leader again → true, nothing changes. Anything else (outside
+        /// the window, dead / enemy / unknown / empty id) → false, nothing changes.
+        /// </summary>
+        public bool SetLeader(string heroId)
         {
-            if (State != MatchState.TacticEdit || !InterimPickOpen || string.IsNullOrEmpty(heroId)) return false;
+            if (State != MatchState.TacticEdit || string.IsNullOrEmpty(heroId)) return false;
             HeroCombatant hero = FindIn(_setup.Team0, heroId);
             if (hero == null || !hero.IsAlive) return false;
+            if (_setup.Team0Tactics.LeaderHeroId == heroId) return true;
 
-            MatchAssembler.SetLeader(_setup, 0, heroId, interim: true);
-            InterimPicked = true;
-            Log.Match($"MatchController: interim leader picked — {heroId}.");
+            MatchAssembler.SetLeader(_setup, 0, heroId);
+            Log.Match($"MatchController: leader set — {heroId}.");
             return true;
         }
 
@@ -251,47 +248,28 @@ namespace FantasyManager.Match
         {
             if (State != MatchState.TacticEdit) return false;
 
-            // deck-leader §6.3 — both paths (준비 완료 / expiry) come here: an open pick left unanswered → automatic
-            // interim leader (first living Team0 hero), then the window closes.
-            if (InterimPickOpen && !InterimPicked)
-            {
-                string auto = LeaderRules.AutoInterim(_setup.Team0);
-                if (auto != null)
-                {
-                    MatchAssembler.SetLeader(_setup, 0, auto, interim: true);
-                    Log.Match($"MatchController: interim leader not picked — auto {auto}.");
-                }
-            }
-            CloseInterimWindow();
-
+            // deck-leader §6.3 — nothing leader-related here: the window entry already settled a living leader.
             AdvanceToNextRound();
             return true;
         }
 
-        // deck-leader §6.3 — on TacticEdit entry, per team: enemy leader dead → automatic interim leader now; player
-        // leader dead → open the pick (with the automatic candidate as preview). No leader id at all is treated as dead.
-        private void OpenInterimWindow()
+        // deck-leader §6.3 — on TacticEdit entry, both teams: leader dead (or no leader id — debug path) → the
+        // automatic leader now. Team0 raises LeaderAutoReplaced (reset every entry) for the screen's one toast.
+        private void OpenLeaderWindow()
         {
-            if (!IsLeaderAlive(_setup.Team1, _setup.Team1Tactics.LeaderHeroId))
+            LeaderAutoReplaced = false;
+            for (int teamId = 0; teamId <= 1; teamId++)
             {
-                string auto = LeaderRules.AutoInterim(_setup.Team1);
-                if (auto != null)
-                {
-                    MatchAssembler.SetLeader(_setup, 1, auto, interim: true);
-                    Log.Match($"MatchController: enemy leader down — interim leader {auto}.");
-                }
+                List<HeroCombatant> team = teamId == 0 ? _setup.Team0 : _setup.Team1;
+                TeamTactics tactics = teamId == 0 ? _setup.Team0Tactics : _setup.Team1Tactics;
+                if (IsLeaderAlive(team, tactics.LeaderHeroId)) continue;
+
+                string auto = LeaderRules.AutoLeader(team);
+                if (auto == null) continue;
+                MatchAssembler.SetLeader(_setup, teamId, auto);
+                if (teamId == 0) LeaderAutoReplaced = true;
+                Log.Match($"MatchController: team {teamId} leader down — auto leader {auto}.");
             }
-
-            InterimPicked = false;
-            InterimPickOpen = !IsLeaderAlive(_setup.Team0, _setup.Team0Tactics.LeaderHeroId);
-            InterimCandidateId = InterimPickOpen ? LeaderRules.AutoInterim(_setup.Team0) : null;
-        }
-
-        private void CloseInterimWindow()
-        {
-            InterimPickOpen = false;
-            InterimCandidateId = null;
-            InterimPicked = false;
         }
 
         private static bool IsLeaderAlive(List<HeroCombatant> team, string leaderId)
@@ -350,7 +328,7 @@ namespace FantasyManager.Match
                 _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning,
                 CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex));
             // deck-leader §8.6 — the round's Team0 leader (alive at round start) gets a result-screen row.
-            _statsCollector?.NoteRoundLeader(_sim.LeaderSideOf(0).Leader, _setup.Team0Tactics.LeaderIsInterim);
+            _statsCollector?.NoteRoundLeader(_sim.LeaderSideOf(0).Leader);
             _accumulator = 0f;
             SetState(MatchState.RoundInProgress);
             Log.Match($"MatchController: round {roundIndex + 1}/{_setup.Config.MaxRounds} start.");
@@ -417,7 +395,7 @@ namespace FantasyManager.Match
             }
 
             _stateTimer = _setup.Config.TacticEditDuration; // <=0 data → default window (MatchConfig guard)
-            OpenInterimWindow(); // deck-leader §6.3 — right before entering TacticEdit
+            OpenLeaderWindow(); // deck-leader §6.3 — right before entering TacticEdit
             SetState(MatchState.TacticEdit);
         }
 

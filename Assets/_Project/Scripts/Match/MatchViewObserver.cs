@@ -18,7 +18,7 @@ namespace FantasyManager.Match
     /// into the <see cref="DamageNumberGate"/>; the source event takes it and shows the number with the right
     /// style. An evade has no OnDamageTaken, so it shows MISS (from HeroView.ShowHit) and no number.
     /// </summary>
-    public class MatchViewObserver : ISimObserver, ISkillObserver
+    public class MatchViewObserver : ISimObserver, ISkillObserver, ILeaderObserver
     {
         private readonly Dictionary<HeroCombatant, HeroView> _views = new();
         private readonly DamageNumberGate _damageGate = new();
@@ -42,11 +42,11 @@ namespace FantasyManager.Match
         // Started; ranged: impact tick). Never fired for a fizzle / round-end discard.
         public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
         {
-            bool hasNumber = TakeNumber(target, in result, DamageSource.Basic, out FloatingTextKind kind, out float hpLost);
+            bool hasNumber = TakeNumber(target, in result, DamageSource.Basic, out FloatingTextKind kind, out float shown);
             if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
             {
                 targetView.ShowHit(in result, kind == FloatingTextKind.Absorb);
-                if (hasNumber) targetView.ShowDamageNumber(kind, hpLost);
+                if (hasNumber) targetView.ShowDamageNumber(kind, shown, result.BonusDamage, result.Damage);
             }
         }
 
@@ -81,11 +81,34 @@ namespace FantasyManager.Match
 
         public void OnSkillHit(HeroCombatant caster, HeroCombatant target, SkillDef skill, in AttackResult result)
         {
-            bool hasNumber = TakeNumber(target, in result, DamageSource.Skill, out FloatingTextKind kind, out float hpLost);
+            bool hasNumber = TakeNumber(target, in result, DamageSource.Skill, out FloatingTextKind kind, out float shown);
             if (_views.TryGetValue(target, out HeroView targetView) && targetView != null)
             {
                 targetView.ShowHit(in result, kind == FloatingTextKind.Absorb); // flash / dodge motion, MISS on an evade (Hit motion = stun serial)
-                if (hasNumber) targetView.ShowDamageNumber(kind, hpLost);
+                if (hasNumber) targetView.ShowDamageNumber(kind, shown, result.BonusDamage, result.Damage);
+            }
+        }
+
+        // ── ILeaderObserver (deck-leader §8.3.1 / §8.6) — both teams; view only ──
+
+        // Contribution amounts are the result screen's business (MatchStatsCollector). The view only shows the KillHeal
+        // number here: a heal "+N" over the killer (same style / skip rule as a skill heal).
+        public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
+        {
+            if (!FloatingTextRules.LeaderEffectShowsHeal(type) || subject == null) return;
+            if (_views.TryGetValue(subject, out HeroView view) && view != null)
+            {
+                view.ShowHeal(amount);
+            }
+        }
+
+        // The trigger moment: "수호" / "쿨다운↓" over the subject. Other types show nothing here.
+        public void OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type)
+        {
+            if (subject == null || FloatingTextRules.DecideLeaderProc(type) == FloatingTextKind.None) return;
+            if (_views.TryGetValue(subject, out HeroView view) && view != null)
+            {
+                view.ShowLeaderProc(type);
             }
         }
 
@@ -116,7 +139,7 @@ namespace FantasyManager.Match
             FloatingTextKind kind = FloatingTextRules.DecideDamage(hpLost, absorbed, DamageSource.Dot, false);
             if (_views.TryGetValue(target, out HeroView view) && view != null)
             {
-                view.ShowDamageNumber(kind, hpLost);
+                view.ShowDamageNumber(kind, FloatingTextRules.DisplayDamage(damage, absorbed)); // S = damage − absorbed, no split
             }
         }
 
@@ -129,18 +152,20 @@ namespace FantasyManager.Match
         // Pairs the source event with the pending OnDamageTaken. An evade (no OnDamageTaken) takes nothing; any
         // stale record is dropped so it can never leak into a later event.
         private bool TakeNumber(HeroCombatant target, in AttackResult result, DamageSource source,
-            out FloatingTextKind kind, out float hpLost)
+            out FloatingTextKind kind, out float shown)
         {
             kind = FloatingTextKind.None;
-            hpLost = 0f;
+            shown = 0f;
             if (result.Evaded)
             {
                 _damageGate.Discard();
                 return false;
             }
-            if (!_damageGate.TryTake(target, out hpLost, out float absorbed)) return false;
+            if (!_damageGate.TryTake(target, out float hpLost, out float absorbed)) return false;
 
+            // The kind (incl. 흡수 / none) is still decided on hpLost / absorbed; the NUMBER is S = applied damage − absorbed.
             kind = FloatingTextRules.DecideDamage(hpLost, absorbed, source, result.Critical);
+            shown = FloatingTextRules.DisplayDamage(result.Damage, absorbed);
             return kind != FloatingTextKind.None;
         }
     }

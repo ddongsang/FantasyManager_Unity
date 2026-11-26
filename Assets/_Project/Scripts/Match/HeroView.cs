@@ -374,10 +374,35 @@ namespace FantasyManager.Match
         }
 
         /// <summary>The one number of one damage event (kind decided by FloatingTextRules.DecideDamage).</summary>
-        public void ShowDamageNumber(FloatingTextKind kind, float hpLost)
+        public void ShowDamageNumber(FloatingTextKind kind, float shownDamage) => ShowDamageNumber(kind, shownDamage, 0f, 0f);
+
+        /// <summary>
+        /// Damage number. <paramref name="shownDamage"/> = S (applied damage − shield absorbed, skills §13.2). The per-target
+        /// bonus is split off as an orange "+N" beside it (deck-leader §8.3.2): <paramref name="bonusDamage"/> =
+        /// AttackResult.BonusDamage (0 for DoT / no bonus), <paramref name="finalDamage"/> = AttackResult.Damage.
+        /// Only basic / skill numbers split.
+        /// </summary>
+        public void ShowDamageNumber(FloatingTextKind kind, float shownDamage, float bonusDamage, float finalDamage)
         {
             if (kind == FloatingTextKind.None) return;
-            ShowText(kind, FloatingTextRules.Format(kind, hpLost), 0f);
+            if (_floatingText == null) return;
+            float main = shownDamage;
+            string bonusText = null;
+            if (bonusDamage > 0f && FloatingTextRules.SplitsBonus(kind))
+            {
+                FloatingTextRules.SplitDamage(shownDamage, bonusDamage, finalDamage, out main, out float bonus);
+                if (bonus > 0f) bonusText = FloatingTextRules.FormatBonus(bonus);
+            }
+            _floatingText.ShowDamage(kind, FloatingTextRules.Format(kind, main), bonusText,
+                transform.position + Vector3.up * _floatingTextHeight);
+        }
+
+        /// <summary>OnLeaderProc: the proc text ("수호" / "쿨다운↓") over this hero (deck-leader §8.3.1). Other types show nothing.</summary>
+        public void ShowLeaderProc(LeaderEffectType type)
+        {
+            FloatingTextKind kind = FloatingTextRules.DecideLeaderProc(type);
+            if (kind == FloatingTextKind.None) return;
+            ShowText(kind, FloatingTextRules.LeaderProcText(type), 0f);
         }
 
         /// <summary>OnHealed: green "+N" (skipped when nothing was restored).</summary>
@@ -448,7 +473,10 @@ namespace FantasyManager.Match
             IReadOnlyList<HeroCombatant> roster = _clock.TeamOf(team);
             var side = new TacticSide(own.Move, own.Op, TacticVfxRules.FindLeader(roster, in own));
             TeamTacticTuning tuning = _clock.TacticTuning;
-            _statusIcons.Reconcile(StatusIconRules.ComputeMask(true, _combatant, in side, _clock.AllCombatants, in tuning));
+            // deck-leader §8.3.1: the leader terms use the sim's round LeaderSide + tick-start clock (same inputs as the sim).
+            LeaderSide lead = _clock.RoundLeaderSide(team);
+            _statusIcons.Reconcile(StatusIconRules.ComputeMask(true, _combatant, in side, in lead,
+                _clock.RoundTickStartElapsed, _clock.AllCombatants, in tuning));
         }
 
         // Preserve "translucent" (§9): while retreating the model is dimmed through the rest tint. A running hit flash wins

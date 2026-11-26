@@ -7,6 +7,9 @@
    Longhand only; only :hover / :checked pseudo-states (CLAUDE.md USS rules). */
 
 .unity-base-dropdown__container-outer {
+    /* Min width 380px (TODO tune; deck-leader 8.1, user 2026-11-26): the longest leader item "{name} · {effect}" fits one
+       line. Fitting to content in code did not work reliably, so a fixed minimum applies to every dropdown list. */
+    min-width: 380px;
     background-color: var(--color-band-hover);
     border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px;
     border-top-color: var(--color-band-line);

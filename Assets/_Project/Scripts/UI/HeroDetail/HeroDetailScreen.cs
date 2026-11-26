@@ -128,6 +128,12 @@ namespace FantasyManager.UI
             HeroDetailSections.BuildPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
             HeroDetailSections.BuildPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);
 
+            // deck-leader §8.4: third gene line + description, and the third pool in the same chip style.
+            LeaderTraitData leaderTrait = HeroDetailSections.LeaderTraitOrNull(_data, genetic.ExpressedLeaderTrait);
+            SetText("expressed-leader-trait", HeroDetailSections.LeaderTraitLine(leaderTrait?.DisplayName));
+            SetText("leader-trait-desc", leaderTrait?.Description ?? string.Empty);
+            HeroDetailSections.BuildPool(Root.Q("pool-leader"), genetic.LeaderTraitPool, LeaderTraitName);
+
             // No dominant/recessive tag (user decision 2026-10-02): dominance only matters when two pools
             // merge at breeding — that preview belongs to the breeding screen (9단계 / v2 교배 미리보기).
             SetText("pool-legend", "xN = 풀 보유 수");
@@ -166,6 +172,14 @@ namespace FantasyManager.UI
             string name = HeroDetailSections.PersonalityNameOrNull(_data, id);
             if (name != null) return name;
             WarnOnce("personality", $"HeroDetailScreen: personality allele {id} not found.");
+            return Unknown;
+        }
+
+        private string LeaderTraitName(int id)
+        {
+            string name = HeroDetailSections.LeaderTraitOrNull(_data, id)?.DisplayName;
+            if (!string.IsNullOrEmpty(name)) return name;
+            WarnOnce("leader", $"HeroDetailScreen: leader trait {id} not found.");
             return Unknown;
         }
 

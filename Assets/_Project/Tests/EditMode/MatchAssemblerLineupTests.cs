@@ -355,7 +355,6 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(MoveTactic.Skirmish, setup.Team0Tactics.Move);
             Assert.AreEqual(OpTactic.FocusFire, setup.Team0Tactics.Op);
             Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId);
-            Assert.IsFalse(setup.Team0Tactics.LeaderIsInterim);
             Assert.IsTrue(setup.Team0[0].IsTacticLeader, "FocusFire team → leader flag on");
             Assert.IsFalse(setup.Team0[1].IsTacticLeader);
             Assert.AreEqual(TeamTacticTuning.DefaultPhalanxRadius, setup.TacticTuning.PhalanxRadius); // Resolve fallback
@@ -372,7 +371,6 @@ namespace FantasyManager.Tests.EditMode
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), "Skirmish", "FocusFire", "arc");
 
             Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId);
-            Assert.IsFalse(setup.Team0Tactics.LeaderIsInterim);
             Assert.IsFalse(setup.Team0[0].IsTacticLeader);
             Assert.IsTrue(setup.Team0[1].IsTacticLeader, "FocusFire flag on the deck leader");
         }
@@ -448,18 +446,17 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void ApplyTactics_KeepsLeaderIdAndInterimFlag()
+        public void ApplyTactics_KeepsTheLeaderId()
         {
             FakeGameData data = ProviderWithPresets();
             var lineup = new List<LineupEntryData> { Entry("war", -300f, 0f), Entry("arc", -300f, 100f) };
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg(), null, null, "war");
-            Assert.IsTrue(MatchAssembler.SetLeader(setup, 0, "arc", interim: true));
+            Assert.IsTrue(MatchAssembler.SetLeader(setup, 0, "arc"));
 
             var draft = new DeckPresetData { Heroes = lineup, MoveTactic = "Phalanx", OpTactic = "FocusFire", LeaderHeroId = "war" };
             Assert.IsTrue(MatchAssembler.ApplyTactics(data, setup, draft));
             Assert.AreEqual(MoveTactic.Phalanx, setup.Team0Tactics.Move);
             Assert.AreEqual("arc", setup.Team0Tactics.LeaderHeroId, "the draft's leader is not applied mid-match");
-            Assert.IsTrue(setup.Team0Tactics.LeaderIsInterim);
             Assert.IsTrue(setup.Team0[1].IsTacticLeader);
             Assert.IsFalse(setup.Team0[0].IsTacticLeader);
         }

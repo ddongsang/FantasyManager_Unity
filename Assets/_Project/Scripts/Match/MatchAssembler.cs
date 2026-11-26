@@ -46,8 +46,8 @@ namespace FantasyManager.Match
         /// Leader (deck-leader §6.1): player = DeckLeaderRules.Resolve(the ACTUALLY assembled Team0 ids in order,
         /// <paramref name="leaderHeroId"/>) — a leader dropped by assembly (deleted / duplicate) or none given → the
         /// first assembled hero, silently; enemy = the preset's LeaderSlot hero (out of range / empty slot → Warn +
-        /// first assembled hero); mirror fallback → first hero. Not interim. Every hero's LeaderTrait is resolved
-        /// from one per-match LeaderTraitCatalog (anyone may become an interim leader).
+        /// first assembled hero); mirror fallback → first hero. Every hero's LeaderTrait is resolved
+        /// from one per-match LeaderTraitCatalog (anyone may become the leader in a 30 s window).
         /// </summary>
         public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
@@ -124,21 +124,21 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// deck-leader §6.3 — replaces a team's current leader (the interim leader of the 30 s window) and recomputes
+        /// deck-leader §6.3 — replaces a team's current leader (the 30 s window's leader change) and recomputes
         /// the FocusFire view flag. Slots are kept. false = missing setup / id (nothing changed). Callers validate the
         /// hero (MatchController: a living hero of that team).
         /// </summary>
-        public static bool SetLeader(MatchSetup setup, int teamId, string heroId, bool interim)
+        public static bool SetLeader(MatchSetup setup, int teamId, string heroId)
         {
             if (setup == null || string.IsNullOrEmpty(heroId)) return false;
             if (teamId == 0)
             {
-                setup.Team0Tactics = setup.Team0Tactics.WithLeader(heroId, interim);
+                setup.Team0Tactics = setup.Team0Tactics.WithLeader(heroId);
                 RefreshLeaderFlags(setup.Team0, setup.Team0Tactics);
             }
             else
             {
-                setup.Team1Tactics = setup.Team1Tactics.WithLeader(heroId, interim);
+                setup.Team1Tactics = setup.Team1Tactics.WithLeader(heroId);
                 RefreshLeaderFlags(setup.Team1, setup.Team1Tactics);
             }
             return true;
@@ -210,8 +210,8 @@ namespace FantasyManager.Match
                 }
             }
 
-            // team-tactics §7.2 — the draft's slots replace Team0's; the leader (id AND interim flag) is kept — the
-            // draft's LeaderHeroId is NOT applied mid-match (deck-leader §6.3: only the 30 s interim pick changes it).
+            // team-tactics §7.2 — the draft's slots replace Team0's; the leader is kept — the
+            // draft's LeaderHeroId is NOT applied mid-match (deck-leader §6.3: only SetLeader changes it).
             // Team1 untouched.
             TeamTactics slots = ParseTactics(draft.MoveTactic, draft.OpTactic);
             setup.Team0Tactics = setup.Team0Tactics.WithSlots(slots.Move, slots.Op);

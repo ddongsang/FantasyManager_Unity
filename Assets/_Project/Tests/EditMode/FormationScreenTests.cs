@@ -74,7 +74,9 @@ namespace FantasyManager.Tests.EditMode
             FormationMode mode = FormationMode.DeckEdit, int extraWarriors = 0,
             System.Action<DeckPresetData> onPrimary = null, int initialPresetIndex = -1, bool withEnemyPreset = false,
             System.Func<FakeGameData, HeroCollection, DeckPresetData> initialDraft = null,
-            System.Action<DeckPresetData> onDraftChanged = null, string[] liveAllies = null, int extraArchers = 0)
+            System.Action<DeckPresetData> onDraftChanged = null, string[] liveAllies = null, int extraArchers = 0,
+            System.Func<string> leaderId = null, System.Func<string, bool> setLeader = null,
+            System.Func<bool> leaderAutoReplaced = null)
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             if (withEnemyPreset)
@@ -130,6 +132,9 @@ namespace FantasyManager.Tests.EditMode
                 InitialDraft = initialDraft?.Invoke(data, heroes),
                 OnDraftChanged = onDraftChanged,
                 LiveTokens = liveAllies == null ? null : MakeTokens(liveAllies),
+                LeaderId = leaderId,
+                SetLeader = setLeader,
+                LeaderAutoReplaced = leaderAutoReplaced,
             });
             return (_screen, presets);
         }
@@ -621,6 +626,221 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNotNull(s.LeaderChipParent, "§8.4 2026-11-16: the leader chip does not depend on the tactic");
         }
 
+        // ── Deck leader display (deck-leader §5.3 / §8.1 / §8.1.1 / §8.2) ─
+
+        // TacticEdit input draft (DeckEdit builds from the stored preset instead: see DeckEditTwoHeroes).
+        private static DeckPresetData TwoHeroDraft(FakeGameData data, HeroCollection heroes)
+        {
+            DeckPresetData p = Preset(data, heroes.Get("w1"));
+            p.Heroes.Add(LineupDefaults.CreateDefault(data, heroes.Get("a1"), -200f, 100f));
+            return p;
+        }
+
+        // DeckEdit with the lineup [w1, a1] (preset 0 = [w1] + a1 dropped on the field), clean.
+        private FormationScreen DeckEditTwoHeroes()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsTrue(s.CompleteListDrop("a1", -500f, 200f));
+            s.Draft.MarkClean();
+            return s;
+        }
+
+        [Test]
+        public void LeaderDropdown_ListsLineupInSlotOrder_ClosedBoxShowsTheNameOnly()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            // The standard provider has no LeaderTraitTable rows → no effect name → the hero name alone.
+            CollectionAssert.AreEqual(new[] { "Warrior", "Archer" }, s.LeaderDropdownChoices);
+            Assert.AreEqual("Warrior", s.LeaderDropdownValue, "no designation = first hero");
+            Assert.AreEqual("Warrior", s.LeaderDropdownClosedText);
+            Assert.IsTrue(s.LeaderDropdownEnabled);
+        }
+
+        [Test]
+        public void LeaderDropdown_Select_SetsDraftLeader_MovesChip_Dirty()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            s.ApplyLeaderChoice("Archer");
+            Assert.AreEqual("a1", s.Draft.LeaderHeroId);
+            Assert.AreEqual("pawn-label-a1", s.LeaderChipParent.name);
+            Assert.AreEqual("Archer", s.LeaderDropdownValue);
+            Assert.AreEqual("Archer", s.LeaderDropdownClosedText);
+            Assert.IsTrue(s.Draft.IsDirty);
+
+            s.ApplyLeaderChoice("not-an-item"); // unknown text ignored
+            Assert.AreEqual("a1", s.Draft.LeaderHeroId);
+        }
+
+        [Test]
+        public void LeaderDropdown_SameCharacterTwice_SecondGetsNumberSuffix_ClosedBoxKeepsBareName()
+        {
+            (FormationScreen s, _) = Build(extraWarriors: 1);
+            Assert.IsTrue(s.CompleteListDrop("x0", -500f, 200f));
+            CollectionAssert.AreEqual(new[] { "Warrior", "Warrior (2)" }, s.LeaderDropdownChoices);
+            s.ApplyLeaderChoice("Warrior (2)");
+            Assert.AreEqual("x0", s.Draft.LeaderHeroId);
+            Assert.AreEqual("Warrior (2)", s.LeaderDropdownValue, "the value is the unique item text");
+            Assert.AreEqual("Warrior", s.LeaderDropdownClosedText);
+        }
+
+        [Test]
+        public void LeaderDropdown_EmptyLineup_DisabledWithDash()
+        {
+            (FormationScreen s, _) = Build(initialPresetIndex: 2); // preset 2 = empty
+            Assert.AreEqual(0, s.LeaderDropdownChoices.Count);
+            Assert.IsFalse(s.LeaderDropdownEnabled);
+            Assert.AreEqual("—", s.LeaderDropdownValue);
+            Assert.IsFalse(s.DescRowVisible(2), "no lineup, no leader row");
+        }
+
+        [Test]
+        public void LeaderDropdown_TacticEdit_AllHeroesListed_SelectCallsSetLeader_ThenRereadsTheMatchLeader()
+        {
+            string current = "w1";
+            string picked = null;
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "w1", "a1" }, leaderId: () => current,
+                setLeader: id => { picked = id; current = id; return true; });
+            CollectionAssert.AreEqual(new[] { "Warrior", "Archer" }, s.LeaderDropdownChoices);
+
+            s.ApplyLeaderChoice("Archer");
+            Assert.AreEqual("a1", picked, "TacticEdit goes through the match command, not the draft");
+            Assert.IsFalse(s.Draft.IsDirty);
+            Assert.AreEqual("Archer", s.LeaderDropdownValue);
+            Assert.AreEqual("pawn-label-a1", s.LeaderChipParent.name);
+
+            Assert.IsNull(_toast.LastAcceptedText, "a normal pick shows no toast");
+        }
+
+        [Test]
+        public void LeaderDropdown_TacticEdit_FallenHeroListedWithSuffix_GreyOnlyInTheList_ClosedBoxNameOnly()
+        {
+            // w1 fell (no live token); the match leader is a1. Q-L10: the fallen hero stays in the list.
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "a1" }, leaderId: () => "a1");
+            CollectionAssert.AreEqual(new[] { "Warrior (쓰러짐)", "Archer" }, s.LeaderDropdownChoices, "tag-free, unique choice texts");
+            Assert.AreEqual("<color=" + LeaderBarRules.FallenColorHex + ">Warrior (쓰러짐)</color>", s.LeaderDropdownListText("Warrior (쓰러짐)"));
+            Assert.AreEqual("Archer", s.LeaderDropdownListText("Archer"), "a living hero is not tagged");
+            Assert.AreEqual("Archer", s.LeaderDropdownValue);
+            Assert.AreEqual("Archer", s.LeaderDropdownClosedText);
+        }
+
+        [Test]
+        public void LeaderDropdown_TacticEdit_PickingAFallenHero_SnapsBackWithToast()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "a1" }, leaderId: () => "a1", setLeader: _ => false);
+            s.ApplyLeaderChoice("Warrior (쓰러짐)");
+            Assert.AreEqual("Archer", s.LeaderDropdownValue, "snapped back to the current leader");
+            Assert.AreEqual("pawn-label-a1", s.LeaderChipParent.name);
+            Assert.AreEqual("쓰러진 영웅은 리더가 될 수 없습니다", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
+        }
+
+        [Test]
+        public void LeaderDropdown_TacticEdit_RefusedPick_SnapsBackToTheMatchLeader_NoToast()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "w1", "a1" }, leaderId: () => "w1", setLeader: _ => false);
+            s.ApplyLeaderChoice("Archer");
+            Assert.AreEqual("Warrior", s.LeaderDropdownValue);
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name);
+            Assert.IsNull(_toast.LastAcceptedText, "a refusal other than a fallen hero is silent");
+        }
+
+        [Test]
+        public void LeaderDropdown_DeckEdit_NoFallenMarking()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            CollectionAssert.AreEqual(new[] { "Warrior", "Archer" }, s.LeaderDropdownChoices);
+            Assert.AreEqual("Archer", s.LeaderDropdownListText("Archer"));
+        }
+
+        [Test]
+        public void Bar_TwoRows_DropdownsOnTop_DescriptionBelow_SaveButtonBesideBoth()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            VisualElement main = s.Root.Q("tactic-bar-main");
+            VisualElement fields = s.Root.Q("tactic-bar-fields");
+            VisualElement desc = s.Root.Q("tactic-desc");
+            Assert.IsNotNull(main);
+            Assert.AreSame(main, fields.parent, "the dropdown row sits in the left column");
+            Assert.AreSame(main, desc.parent, "the description rows sit in the same column, below");
+            Assert.Less(main.IndexOf(fields), main.IndexOf(desc));
+            Assert.IsNotNull(s.Root.Q("tactic-bar-divider"));
+            Assert.AreSame(fields, s.Root.Q<DropdownField>("tactic-move").parent);
+            Assert.AreSame(fields, s.Root.Q<DropdownField>("tactic-op").parent);
+            Assert.AreSame(fields, s.Root.Q<DropdownField>("tactic-leader").parent);
+            Assert.AreSame(s.Root.Q("formation-bar"), s.Root.Q("btn-primary").parent, "the save button is a sibling of the left column");
+        }
+
+        [Test]
+        public void TacticEdit_LeaderAutoReplaced_ToastsOnceOnOpen_NameOfTheNewLeader()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "a1" }, leaderId: () => "a1", leaderAutoReplaced: () => true);
+            Assert.AreEqual("리더가 쓰러져 Archer이(가) 리더가 됐습니다", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Success, _toast.CurrentKind);
+            s.Dispose();
+            _screen = null;
+
+            (FormationScreen s2, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "w1", "a1" }, leaderId: () => "w1", leaderAutoReplaced: () => false);
+            Assert.IsNull(_toast.LastAcceptedText, "no toast without an automatic replacement");
+        }
+
+        [Test]
+        public void Leader_PopupEffectLine_HiddenWithoutTraitData()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            s.SelectHero("a1"); // the standard provider has no LeaderTraitTable rows → no line
+            Assert.AreEqual(string.Empty, s.PopupLeaderEffectText);
+        }
+
+        [Test]
+        public void Leader_RemovingTheLeader_HandsOverToNewFirstHero_WithSuccessToast()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            s.ApplyLeaderChoice("Archer");    // leader = a1
+            s.SelectHero("a1");
+            s.OnRemoveClicked();              // remove it (popup on a1)
+
+            Assert.AreEqual("w1", s.Draft.LeaderHeroId, "draft leader rewritten on the spot");
+            Assert.AreEqual("pawn-label-w1", s.LeaderChipParent.name);
+            Assert.AreEqual("리더가 Warrior(으)로 바뀌었습니다", _toast.LastAcceptedText);
+            Assert.AreEqual(ToastKind.Success, _toast.CurrentKind);
+        }
+
+        [Test]
+        public void Leader_RemovingANonLeader_NoToast()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            s.SelectHero("a1");
+            s.OnRemoveClicked();
+            Assert.IsNull(_toast.LastAcceptedText);
+        }
+
+        [Test]
+        public void Leader_BarDescription_ThreeRowsInOrder_LeaderRowHiddenWithoutTraitData()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            Assert.IsTrue(s.DescRowVisible(0), "기동 row");
+            Assert.IsTrue(s.DescRowVisible(1), "운영 row");
+            Assert.IsFalse(s.DescRowVisible(2), "the standard provider has no leader trait rows → no 리더 row");
+            StringAssert.Contains("ForcedMarch", s.DescRowText(0));
+            StringAssert.Contains("FocusFire", s.DescRowText(1));
+        }
+
+        [Test]
+        public void Leader_NoLeaderButtonOrDimLabelOrBlockInTheLayout()
+        {
+            FormationScreen s = DeckEditTwoHeroes();
+            Assert.IsNull(s.Root.Q("btn-set-leader"));
+            Assert.IsNull(s.Root.Q("leader-summary"));
+            Assert.IsNotNull(s.Root.Q<DropdownField>("tactic-leader"));
+            Assert.IsNotNull(s.Root.Q("hp-leader-effect"), "the popup keeps its leader-effect line");
+        }
+
         [Test]
         public void DeckEdit_KeepsTopBar_AndDoesNotForwardEdits()
         {
@@ -947,7 +1167,9 @@ namespace FantasyManager.Tests.EditMode
             CollectionAssert.DoesNotContain(s.OpTacticLabels, "None");
             Assert.AreEqual("ForcedMarch", s.MoveTacticShown);
             Assert.AreEqual("FocusFire", s.OpTacticShown);
-            StringAssert.Contains("\n", s.TacticDescText);
+            Assert.IsTrue(s.DescRowVisible(0) && s.DescRowVisible(1));
+            Assert.IsNotEmpty(s.DescRowText(0));
+            Assert.IsNotEmpty(s.DescRowText(1));
         }
 
         [Test]
@@ -978,7 +1200,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(s.Draft.IsDirty);
             s.ApplyTacticChoice(move: false, "AllIn");
             Assert.IsTrue(s.Draft.IsDirty);
-            StringAssert.Contains("AllIn", s.TacticDescText);
+            StringAssert.Contains("AllIn", s.DescRowText(1));
         }
 
         [Test]

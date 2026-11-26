@@ -92,7 +92,7 @@ namespace FantasyManager.Combat
         public bool IsTacticLeader;                 // FocusFire leader — MATCH-scoped, set by MatchAssembler (view reads it, §9)
 
         // ── Deck leader (deck-leader §7.1). LeaderTrait = this hero's effect IF it leads (match-scoped, resolved once at
-        //    assembly for EVERY hero — anyone may become an interim leader; null = none → no leader branch runs).
+        //    assembly for EVERY hero — anyone may become the leader in a 30 s window; null = none → no leader branch runs).
         //    The rest is round-scoped (ResetRoundAiState) and stays neutral (1 / false / 0) on a team whose leader has
         //    no such effect → the pre-leader arithmetic is untouched (bit-identical, §7.0).
         public LeaderTraitDef LeaderTrait;

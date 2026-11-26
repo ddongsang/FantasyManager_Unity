@@ -1,9 +1,9 @@
 ---,DisplayName,Description,EffectType,Param1,Param2,Param3,Dominance
-1,선봉 맹세,근접 아군이 주는 피해 8% 증가,MeleeDamageUp,0.08,0,0,Dominant
-2,기선 제압,라운드 시작 10초 동안 아군 이동 속도 20% · 주는 피해 10% 증가,OpeningRush,10,0.2,0.1,Recessive
-3,연쇄 마법,스킬로 적을 쓰러뜨리면 그 스킬의 남은 쿨다운 50% 감소,SkillKillRefund,0.5,0,0,Recessive
-4,전리품 사냥꾼,적을 쓰러뜨린 아군이 최대 HP의 10% 회복,KillHeal,0.1,0,0,Dominant
-5,축복,아군이 받는 치유 20% 증가,HealReceivedUp,0.2,0,0,Recessive
-6,깃발 아래로,리더 반경 4m 안의 아군이 받는 피해 10% 감소,LeaderAuraTakenDown,400,0.1,0,Dominant
-7,사냥 본능,HP 50% 미만인 적에게 주는 피해 10% 증가,ExecuteDamageUp,0.5,0.1,0,Recessive
-8,수호 맹세,아군 HP가 라운드 중 처음 30% 아래로 떨어지면 3초간 받는 피해 40% 감소,GuardOath,0.3,3,0.4,Recessive
+1,선봉 맹세,근접 아군이 주는 피해 3% 증가,MeleeDamageUp,0.03,0,0,Dominant
+2,기선 제압,라운드 시작 10초 동안 아군 이동 속도 10% · 주는 피해 3% 증가,OpeningRush,10,0.1,0.03,Recessive
+3,마력 순환,아군이 스킬을 쓸 때 20% 확률로 그 스킬의 재사용 대기시간 30% 감소,SkillCastRefund,0.2,0.3,0,Recessive
+4,전리품 사냥꾼,적을 쓰러뜨린 아군이 최대 HP의 4% 회복,KillHeal,0.04,0,0,Dominant
+5,축복,아군이 받는 치유 25% 증가,HealReceivedUp,0.25,0,0,Recessive
+6,깃발 아래로,리더 반경 4m 안의 아군이 받는 피해 2% 감소,LeaderAuraTakenDown,400,0.02,0,Dominant
+7,사냥 본능,HP 50% 미만인 적에게 주는 피해 4% 증가,ExecuteDamageUp,0.5,0.04,0,Recessive
+8,수호 맹세,아군 HP가 라운드 중 처음 30% 아래로 떨어지면 3초간 받는 피해 12% 감소,GuardOath,0.3,3,0.12,Recessive

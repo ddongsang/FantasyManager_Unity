@@ -567,6 +567,7 @@
 .skill-heading { margin-bottom: 4px; font-size: 16px; -unity-font-style: bold; }
 .skill-name { font-size: 20px; -unity-font-style: bold; color: var(--color-ink); }
 .skill-desc { margin-top: 2px; font-size: 16px; color: var(--color-ink-soft); white-space: normal; }
+.leader-trait-line { margin-top: 4px; }
 .skill-cooldown { margin-top: 2px; font-size: 14px; color: var(--color-ink-faint); }
 /* Enhanced (mutated) skill: gold name. */
 .skill-enhanced { color: var(--color-gold); }
@@ -857,7 +858,7 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    height: 104px;
+    height: 180px; /* was 176px / 168px / 136px / 104px: two rows = dropdown row 52px + divider + up to 6 description lines (deck-leader 8.1.1, TODO tune at Play Mode) */
     padding-left: 28px; padding-right: 0; padding-top: 0; padding-bottom: 0;
     background-color: var(--color-band);
     border-top-width: 6px;
@@ -865,8 +866,25 @@
 }
 /* Label and dropdown value share one vertical centre (team-tactics 8.2, 2026-11-16): explicit centre alignment and
    zeroed vertical margin/padding on both, same font size. */
-.formation-bar-field { width: 260px; margin-right: 16px; flex-direction: row; align-items: center; }
+.formation-bar-field { width: 260px; margin-right: 24px; margin-top: 0; margin-bottom: 0; flex-direction: row; align-items: center; flex-shrink: 0; }
+/* Two row bar (deck-leader 8.1.1): left column = dropdown row (40px) / 1px divider / description rows; save button on the right. */
+.tactic-bar-main {
+    flex-grow: 1; flex-shrink: 1;
+    min-width: 0;
+    align-self: stretch;
+    flex-direction: column;
+    justify-content: center;
+}
+.tactic-bar-fields { flex-direction: row; align-items: center; flex-shrink: 0; height: 52px; }
+.tactic-bar-divider {
+    flex-shrink: 0;
+    height: 1px;
+    margin-top: 2px; margin-bottom: 4px; margin-right: 16px;
+    background-color: var(--color-band-line);
+}
 .formation-bar-field > Label {
+    min-width: 0; flex-shrink: 0; /* size to the text (was 72px from .formation-field, deck-leader 8.1) */
+    margin-right: 8px;
     color: var(--color-on-band-soft);
     align-self: center;
     -unity-text-align: middle-left;
@@ -875,6 +893,8 @@
     font-size: 18px;
 }
 .formation-bar-field .unity-base-popup-field__input {
+    /* 52px dropdown row fits the 44px box (.formation-field size; 32px and 40px boxes clipped the 18px text, Play Mode 2026-11-26). */
+    min-height: 44px;
     align-self: center;
     margin-top: 0; margin-bottom: 0;
     -unity-text-align: middle-left;
@@ -893,17 +913,46 @@
     color: var(--color-panel);
 }
 /* Team tactic description (team-tactics 8.2): one entry per tactic "name: effect / cost: cost"; a long entry WRAPS
-   (up to 2 lines each, 4 in all, inside the 104px bar) instead of an ellipsis (user 2026-11-18, option B). */
+   (up to 2 lines each, 6 in all with the leader entry, below the dropdown row of the 180px bar, deck-leader 8.1.1) instead of an ellipsis (user 2026-11-18, option B). */
 .tactic-desc {
     flex-grow: 1; flex-shrink: 1;
     min-width: 0;
     margin-right: 16px;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+}
+/* Leader dropdown (deck-leader 8.1, Q-L10): 260px so the longest hero name is not cut (TODO tune at Play Mode). */
+.formation-bar-leader { width: 260px; }
+/* Description rows (deck-leader 8.1.1, 2026-11-26): marker + text, 6px apart; the text is its own Label so a wrapped
+   second line starts at the text column (never under the marker). The marker sits on the first line. */
+.tactic-desc-row { flex-direction: row; align-items: flex-start; flex-shrink: 0; }
+.tactic-desc-text {
+    flex-grow: 1; flex-shrink: 1;
+    min-width: 0;
+    margin-left: 6px; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
     font-size: 16px;
     color: var(--color-on-band-soft);
     white-space: normal;
-    overflow: hidden;
-    -unity-text-align: middle-left;
+    -unity-text-align: upper-left;
 }
+/* Text badge for the move / op rows (12px, 1px band-line border, 4px side padding, 2px radius; TODO tune at Play Mode). */
+.tactic-desc-badge {
+    flex-shrink: 0;
+    margin-left: 0; margin-right: 0; margin-top: 2px; margin-bottom: 0;
+    padding-left: 4px; padding-right: 4px; padding-top: 0; padding-bottom: 0;
+    font-size: 12px;
+    color: var(--color-on-band-soft);
+    border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px;
+    border-top-color: var(--color-band-line);
+    border-right-color: var(--color-band-line);
+    border-bottom-color: var(--color-band-line);
+    border-left-color: var(--color-band-line);
+    border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-left-radius: 2px; border-bottom-right-radius: 2px;
+    -unity-text-align: middle-center;
+}
+.leader-crown-icon.tactic-desc-crown { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
 /* Leader chip = gold crown icon only, no text and no box, on the first lineup hero's head name label, always
    (team-tactics 8.4, 2026-11-16). */
 .pawn-leader-chip {
@@ -917,6 +966,14 @@
     background-image: url("../Sprites/Common/icon_crown.png");
     -unity-background-scale-mode: scale-to-fit;
 }
+/* Hero popup: leader effect line (deck-leader 8.1), under the header. */
+.hp-leader-row {
+    flex-direction: row; align-items: center; flex-shrink: 0;
+    padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-border);
+}
+.hp-leader-effect { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 16px; color: var(--color-ink-soft); white-space: normal; }
 .formation-primary {
     align-self: stretch;
     min-width: 420px; min-height: 0;

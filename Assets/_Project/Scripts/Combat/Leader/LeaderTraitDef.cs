@@ -41,19 +41,33 @@ namespace FantasyManager.Combat
                 Enum.IsDefined(typeof(LeaderEffectType), type) && type != LeaderEffectType.None)
             {
                 float p1 = row.Param1;
-                // §7.4 — SkillKillRefund P1 is the refunded fraction: 0~1. Out of range → clamp + Warn (a range check
-                // over all data belongs to the separate data validator).
-                if (type == LeaderEffectType.SkillKillRefund && !(p1 >= 0f && p1 <= 1f))
+                float p2 = row.Param2;
+                // Fractions are 0~1; out of range → clamp + Warn (a range check over all data belongs to the separate
+                // data validator). §7.4 — SkillKillRefund P1 = the refunded fraction. §7.4.1 — SkillCastRefund P1 = the
+                // chance, P2 = the cooldown reduction.
+                if (type == LeaderEffectType.SkillKillRefund)
                 {
-                    float clamped = p1 > 1f ? 1f : 0f; // NaN → 0
-                    Log.Warn($"[Combat] LeaderTraitTable Id={row.Id}: SkillKillRefund Param1 {p1} outside 0~1 — clamped to {clamped}.");
-                    p1 = clamped;
+                    p1 = ClampFraction(p1, row.Id, type, "Param1");
                 }
-                return new LeaderTraitDef(row.Id, type, p1, row.Param2, row.Param3);
+                else if (type == LeaderEffectType.SkillCastRefund)
+                {
+                    p1 = ClampFraction(p1, row.Id, type, "Param1");
+                    p2 = ClampFraction(p2, row.Id, type, "Param2");
+                }
+                return new LeaderTraitDef(row.Id, type, p1, p2, row.Param3);
             }
 
             Log.Warn($"[Combat] LeaderTraitTable Id={row.Id}: unknown EffectType '{name}' — this leader trait has no effect.");
             return null;
+        }
+
+        // 0~1 inclusive kept as is; outside (or NaN) → Warn + clamp (NaN → 0).
+        private static float ClampFraction(float v, int id, LeaderEffectType type, string column)
+        {
+            if (v >= 0f && v <= 1f) return v;
+            float clamped = v > 1f ? 1f : 0f; // NaN → 0
+            Log.Warn($"[Combat] LeaderTraitTable Id={id}: {type} {column} {v} outside 0~1 — clamped to {clamped}.");
+            return clamped;
         }
 
         public override string ToString() => $"{EffectType}#{Id}({P1}, {P2}, {P3})";

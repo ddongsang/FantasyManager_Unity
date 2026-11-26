@@ -9,7 +9,8 @@ namespace FantasyManager.Combat
     /// sim's CombatRng passed by ref (Damage parts only — Heal/Shield/StatMod/DoT/Taunt never roll).
     /// Deaths go through the sim's shared kill helper (same writes/order as a basic-attack kill).
     /// Deck-leader hooks (deck-leader §7): damage scaling + GuardOath trigger at the Damage part and DoT hit, the
-    /// received-heal factor at the Heal part, the GuardOath countdown in ①b — all through the sim, none draws RNG.
+    /// received-heal factor at the Heal part, the GuardOath countdown in ①b — all through the sim, none draws RNG —
+    /// and the SkillCastRefund roll in Cast (§7.4.1, the one leader draw — only for a team whose living leader has it).
     /// No per-tick allocation: the target buffer is sized once to the combatant count; status lists are
     /// compacted in place.
     /// </summary>
@@ -54,6 +55,9 @@ namespace FantasyManager.Combat
             HeroCombatant primary = def.TargetSide == SkillTargetSide.Self ? c : intent;
 
             s.CooldownRemaining = c.SkillCooldownOf(def); // × ForcedMarch factor when ≠ 1 (team-tactics §3.1)
+            // deck-leader §7.4.1 — SkillCastRefund: one roll on the just-set cooldown, before OnSkillCast / ApplyAt /
+            // launch. Draws only for a team whose living leader has the effect (no-op otherwise — bit-identical).
+            _sim.LeaderOnCast(c, s, ref rng);
             c.AttackCooldownRemaining = c.EffectiveAttackCooldown;
             c.RedecideBehavior = true;
             // Move lock (combat-baseline §2) — set before OnSkillCast on BOTH branches below (Instant and

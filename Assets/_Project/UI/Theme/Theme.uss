@@ -56,6 +56,7 @@
     /* §3.5 semantic + stat strong/mid/weak (fixed) */
     --color-win: #3E9E6E;
     --color-lose: #C24B3E;
+    --color-bonus: #FF9A3C; /* orange: leader bonus damage +N / the pick prompt (deck-leader 8.3.2); C# twin = FloatingTextRules.BonusColor */
     --color-stat-strong: #3E9E6E;
     --color-stat-mid: #DCA43A;
     --color-stat-weak: #7F8CA0;

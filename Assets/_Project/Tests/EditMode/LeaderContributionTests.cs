@@ -16,8 +16,8 @@ namespace FantasyManager.Tests.EditMode
     /// deck-leader spec §11.1 LeaderContributionTests — the §8.6 observer amounts from the sim (given = r × term × T,
     /// taken = damage without the leader factor − actual, KillHeal = actual heal) and subjects, and MatchStatsCollector:
     /// Team0 leaders only, one row per
-    /// leader (original + interim), zero rows still shown, the composite forwards ILeaderObserver, and the full
-    /// MatchController path registers the round leaders.
+    /// leader (original + a replacement), zero rows still shown, the composite forwards ILeaderObserver, and the full
+    /// MatchController path registers the round leaders. (Aggregation only — the result screen shows no leader rows, §8.6.)
     /// </summary>
     public class LeaderContributionTests
     {
@@ -128,33 +128,31 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void Collector_RowPerLeader_ZeroShown_InterimFlag_Team0Only()
+        public void Collector_RowPerLeader_ZeroShown_Team0Only()
         {
             HeroCombatant orig = Hero("orig", 0, LeaderEffectType.OpeningRush);
-            HeroCombatant interim = Hero("interim", 0, LeaderEffectType.HealReceivedUp);
+            HeroCombatant second = Hero("second", 0, LeaderEffectType.HealReceivedUp);
             HeroCombatant other = Hero("other", 0, LeaderEffectType.KillHeal);
             HeroCombatant enemy = Hero("enemy", 1, LeaderEffectType.KillHeal);
-            var stats = new MatchStatsCollector(new[] { orig, interim, other });
+            var stats = new MatchStatsCollector(new[] { orig, second, other });
 
-            stats.NoteRoundLeader(orig, false);
-            stats.NoteRoundLeader(orig, false);          // round 2, same leader → still one row
-            stats.NoteRoundLeader(interim, true);
-            stats.NoteRoundLeader(enemy, false);         // not Team0 → ignored
-            stats.NoteRoundLeader(null, false);
+            stats.NoteRoundLeader(orig);
+            stats.NoteRoundLeader(orig);                 // round 2, same leader → still one row
+            stats.NoteRoundLeader(second);
+            stats.NoteRoundLeader(enemy);                // not Team0 → ignored
+            stats.NoteRoundLeader(null);
             stats.OnLeaderEffect(orig, other, LeaderEffectType.OpeningRush, 12.5f);
             stats.OnLeaderEffect(orig, orig, LeaderEffectType.OpeningRush, 7.5f);
             stats.OnLeaderEffect(enemy, enemy, LeaderEffectType.KillHeal, 999f);
             stats.OnLeaderProc(orig, orig, LeaderEffectType.OpeningRush); // procs never count
 
             List<LeaderContributionStat> rows = stats.Snapshot(1f, 2, 3).LeaderContributions;
-            Assert.AreEqual(2, rows.Count, "original + interim; 'other' never led");
+            Assert.AreEqual(2, rows.Count, "one row per leader; 'other' never led");
             Assert.AreEqual("orig", rows[0].HeroId);
             Assert.AreEqual(LeaderEffectType.OpeningRush, rows[0].Effect);
             Assert.AreEqual((int)LeaderEffectType.OpeningRush, rows[0].LeaderTraitId);
-            Assert.IsFalse(rows[0].IsInterim);
             Assert.AreEqual(20f, rows[0].Amount, 1e-5f, "accumulated");
-            Assert.AreEqual("interim", rows[1].HeroId);
-            Assert.IsTrue(rows[1].IsInterim);
+            Assert.AreEqual("second", rows[1].HeroId);
             Assert.AreEqual(0f, rows[1].Amount, "a zero contribution still has its row");
         }
 
@@ -162,7 +160,7 @@ namespace FantasyManager.Tests.EditMode
         public void Collector_NoLeader_EmptyListNeverNull()
         {
             var stats = new MatchStatsCollector(new[] { Unit("a", 0, 0f) });
-            stats.NoteRoundLeader(Unit("a", 0, 0f), false); // not a ctor hero (different instance)
+            stats.NoteRoundLeader(Unit("a", 0, 0f)); // not a ctor hero (different instance)
             Assert.IsNotNull(stats.Snapshot(0f, 0, 3).LeaderContributions);
             Assert.AreEqual(0, stats.Snapshot(0f, 0, 3).LeaderContributions.Count);
         }
@@ -186,10 +184,10 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreSame(s, first.Procs[0].subject);
         }
 
-        // ── MatchController path: original leader falls → interim leader → two rows ──
+        // ── MatchController path: original leader falls → auto replacement → two rows ──
 
         [Test]
-        public void Controller_RegistersRoundLeaders_OriginalAndInterim()
+        public void Controller_RegistersRoundLeaders_OriginalAndReplacement()
         {
             var go = new GameObject("MatchController");
             try
@@ -222,7 +220,7 @@ namespace FantasyManager.Tests.EditMode
 
                 for (int guard = 0; guard < 5000 && c.State != MatchState.MatchEnd; guard++)
                 {
-                    if (c.State == MatchState.TacticEdit) c.EndTacticEdit(); // no pick → auto interim "arc"
+                    if (c.State == MatchState.TacticEdit) c.EndTacticEdit(); // window entry already auto-replaced the leader with "arc"
                     else c.Step(0.5f);
                 }
                 Assert.AreEqual(MatchState.MatchEnd, c.State);
@@ -230,11 +228,9 @@ namespace FantasyManager.Tests.EditMode
                 List<LeaderContributionStat> rows = c.Stats.LeaderContributions;
                 Assert.AreEqual(2, rows.Count);
                 Assert.AreEqual("war", rows[0].HeroId);
-                Assert.IsFalse(rows[0].IsInterim);
                 Assert.AreEqual(LeaderEffectType.MeleeDamageUp, rows[0].Effect);
                 Assert.AreEqual(1, rows[0].LeaderTraitId);
                 Assert.AreEqual("arc", rows[1].HeroId);
-                Assert.IsTrue(rows[1].IsInterim);
             }
             finally
             {

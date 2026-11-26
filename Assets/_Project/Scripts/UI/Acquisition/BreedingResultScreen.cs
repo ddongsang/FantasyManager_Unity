@@ -141,6 +141,10 @@ namespace FantasyManager.UI
                 HeroDetailSections.SkillNameOrNull(_args.Data, genetic.ExpressedBasicSkill) ?? Unknown,
                 BreedingUiRules.SkillSourceOf(_args.Data, genetic.ExpressedBasicSkill, p1?.ExpressedBasicSkill ?? 0, p2?.ExpressedBasicSkill ?? 0),
                 BreedingUiRules.IsSkillMutation(_args.Data, genetic.ExpressedBasicSkill));
+            // deck-leader §8.5: the expressed leader trait next to personality / skill (no mutation for this pool).
+            AddInheritTag(container, "리더 자질",
+                HeroDetailSections.LeaderTraitOrNull(_args.Data, genetic.ExpressedLeaderTrait)?.DisplayName ?? Unknown,
+                BreedingUiRules.SourceOf(genetic.ExpressedLeaderTrait, p1?.ExpressedLeaderTrait ?? 0, p2?.ExpressedLeaderTrait ?? 0));
         }
 
         private static void AddInheritTag(VisualElement container, string kind, string alleleName, InheritSource source,

@@ -1,0 +1,54 @@
+/* Game scrollbar (team-tactics 8.2, deck-leader Q-L10, 2026-11-26).
+   Imported by the panel theme (Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss) so EVERY scroll in the panel is
+   styled, including the expanded dropdown list that Unity attaches at the panel root (same reason as DropdownPopup.uss).
+   Look = 6px thick (TODO tune at Play Mode), dark ink track, gold dragger (hover = brighter gold), 3px radius, no arrow buttons.
+   Unity Scroller = low-button + Slider(drag-container > tracker + dragger) + high-button. The dragger LENGTH is set inline by
+   Unity; only thickness / colour are set here. Longhand only; only :hover pseudo-state (CLAUDE.md USS rules). */
+
+.unity-scroller {
+    background-color: rgba(0, 0, 0, 0);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
+}
+.unity-scroller--vertical { width: 6px; min-width: 6px; }
+.unity-scroller--horizontal { height: 6px; min-height: 6px; }
+
+/* Arrow buttons hidden. */
+.unity-scroller .unity-scroller__low-button,
+.unity-scroller .unity-scroller__high-button {
+    display: none;
+}
+
+.unity-scroller .unity-scroller__slider {
+    margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0;
+}
+.unity-scroller--vertical .unity-scroller__slider { width: 6px; min-width: 6px; }
+.unity-scroller--horizontal .unity-scroller__slider { height: 6px; min-height: 6px; }
+
+.unity-scroller .unity-base-slider__drag-container {
+    margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0;
+}
+.unity-scroller--vertical .unity-base-slider__drag-container { width: 6px; }
+.unity-scroller--horizontal .unity-base-slider__drag-container { height: 6px; }
+
+/* Track = dark ink. */
+.unity-scroller .unity-base-slider__tracker {
+    background-color: var(--color-band);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
+    border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-left-radius: 3px; border-bottom-right-radius: 3px;
+    margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0;
+}
+.unity-scroller--vertical .unity-base-slider__tracker { width: 6px; }
+.unity-scroller--horizontal .unity-base-slider__tracker { height: 6px; }
+
+/* Dragger = gold, brighter on hover. */
+.unity-scroller .unity-base-slider__dragger {
+    background-color: var(--color-gold);
+    border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;
+    border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-left-radius: 3px; border-bottom-right-radius: 3px;
+    margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0;
+}
+.unity-scroller .unity-base-slider__dragger:hover {
+    background-color: var(--color-gold-hover);
+}
+.unity-scroller--vertical .unity-base-slider__dragger { width: 6px; min-height: 24px; }
+.unity-scroller--horizontal .unity-base-slider__dragger { height: 6px; min-width: 24px; }

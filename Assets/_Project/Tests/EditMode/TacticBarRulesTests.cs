@@ -83,8 +83,17 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual("강행군", TacticBarRules.DescriptionLine("강행군", "", ""), "no data row = just the name");
             Assert.AreEqual("강행군: 빠르게", TacticBarRules.DescriptionLine("강행군", "빠르게", null));
             Assert.AreEqual("강행군: 대가: 쿨 증가", TacticBarRules.DescriptionLine("강행군", null, "쿨 증가"));
-            Assert.AreEqual("a: x / 대가: y\nb: z / 대가: w",
-                TacticBarRules.Description("a: x / 대가: y", "b: z / 대가: w"), "two lines");
+        }
+
+        [Test]
+        public void DescriptionRows_MoveOpLeader_EmptyLeaderRowHidden()
+        {
+            DescriptionRow[] rows = TacticBarRules.DescriptionRows("a: x / 대가: y", "b: z / 대가: w", "");
+            Assert.AreEqual(3, rows.Length);
+            Assert.AreEqual("a: x / 대가: y", rows[0].Text);
+            Assert.AreEqual("b: z / 대가: w", rows[1].Text);
+            Assert.IsTrue(rows[0].Visible && rows[1].Visible);
+            Assert.IsFalse(rows[2].Visible);
         }
 
         [Test]

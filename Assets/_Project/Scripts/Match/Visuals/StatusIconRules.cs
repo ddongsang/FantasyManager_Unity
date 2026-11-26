@@ -18,6 +18,7 @@ namespace FantasyManager.Match
         MoveSpeedUp = 5,     // buff
         MoveSpeedDown = 6,   // debuff
         SkillCooldownUp = 7, // debuff
+        HealReceivedUp = 8,  // buff — deck-leader §8.3.1 (leader effect HealReceivedUp, last slot)
     }
 
     /// <summary>
@@ -28,8 +29,8 @@ namespace FantasyManager.Match
     /// </summary>
     internal static class StatusIconRules
     {
-        internal const int IconCount = 8;
-        internal const int MaxSlots = 5; // 5 stats x one direction each
+        internal const int IconCount = 9;
+        internal const int MaxSlots = 6; // 5 stats x one direction each + HealReceivedUp
         internal const float Epsilon = 0.001f; // "no change" band around 1 (products) / 0 (sums)
 
         internal static readonly Color DebuffBorder = new Color(0.9f, 0.2f, 0.2f, 1f);
@@ -50,16 +51,26 @@ namespace FantasyManager.Match
         /// <paramref name="side"/> = the hero's own team side (Move, Op, FocusFire leader).
         /// </summary>
         internal static uint ComputeMask(bool running, HeroCombatant self, in TacticSide side,
-            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning tuning)
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning tuning) =>
+            ComputeMask(running, self, in side, default(LeaderSide), 0f, combatants, in tuning);
+
+        /// <summary>
+        /// Leader-aware mask (deck-leader §8.3.1): <paramref name="lead"/> = the hero's team's round LeaderSide
+        /// (MatchController.RoundLeaderSide), <paramref name="tickStartElapsed"/> = the sim's tick-start round time. The
+        /// leader terms go through the SAME TeamTacticRules overloads as the sim (given SUM / taken PRODUCT), the move
+        /// icon multiplies in LeaderMoveMul, and HealReceivedUp lights while the leader lives with that effect.
+        /// </summary>
+        internal static uint ComputeMask(bool running, HeroCombatant self, in TacticSide side, in LeaderSide lead,
+            float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning tuning)
         {
             if (!running || self == null || !self.IsAlive) return 0u;
             uint mask = 0u;
 
-            float given = TeamTacticRules.GivenTeamSum(self, in side, combatants, in tuning);
+            float given = TeamTacticRules.GivenTeamSum(self, in side, in lead, tickStartElapsed, combatants, in tuning);
             if (given > Epsilon) mask |= Bit(StatusIcon.DamageGivenUp);
 
             // Taken terms multiply (team-tactics §4/§9.2, 2026-11-25) → the icon judges the taken PRODUCT against 1.
-            float taken = TeamTacticRules.TakenProduct(self, in side, combatants, in tuning);
+            float taken = TeamTacticRules.TakenProduct(self, in side, in lead, combatants, in tuning);
             if (taken > 1f + Epsilon) mask |= Bit(StatusIcon.DamageTakenUp);
             else if (taken < 1f - Epsilon) mask |= Bit(StatusIcon.DamageTakenDown);
 
@@ -67,11 +78,13 @@ namespace FantasyManager.Match
             if (attackCd < 1f - Epsilon) mask |= Bit(StatusIcon.AttackSpeedUp);
             else if (attackCd > 1f + Epsilon) mask |= Bit(StatusIcon.AttackSpeedDown);
 
-            float move = self.TacticMoveMul * self.TacticPhaseMoveMul;
+            float move = self.TacticMoveMul * self.TacticPhaseMoveMul * self.LeaderMoveMul; // LeaderMoveMul = OpeningRush
             if (move > 1f + Epsilon) mask |= Bit(StatusIcon.MoveSpeedUp);
             else if (move < 1f - Epsilon) mask |= Bit(StatusIcon.MoveSpeedDown);
 
             if (self.TacticSkillCdMul > 1f + Epsilon) mask |= Bit(StatusIcon.SkillCooldownUp);
+
+            if (lead.Effect == LeaderEffectType.HealReceivedUp && lead.IsActive) mask |= Bit(StatusIcon.HealReceivedUp);
 
             return mask;
         }

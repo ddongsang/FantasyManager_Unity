@@ -29,10 +29,30 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="formation-bar" class="formation-bar">
-            <!-- Team tactics (team-tactics spec 8): two slots plus a two line description. -->
-            <ui:DropdownField name="tactic-move" label="기동" class="formation-field formation-bar-field" />
-            <ui:DropdownField name="tactic-op" label="운영" class="formation-field formation-bar-field" />
-            <ui:Label name="tactic-desc" class="tactic-desc" text="" picking-mode="Ignore" />
+            <!-- Two rows (deck-leader spec 8.1.1): top = three dropdowns, divider, bottom = description rows. The save button spans both rows on the right. -->
+            <ui:VisualElement name="tactic-bar-main" class="tactic-bar-main" picking-mode="Ignore">
+            <ui:VisualElement name="tactic-bar-fields" class="tactic-bar-fields" picking-mode="Ignore">
+                <ui:DropdownField name="tactic-move" label="기동" class="formation-field formation-bar-field" />
+                <ui:DropdownField name="tactic-op" label="운영" class="formation-field formation-bar-field" />
+                <ui:DropdownField name="tactic-leader" label="리더" class="formation-field formation-bar-field formation-bar-leader" />
+            </ui:VisualElement>
+            <ui:VisualElement name="tactic-bar-divider" class="tactic-bar-divider" picking-mode="Ignore" />
+            <!-- Description rows (deck-leader spec 8.1.1): marker (text badge or crown) plus text; empty rows are hidden from C#. -->
+            <ui:VisualElement name="tactic-desc" class="tactic-desc" picking-mode="Ignore">
+                <ui:VisualElement name="tactic-desc-move" class="tactic-desc-row" picking-mode="Ignore">
+                    <ui:Label name="tactic-desc-move-badge" class="tactic-desc-badge" text="기동" picking-mode="Ignore" />
+                    <ui:Label name="tactic-desc-move-text" class="tactic-desc-text" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tactic-desc-op" class="tactic-desc-row" picking-mode="Ignore">
+                    <ui:Label name="tactic-desc-op-badge" class="tactic-desc-badge" text="운영" picking-mode="Ignore" />
+                    <ui:Label name="tactic-desc-op-text" class="tactic-desc-text" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tactic-desc-leader" class="tactic-desc-row" picking-mode="Ignore">
+                    <ui:VisualElement name="tactic-desc-leader-crown" class="leader-crown-icon tactic-desc-crown" picking-mode="Ignore" />
+                    <ui:Label name="tactic-desc-leader-text" class="tactic-desc-text" text="" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Button name="btn-primary" class="btn btn--primary formation-primary" text="저장">
             <ui:VisualElement class="pull-chevrons" picking-mode="Ignore" />
         </ui:Button>
@@ -45,6 +65,10 @@
                 <ui:Label name="hp-class" class="badge hp-class" text="-" />
                 <ui:VisualElement class="grow" picking-mode="Ignore" />
                 <ui:Button name="btn-popup-close" class="btn btn--ghost popup-close" text="×" />
+            </ui:VisualElement>
+            <!-- Leader effect line (deck-leader spec 8.1); filled from C#. The leader is chosen with the bottom bar dropdown. -->
+            <ui:VisualElement class="hp-leader-row">
+                <ui:Label name="hp-leader-effect" class="hp-leader-effect" text="" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:ScrollView name="hero-panel-content" class="hero-panel-content">
                 <ui:Label class="section-title formation-section" text="역할" />

@@ -51,6 +51,7 @@ namespace FantasyManager.Match
         private RectTransform _arrowRect;
         private GameObject _badge;
         private GameObject _crown;
+        private Image _crownImage;
         private Renderer _ringRenderer;
         private Transform _ringTransform;
         private Vector3 _ringBaseScale = Vector3.one;
@@ -129,6 +130,7 @@ namespace FantasyManager.Match
                 Image img = _crown.GetComponent<Image>();
                 img.sprite = crownSprite;
                 img.preserveAspect = true;
+                _crownImage = img;
             }
         }
 

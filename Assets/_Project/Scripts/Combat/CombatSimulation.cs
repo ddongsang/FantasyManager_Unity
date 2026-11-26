@@ -21,8 +21,9 @@ namespace FantasyManager.Combat
     /// inert for TeamTactics.None (bit-identical), and none of it draws RNG.
     /// Deck leader (deck-leader spec §7): the round's LeaderSide per team, leader terms in the SAME damage multiplier at
     /// the three damage sites, the OpeningRush move factor at tick start, the kill hook (KillHeal / SkillKillRefund),
-    /// the received-heal factor and GuardOath — every branch skipped for a team with no leader effect (no leader,
-    /// null trait, the legacy ctors), no RNG anywhere.
+    /// the cast hook (SkillCastRefund), the received-heal factor and GuardOath — every branch skipped for a team with no
+    /// leader effect (no leader, null trait, the legacy ctors). The only leader RNG draw is SkillCastRefund's one roll
+    /// per cast by a team whose living leader has it (§7.4.1); every other team / path draws nothing extra.
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
@@ -68,7 +69,8 @@ namespace FantasyManager.Combat
         private readonly bool _anyRush;           // OpeningRush move factor refresh at tick start (§7.3)
         private readonly bool _anyGuardOath;      // GuardOath trigger check after damage (§7.6)
         private readonly bool _anyKillHook;       // KillHeal / SkillKillRefund after a kill (§7.4)
-        private float _tickStartElapsed;          // Elapsed before this tick's advance — OpeningRush judgement (§7.2/§7.3)
+        private readonly bool _anyCastRefund;     // SkillCastRefund roll at a skill cast (§7.4.1 — the ONLY leader RNG draw)
+        private float _tickStartElapsed;         // Elapsed before this tick's advance — OpeningRush judgement (§7.2/§7.3)
 
         // Arena half extents (combat-baseline §4), resolved once from the tuning. A non-positive value
         // (degenerate tuning, e.g. default(CombatTuning)) falls back to the spec default rather than
@@ -188,6 +190,7 @@ namespace FantasyManager.Combat
             _anyRush = _lead0.Effect == LeaderEffectType.OpeningRush || _lead1.Effect == LeaderEffectType.OpeningRush;
             _anyGuardOath = _lead0.Effect == LeaderEffectType.GuardOath || _lead1.Effect == LeaderEffectType.GuardOath;
             _anyKillHook = IsKillHookEffect(_lead0.Effect) || IsKillHookEffect(_lead1.Effect);
+            _anyCastRefund = _lead0.Effect == LeaderEffectType.SkillCastRefund || _lead1.Effect == LeaderEffectType.SkillCastRefund;
 
             // §7.2 — the damage multiplier is consulted when a tactic OR a leader effect can add a term.
             _anyTacticDamage = _side0.AffectsDamage || _side1.AffectsDamage || _lead0.AffectsDamage || _lead1.AffectsDamage;
@@ -720,6 +723,34 @@ namespace FantasyManager.Combat
                     }
                     break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// deck-leader §7.4.1 — SkillCastRefund, called by SkillExecutor.Cast right AFTER the slot's cooldown was set
+        /// (ForcedMarch factor included) and BEFORE OnSkillCast / ApplyAt / the projectile launch. Only when the caster's
+        /// team leader has this effect AND is alive now: ONE draw from the sim's stream, success = draw &lt; P1 → that
+        /// slot's CooldownRemaining ×(1 − P2) (pinned single precision). Any other caster draws nothing, so its stream
+        /// is untouched (bit-identical). On success: OnLeaderEffect(seconds removed), and OnLeaderProc only when that
+        /// is &gt; 0 (§8.6 — nothing shown for a zero). A failed roll sends no event.
+        /// </summary>
+        internal void LeaderOnCast(HeroCombatant caster, SkillState slot, ref CombatRng rng)
+        {
+            if (!_anyCastRefund) return;
+            LeaderSide lead = LeadOf(caster.TeamId);
+            if (lead.Effect != LeaderEffectType.SkillCastRefund || !lead.IsActive) return;
+
+            float roll = rng.NextFloat01(); // [0,1): P1 = 0 never, P1 = 1 always
+            if (!(roll < lead.Trait.P1)) return;
+
+            float before = slot.CooldownRemaining;
+            float keep = (float)(1f - lead.Trait.P2);   // pinned single precision
+            slot.CooldownRemaining = (float)(before * keep);
+            if (_leaderObserver != null)
+            {
+                float reduced = (float)(before - slot.CooldownRemaining);
+                _leaderObserver.OnLeaderEffect(lead.Leader, caster, LeaderEffectType.SkillCastRefund, reduced);
+                if (reduced > 0f) _leaderObserver.OnLeaderProc(lead.Leader, caster, LeaderEffectType.SkillCastRefund);
             }
         }
 

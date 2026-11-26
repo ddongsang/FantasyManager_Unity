@@ -26,7 +26,7 @@ namespace FantasyManager.Match
 
         // team-tactics §7: Team0 = the battle draft's two slots (replaced between rounds by ApplyTactics, leader
         // kept), Team1 = the enemy preset's (fixed in v1). LeaderHeroId = each team's CURRENT leader (deck-leader §6):
-        // the deck leader / the preset's LeaderSlot hero at assembly, an interim leader after the 30 s window.
+        // the deck leader / the preset's LeaderSlot hero at assembly, a leader change in the 30 s window.
         public TeamTactics Team0Tactics = TeamTactics.None;
         public TeamTactics Team1Tactics = TeamTactics.None;
         public TeamTacticTuning TacticTuning = TeamTacticTuning.Default;

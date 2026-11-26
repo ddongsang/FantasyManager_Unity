@@ -146,6 +146,11 @@ namespace FantasyManager.UI
                 OnPrimary = _ => controller.EndTacticEdit(),
                 OnDraftChanged = d => controller.ApplyPlayerTactics(d),
                 LiveTokens = _liveTokens,
+                // deck-leader §8.1 / §8.2: the screen re-reads the current leader on every refresh (no event) and
+                // reads LeaderAutoReplaced once when it opens (the toast).
+                LeaderId = () => controller.LeaderIdOf(0),
+                SetLeader = controller.SetLeader,
+                LeaderAutoReplaced = () => controller.LeaderAutoReplaced,
             });
             ui.Stack.Push(_formation);
         }

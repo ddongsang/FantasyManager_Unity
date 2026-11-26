@@ -2,3 +2,5 @@
 /* Game theme for elements Unity attaches at the panel root (dropdown popup list), team-tactics 8.2 (2026-11-16). */
 @import url("/Assets/_Project/UI/Theme/Theme.uss");
 @import url("/Assets/_Project/UI/Theme/DropdownPopup.uss");
+/* Game scrollbar for every scroll in the panel (team-tactics 8.2, 2026-11-26). */
+@import url("/Assets/_Project/UI/Theme/Scrollbar.uss");

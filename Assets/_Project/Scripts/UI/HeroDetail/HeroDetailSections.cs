@@ -149,6 +149,16 @@ namespace FantasyManager.UI
             }
         }
 
+        // ── Leader trait (deck-leader §8.4 / §8.5) ──
+
+        /// <summary>LeaderTraitTable row for an id; null for id 0, no provider or no row.</summary>
+        public static LeaderTraitData LeaderTraitOrNull(IGameDataProvider data, int id) =>
+            id == 0 ? null : data?.GetById<LeaderTraitData>(id);
+
+        /// <summary>The leader-trait line "리더 자질 · {DisplayName}" (unknown name = "?" like the other gene lines).</summary>
+        public static string LeaderTraitLine(string displayName) =>
+            "리더 자질 · " + (string.IsNullOrEmpty(displayName) ? "?" : displayName);
+
         // ── Allele name lookup (null = not found; callers decide the fallback / warning) ──
 
         public static string PersonalityNameOrNull(IGameDataProvider data, int id)

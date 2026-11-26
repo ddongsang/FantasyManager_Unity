@@ -1,4 +1,5 @@
 using System;
+using FantasyManager.Combat;
 using UnityEngine;
 
 namespace FantasyManager.Match
@@ -15,6 +16,7 @@ namespace FantasyManager.Match
         BasicCrit,
         Miss,
         Absorb,
+        LeaderProc,      // deck-leader §8.3.1: "수호" / "쿨다운↓" at the proc moment (text passed in)
     }
 
     /// <summary>Which damage event a pending number belongs to (decides the style).</summary>
@@ -56,7 +58,8 @@ namespace FantasyManager.Match
                 case FloatingTextKind.Heal: return "+" + Mathf.Max(1, Mathf.RoundToInt(amount)).ToString();
                 case FloatingTextKind.None:
                 case FloatingTextKind.SkillName:
-                    return string.Empty; // skill names are passed as text
+                case FloatingTextKind.LeaderProc:
+                    return string.Empty; // skill names / leader proc texts are passed as text
                 default: return Mathf.Max(1, Mathf.RoundToInt(amount)).ToString();
             }
         }
@@ -85,8 +88,98 @@ namespace FantasyManager.Match
                 case FloatingTextKind.BasicCrit: return new Style(new Color(1f, 0.92f, 0.3f), 4.5f);
                 case FloatingTextKind.Miss: return new Style(new Color(0.75f, 0.75f, 0.75f), 2.8f);
                 case FloatingTextKind.Absorb: return new Style(new Color(0.5f, 0.85f, 1f), 3.2f);
+                case FloatingTextKind.LeaderProc: return new Style(Color.white, 3.5f); // = heal size, TODO provisional (deck-leader §8.3.1)
                 default: return new Style(Color.white, 2.8f);
             }
+        }
+
+        // ── Deck leader (deck-leader §8.3.1 / §8.3.2) ────────────────────
+
+        public const string GuardOathProcText = "수호";
+        public const string SkillKillRefundProcText = "쿨다운↓"; // also SkillCastRefund (same text, §8.3.1)
+
+        /// <summary>Bonus "+N" colour (deck-leader §8.3.2): orange #FF9A3C.</summary>
+        public static readonly Color BonusColor = new Color(1f, 154f / 255f, 60f / 255f, 1f);
+        public const float BonusSizeScale = 0.75f;
+
+        /// <summary>
+        /// OnLeaderProc → the floating text kind: GuardOath / SkillCastRefund / SkillKillRefund = LeaderProc; everything
+        /// else = None (KillHeal shows through OnLeaderEffect as a heal number; the damage-multiplier effects have no proc).
+        /// </summary>
+        public static FloatingTextKind DecideLeaderProc(LeaderEffectType type) =>
+            type == LeaderEffectType.GuardOath || type == LeaderEffectType.SkillCastRefund ||
+            type == LeaderEffectType.SkillKillRefund
+                ? FloatingTextKind.LeaderProc
+                : FloatingTextKind.None;
+
+        /// <summary>The proc text: "수호" (GuardOath), "쿨다운↓" (SkillCastRefund / SkillKillRefund), empty otherwise.</summary>
+        public static string LeaderProcText(LeaderEffectType type)
+        {
+            switch (type)
+            {
+                case LeaderEffectType.GuardOath: return GuardOathProcText;
+                case LeaderEffectType.SkillCastRefund:
+                case LeaderEffectType.SkillKillRefund: return SkillKillRefundProcText;
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>OnLeaderEffect → a heal number on the subject: only KillHeal (the amount then follows <see cref="ShouldShowHeal"/>).</summary>
+        public static bool LeaderEffectShowsHeal(LeaderEffectType type) => type == LeaderEffectType.KillHeal;
+
+        /// <summary>Only basic / skill damage numbers split off a bonus (DoT never does — §8.3.2).</summary>
+        public static bool SplitsBonus(FloatingTextKind kind) =>
+            kind == FloatingTextKind.BasicDamage || kind == FloatingTextKind.BasicCrit ||
+            kind == FloatingTextKind.SkillDamage || kind == FloatingTextKind.SkillCrit;
+
+        /// <summary>
+        /// Displayed damage S (skills §13.2, 2026-11-25): applied damage (the paired event's final damage, overkill
+        /// included) − shield absorbed, never below 0.
+        /// </summary>
+        public static float DisplayDamage(float finalDamage, float absorbed)
+        {
+            float s = finalDamage - (absorbed > 0f ? absorbed : 0f);
+            return s > 0f ? s : 0f; // NaN → 0
+        }
+
+        /// <summary>
+        /// §8.3.2 split of the displayed damage <paramref name="shown"/> (S): B = BonusDamage × S / finalDamage (final ≤ 0
+        /// → 0), clamped to [0, S]; main = S − B. When round(B) &lt; 1 there is no bonus popup and main = S (nothing is
+        /// subtracted).
+        /// </summary>
+        public static void SplitDamage(float shown, float bonusDamage, float finalDamage, out float main, out float bonus)
+        {
+            bonus = 0f;
+            if (shown > 0f && finalDamage > 0f && bonusDamage > 0f)
+            {
+                float b = bonusDamage * shown / finalDamage;
+                bonus = b < shown ? b : shown;
+            }
+            if (!ShouldShowBonus(bonus)) bonus = 0f;
+            main = shown - bonus;
+        }
+
+        /// <summary>A bonus is shown only when its rounded value is at least 1 (§8.3.2).</summary>
+        public static bool ShouldShowBonus(float bonus) => Mathf.RoundToInt(bonus) >= 1;
+
+        /// <summary>Bonus text "+N" (rounded).</summary>
+        public static string FormatBonus(float bonus) => "+" + Mathf.RoundToInt(bonus).ToString();
+
+        /// <summary>Bonus style: orange, 0.75 x the main number's size (§8.3.2).</summary>
+        public static Style BonusStyle(FloatingTextKind mainKind) =>
+            new Style(BonusColor, StyleOf(mainKind).FontSize * BonusSizeScale);
+
+        /// <summary>
+        /// Horizontal world offset of the bonus popup's centre from the main number's centre, so it sits to the right:
+        /// half of each text's width plus a small gap. Width ~ chars x 0.6 em, em = fontSize x 0.1 world units (the pool's
+        /// "~0.1 unit per point"). TODO tune at the Play Mode smoke.
+        /// </summary>
+        public static float BonusOffsetX(string mainText, float mainFontSize, string bonusText, float bonusFontSize)
+        {
+            const float emPerPoint = 0.1f, glyphWidthEm = 0.6f, gap = 0.08f;
+            float mainWidth = (mainText?.Length ?? 0) * glyphWidthEm * mainFontSize * emPerPoint;
+            float bonusWidth = (bonusText?.Length ?? 0) * glyphWidthEm * bonusFontSize * emPerPoint;
+            return (mainWidth + bonusWidth) * 0.5f + gap;
         }
 
         // ── Animation curve (pure) ───────────────────────────────────────

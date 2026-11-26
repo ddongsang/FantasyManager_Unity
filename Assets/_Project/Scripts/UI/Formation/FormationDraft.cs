@@ -122,11 +122,44 @@ namespace FantasyManager.UI
             return entry;
         }
 
-        public bool Remove(string heroId)
+        public bool Remove(string heroId) => Remove(heroId, out _);
+
+        /// <summary>
+        /// Removes a hero. When it was the effective leader (deck-leader §5.3) the draft's LeaderHeroId is rewritten to the
+        /// new effective leader on the spot (the new first hero; "" for an empty lineup) and
+        /// <paramref name="newLeaderId"/> reports it (null = the leader did not change / no hero left to take over).
+        /// </summary>
+        public bool Remove(string heroId, out string newLeaderId)
         {
+            newLeaderId = null;
             int i = IndexOf(_preset.Heroes, heroId);
             if (i < 0) return false;
+            string before = EffectiveLeaderId;
             _preset.Heroes.RemoveAt(i);
+            IsDirty = true;
+            if (before == heroId)
+            {
+                string after = EffectiveLeaderId;
+                _preset.LeaderHeroId = after ?? string.Empty;
+                newLeaderId = after;
+            }
+            return true;
+        }
+
+        /// <summary>The stored designation (may be "" = first hero, or stale). Use <see cref="EffectiveLeaderId"/> for display.</summary>
+        public string LeaderHeroId => _preset.LeaderHeroId;
+
+        /// <summary>The leader the chip shows: DeckLeaderRules.Resolve over the lineup order (deck-leader §5.2). null = empty lineup.</summary>
+        public string EffectiveLeaderId => TacticBarRules.LeaderHeroId(_preset.Heroes, _preset.LeaderHeroId);
+
+        /// <summary>
+        /// "리더로 지정" (deck-leader §8.1): the hero must be in the lineup and not already the effective leader.
+        /// Stores the id + dirty; false = no change.
+        /// </summary>
+        public bool SetLeader(string heroId)
+        {
+            if (string.IsNullOrEmpty(heroId) || !Contains(heroId) || heroId == EffectiveLeaderId) return false;
+            _preset.LeaderHeroId = heroId;
             IsDirty = true;
             return true;
         }

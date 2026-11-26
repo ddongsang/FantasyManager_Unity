@@ -13,12 +13,14 @@ namespace FantasyManager.Tests.EditMode
     /// bit-identical to the legacy ctor (SkillGoldenTests scenario), tactic + leader given terms in one sum and taken
     /// terms as separate factors (team-tactics §4, 2026-11-25), leader death mid-round stopping the aura / GuardOath
     /// reductions at once, KillHeal (dead killer → none), SkillKillRefund (skill kill incl. a projectile detonation,
-    /// area multi-kill once, dead caster / DoT / basic kill none), GuardOath
+    /// area multi-kill once, dead caster / DoT / basic kill none), SkillCastRefund (§7.4.1: P1 1 / 0, reduction before
+    /// OnSkillCast on the ForcedMarch-scaled cooldown, zero reduction → no proc, dead leader / other team → no draw,
+    /// same seed → same procs), GuardOath
     /// (triggering hit unchanged, next hits reduced, 90 ticks from the next tick — projectile trigger included —,
     /// once per round, already-below at round start, round reset), HealReceivedUp (factor + MaxHp cap) and the
     /// OpeningRush move factor tick boundary + leader-death switch-off. Units: SkillTestSupport static role-less units.
-    /// Effect amounts are compared against a paired run without the leader trait (no leader branch draws RNG, so the
-    /// rolls are identical).
+    /// Effect amounts are compared against a paired run without the leader trait (no leader branch except
+    /// SkillCastRefund draws RNG, so the rolls are identical).
     /// </summary>
     public class LeaderSimTests
     {
@@ -382,9 +384,202 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0, rec.LeaderAmounts(LeaderEffectType.SkillKillRefund).Count);
         }
 
+        // ── §7.4.1 SkillCastRefund (마력 순환) ─────────────────────────────
+        // Scenario: leader L (no skill, can't reach anyone), caster C (Damage skill, ready on tick 1, Attack 100, no
+        // defense / evade / crit), target T (range 1, can't hit back). Role-less units → no WeightedPick; evade/crit 0 →
+        // RollPercent draws nothing, so on tick 1 the ONLY draws are SkillCastRefund's roll (when it applies) and the
+        // skill's variance. Skill damage = 100 × variance.
+
+        private static (HeroCombatant l, HeroCombatant c, HeroCombatant t, LeaderRecorder rec, CombatSimulation sim)
+            CastScenario(LeaderTraitDef leaderDef, LeaderTraitDef enemyDef = null, int seed = 1,
+                float skillCooldown = 10f, float casterAttackCd = 1000f)
+        {
+            HeroCombatant l = Unit("L", 0, -200f, range: 1f);
+            HeroCombatant c = Unit("C", 0, 0f, cooldown: casterAttackCd);
+            HeroCombatant t = Unit("T", 1, 100f, range: 1f);
+            Equip(c, DamageSkill(cooldown: skillCooldown));
+            l.LeaderTrait = leaderDef;
+            t.LeaderTrait = enemyDef;
+            var rec = new LeaderRecorder();
+            CombatSimulation sim = LeaderSim(Units(l, c, t), LeaderOnly("L"), LeaderOnly("T"), rec, seed);
+            return (l, c, t, rec, sim);
+        }
+
+        // The skill variance when `skip` draws were consumed before it on a fresh ForRound(seed, 1) stream.
+        private static float VarianceAfter(int seed, int skip)
+        {
+            CombatRng rng = CombatRng.ForRound(seed, 1);
+            for (int i = 0; i < skip; i++) rng.NextFloat01();
+            return rng.Range(0.9f, 1.1f);
+        }
+
+        [Test]
+        public void SkillCastRefund_P1One_ReducesTheJustSetCooldown_BeforeOnSkillCast()
+        {
+            var w = CastScenario(Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f));
+            w.sim.Tick();
+
+            Assert.AreEqual(1, w.rec.Casts.Count);
+            Assert.AreEqual(5f, w.c.Skills[0].CooldownRemaining, 1e-5f, "10 × (1 − 0.5)");
+            Assert.AreEqual(5f, w.rec.Casts[0].cooldownAtCast, 1e-5f, "already reduced when OnSkillCast fires");
+            List<float> amounts = w.rec.LeaderAmounts(LeaderEffectType.SkillCastRefund);
+            Assert.AreEqual(1, amounts.Count);
+            Assert.AreEqual(5f, amounts[0], 1e-5f, "seconds removed");
+            Assert.AreSame(w.l, w.rec.Leader[0].leader);
+            CollectionAssert.AreEqual(new[] { w.c }, w.rec.ProcSubjects(LeaderEffectType.SkillCastRefund),
+                "an ally's cast — subject = the caster");
+
+            // The roll sits before the skill's variance: one draw consumed first.
+            Assert.AreEqual(100f * VarianceAfter(1, 1), w.rec.SkillHits[0].result.Damage, 1e-3f);
+        }
+
+        [Test]
+        public void SkillCastRefund_LeaderCasting_AlsoRefunds()
+        {
+            HeroCombatant c = Unit("C", 0, 0f);
+            HeroCombatant t = Unit("T", 1, 100f, range: 1f);
+            Equip(c, DamageSkill(cooldown: 10f));
+            c.LeaderTrait = Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f);
+            var rec = new LeaderRecorder();
+            LeaderSim(Units(c, t), LeaderOnly("C"), TeamTactics.None, rec).Tick();
+            Assert.AreEqual(5f, c.Skills[0].CooldownRemaining, 1e-5f, "the leader itself is an ally (§7.0)");
+            CollectionAssert.AreEqual(new[] { c }, rec.ProcSubjects(LeaderEffectType.SkillCastRefund));
+        }
+
+        [Test]
+        public void SkillCastRefund_P1Zero_NeverReduces_ButStillDrawsOnce()
+        {
+            var w = CastScenario(Def(LeaderEffectType.SkillCastRefund, 0f, 0.5f));
+            var plain = CastScenario(null);
+            w.sim.Tick();
+            plain.sim.Tick();
+
+            Assert.AreEqual(10f, w.c.Skills[0].CooldownRemaining, "a draw is never < 0");
+            Assert.AreEqual(0, w.rec.Leader.Count, "a failed roll sends no event");
+            Assert.AreEqual(0, w.rec.Procs.Count);
+            // The effect's team draws (§7.4.1: "이 효과가 있는 팀은 … 한 칸씩 밀린다"); the plain run does not.
+            Assert.AreEqual(100f * VarianceAfter(1, 1), w.rec.SkillHits[0].result.Damage, 1e-3f, "roll consumed");
+            Assert.AreEqual(100f * VarianceAfter(1, 0), plain.rec.SkillHits[0].result.Damage, 1e-3f, "no roll");
+            Assert.AreNotEqual(VarianceAfter(1, 0), VarianceAfter(1, 1), "fixture sanity: the two variances differ");
+        }
+
+        [Test]
+        public void SkillCastRefund_ForcedMarchScaledCooldown_IsTheOneReduced()
+        {
+            HeroCombatant l = Unit("L", 0, -500f, moveSpeed: 125f, range: 1f); // the team's fastest → C gets the ratio
+            HeroCombatant c = Unit("C", 0, 0f, moveSpeed: 100f);
+            HeroCombatant t = Unit("T", 1, 100f, range: 1f);
+            Equip(c, DamageSkill(cooldown: 10f));
+            l.LeaderTrait = Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f);
+            var rec = new LeaderRecorder();
+            CombatSimulation sim = LeaderSim(Units(l, c, t), new TeamTactics(MoveTactic.ForcedMarch, OpTactic.None, "L"),
+                TeamTactics.None, rec);
+            Assert.Greater(c.TacticSkillCdMul, 1f, "fixture: ForcedMarch scales C's skill cooldown");
+            float scaled = 10f * c.TacticSkillCdMul;
+
+            sim.Tick();
+            Assert.AreEqual(scaled * 0.5f, c.Skills[0].CooldownRemaining, 1e-4f, "(10 × ratio) × (1 − 0.5)");
+            Assert.AreEqual(scaled * 0.5f, rec.LeaderAmounts(LeaderEffectType.SkillCastRefund)[0], 1e-4f);
+        }
+
+        [Test]
+        public void SkillCastRefund_ZeroReduction_TallySent_NoProc()
+        {
+            // §8.6 — nothing removed (P2 = 0) → the 0 still goes to the tally, no floating-text proc.
+            var w = CastScenario(Def(LeaderEffectType.SkillCastRefund, 1f, 0f));
+            w.sim.Tick();
+            Assert.AreEqual(10f, w.c.Skills[0].CooldownRemaining);
+            List<float> amounts = w.rec.LeaderAmounts(LeaderEffectType.SkillCastRefund);
+            Assert.AreEqual(1, amounts.Count);
+            Assert.AreEqual(0f, amounts[0]);
+            Assert.AreEqual(0, w.rec.ProcSubjects(LeaderEffectType.SkillCastRefund).Count);
+        }
+
+        [Test]
+        public void SkillCastRefund_DeadLeader_NothingAndNoDraw()
+        {
+            var w = CastScenario(Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f));
+            w.l.CurrentHp = 0f; // the leader falls after the round start (LeaderSide kept, IsActive false)
+            w.sim.Tick();
+            Assert.AreEqual(10f, w.c.Skills[0].CooldownRemaining);
+            Assert.AreEqual(0, w.rec.Leader.Count);
+            Assert.AreEqual(0, w.rec.Procs.Count);
+            Assert.AreEqual(100f * VarianceAfter(1, 0), w.rec.SkillHits[0].result.Damage, 1e-3f, "no roll consumed");
+        }
+
+        [Test]
+        public void SkillCastRefund_OtherTeamsEffect_CasterTeamDrawsNothing()
+        {
+            // Only the ENEMY leader has the effect (and never casts): C's cast is bit-identical to the plain run.
+            var w = CastScenario(null, enemyDef: Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f));
+            var plain = CastScenario(null);
+            w.sim.Tick();
+            plain.sim.Tick();
+            Assert.AreEqual(10f, w.c.Skills[0].CooldownRemaining);
+            Assert.AreEqual(0, w.rec.Leader.Count);
+            Assert.IsTrue(w.rec.SkillHits[0].result.Damage == plain.rec.SkillHits[0].result.Damage, "same bits");
+        }
+
+        [TestCase(77)]
+        [TestCase(1234)]
+        public void SkillCastRefund_OnNonLeaders_IsBitIdentical_ToTheLegacyCtor(int seed)
+        {
+            // The SkillGoldenTests 5v5 (every hero casts): every NON-leader carries SkillCastRefund (P1 = 1) — it would
+            // act if it led — while the leaders carry none → no team draws → identical to the legacy run.
+            List<HeroCombatant> legacy = SkillGoldenTests.Build();
+            RoundResult rl = new CombatSimulation(legacy, CombatRng.ForRound(seed, 1), Dt, RoundLength, null, 0.8f, 0.9f,
+                Tuning(initialRatio: 0.5f)).RunToEnd();
+
+            List<HeroCombatant> traits = SkillGoldenTests.Build();
+            foreach (HeroCombatant h in traits)
+            {
+                if (h.HeroId != "a-war" && h.HeroId != "f-war") h.LeaderTrait = Def(LeaderEffectType.SkillCastRefund, 1f, 0.5f);
+            }
+            RoundResult rt = new CombatSimulation(traits, CombatRng.ForRound(seed, 1), Dt, RoundLength, null, 0.8f, 0.9f,
+                Tuning(initialRatio: 0.5f), LeaderOnly("a-war"), LeaderOnly("f-war"), TeamTacticTuning.Default).RunToEnd();
+
+            Assert.AreEqual(Fingerprint(legacy, rl), Fingerprint(traits, rt));
+        }
+
+        // A 20 s run with a 0.9 s skill (always ready again before the next beat) and a 1 s action beat (~20 casts),
+        // chance 0.5.
+        private const float ChanceSkillCd = 0.9f;
+
+        private static (List<float> castCds, List<float> amounts) ChanceRun(int seed)
+        {
+            var w = CastScenario(Def(LeaderEffectType.SkillCastRefund, 0.5f, 0.5f), seed: seed, skillCooldown: ChanceSkillCd,
+                casterAttackCd: 1f);
+            RunTicks(w.sim, 600);
+            var cds = new List<float>();
+            foreach (var cast in w.rec.Casts) cds.Add(cast.cooldownAtCast);
+            return (cds, w.rec.LeaderAmounts(LeaderEffectType.SkillCastRefund));
+        }
+
+        [TestCase(7)]
+        [TestCase(2024)]
+        public void SkillCastRefund_Chance_SameSeedSameProcs(int seed)
+        {
+            var a = ChanceRun(seed);
+            var b = ChanceRun(seed);
+            CollectionAssert.AreEqual(a.castCds, b.castCds, "same seed → same cast-time cooldowns");
+            CollectionAssert.AreEqual(a.amounts, b.amounts, "same seed → same procs");
+
+            Assert.Greater(a.castCds.Count, 10, "fixture: many casts");
+            int reduced = 0;
+            float halved = ChanceSkillCd * 0.5f;
+            foreach (float cd in a.castCds)
+            {
+                if (Math.Abs(cd - halved) < 1e-6f) reduced++;
+                else Assert.AreEqual(ChanceSkillCd, cd, 1e-6f, "either untouched or halved");
+            }
+            Assert.AreEqual(reduced, a.amounts.Count, "one tally event per successful roll");
+            Assert.Greater(reduced, 0, "chance 0.5 over many casts: some succeed");
+            Assert.Less(reduced, a.castCds.Count, "… and some fail");
+        }
+
         // ── §7.6 GuardOath ───────────────────────────────────────────────
 
-        private static (HeroCombatant g, HeroCombatant e, LeaderRecorder rec, CombatSimulation sim) OathScenario(
+        private static (HeroCombatant g,HeroCombatant e, LeaderRecorder rec, CombatSimulation sim) OathScenario(
             bool withLeader, float startHp, float projectileSpeed = 0f)
         {
             HeroCombatant g = Unit("G", 0, 0f, maxHp: 1000f, currentHp: startHp, range: 1f);

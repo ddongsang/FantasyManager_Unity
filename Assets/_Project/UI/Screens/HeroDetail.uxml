@@ -65,10 +65,15 @@
                                 <ui:Label class="text-soft gene-key" text="발현 성격" />
                                 <ui:Label name="expressed-personality" class="text-body gene-value" text="?" />
                             </ui:VisualElement>
+                            <!-- Leader trait line (deck-leader spec 8.4): "리더 자질 · name" plus a description line. -->
+                            <ui:Label name="expressed-leader-trait" class="text-body gene-value leader-trait-line" text="?" />
+                            <ui:Label name="leader-trait-desc" class="skill-desc" text="" />
                             <ui:Label class="text-soft pool-heading" text="성격 풀" />
                             <ui:VisualElement name="pool-personality" class="pool-list" />
                             <ui:Label class="text-soft pool-heading" text="기본 스킬 풀" />
                             <ui:VisualElement name="pool-skill" class="pool-list" />
+                            <ui:Label class="text-soft pool-heading" text="리더 자질 풀" />
+                            <ui:VisualElement name="pool-leader" class="pool-list" />
                             <ui:Label name="pool-legend" class="text-faint pool-legend" text="" />
                         </ui:VisualElement>
 

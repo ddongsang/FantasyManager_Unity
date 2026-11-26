@@ -39,8 +39,19 @@ namespace FantasyManager.Tests.EditMode
             Resolved.Add((attacker, target, result));
         public void OnHeroDied(HeroCombatant hero) { }
 
+        // (caster, that slot's CooldownRemaining AT OnSkillCast) — SkillCastRefund reduces before this event (§7.4.1).
+        public readonly List<(HeroCombatant caster, float cooldownAtCast)> Casts = new();
+
         public void OnSkillCast(HeroCombatant caster, SkillSlotKind kind, SkillDef skill, HeroCombatant primaryTarget,
-            float flightSeconds) { }
+            float flightSeconds)
+        {
+            float cd = float.NaN;
+            foreach (SkillState s in caster.Skills)
+            {
+                if (ReferenceEquals(s.Def, skill)) { cd = s.CooldownRemaining; break; }
+            }
+            Casts.Add((caster, cd));
+        }
         public void OnSkillDetonated(HeroCombatant caster, SkillDef skill, SimVec2 center) { }
         public void OnSkillHit(HeroCombatant caster, HeroCombatant target, SkillDef skill, in AttackResult result) =>
             SkillHits.Add((caster, target, result));

@@ -51,7 +51,33 @@ namespace FantasyManager.Match
         public void Show(FloatingTextKind kind, string text, Vector3 worldPosition)
         {
             if (kind == FloatingTextKind.None || string.IsNullOrEmpty(text)) return;
+            Spawn(FloatingTextRules.StyleOf(kind), text, worldPosition, 0f);
+        }
 
+        /// <summary>
+        /// One damage number plus its orange bonus "+N" to the right (deck-leader §8.3.2). Both share one stagger slot so
+        /// they stay side by side; the bonus is 0.75 x the main number's size. An empty bonus text = just the main number.
+        /// </summary>
+        public void ShowDamage(FloatingTextKind kind, string mainText, string bonusText, Vector3 worldPosition)
+        {
+            if (kind == FloatingTextKind.None || string.IsNullOrEmpty(mainText)) return;
+            FloatingTextRules.Style main = FloatingTextRules.StyleOf(kind);
+            if (string.IsNullOrEmpty(bonusText))
+            {
+                Spawn(main, mainText, worldPosition, 0f);
+                return;
+            }
+            FloatingTextRules.Style bonus = FloatingTextRules.BonusStyle(kind);
+            float stagger = FloatingTextRules.StaggerX(_spawnCounter++, _staggerSpacing);
+            Spawn(main, mainText, worldPosition, stagger, advanceStagger: false);
+            float dx = FloatingTextRules.BonusOffsetX(mainText, main.FontSize, bonusText, bonus.FontSize);
+            Spawn(bonus, bonusText, worldPosition, stagger + dx, advanceStagger: false);
+        }
+
+        // extraX = a fixed x offset; advanceStagger = true takes the next stagger slot (a single popup).
+        private void Spawn(FloatingTextRules.Style style, string text, Vector3 worldPosition, float extraX,
+            bool advanceStagger = true)
+        {
             if (_font == null && !_warnedFont)
             {
                 _warnedFont = true;
@@ -62,9 +88,9 @@ namespace FantasyManager.Match
             if (_active.Count >= Mathf.Max(1, _maxActive)) Recycle(0); // oldest first
 
             Item item = _free.Count > 0 ? _free.Pop() : Create();
-            FloatingTextRules.Style style = FloatingTextRules.StyleOf(kind);
 
-            item.Origin = worldPosition + new Vector3(FloatingTextRules.StaggerX(_spawnCounter++, _staggerSpacing), 0f, 0f);
+            float x = advanceStagger ? extraX + FloatingTextRules.StaggerX(_spawnCounter++, _staggerSpacing) : extraX;
+            item.Origin = worldPosition + new Vector3(x, 0f, 0f);
             item.BaseColor = style.Color;
             item.Elapsed = 0f;
             item.Text.SetText(text);

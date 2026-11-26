@@ -14,7 +14,7 @@ namespace FantasyManager.Match
     /// basic attack (raw damage, overkill included, evades excluded); a DoT tick is credited to its source.
     /// Healing is not counted (v1).
     /// Deck leader (deck-leader §8.6): also an ILeaderObserver — accumulates each Team0 leader's contribution (the
-    /// enemy's is never shown, D8). One row per Team0 hero that led at least one round (original + interim → 2 rows),
+    /// enemy's is never shown, D8). One row per Team0 hero that led at least one round (a leader replaced in a 30 s window → 2 rows; aggregation only, not shown on the result screen),
     /// registered by MatchController at round start (<see cref="NoteRoundLeader"/>) so a zero contribution still shows.
     /// </summary>
     public sealed class MatchStatsCollector : ISimObserver, ISkillObserver, ILeaderObserver
@@ -24,8 +24,8 @@ namespace FantasyManager.Match
         private float _team0Dealt;
         private float _team0Taken;
 
-        // deck-leader §8.6 — per-leader contribution, pre-populated for every Team0 hero (any may become an interim
-        // leader) so an effect event only updates an existing key (no per-event allocation).
+        // deck-leader §8.6 — per-leader contribution, pre-populated for every Team0 hero (any may become the leader in a
+        // 30 s window) so an effect event only updates an existing key (no per-event allocation).
         private readonly Dictionary<HeroCombatant, float> _leaderAmount;
         private readonly List<LeaderRow> _leaders = new List<LeaderRow>(2); // first-leadership order
 
@@ -33,7 +33,6 @@ namespace FantasyManager.Match
         {
             public HeroCombatant Hero;
             public LeaderEffectType Effect;
-            public bool IsInterim;
         }
 
         /// <param name="team0">Team0 in assembly order (MVP tie → earlier entry wins). Copied.</param>
@@ -56,13 +55,13 @@ namespace FantasyManager.Match
         /// <summary>
         /// deck-leader §8.6 — registers <paramref name="leader"/> as a Team0 round leader (MatchController calls it at
         /// every round start with the round's LeaderSide.Leader). Ignored: null, not Team0, no trait (no effect →
-        /// nothing to show), not a Team0 hero given to the ctor, or already registered (its first interim flag stays).
+        /// nothing to show), not a Team0 hero given to the ctor, or already registered.
         /// </summary>
-        public void NoteRoundLeader(HeroCombatant leader, bool isInterim)
+        public void NoteRoundLeader(HeroCombatant leader)
         {
             if (leader == null || leader.TeamId != 0 || leader.LeaderTrait == null) return;
             if (!_leaderAmount.ContainsKey(leader) || IndexOfLeader(leader) >= 0) return;
-            _leaders.Add(new LeaderRow { Hero = leader, Effect = leader.LeaderTrait.EffectType, IsInterim = isInterim });
+            _leaders.Add(new LeaderRow { Hero = leader, Effect = leader.LeaderTrait.EffectType });
         }
 
         // ── ILeaderObserver (deck-leader §8.6) ───────────────────────────
@@ -75,7 +74,7 @@ namespace FantasyManager.Match
             if (!_leaderAmount.TryGetValue(leader, out float sum)) return;
             _leaderAmount[leader] = sum + amount;
             // A leader seen only through events (no round registration — tests / tools): register on first event.
-            if (IndexOfLeader(leader) < 0) _leaders.Add(new LeaderRow { Hero = leader, Effect = type, IsInterim = false });
+            if (IndexOfLeader(leader) < 0) _leaders.Add(new LeaderRow { Hero = leader, Effect = type });
         }
 
         private int IndexOfLeader(HeroCombatant hero)
@@ -167,7 +166,6 @@ namespace FantasyManager.Match
                     DisplayName = row.Hero.DisplayName,
                     LeaderTraitId = row.Hero.LeaderTrait != null ? row.Hero.LeaderTrait.Id : 0,
                     Effect = row.Effect,
-                    IsInterim = row.IsInterim,
                     Amount = _leaderAmount[row.Hero],
                 });
             }
@@ -189,7 +187,7 @@ namespace FantasyManager.Match
     /// <summary>
     /// One Team0 leader's contribution (deck-leader §8.6) — raw accumulated amount (the screen rounds it). Amount unit
     /// by Effect: damage added (MeleeDamageUp / OpeningRush / ExecuteDamageUp), damage prevented (LeaderAuraTakenDown /
-    /// GuardOath), HP healed (KillHeal), extra HP healed (HealReceivedUp), cooldown seconds removed (SkillKillRefund).
+    /// GuardOath), HP healed (KillHeal), extra HP healed (HealReceivedUp), cooldown seconds removed (SkillCastRefund / SkillKillRefund).
     /// </summary>
     public sealed class LeaderContributionStat
     {
@@ -197,7 +195,6 @@ namespace FantasyManager.Match
         public string DisplayName;
         public int LeaderTraitId;          // LeaderTraitTable Id (effect name lookup), 0 if unknown
         public LeaderEffectType Effect;
-        public bool IsInterim;             // led first as an interim leader (silver crown)
         public float Amount;
     }
 

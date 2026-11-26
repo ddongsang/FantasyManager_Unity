@@ -41,6 +41,13 @@ namespace FantasyManager.UI
         // S6 TacticEdit only (null in the other modes).
         public IReadOnlyList<(string heroId, UnityEngine.Transform t)> LiveTokens; // living ally HeroViews (select-only tokens)
         public Action<DeckPresetData> OnDraftChanged; // after EVERY draft edit (copy) → MatchController.ApplyPlayerTactics
+
+        // Deck leader, TacticEdit only (deck-leader §6.3 / §8.1 / §8.2): the match's current Team0 leader id (read on every
+        // refresh), the leader command (MatchController.SetLeader) and the one-shot "leader fell, auto-replaced" flag
+        // (MatchController.LeaderAutoReplaced, read once when the screen opens → toast). Null = no window (leader UI follows the draft).
+        public Func<string> LeaderId;
+        public Func<string, bool> SetLeader;
+        public Func<bool> LeaderAutoReplaced;
     }
 
     /// <summary>
@@ -148,8 +155,15 @@ namespace FantasyManager.UI
         private readonly Button _btnRemove;
         private readonly DropdownField _tacticMove;  // team-tactics §8: 기동 slot
         private readonly DropdownField _tacticOp;    // 운영 slot
-        private readonly Label _tacticDesc;          // two-line description under the pair
-        private readonly VisualElement _leaderChip;  // crown-only chip, parented to the first lineup hero's name label (§8.4)
+        private readonly DropdownField _tacticLeader; // deck-leader §8.1: 리더 slot
+        private readonly DescRowView[] _descRows = new DescRowView[3]; // §8.1.1: 기동 / 운영 / 리더 description rows
+        private readonly VisualElement _leaderChip;  // crown-only chip, parented to the leader hero's name label (§8.4)
+        private readonly VisualElement _leaderChipIcon;
+        // Deck leader (deck-leader §8.1): popup effect line + the leader dropdown's current items.
+        private readonly Label _hpLeaderEffect;
+        private List<LeaderOption> _leaderOptions = new();
+        private readonly Func<string> _leaderId;                      // TacticEdit only
+        private readonly Func<string, bool> _setLeader;               // TacticEdit only
         private readonly ToastLayer _toast;
         private readonly Button _btnPrimary;
 
@@ -174,6 +188,21 @@ namespace FantasyManager.UI
         private bool _tacticLabelsBuilt;
         private bool _refreshingTactics;     // programmatic choices / value writes must not look like a user edit
 
+        // One description row (deck-leader §8.1.1): the row element, its marker (badge Label / crown element) and its text Label.
+        private readonly struct DescRowView
+        {
+            public readonly VisualElement Row;
+            public readonly VisualElement Marker;
+            public readonly Label Text;
+
+            public DescRowView(VisualElement row, VisualElement marker, Label text)
+            {
+                Row = row;
+                Marker = marker;
+                Text = text;
+            }
+        }
+
         public FormationScreen(FormationScreenArgs args)
             : base(args?.Tree)
         {
@@ -192,6 +221,8 @@ namespace FantasyManager.UI
             _close = args.Close;
             _onPrimary = args.OnPrimary;
             _draftChangedCallback = _mode == FormationMode.TacticEdit ? args.OnDraftChanged : null;
+            _leaderId = _mode == FormationMode.TacticEdit ? args.LeaderId : null;
+            _setLeader = _mode == FormationMode.TacticEdit ? args.SetLeader : null;
             _zone = _data != null
                 ? PlayerZone.FromData(_data)
                 : new PlayerZone(PlayerZone.DefaultXMin, PlayerZone.DefaultXMax, PlayerZone.DefaultYMin, PlayerZone.DefaultYMax);
@@ -219,7 +250,21 @@ namespace FantasyManager.UI
             _btnRemove = Require<Button>("btn-remove");
             _tacticMove = Require<DropdownField>("tactic-move");
             _tacticOp = Require<DropdownField>("tactic-op");
-            _tacticDesc = Require<Label>("tactic-desc");
+            _tacticLeader = Require<DropdownField>("tactic-leader");
+            _descRows[0] = new DescRowView(Require<VisualElement>("tactic-desc-move"),
+                Require<VisualElement>("tactic-desc-move-badge"), Require<Label>("tactic-desc-move-text"));
+            _descRows[1] = new DescRowView(Require<VisualElement>("tactic-desc-op"),
+                Require<VisualElement>("tactic-desc-op-badge"), Require<Label>("tactic-desc-op-text"));
+            _descRows[2] = new DescRowView(Require<VisualElement>("tactic-desc-leader"),
+                Require<VisualElement>("tactic-desc-leader-crown"), Require<Label>("tactic-desc-leader-text"));
+            _hpLeaderEffect = Require<Label>("hp-leader-effect");
+            // Closed box = the hero name only; the list keeps "{name} · {effect}" (deck-leader §8.1). Set once (no event to unbind).
+            // The list wraps fallen heroes in a grey rich-text tag (§8.1); the value / choices stay tag-free so lookups work.
+            if (_tacticLeader != null)
+            {
+                _tacticLeader.formatSelectedValueCallback = LeaderClosedText;
+                _tacticLeader.formatListItemCallback = LeaderListItemText;
+            }
             if (_mode == FormationMode.TacticEdit && args.LiveTokens != null)
             {
                 for (int i = 0; i < args.LiveTokens.Count; i++)
@@ -235,9 +280,9 @@ namespace FantasyManager.UI
             // Leader chip = crown icon only, no text, no box (team-tactics §8.4, 2026-11-16); the icon is a USS background image.
             _leaderChip = new VisualElement { name = "leader-chip", pickingMode = PickingMode.Ignore };
             _leaderChip.AddToClassList("pawn-leader-chip");
-            var chipIcon = new VisualElement { name = "leader-chip-icon", pickingMode = PickingMode.Ignore };
-            chipIcon.AddToClassList("leader-crown-icon");
-            _leaderChip.Add(chipIcon);
+            _leaderChipIcon = new VisualElement { name = "leader-chip-icon", pickingMode = PickingMode.Ignore };
+            _leaderChipIcon.AddToClassList("leader-crown-icon");
+            _leaderChip.Add(_leaderChipIcon);
             _btnPrimary = Require<Button>("btn-primary");
             _fieldArea = Require<VisualElement>("field-area");
 
@@ -258,6 +303,7 @@ namespace FantasyManager.UI
             RegisterCallback<ChangeEvent<string>>(_roleReaction, OnRoleReactionChanged);
             RegisterCallback<ChangeEvent<string>>(_tacticMove, OnMoveTacticChanged);   // team-tactics §8.5: same helper pair
             RegisterCallback<ChangeEvent<string>>(_tacticOp, OnOpTacticChanged);       // (released together in Dispose)
+            RegisterCallback<ChangeEvent<string>>(_tacticLeader, OnLeaderChanged);     // deck-leader §8.1: same helper pair
             RegisterCallback<ChangeEvent<string>>(_tacticList, OnTacticDropdownChanged);
             RegisterCallback<ChangeEvent<bool>>(_tacticList, OnTacticToggleChanged);
             RegisterCallback<ChangeEvent<int>>(_tacticList, OnTacticIntChanged);
@@ -319,6 +365,15 @@ namespace FantasyManager.UI
             if (_mode == FormationMode.TacticEdit)
             {
                 LoadDraft(args.InitialDraft);
+                // deck-leader §8.2: the window opened with a fallen leader → one toast naming the automatic replacement.
+                if (args.LeaderAutoReplaced != null && args.LeaderAutoReplaced())
+                {
+                    string newId = CurrentLeaderId();
+                    if (!string.IsNullOrEmpty(newId))
+                    {
+                        ShowToast(LeaderBarRules.LeaderAutoReplacedToast(LeaderTextOf(newId).heroName ?? newId), ToastKind.Success);
+                    }
+                }
             }
             else
             {
@@ -603,13 +658,133 @@ namespace FantasyManager.UI
                 }
                 string moveLine = WriteTacticSlot(_tacticMove, _moveOptions, _moveLabels, _draft.MoveTactic);
                 string opLine = WriteTacticSlot(_tacticOp, _opOptions, _opLabels, _draft.OpTactic);
-                if (_tacticDesc != null) _tacticDesc.text = TacticBarRules.Description(moveLine, opLine);
+                // deck-leader §8.1 / §8.1.1: the leader dropdown, the third description row and the chip follow one leader id.
+                string leaderId = CurrentLeaderId();
+                RefreshLeaderDropdown(leaderId);
+                (_, string leaderEffect, string leaderEffectDesc) = LeaderTextOf(leaderId);
+                string leaderLine = LeaderBarRules.DescriptionLine(leaderEffect, leaderEffectDesc);
+                WriteDescriptionRows(TacticBarRules.DescriptionRows(moveLine, opLine, leaderLine));
+                RefreshLeaderChip(leaderId);
             }
             finally
             {
                 _refreshingTactics = false;
             }
-            RefreshLeaderChip();
+            if (_popupOpen) RefreshPopupLeader(); // the popup's effect line follows a leader change
+        }
+
+        // ── Deck leader display (deck-leader §8.1 / §8.1.1 / §8.2) ───────
+
+        // The hero the chip / dropdown / description show now (DeckLeaderRules via FormationDraft in DeckEdit / Setup; the
+        // match's current leader in TacticEdit). null = empty lineup.
+        private string CurrentLeaderId() =>
+            LeaderBarRules.CurrentLeaderId(_mode == FormationMode.TacticEdit, _leaderId != null ? _leaderId() : null, _draft.EffectiveLeaderId);
+
+        // Items = lineup heroes in slot order (TacticEdit: fallen ones too, grey). Empty list → disabled, value "—".
+        private void RefreshLeaderDropdown(string leaderId)
+        {
+            if (_tacticLeader == null) return;
+            bool tacticEdit = _mode == FormationMode.TacticEdit;
+            var candidates = new List<LeaderCandidate>(_draft.Heroes.Count);
+            for (int i = 0; i < _draft.Heroes.Count; i++)
+            {
+                LineupEntryData e = _draft.Heroes[i];
+                if (e == null || string.IsNullOrEmpty(e.HeroId)) continue;
+                // 30 s window: fallen heroes stay in the list (grey + suffix) but cannot be picked (§8.1, Q-L10).
+                bool fallen = tacticEdit && !_liveAllyIds.Contains(e.HeroId);
+                (string heroName, string effectName, _) = LeaderTextOf(e.HeroId);
+                candidates.Add(new LeaderCandidate(e.HeroId, heroName, effectName, fallen));
+            }
+            _leaderOptions = LeaderBarRules.BuildOptions(candidates);
+
+            var texts = new List<string>(_leaderOptions.Count);
+            for (int i = 0; i < _leaderOptions.Count; i++) texts.Add(_leaderOptions[i].Text);
+            _tacticLeader.choices = texts; // fresh list: the dropdown re-reads the labels
+            int selected = LeaderBarRules.IndexOfHero(_leaderOptions, leaderId);
+            _tacticLeader.SetValueWithoutNotify(selected >= 0 ? _leaderOptions[selected].Text : LeaderBarRules.EmptyName);
+            _tacticLeader.SetEnabled(_leaderOptions.Count > 0);
+        }
+
+        // formatSelectedValueCallback: the closed box shows the hero name only (item text → name; "—" / unknown pass through).
+        private string LeaderClosedText(string itemText)
+        {
+            for (int i = 0; i < _leaderOptions.Count; i++)
+            {
+                if (_leaderOptions[i].Text == itemText) return _leaderOptions[i].ClosedText;
+            }
+            return itemText;
+        }
+
+        // formatListItemCallback: an item's list text — grey rich text for a fallen hero (§8.1), otherwise unchanged.
+        private string LeaderListItemText(string itemText)
+        {
+            for (int i = 0; i < _leaderOptions.Count; i++)
+            {
+                if (_leaderOptions[i].Text == itemText) return LeaderBarRules.ListItemText(itemText, _leaderOptions[i].Fallen);
+            }
+            return itemText;
+        }
+
+        private void OnLeaderChanged(ChangeEvent<string> evt) => ApplyLeaderChoice(evt.newValue);
+        /// <summary>
+        /// Leader dropdown selection (the item text) → DeckEdit / Setup: draft LeaderHeroId (dirty, OnDraftChanged);
+        /// TacticEdit: MatchController.SetLeader. Either way the bar is refreshed at the end. Internal = test seam.
+        /// </summary>
+        internal void ApplyLeaderChoice(string itemText)
+        {
+            if (_refreshingTactics) return;
+            string heroId = null;
+            bool fallen = false;
+            for (int i = 0; i < _leaderOptions.Count; i++)
+            {
+                if (_leaderOptions[i].Text == itemText) { heroId = _leaderOptions[i].HeroId; fallen = _leaderOptions[i].Fallen; break; }
+            }
+            if (heroId == null) return;
+
+            if (_mode == FormationMode.TacticEdit)
+            {
+                bool refused = _setLeader != null && !_setLeader(heroId);
+                RefreshTacticBar(); // re-read the match's leader (a refused pick snaps back, SetValueWithoutNotify)
+                // Only a fallen pick explains itself with a toast; any other refusal just snaps back (§8.1).
+                if (refused && fallen) ShowToast(LeaderBarRules.FallenPickToast, ToastKind.Failure);
+                return;
+            }
+            if (_draft.SetLeader(heroId)) OnDraftChanged(); // dirty + chip / dropdown / description / title refresh
+            else RefreshTacticBar();
+        }
+
+        // §8.1.1: three rows; an empty row is hidden. Marker: badge Label (move / op) or the gold crown (leader).
+        private void WriteDescriptionRows(DescriptionRow[] rows)
+        {
+            for (int i = 0; i < _descRows.Length && i < rows.Length; i++)
+            {
+                DescRowView view = _descRows[i];
+                if (view.Text != null) view.Text.text = rows[i].Text;
+                SetDisplay(view.Row, rows[i].Visible);
+            }
+        }
+
+        // (hero name, leader-trait name, leader-trait description) of a collection hero. Missing data = null parts.
+        private (string heroName, string effectName, string effectDescription) LeaderTextOf(string heroId)
+        {
+            if (string.IsNullOrEmpty(heroId)) return (null, null, null);
+            HeroInfo hero = _heroes?.Get(heroId);
+            if (hero == null) return (heroId, null, null);
+            string heroName = Describe(hero).name;
+            LeaderTraitData trait = hero.Genetic.ExpressedLeaderTrait != 0 && _data != null
+                ? _data.GetById<LeaderTraitData>(hero.Genetic.ExpressedLeaderTrait)
+                : null;
+            return (heroName, trait?.DisplayName, trait?.Description);
+        }
+
+        // Popup: the selected hero's leader-effect line (always, §8.1 — the leader is chosen with the bottom-bar dropdown).
+        private void RefreshPopupLeader()
+        {
+            if (_selectedHeroId == null || _hpLeaderEffect == null) return;
+            (_, string effectName, string effectDescription) = LeaderTextOf(_selectedHeroId);
+            string line = LeaderBarRules.PopupEffectLine(effectName, effectDescription);
+            _hpLeaderEffect.text = line;
+            SetDisplay(_hpLeaderEffect, line.Length > 0);
         }
 
         // Shows the draft value in the dropdown; returns its description line (an unknown stored value shows raw).
@@ -637,11 +812,13 @@ namespace FantasyManager.UI
             if (changed) OnDraftChanged();
         }
 
-        // §8.4: the chip ALWAYS sits on the first lineup hero's name label, whatever the tactics (2026-11-16). A first
-        // hero without a label (a dead hero in TacticEdit) = no chip.
-        private void RefreshLeaderChip()
+        // §8.4 + deck-leader §8.1 / §8.2: the chip ALWAYS sits on the leader hero's name label (DeckLeaderRules.Resolve in
+        // DeckEdit / Setup; the match's current leader in TacticEdit), whatever the tactics. A leader without a label
+        // (a dead hero in TacticEdit) = no chip. One gold crown, no variants (2026-11-26).
+        private void RefreshLeaderChip() => RefreshLeaderChip(CurrentLeaderId());
+
+        private void RefreshLeaderChip(string leaderId)
         {
-            string leaderId = TacticBarRules.LeaderHeroId(_draft.Heroes);
             if (leaderId != null && _nameLabels.TryGetValue(leaderId, out VisualElement label))
             {
                 if (_leaderChip.parent != label) label.Add(_leaderChip); // re-parents from the old label
@@ -1349,6 +1526,7 @@ namespace FantasyManager.UI
                 if (_appliedClassClass != null) _hpClass.AddToClassList(_appliedClassClass);
             }
 
+            RefreshPopupLeader(); // deck-leader §8.1: the leader-effect line
             _rolePosition?.SetValueWithoutNotify(OrUnset(entry.RolePosition));
             _roleTarget?.SetValueWithoutNotify(OrUnset(entry.RoleTarget));
             _roleReaction?.SetValueWithoutNotify(OrUnset(entry.RoleReaction));
@@ -1628,12 +1806,14 @@ namespace FantasyManager.UI
         // draft remove + pawn despawn + its label + popup closed if it was that hero's + dirty.
         private void RemoveHero(string heroId)
         {
-            if (!CanRemove(heroId) || !_draft.Remove(heroId)) return;
+            if (!CanRemove(heroId) || !_draft.Remove(heroId, out string newLeaderId)) return;
 
             if (_stage != null) _stage.DespawnPawn(heroId);
             if (_selectedHeroId == heroId) ClosePopup();
             SyncNameLabels();
             OnDraftChanged();
+            // deck-leader §5.3: removing the leader hands the crown to the new first hero + a Success toast.
+            if (newLeaderId != null) ShowToast(LeaderBarRules.LeaderChangedToast(LeaderTextOf(newLeaderId).heroName ?? newLeaderId), ToastKind.Success);
         }
 
         // Every draft mutation path ends here (role / tactic rows / ▲▼ / team tactic slots; add / remove / move
@@ -1754,12 +1934,24 @@ namespace FantasyManager.UI
         internal VisualElement TacticList => _tacticList;
         internal ListDragPhase ListDragPhase => _drag.Phase;
 
-        internal string TacticDescText => _tacticDesc?.text;
+        internal string DescRowText(int index) => _descRows[index].Text?.text;
+        internal bool DescRowVisible(int index) => _descRows[index].Row != null && _descRows[index].Row.style.display.value != DisplayStyle.None;
         internal IReadOnlyList<string> MoveTacticLabels => _moveLabels;
         internal IReadOnlyList<string> OpTacticLabels => _opLabels;
         internal string MoveTacticShown => _tacticMove?.value;
         internal string OpTacticShown => _tacticOp?.value;
         internal VisualElement LeaderChipParent => _leaderChip.parent;
+        /// <summary>Leader dropdown list texts (item text, unique) in list order.</summary>
+        internal IReadOnlyList<string> LeaderDropdownChoices => _tacticLeader?.choices as IReadOnlyList<string>;
+        /// <summary>Leader dropdown value = the item text (or "—").</summary>
+        internal string LeaderDropdownValue => _tacticLeader?.value;
+        /// <summary>What the closed box shows (formatSelectedValueCallback applied): the hero name only.</summary>
+        internal string LeaderDropdownClosedText => _tacticLeader != null ? LeaderClosedText(_tacticLeader.value) : null;
+        /// <summary>The text the expanded list shows for an item (what formatListItemCallback returns — grey tag for fallen).</summary>
+        internal string LeaderDropdownListText(string itemText) =>
+            _tacticLeader?.formatListItemCallback != null ? _tacticLeader.formatListItemCallback(itemText) : itemText;
+        internal bool LeaderDropdownEnabled => _tacticLeader != null && _tacticLeader.enabledSelf;
+        internal string PopupLeaderEffectText => _hpLeaderEffect?.text;
         internal int NameLabelCount => _nameLabels.Count;
         internal int EnemyPreviewCount => _enemyPreview.Count;
 

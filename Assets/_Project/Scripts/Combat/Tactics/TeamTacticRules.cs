@@ -408,8 +408,8 @@ namespace FantasyManager.Combat
         /// <summary>
         /// The round's FocusFire leader (§3.4/§7.3 step 5): the team's hero whose HeroId = LeaderHeroId — only when
         /// Op is FocusFire and that hero is alive at round start; otherwise null (no effect/cost this round).
-        /// LeaderHeroId is the team's CURRENT leader, interim leaders included (deck-leader §6.4) — so once the 30 s
-        /// window names an interim leader, FocusFire follows it from the next round (no "no successor" rule).
+        /// LeaderHeroId is the team's CURRENT leader (deck-leader §6.4) — so once the 30 s
+        /// window changes the leader, FocusFire follows it from the next round (no "no successor" rule).
         /// </summary>
         public static HeroCombatant ResolveLeader(IReadOnlyList<HeroCombatant> combatants, int teamId, in TeamTactics tactics)
         {

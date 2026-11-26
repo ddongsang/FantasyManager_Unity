@@ -12,7 +12,7 @@ namespace FantasyManager.Tests.EditMode
     /// <summary>
     /// deck-leader spec §11.1 LeaderRulesTests — the pure leader rules: per-effect terms and conditions (melee/ranged,
     /// OpeningRush 299·300·301-tick boundary on the real float clock, aura radius boundary inclusive, execute HP
-    /// threshold just below / at), leader death = 0 at once, AutoInterim, GuardOath tick count, trait parsing /
+    /// threshold just below / at), leader death = 0 at once, AutoLeader, GuardOath tick count, trait parsing /
     /// catalog (incl. the SkillKillRefund P1 clamp), the multiplier with the tactic terms (given add, taken multiply —
     /// team-tactics §4 2026-11-25), and the status-icon helpers (§8.3.1: given sum / taken product with the
     /// non-target-dependent leader terms, ExecuteDamageUp / FocusFire bonus excluded).
@@ -192,6 +192,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(new LeaderSide(l, Def(LeaderEffectType.GuardOath)).AffectsDamage);
             Assert.IsFalse(new LeaderSide(l, Def(LeaderEffectType.KillHeal)).AffectsDamage);
             Assert.IsFalse(new LeaderSide(l, Def(LeaderEffectType.SkillKillRefund)).AffectsDamage);
+            Assert.IsFalse(new LeaderSide(l, Def(LeaderEffectType.SkillCastRefund)).AffectsDamage);
             Assert.IsFalse(new LeaderSide(l, Def(LeaderEffectType.HealReceivedUp)).AffectsDamage);
         }
 
@@ -216,15 +217,15 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void AutoInterim_FirstLivingInTeamOrder_AllDeadNull()
+        public void AutoLeader_FirstLivingInTeamOrder_AllDeadNull()
         {
             HeroCombatant a = Unit("a", 0, 0f, currentHp: 0f), b = Unit("b", 0, 0f), c = Unit("c", 0, 0f);
-            Assert.AreEqual("b", LeaderRules.AutoInterim(new List<HeroCombatant> { a, b, c }));
+            Assert.AreEqual("b", LeaderRules.AutoLeader(new List<HeroCombatant> { a, b, c }));
             b.CurrentHp = 0f;
-            Assert.AreEqual("c", LeaderRules.AutoInterim(new List<HeroCombatant> { a, b, c }));
+            Assert.AreEqual("c", LeaderRules.AutoLeader(new List<HeroCombatant> { a, b, c }));
             c.CurrentHp = 0f;
-            Assert.IsNull(LeaderRules.AutoInterim(new List<HeroCombatant> { a, b, c }));
-            Assert.IsNull(LeaderRules.AutoInterim(null));
+            Assert.IsNull(LeaderRules.AutoLeader(new List<HeroCombatant> { a, b, c }));
+            Assert.IsNull(LeaderRules.AutoLeader(null));
         }
 
         // ── §7.1 move factor ─────────────────────────────────────────────
@@ -397,6 +398,38 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual(1.5f, LeaderTraitDef.Resolve(new LeaderTraitData
                 { Id = 4, EffectType = "KillHeal", Param1 = 1.5f }).P1, "other effects are not clamped");
+        }
+
+        // §7.4.1 (2026-11-25) — SkillCastRefund P1 (chance) and P2 (reduction) are fractions: each clamped to 0~1 with a
+        // Warn; in range untouched; P3 never clamped.
+        [Test]
+        public void TraitDef_SkillCastRefundP1P2_ClampedToZeroOne()
+        {
+            LeaderTraitDef ok = LeaderTraitDef.Resolve(new LeaderTraitData
+                { Id = 3, EffectType = "SkillCastRefund", Param1 = 0.3f, Param2 = 0.5f, Param3 = 7f });
+            Assert.AreEqual(LeaderEffectType.SkillCastRefund, ok.EffectType);
+            Assert.AreEqual(0.3f, ok.P1);
+            Assert.AreEqual(0.5f, ok.P2);
+            Assert.AreEqual(7f, ok.P3, "P3 unused, not clamped");
+
+            LeaderTraitDef edges = LeaderTraitDef.Resolve(new LeaderTraitData
+                { Id = 3, EffectType = "SkillCastRefund", Param1 = 0f, Param2 = 1f });
+            Assert.AreEqual(0f, edges.P1, "0 is in range");
+            Assert.AreEqual(1f, edges.P2, "1 is in range");
+
+            LogAssert.Expect(LogType.Warning, new Regex("SkillCastRefund Param1 .* outside 0~1"));
+            LogAssert.Expect(LogType.Warning, new Regex("SkillCastRefund Param2 .* outside 0~1"));
+            LeaderTraitDef high = LeaderTraitDef.Resolve(new LeaderTraitData
+                { Id = 3, EffectType = "SkillCastRefund", Param1 = 1.5f, Param2 = 2f });
+            Assert.AreEqual(1f, high.P1);
+            Assert.AreEqual(1f, high.P2);
+
+            LogAssert.Expect(LogType.Warning, new Regex("SkillCastRefund Param1 .* outside 0~1"));
+            LogAssert.Expect(LogType.Warning, new Regex("SkillCastRefund Param2 .* outside 0~1"));
+            LeaderTraitDef low = LeaderTraitDef.Resolve(new LeaderTraitData
+                { Id = 3, EffectType = "SkillCastRefund", Param1 = -0.2f, Param2 = float.NaN });
+            Assert.AreEqual(0f, low.P1);
+            Assert.AreEqual(0f, low.P2, "NaN → 0");
         }
 
         [Test]

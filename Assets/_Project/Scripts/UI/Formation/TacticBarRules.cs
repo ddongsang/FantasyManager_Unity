@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FantasyManager.Combat;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 
 namespace FantasyManager.UI
 {
@@ -63,6 +64,28 @@ namespace FantasyManager.UI
         }
     }
 
+    /// <summary>What marks a description row (deck-leader §8.1.1): a text badge (move / op) or the gold crown (leader).</summary>
+    public enum DescriptionMarker
+    {
+        MoveBadge,   // text badge "기동"
+        OpBadge,     // text badge "운영"
+        LeaderCrown, // gold crown icon
+    }
+
+    /// <summary>One description row: the marker kind + its text. Empty text = row hidden.</summary>
+    public readonly struct DescriptionRow
+    {
+        public readonly DescriptionMarker Marker;
+        public readonly string Text;
+        public bool Visible => !string.IsNullOrEmpty(Text);
+
+        public DescriptionRow(DescriptionMarker marker, string text)
+        {
+            Marker = marker;
+            Text = text ?? string.Empty;
+        }
+    }
+
     /// <summary>
     /// Pure text / decision helpers of the formation bar's tactic slots (team-tactics §8.2~§8.4) — EditMode-tested.
     /// </summary>
@@ -92,9 +115,6 @@ namespace FantasyManager.UI
             return hasEffect ? $"{name}: {effect}" : $"{name}: 대가: {cost}";
         }
 
-        /// <summary>Two-line description text (move line, then op line) for the bar's label.</summary>
-        public static string Description(string moveLine, string opLine) => moveLine + "\n" + opLine;
-
         /// <summary>
         /// Which lineup heroes get a head name label (§8.4): DeckEdit / Setup = every lineup hero; TacticEdit = only
         /// LIVING allies (a dead hero has no token → no label → no leader chip).
@@ -109,15 +129,31 @@ namespace FantasyManager.UI
         public static UnityEngine.Vector2 LabelAnchorAbove(UnityEngine.Vector2 hpBarTopPanel, float gapPx) =>
             new UnityEngine.Vector2(hpBarTopPanel.x, hpBarTopPanel.y - gapPx);
 
-        /// <summary>§8.4 / Q13 temporary rule: the leader = the first lineup hero in draft order (null = empty lineup).</summary>
-        public static string LeaderHeroId(IReadOnlyList<LineupEntryData> heroes)
+        /// <summary>
+        /// The three description rows (deck-leader §8.1.1): move, op, leader — always three entries in this order; a row
+        /// with an empty text is hidden by the screen (no lineup / no trait data → no leader row).
+        /// </summary>
+        public static DescriptionRow[] DescriptionRows(string moveLine, string opLine, string leaderLine) => new[]
+        {
+            new DescriptionRow(DescriptionMarker.MoveBadge, moveLine),
+            new DescriptionRow(DescriptionMarker.OpBadge, opLine),
+            new DescriptionRow(DescriptionMarker.LeaderCrown, leaderLine),
+        };
+
+        /// <summary>
+        /// The draft's leader chip hero (team-tactics §8.4 as amended by deck-leader §8.1): DeckLeaderRules.Resolve over the
+        /// lineup order — the designated leader when still in the lineup, else the first hero (null = empty lineup).
+        /// <paramref name="leaderId"/> null/empty = no designation (the first hero).
+        /// </summary>
+        public static string LeaderHeroId(IReadOnlyList<LineupEntryData> heroes, string leaderId = null)
         {
             if (heroes == null) return null;
+            var ids = new List<string>(heroes.Count);
             for (int i = 0; i < heroes.Count; i++)
             {
-                if (heroes[i] != null && !string.IsNullOrEmpty(heroes[i].HeroId)) return heroes[i].HeroId;
+                ids.Add(heroes[i]?.HeroId);
             }
-            return null;
+            return DeckLeaderRules.Resolve(ids, leaderId);
         }
     }
 }

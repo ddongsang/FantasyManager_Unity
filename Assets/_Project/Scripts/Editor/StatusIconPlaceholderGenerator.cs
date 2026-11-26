@@ -6,7 +6,7 @@ using UnityEngine;
 namespace FantasyManager.Editor
 {
     /// <summary>
-    /// Generates the 8 temporary status icon PNGs (team-tactics §9.2) by code: a simple white symbol with a dark
+    /// Generates the 9 temporary status icon PNGs (team-tactics §9.2) by code: a simple white symbol with a dark
     /// outline plus a small ▲/▼ corner arrow, 64px, transparent background. Menu: FantasyManager/Art/Generate Status
     /// Icon Placeholders. Output: Assets/_Project/UI/Sprites/Common/icon_status_&lt;name&gt;.png, imported as
     /// Sprite (2D and UI). Idempotent: an existing file is never overwritten (so replacing the art with real icons
@@ -17,7 +17,7 @@ namespace FantasyManager.Editor
         public const string Folder = "Assets/_Project/UI/Sprites/Common/";
         private const int Size = 64;
 
-        private enum Symbol { Sword, Shield, Clock, Chevrons, Hourglass }
+        private enum Symbol { Sword, Shield, Clock, Chevrons, Hourglass, Cross }
 
         // (file name, symbol, arrow up?, arrow is red = debuff). Order = StatusIcon enum.
         private static readonly (string name, Symbol symbol, bool up, bool debuff)[] Icons =
@@ -30,6 +30,7 @@ namespace FantasyManager.Editor
             ("move_speed_up", Symbol.Chevrons, true, false),
             ("move_speed_down", Symbol.Chevrons, false, true),
             ("skill_cooldown_up", Symbol.Hourglass, true, true),
+            ("heal_received_up", Symbol.Cross, true, false), // deck-leader §8.3.1 (HealReceivedUp = 8)
         };
 
         private static readonly Color Outline = new Color(0.08f, 0.08f, 0.1f, 1f);
@@ -143,6 +144,8 @@ namespace FantasyManager.Editor
                             return true;
                     }
                     return false;
+                case Symbol.Cross: // heal "+" (deck-leader §8.3.1)
+                    return Seg(x, y, 30, 18, 30, 50, 4f) || Seg(x, y, 14, 34, 46, 34, 4f);
                 default: // Hourglass
                 {
                     if (y >= 50 && y <= 54) return Mathf.Abs(x - 30) <= 16;
