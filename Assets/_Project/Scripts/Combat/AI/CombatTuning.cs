@@ -42,6 +42,12 @@ namespace FantasyManager.Combat
         // CombatSimulation hold args; the per-team hold ctor args stay as a test seam. Trailing optional ctor param.
         public readonly float EngageHoldMul;                // Combat_EngageHoldMul
 
+        // map-terrain §2.2 — terrain / path finding (trailing optional ctor params as well). Consumers apply the same
+        // defensive default as ArenaHalfX (a non-positive cell size / a negative radius → the default), see MapFactory.
+        public readonly float NavCellSize;                  // Combat_Nav_CellSize (nav grid cell size, sim units)
+        public readonly float HeroRadius;                   // Combat_Hero_Radius (shared hero radius — obstacle inflation / push-out)
+        public readonly float RouteArriveRadius;            // Combat_Route_ArriveRadius (waypoint arrival distance, M4)
+
         // Spec §2.3 fallback values (shared by the ctor defaults, Default and Resolve).
         public const float DefaultSkillInitialCooldownRatio = 0.5f;
         public const float DefaultDotIntervalSeconds = 0.5f;
@@ -62,6 +68,11 @@ namespace FantasyManager.Combat
         // team-tactics §2.3 — the old Balanced stance value, the measurement baseline (TODO: provisional).
         public const float DefaultEngageHoldMul = 0.85f;
 
+        // map-terrain §2.2 fallback values. TODO: provisional (re-tune after the M3 grey-box measurement).
+        public const float DefaultNavCellSize = 50f;        // 2200 × 1400 arena → 44 × 28 cells
+        public const float DefaultHeroRadius = 40f;         // design Q10 — one radius for every hero
+        public const float DefaultRouteArriveRadius = 10f;
+
         public CombatTuning(float reactionTimeoutSeconds,
             float slotWeightBase, float slotWeightStep, float slotWeightMin, float roleWeight,
             float holdLineOffset, float flankOffset, float holdHysteresis,
@@ -74,7 +85,10 @@ namespace FantasyManager.Combat
             float arenaHalfY = DefaultArenaHalfY,
             float hitStunMeleeSeconds = DefaultHitStunMeleeSeconds,
             float hitStunRangedSeconds = DefaultHitStunRangedSeconds,
-            float engageHoldMul = DefaultEngageHoldMul)
+            float engageHoldMul = DefaultEngageHoldMul,
+            float navCellSize = DefaultNavCellSize,
+            float heroRadius = DefaultHeroRadius,
+            float routeArriveRadius = DefaultRouteArriveRadius)
         {
             ReactionTimeoutSeconds = reactionTimeoutSeconds;
             SlotWeightBase = slotWeightBase;
@@ -94,6 +108,9 @@ namespace FantasyManager.Combat
             HitStunMeleeSeconds = hitStunMeleeSeconds;
             HitStunRangedSeconds = hitStunRangedSeconds;
             EngageHoldMul = engageHoldMul;
+            NavCellSize = navCellSize;
+            HeroRadius = heroRadius;
+            RouteArriveRadius = routeArriveRadius;
         }
 
         // Spec §13 defaults — used by direct-construction sim callers (tests,
@@ -116,7 +133,10 @@ namespace FantasyManager.Combat
             arenaHalfY: DefaultArenaHalfY,
             hitStunMeleeSeconds: DefaultHitStunMeleeSeconds,
             hitStunRangedSeconds: DefaultHitStunRangedSeconds,
-            engageHoldMul: DefaultEngageHoldMul);
+            engageHoldMul: DefaultEngageHoldMul,
+            navCellSize: DefaultNavCellSize,
+            heroRadius: DefaultHeroRadius,
+            routeArriveRadius: DefaultRouteArriveRadius);
 
         // Assembly-time resolve from static data (spec §13). Every key falls
         // back to its Default value, so a project that hasn't re-imported the
@@ -142,7 +162,10 @@ namespace FantasyManager.Combat
                 arenaHalfY: data.GetConstant("Combat_Arena_HalfY", d.ArenaHalfY),
                 hitStunMeleeSeconds: data.GetConstant("Combat_HitStun_Melee_Seconds", d.HitStunMeleeSeconds),
                 hitStunRangedSeconds: data.GetConstant("Combat_HitStun_Ranged_Seconds", d.HitStunRangedSeconds),
-                engageHoldMul: data.GetConstant("Combat_EngageHoldMul", d.EngageHoldMul));
+                engageHoldMul: data.GetConstant("Combat_EngageHoldMul", d.EngageHoldMul),
+                navCellSize: data.GetConstant("Combat_Nav_CellSize", d.NavCellSize),
+                heroRadius: data.GetConstant("Combat_Hero_Radius", d.HeroRadius),
+                routeArriveRadius: data.GetConstant("Combat_Route_ArriveRadius", d.RouteArriveRadius));
         }
     }
 }

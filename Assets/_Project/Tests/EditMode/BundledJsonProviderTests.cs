@@ -182,8 +182,10 @@ namespace FantasyManager.Tests.EditMode
         // ── Generic lookup (meta-ui S4-0) ────────────────────────────────
 
         // Row types in the Data assembly that the provider intentionally does
-        // NOT load (with reason). Empty: every ITableRow DTO is a loaded table.
-        private static readonly HashSet<Type> NotProviderLoaded = new();
+        // NOT load (with reason).
+        // - MapData: map-terrain M1 adds the DTO only; MapTable.json (editor-exported) and its provider registration
+        //   arrive in M2 (§1) — remove it from this set then.
+        private static readonly HashSet<Type> NotProviderLoaded = new() { typeof(MapData) };
 
         [Test]
         public void Provider_RegistersEveryTableRowType()

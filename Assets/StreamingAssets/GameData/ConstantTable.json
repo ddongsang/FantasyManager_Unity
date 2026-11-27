@@ -533,6 +533,24 @@
             "IntValue": 0,
             "FloatValue": 0.07999999821186066,
             "StringValue": ""
+        },
+        {
+            "Key": "Combat_Nav_CellSize",
+            "IntValue": 0,
+            "FloatValue": 50.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Hero_Radius",
+            "IntValue": 0,
+            "FloatValue": 40.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Combat_Route_ArriveRadius",
+            "IntValue": 0,
+            "FloatValue": 10.0,
+            "StringValue": ""
         }
     ]
 }

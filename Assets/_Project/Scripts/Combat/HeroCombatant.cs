@@ -71,6 +71,11 @@ namespace FantasyManager.Combat
         public float MoveLockRemaining;             // seconds; > 0 skips this tick's whole movement step (set by attack/cast)
         public bool IsBackpedaling;                 // VIEW-ONLY: true only on a tick the Retreat back-off branch moved; never read by the sim
 
+        // ── Path state (map-terrain §3.5) — bound by the CombatSimulation ctor when the round's map has obstacles
+        //    (one allocation per hero per map, never in the tick); its round-scoped state resets in ResetRoundAiState.
+        //    Null / unused on an open map (no map or 0 obstacles) → every path branch is skipped.
+        public PathFollower Path;
+
         // ── Hit stun (combat-baseline §12.1) — set only by CombatSimulation.ApplyHitStun.
         public float HitStunRemaining;              // seconds; > 0 skips the whole movement step (OR'd with MoveLockRemaining). Round-scoped
         public int HitStunSerial;                   // VIEW-ONLY: +1 every time a stun starts/restarts; never reset (view compares it)
@@ -270,6 +275,7 @@ namespace FantasyManager.Combat
             GuardOathUsed = false;
             GuardOathTicks = 0;
             GuardOathStartTick = -1;
+            Path?.ResetRound();             // map-terrain §3.5 ② — the round's first path move searches afresh
         }
 
         /// <summary>

@@ -418,6 +418,67 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(Find(DataValidator.Validate(t), "ProjectileSpeed").IsError);
         }
 
+        // ── map-terrain constants (§2.2 / §8.1, ✅S1) ─────────────────────
+        private static Action<ImportedTables> WithNav(float? cell, float? radius) => t =>
+        {
+            t.Constant = new List<ConstantData>();
+            if (cell.HasValue) t.Constant.Add(new ConstantData { Key = "Combat_Nav_CellSize", FloatValue = cell.Value, StringValue = "" });
+            if (radius.HasValue) t.Constant.Add(new ConstantData { Key = "Combat_Hero_Radius", FloatValue = radius.Value, StringValue = "" });
+        };
+
+        [Test]
+        public void DataValidator_CellSizeBound()
+        {
+            AssertClean(WithNav(50f, 40f));                 // 50 ≤ 53.3 (the shipped values)
+            AssertClean(WithNav(40f, 30f));                 // exactly R × 4/3 → allowed (≤)
+            AssertClean(WithNav(null, null));               // both defaults (50 / 40)
+            AssertError(WithNav(54f, 40f), "Combat_Nav_CellSize 54 must be <=");
+            AssertError(WithNav(50f, 30f), "Combat_Nav_CellSize 50 must be <=");
+            AssertError(WithNav(60f, null), "Combat_Hero_Radius 40 (default)"); // missing radius → default 40 → 60 > 53.3
+            AssertError(WithNav(null, 30f), "Combat_Nav_CellSize 50 (default)"); // missing cell → default 50 > 40
+
+            // A value already out of its own range reports only that error, not the bound (or the arena rule) as well.
+            ImportedTables t = Baseline();
+            WithNav(-1f, 40f)(t);
+            List<DataIssue> errors = Errors(t);
+            Assert.AreEqual(1, errors.Count, string.Join(" | ", errors.ConvertAll(e => e.Message)));
+            StringAssert.Contains("must be > 0", errors[0].Message);
+
+            // R = 0 is an Error (✅S1 supplement: range rule radius > 0).
+            AssertError(WithNav(50f, 0f), "Key=Combat_Hero_Radius FloatValue '0' must be > 0");
+        }
+
+        private static Action<ImportedTables> WithArena(float? halfX, float? halfY, float? cell) => t =>
+        {
+            WithNav(cell, 40f)(t);
+            if (halfX.HasValue) t.Constant.Add(new ConstantData { Key = "Combat_Arena_HalfX", FloatValue = halfX.Value, StringValue = "" });
+            if (halfY.HasValue) t.Constant.Add(new ConstantData { Key = "Combat_Arena_HalfY", FloatValue = halfY.Value, StringValue = "" });
+        };
+
+        [Test]
+        public void DataValidator_ArenaMultipleOfCellSize()
+        {
+            // map-terrain §2.2 / §8.1 (✅S2 supplement) — 2·Half must be a whole multiple of the cell size.
+            AssertClean(WithArena(1100f, 700f, 50f));             // 2200 / 50 = 44, 1400 / 50 = 28 (shipped)
+            AssertClean(WithArena(null, null, null));             // all defaults
+            AssertClean(WithArena(1100f, 700f, 40f));             // 55 × 35
+            AssertClean(WithArena(0f, -5f, 50f));                 // non-positive half → the sim's default (1100 / 700)
+
+            AssertError(WithArena(1110f, 700f, 50f), "2 × Combat_Arena_HalfX (2220) must be a whole multiple");
+            AssertError(WithArena(1100f, 710f, 50f), "2 × Combat_Arena_HalfY (1420) must be a whole multiple");
+            AssertError(WithArena(1110f, null, null), "Combat_Nav_CellSize 50 (default)");   // missing cell → default 50
+            AssertError(WithArena(null, null, 30f), "2 × Combat_Arena_HalfX (2200)");         // 73.33 cells
+            AssertError(WithArena(null, null, 30f), "2 × Combat_Arena_HalfY (1400)");         // 46.67 cells
+
+            // Runtime arithmetic, no tolerance (MED-3): ratios a hair off a whole number are Errors.
+            AssertError(WithArena(1100.00025f, 700f, 50f), "2 × Combat_Arena_HalfX");         // 2200.0005 / 50 ≈ 44.00001
+            AssertError(WithArena(1099.99975f, 700f, 50f), "2 × Combat_Arena_HalfX");         // ≈ 43.99999
+            AssertError(WithArena(1100f, 700.0001f, 50f), "2 × Combat_Arena_HalfY");          // ≈ 28.000004
+            AssertError(WithArena(1100f, 700f, 50.00001f), "2 × Combat_Arena_HalfX");         // cell a hair off
+            Assert.IsTrue(FantasyManager.Combat.NavGrid.IsWholeCellMultiple(1100f, 50f));
+            Assert.IsFalse(FantasyManager.Combat.NavGrid.IsWholeCellMultiple(1100.00025f, 50f));
+        }
+
         // ── helpers shared with CsvImportAtomicTests ──────────────────────
         internal static string NewTempDir()
         {

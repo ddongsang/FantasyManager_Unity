@@ -33,9 +33,89 @@ namespace FantasyManager.Editor
             ValidateTeamInstruction(t, o);
             ValidateMatchReward(t, o);
             ValidateSeasonReward(t, o);
+            ValidateConstants(t, o);
             RunRuntimeValidators(t, o);
             return o;
         }
+
+        // ── ConstantTable value ranges (map-terrain §8.1) ─────────────────
+        // A missing key passes (the runtime falls back to the CombatTuning default); a present key must be in range.
+        private static void ValidateConstants(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.Constant == null) return;
+
+            // Effective values for the cross-key rules below (missing key → the CombatTuning default, like the runtime;
+            // a non-positive arena half extent → the default too, exactly as MapFactory / CombatSimulation resolve it).
+            ConstantData cellRow = null, radiusRow = null;
+            float cell = CombatTuning.DefaultNavCellSize, radius = CombatTuning.DefaultHeroRadius;
+            float halfX = CombatTuning.DefaultArenaHalfX, halfY = CombatTuning.DefaultArenaHalfY;
+            bool cellOk = true, radiusOk = true;
+
+            foreach (ConstantData c in t.Constant)
+            {
+                if (c == null || c.Key == null) continue;
+                switch (c.Key)
+                {
+                    case "Combat_Nav_CellSize":
+                        if (!(c.FloatValue > 0f)) { BadConstant(o, c, "must be > 0"); cellOk = false; }
+                        cellRow = c;
+                        cell = c.FloatValue;
+                        break;
+                    case "Combat_Hero_Radius":
+                        // §8.1 (✅S1 supplement): 0 is an Error too — no inflation lets bodies sink into rocks.
+                        if (!(c.FloatValue > 0f)) { BadConstant(o, c, "must be > 0"); radiusOk = false; }
+                        radiusRow = c;
+                        radius = c.FloatValue;
+                        break;
+                    case "Combat_Route_ArriveRadius":
+                        if (!(c.FloatValue > 0f)) BadConstant(o, c, "must be > 0");
+                        break;
+                    case "Combat_Arena_HalfX":
+                        if (c.FloatValue > 0f) halfX = c.FloatValue;
+                        break;
+                    case "Combat_Arena_HalfY":
+                        if (c.FloatValue > 0f) halfY = c.FloatValue;
+                        break;
+                }
+            }
+
+            // map-terrain §2.2 / §8.1 (✅S2 supplement): arena width / height (2·HalfX, 2·HalfY) must be whole multiples
+            // of the cell size — otherwise the grid is not left-right symmetric and the team-mirror rules break.
+            if (cellOk)
+            {
+                CheckArenaMultiple(o, "Combat_Arena_HalfX", halfX, cell, cellRow != null);
+                CheckArenaMultiple(o, "Combat_Arena_HalfY", halfY, cell, cellRow != null);
+            }
+
+            // map-terrain §2.2 / §8.1 (✅S1): CellSize ≤ HeroRadius × 4/3 — the straight-line segment test skips the
+            // start and end cells (§3.5), so a coarser grid could cover a thin wall with one cell and walk through it.
+            // Compared as cell × 3 > radius × 4 (no division). Skipped when either value already failed its own range.
+            if (cellOk && radiusOk && (float)(cell * 3f) > (float)(radius * 4f))
+            {
+                string cellText = cellRow != null ? cell.ToString() : $"{cell} (default)";
+                string radiusText = radiusRow != null ? radius.ToString() : $"{radius} (default)";
+                o.Add(new DataIssue(true,
+                    $"ConstantTable: Combat_Nav_CellSize {cellText} must be <= Combat_Hero_Radius {radiusText} × 4/3 " +
+                    "(map-terrain §2.2 — larger cells let the segment test miss a thin wall)."));
+            }
+        }
+
+        // Runtime arithmetic, no tolerance (re-review MED-3): the cell count is NavGrid's own ceil expression, and
+        // count × cell must equal 2·half exactly in float — the condition for the grid to be X-mirror exact.
+        private static void CheckArenaMultiple(List<DataIssue> o, string halfKey, float half, float cell, bool cellFromTable)
+        {
+            if (NavGrid.IsWholeCellMultiple(half, cell)) return;
+
+            int cells = NavGrid.AxisCellCount(half, cell);
+            string cellText = cellFromTable ? cell.ToString("R") : $"{cell.ToString("R")} (default)";
+            o.Add(new DataIssue(true,
+                $"ConstantTable: 2 × {halfKey} ({(2f * half).ToString("R")}) must be a whole multiple of " +
+                $"Combat_Nav_CellSize {cellText} (grid {cells} cells × cell = {((float)(cells * cell)).ToString("R")}) — " +
+                "map-terrain §2.2, otherwise the nav grid is not mirror-symmetric."));
+        }
+
+        private static void BadConstant(List<DataIssue> o, ConstantData c, string reason) =>
+            o.Add(new DataIssue(true, $"ConstantTable: Key={c.Key} FloatValue '{c.FloatValue}' {reason}."));
 
         // ── CharacterTable ────────────────────────────────────────────────
         private static void ValidateCharacter(ImportedTables t, List<DataIssue> o)

@@ -21,10 +21,11 @@ namespace FantasyManager.Tests.EditMode
     /// </summary>
     public class MeleeGoldenTests
     {
-        private const float TickInterval = 1f / 30f;
-        private const float RoundLength = 60f;
-        private const float Team0HoldMul = 0.8f;
-        private const float Team1HoldMul = 0.9f;
+        // internal (not private) so MapSimTests.OpenMap_BitIdentical (map-terrain §11) replays this exact scenario.
+        internal const float TickInterval = 1f / 30f;
+        internal const float RoundLength = 60f;
+        internal const float Team0HoldMul = 0.8f;
+        internal const float Team1HoldMul = 0.9f;
 
         // Captured on HEAD 86088fb (pre-projectile sim) with this exact file, 2026-10-27 — P1 changes stashed,
         // batchmode -testFilter MeleeGoldenTests. Melee-only fights must stay bit-identical (combat-projectile §5).
@@ -42,9 +43,9 @@ namespace FantasyManager.Tests.EditMode
         private const string Placeholder = "TODO_CAPTURE_ON_FIRST_RUN";
         // RECAPTURED 2026-11-10 (first batchmode run, all other tests passed) for the intentional move lock 0.4 -> 0.6 (combat-baseline §13.2);
         // Same "never regenerate" rule afterwards.
-        private const string Expected77 =
+        internal const string Expected77 =
             "reason=TeamWiped;ticks=356;a-war:0,1114781803,1103828952;b-rog:0,1113556134,1127410359;c-brd:0,-1087615315,-1032986568;d-orc:1125612438,1113754193,1104797283;e-gob:0,1103255679,1108983440;f-trl:1135100561,1131685680,-1032554603;t0=0;t1=1140064348";
-        private const string Expected1234 =
+        internal const string Expected1234 =
             "reason=TeamWiped;ticks=499;a-war:0,1127262195,-1059039072;b-rog:0,1122794890,1124891093;c-brd:0,1130723130,-1033105833;d-orc:0,1127204440,-1037277889;e-gob:0,1101424535,1113160822;f-trl:1104191914,1137481440,-1025469998;t0=0;t1=1104191914";
         // hit-stun era (lock 0.4) values:
         // 77:   "reason=TeamWiped;ticks=395;a-war:0,1125997196,-1047213170;b-rog:0,1117671136,1125687286;" +
@@ -99,7 +100,7 @@ namespace FantasyManager.Tests.EditMode
         }
 
         // CombatStats(maxHp, attack, defense, moveSpeed, attackRange, evade%, crit%, critMul, cooldown) — 9-arg (HEAD).
-        private static List<HeroCombatant> Build()
+        internal static List<HeroCombatant> Build()
         {
             return new List<HeroCombatant>
             {
@@ -141,7 +142,12 @@ namespace FantasyManager.Tests.EditMode
             var sim = new CombatSimulation(combatants, CombatRng.ForRound(seed, 1), TickInterval, RoundLength,
                 null, team0HoldMul: Team0HoldMul, team1HoldMul: Team1HoldMul);
             RoundResult result = sim.RunToEnd();
+            return FingerprintOf(combatants, result);
+        }
 
+        // The fingerprint string of a finished round (shared with MapSimTests.OpenMap_BitIdentical).
+        internal static string FingerprintOf(List<HeroCombatant> combatants, RoundResult result)
+        {
             var ordered = new List<HeroCombatant>(combatants);
             ordered.Sort((a, b) => string.CompareOrdinal(a.HeroId, b.HeroId));
 

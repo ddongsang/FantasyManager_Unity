@@ -78,6 +78,10 @@ namespace FantasyManager.Combat
         private readonly float _arenaHalfX;
         private readonly float _arenaHalfY;
 
+        // map-terrain §3.1 — the round's terrain ONLY when it has obstacles; null for no map / an open map, so every
+        // path / push-out branch below is skipped and the round is bit-identical to the pre-terrain sim.
+        private readonly SimMap _navMap;
+
         private int _tickCount;
         private RoundEndReason _endReason;
         private bool _ended;
@@ -123,9 +127,13 @@ namespace FantasyManager.Combat
         // Full ctor — MatchController path (assembly-resolved tuning + both teams' tactics, team-tactics §7).
         // tieFirstTeam (combat-sim-core §6.8 rule 2): 0 or 1, else ArgumentOutOfRangeException. Default 0 for
         // tests / experiments / tools; the match passes CombatRng.TieFirstTeam(matchSeed, roundIndex).
+        // map (map-terrain §3.1): the match's immutable SimMap, the same instance every round; null or no obstacles =
+        // open map (no path code at all). The map's half extents must equal the tuning's arena (built by MapFactory from
+        // the same tuning) — otherwise ArgumentException.
         public CombatSimulation(IReadOnlyList<HeroCombatant> combatants, CombatRng rng, float tickInterval,
             float roundLength, ISimObserver observer, float team0HoldMul, float team1HoldMul, CombatTuning tuning,
-            TeamTactics team0Tactics, TeamTactics team1Tactics, TeamTacticTuning tacticTuning, int tieFirstTeam = 0)
+            TeamTactics team0Tactics, TeamTactics team1Tactics, TeamTacticTuning tacticTuning, int tieFirstTeam = 0,
+            SimMap map = null)
         {
             if (tieFirstTeam != 0 && tieFirstTeam != 1)
                 throw new ArgumentOutOfRangeException(nameof(tieFirstTeam), tieFirstTeam, "tieFirstTeam must be 0 or 1.");
@@ -157,6 +165,25 @@ namespace FantasyManager.Combat
             _arenaHalfY = tuning.ArenaHalfY > 0f ? tuning.ArenaHalfY : CombatTuning.DefaultArenaHalfY;
             _skillObserver = observer as ISkillObserver;
             _skills = new SkillExecutor(this, _processOrder, _skillObserver, tuning, tickInterval);
+
+            // map-terrain §3.1 — the map's grid must cover exactly this sim's arena (PathFollower's goal clamp and the
+            // grid both use the map's half extents, ClampToArena uses the tuning's). A mismatch is a code error (a map
+            // not built from the same tuning) → ArgumentException. Checked for any non-null map, open or not.
+            if (map != null && (map.HalfX != _arenaHalfX || map.HalfY != _arenaHalfY))
+            {
+                throw new ArgumentException(
+                    $"SimMap '{map.MapId}' half extents ({map.HalfX}, {map.HalfY}) differ from the sim arena " +
+                    $"({_arenaHalfX}, {_arenaHalfY}) — build the map with MapFactory from the same CombatTuning.",
+                    nameof(map));
+            }
+
+            // map-terrain §3.1/§3.5 — bind every hero's PathFollower to this map up front (allocates only when the
+            // hero has none for this map — once per match), so no tick ever allocates. Reset by ResetRoundAiState.
+            _navMap = map != null && map.HasObstacles ? map : null;
+            if (_navMap != null)
+            {
+                for (int i = 0; i < _processOrder.Count; i++) HeroAi.EnsurePath(_processOrder[i], _navMap);
+            }
 
             // Round start: reset AI runtime state only (spec §11.4, decision D).
             // HP/Position/Stats/Role/TacticSlots carry over (match-flow contract).
@@ -391,6 +418,7 @@ namespace FantasyManager.Combat
                 if (engaged == null)
                 {
                     ClampToArena(c); // bounds hold every tick for every living hero (combat-baseline §4)
+                    if (_navMap != null) PushOutOfObstacles(c); // map-terrain §3.7 — right after every arena clamp
                     c.TickHitStun(_tickInterval); // after the (skipped) movement step, §12.1
                     continue;
                 }
@@ -419,18 +447,29 @@ namespace FantasyManager.Combat
                 // covers this tick) skips the WHOLE movement step while it runs; targeting and attack
                 // decisions above are unaffected. Hit stun (§12.1) gates the same step the same way (OR).
                 // Then the arena clamp (§4), moved or not.
+                // Terrain (map-terrain §3.8): with obstacles the approach moves go through the hero's PathFollower
+                // (straight when the grid line is clear) and every living hero is pushed out of obstacles right after
+                // the clamp; _navMap == null → exactly the open-map statements.
                 bool moveLocked = c.MoveLockRemaining > 0f || c.HitStunRemaining > 0f;
                 if (!moveLocked && c.SkillApproachTarget != null)
                 {
-                    c.Position = SimVec2.MoveTowards(c.Position, c.SkillApproachTarget.Position,
-                        c.EffectiveMoveSpeed * _tickInterval);
+                    if (_navMap == null)
+                    {
+                        c.Position = SimVec2.MoveTowards(c.Position, c.SkillApproachTarget.Position,
+                            c.EffectiveMoveSpeed * _tickInterval);
+                    }
+                    else
+                    {
+                        c.Path.Step(c, c.SkillApproachTarget.Position, c.EffectiveMoveSpeed * _tickInterval);
+                    }
                 }
                 else if (!moveLocked)
                 {
-                    HeroAi.ApplyMovement(c, engaged, this, _tickInterval);
+                    HeroAi.ApplyMovement(c, engaged, this, _tickInterval, _navMap);
                 }
 
                 ClampToArena(c);
+                if (_navMap != null) PushOutOfObstacles(c); // §3.7 — moved or not
                 c.TickHitStun(_tickInterval); // after the movement step, so the hit tick is always blocked (§12.1)
             }
 
@@ -851,6 +890,21 @@ namespace FantasyManager.Combat
             if (x != p.X || y != p.Y) c.Position = new SimVec2(x, y);
         }
 
+        // map-terrain §3.7 — called right after every ClampToArena (only when the map has obstacles): out of every
+        // inflated obstacle (list order, ≤ 2 passes), then the arena clamp again; a cell change marks the hero's path
+        // Dirty (§3.5 ③). Position-only, no RNG, no allocation.
+        private void PushOutOfObstacles(HeroCombatant c)
+        {
+            NavGrid grid = _navMap.Grid;
+            SimVec2 before = c.Position;
+            SimVec2 p = before;
+            if (!ObstaclePush.PushOut(_navMap, ref p, c.TeamId)) return; // team → §3.7 ✅S3 mirrored tie
+
+            c.Position = p;
+            ClampToArena(c);
+            if (grid.CellOf(before, c.TeamId) != grid.CellOf(c.Position, c.TeamId)) c.Path.Dirty = true; // team cell convention (§3.3)
+        }
+
         // ── Team tactics (team-tactics §4/§5) ─────────────────────────────
 
         /// <summary>A team's assembly tactics for this round (unchanged inside the round, §7.2).</summary>
@@ -949,11 +1003,16 @@ namespace FantasyManager.Combat
                 HeroCombatant threat = NearestLivingEnemy(c);
                 if (threat != null)
                 {
+                    SimVec2 before = c.Position;
                     c.Position = SimVec2.MoveAwayFrom(c.Position, threat.Position, c.EffectiveMoveSpeed * _tickInterval);
+                    // map-terrain §3.8 — retreat stays a straight back-off (the push-out slides it along walls);
+                    // a cell change marks the path Dirty.
+                    if (_navMap != null) HeroAi.MarkDirtyIfCellChanged(c, before, _navMap);
                 }
             }
 
             ClampToArena(c);
+            if (_navMap != null) PushOutOfObstacles(c); // §3.7
             c.TickHitStun(_tickInterval); // after the (skipped or retreat) movement step, §12.1
 
             c.RetreatRemaining -= _tickInterval;
