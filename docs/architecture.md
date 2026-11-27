@@ -23,7 +23,7 @@
 - `FantasyManager.Data` — POCO 모델 + JSON DTO + `IGameDataProvider`(계약) + `SaveData` **(최하위, 의존 0)**
 - `FantasyManager.Core` — 서비스 로케이터, `SaveService`, 로거, 데이터 provider (Data 참조, **인프라 전용·도메인 무참조**)
 - `FantasyManager.Hero` — 영웅 런타임 컬렉션 서비스(`HeroCollection`/`HeroFactory`) (Data·Core 참조)
-- `FantasyManager.Combat` — 결정성 시뮬, **`CombatRng`**, 스탯, 효과, AI evaluator
+- `FantasyManager.Combat` — 결정성 시뮬, **`CombatRng`**, 스탯, 효과, AI evaluator · `Combat/Map/` 지형·경로(격자 A*·밀어내기, 맵 없거나 장애물 0이면 전부 건너뜀 — spec `map-terrain.md`, ADR 2026-11-27)
 - `FantasyManager.Genetics` — 교배, 발현
 - `FantasyManager.Meta` — 가챠, 영입, 교배 슬롯, 덱, 시즌
 - `FantasyManager.UI` — uGUI HUD + UI Toolkit 메뉴

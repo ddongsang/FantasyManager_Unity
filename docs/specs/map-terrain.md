@@ -1,0 +1,528 @@
+# 맵 지형 · 경로 찾기 · 경유 지점 · 적 프리셋 확장 — 구현 명세 [Unity, v2]
+
+> design: `docs/design/02-systems/map-terrain.md` (확정 2026-11-27).
+> 상태: **확정 — M1 구현 중** (2026-11-27). QA~QE + M1 리뷰 S1~S6 결정 반영. 막는 항목 없음(§13).
+> UE 대응 spec 없음(UE 시절 맵·이동 지정 결정 없음) → "Design cross-check" 대조표 해당 없음.
+
+## §0 범위
+
+### §0.1 포함 (M1~M6)
+| 단계 | 내용 |
+|---|---|
+| **M1 sim 코어** | 맵 POCO `SimMap`, 장애물 모양(볼록 다각형·원), 격자 생성, A\*, 경로 다듬기, 경로 따라가기, 장애물 밀어내기. 맵 없음/장애물 0 = v1과 비트 동일 |
+| **M2 저작 도구** | `MapAuthoring`·`MapObstacle` 컴포넌트, 프리팹 저장 때 `MapTable.json` 자동 생성, Scene 뷰 격자 표시, 맵 검사(§8.1), 검증 결과 파일·커밋 훅·빌드 직전 검사(§5.5), 회색 상자 맵 2개 |
+| **M3 측정** | 회색 상자 맵 2개 × 기존 기준 측정(진영 공정성·라운드 길이). 배치 확정 |
+| **M4 경유 지점** | sim 경로 상태·규칙, `LineupEntryData` 경유 지점 필드, DeckEdit·Setup·TacticEdit 편집(①·② 드래그), 경로 선(편집·전투) |
+| **M5 꾸미기** | KayKit 장애물 프리팹, 맵 2개 꾸미기, 맵 조명 값, 가림 반투명, 로비 배경, 맵 로드·선택 |
+| **M6 적 프리셋 확장** | 적 덱 스냅샷 표 `EnemyDeckTable.json`(✅QC — `EnemyPresetTable.csv` 대체·폐지), 적 팀을 플레이어 팀과 같은 길로 조립, 덱 → 스냅샷 내보내기(에디터 전용), 기존 프리셋 2개 옮기기, 성격별 초안 10개 안팎, 맵 2개 측정 |
+
+### §0.2 범위 밖
+높이·경사, 시야·사격 차단, 동적 장애물, 영웅끼리 충돌, 맵 3개 이상, 전투 중 이동 명령(design §12). NavMesh(`com.unity.ai.navigation`)는 쓰지 않는다(design D1).
+
+## §1 아키텍처 · 파일
+
+| asmdef | 새 파일 / 바뀌는 파일 | 내용 |
+|---|---|---|
+| **Data** | `MapTableData.cs`(신규) | `MapData`(행, `IStringKeyedRow` = `MapId`) · `MapObstacleData` · `MapTable`(rows). `LineupEntryData.Waypoints`(신규 필드) · `WaypointData` |
+| **Data** | `EnemyDeckTableData.cs`(신규, M6) · `CombatTableData.cs` | `EnemyDeckData`(행, `IIntKeyedRow` = `Id`) · `EnemyDeckTable`(rows). **`EnemyPresetData` 삭제**(§10) |
+| **Core** | `BundledJsonProvider` | `MapTable`·`EnemyDeckTable` 등록(다른 테이블과 같은 경로 `StreamingAssets/GameData/`), `EnemyPresetTable` 등록 삭제 |
+| **Combat** | `Map/`(신규 폴더): `SimMap` · `MapShape` · `NavGrid` · `GridPathfinder` · `PathSmoother` · `PathFollower` · `ObstaclePush` · `MapFactory`(DTO → `SimMap`) | 순수 C#, `UnityEngine` 참조 없음 |
+| **Combat** | `CombatSimulation`(전체 ctor에 `SimMap map = null` 추가) · `HeroAi`(목표점 이동 → `PathFollower`) · `HeroCombatant`(경로 상태) · `CombatTuning`(새 키) | §3·§4 |
+| **Match** | `MatchAssembler` | 맵 고르기(`PickMap`), 장애물 안 좌표 옮기기, 적 팀 = 스냅샷을 플레이어 팀과 같은 길로 조립 + X 반전(§10.2) |
+| **Match** | `Map/`(신규): `MapLoader`(Addressable 프리팹 로드·조명 적용) · `MapLighting`(프리팹 root 컴포넌트) · `OcclusionFader` · `WaypointMarkerView` · `RouteLineView` · `MapAuthoring` · `MapObstacle` | 뷰·씬. `MapAuthoring`/`MapObstacle`은 런타임 asmdef에 두되 데이터만 가짐(에디터 내보내기가 읽음) |
+| **Match** | `MatchLauncher` · `MatchController` · `FormationField` · `FormationStage` · `PawnRoster` | 맵 로드 순서·실패 처리(§6.2), 경유 지점 → 라운드 적용(§4.4), 배치 막힌 칸 처리, 적 미리보기 = `EnemyDeckData`(§10.2) |
+| **UI** | `FormationScreen` · `ConfirmPopup` | 경로 편집(§7) · 버튼 하나 모드(`cancelLabel == null` → 취소 버튼 숨김, §6.2) |
+| **Editor** | `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter` · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
+| **Hook** | `.claude/hooks/require-map-validation.ps1`(신규) + `.claude/settings.json` 등록 | §5.5 |
+| **Tests** | `Map*Tests`(§11) | EditMode |
+
+- 레이어링: Data ← Core ← Combat/Meta ← Match/UI ← App, Editor는 위 전부 참조(기존). **새 asmdef·새 참조 없음**(Editor → Match 참조가 이미 있는지 M2 착수 때 확인, 없으면 추가 요청).
+- 어셈블리 경계: `FormationScreen`(UI)이 경로 미리보기를 위해 `GridPathfinder`(Combat)를 부른다 — UI asmdef가 Combat을 참조하는지 M4 착수 때 확인(없으면 Match 쪽 `IRoutePreview` 인터페이스로 감싼다).
+
+## §2 데이터
+
+### §2.1 `MapTable.json` (에디터가 생성, 사람이 쓰지 않음)
+```
+MapTable { rows: [ MapData ] }
+MapData {
+  MapId: string            // "Forest", "Fortress" — MapAuthoring.MapId
+  DisplayName: string      // "숲속 공터"
+  PrefabAddress: string    // Addressables 주소 "Maps/Forest"
+  Obstacles: [ MapObstacleData ]
+}
+MapObstacleData {
+  Shape: string            // "Polygon" | "Circle"
+  Points: [ float ]        // Polygon: x0,y0,x1,y1,... (sim 좌표, 볼록, 반시계, 3~8점) / Circle: 빈 목록
+  CX, CY, Radius: float    // Circle만
+}
+```
+- 회전 사각형은 내보낼 때 **꼭짓점 4개 다각형**으로 바꾼다 → sim은 삼각함수를 쓰지 않는다(§3.6 결정성).
+- 경기장 크기는 맵에 넣지 않는다(지금처럼 `Combat_Arena_HalfX/HalfY` 하나, design §3.1).
+- 이 테이블은 CSV가 없다(CSV → JSON 파이프라인의 예외, ADR 2026-11-27). `ConvertAll`은 이 파일을 건드리지 않는다(쓰지도 지우지도 않음).
+
+### §2.2 ConstantTable 새 키
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `Combat_Nav_CellSize` | 50 `TODO` 잠정 | 격자 칸 크기(sim 단위). 44×28칸 |
+| `Combat_Hero_Radius` | 40 `TODO` 잠정 | 영웅 반지름(공통, ✅design Q10). 장애물 부풀리기·밀어내기 |
+| `Combat_Route_ArriveRadius` | 10 `TODO` 잠정 | 경유 지점 도착 판정 거리 |
+- 칸 크기가 0 이하·영웅 반지름이 음수면 기본값으로(`ArenaHalfX`와 같은 방어, combat-baseline §4). 검증기 범위 규칙 추가(§8).
+- **칸 크기 ≤ 영웅 반지름 × 4/3**(지금 50 ≤ 53.3)이어야 한다(✅S1). 직선 검사가 출발·도착 칸을 빼므로(§3.5), 이 조건이 깨지면 얇은 벽(부풀린 두께 2R)을 칸 하나로만 덮게 되어 검사가 벽을 놓치고 벽을 뚫을 수 있다. 데이터 검증기 Error(§8.1). 반지름 0은 이 규칙으로 항상 Error(부풀리지 않으면 몸이 바위에 박힘).
+  - **보장 범위 = 한쪽 끝만 벽에 붙은 선분.** 얇은 벽 양쪽에 출발점과 도착점이 둘 다 붙어 있으면(거리 ≈ 2R + 벽 두께) 뺀 두 칸이 이웃해 벽을 놓칠 수 있다 — **알려진 한계**(✅S1 보충). 그 거리는 모든 공격 사거리 안이라 실제로는 벽 너머로 공격하고 끝난다. 최악은 근접 Advance가 벽에 대고 떠는 것.
+- **경기장 폭·높이(2·HalfX, 2·HalfY)는 칸 크기의 배수**여야 한다(지금 2200·1400 / 50). 아니면 격자가 좌우 비대칭. 데이터 검증기 Error(§8.1, ✅S2 보충).
+
+### §2.3 경유 지점 저장
+```
+WaypointData { X: float, Y: float }      // sim 좌표
+LineupEntryData.Waypoints: List<WaypointData>  // 0~2개, 순서 = ①, ②
+```
+- **세이브 schema는 2 그대로**(필드 추가만 — 옛 세이브는 `Waypoints`가 빈 목록 또는 null로 읽힘, 초기화 없음. 읽는 쪽은 null을 빈 목록으로 본다). design §5.4 정정 완료(✅QE).
+- 3개 이상이면 앞 2개만 쓰고 Warn. NaN·무한대 좌표는 그 점을 버리고 Warn.
+
+### §2.4 `EnemyDeckTable.json` (M6, 에디터가 생성, ✅QC)
+```
+EnemyDeckTable { rows: [ EnemyDeckData ] }
+EnemyDeckData {
+  Id: int                  // 1부터, 고르기 정렬 키
+  Name: string             // 성격 이름 "좌측 우회" (디버그·로그용, 화면에 안 나옴)
+  Heroes: [ HeroInfo ]     // 1~5명, 세이브와 같은 형식 그대로(유전 발현·풀·리더 자질·이름·레벨)
+  Deck: DeckPresetData     // 라인업(HeroId → Heroes, 배치·역할 3축·작전 8행·경유 지점) + MoveTactic·OpTactic·LeaderHeroId
+}
+```
+- **좌표는 플레이어 쪽(왼쪽) 그대로 저장**한다(덱을 만든 사람이 본 그대로). 적으로 쓸 때 조립 단계에서 X를 뒤집는다(§10.2) — v2 방어 덱도 같은 규칙.
+- 영웅 `HeroId`는 내보낼 때 `E{Id}_{k}`(k = 라인업 순번)로 바꾸고 `LeaderHeroId`도 같이 바꾼다 — 플레이어가 자기 덱을 내보내면 같은 매치에 같은 `HeroId`가 두 번 나오므로. 지금 적 전투원 Id 형식(`E{preset}_{slot}`)과 같다.
+- 싸움에 쓰이지 않는 개인 필드는 내보낼 때 지운다: `OwnerPlayerId = "enemy"`, `BreedCooldownEndsAtTicks`·`AcquiredAtTicks`·`Badges`·`Experience` = 0, `Equipment` 빈 목록(v1에서 슬롯 구조만 — 장비가 싸움에 쓰이게 되면 그때 남긴다, §15).
+- 이 표도 CSV가 없다(`MapTable`과 같은 예외). Claude가 초안을 직접 쓸 수 있지만 §5.5 검증을 통과해야 커밋된다.
+
+## §3 sim — 맵 · 격자 · 경로 (M1)
+
+### §3.1 `SimMap` 수명
+```
+매치 시작(MatchAssembler.Build) → MapFactory.Create(MapData, tuning) → SimMap(불변)
+   → MatchSetup.Map 에 담김 → 라운드마다 new CombatSimulation(..., map) 에 같은 인스턴스 전달
+매치 끝 → MatchSetup과 함께 버려짐
+```
+- `SimMap`은 불변(장애물·격자가 매치 중 안 바뀜) → 라운드 사이 공유해도 결정성 문제 없음.
+- `map == null` 또는 장애물 0개 = **열린 맵**: 경로 코드 전체를 건너뛴다 → v1과 비트 동일(§11 골든 테스트).
+- `CombatSimulation` ctor는 `SimMap` 격자 범위(HalfX·HalfY)가 sim 튜닝의 경기장 범위와 같은지 확인한다. 다르면 `ArgumentException`(코드 실수 — 같은 튜닝으로 만들지 않은 맵).
+- **잘못된 장애물**(볼록 아님·점 수 범위 밖·NaN/무한 좌표·반지름 ≤ 0 — `MapShape.TryCreate*`가 거절)(✅S5):
+  - M1: 그 모양만 빼고 `Log.Warn`(맵 로드 흐름이 아직 없음).
+  - **M5부터**: 하나라도 있으면 `MapFactory`가 실패를 돌려주고 **맵 로드 실패**로 처리(§6.2 팝업 → 로비). 빼고 진행하면 화면엔 바위가 있는데 sim엔 없어 영웅이 통과하고 서버 재시뮬과 어긋난다(QD와 같은 이유).
+  - M2 `MapValidator`는 같은 `MapShape.TryCreate*`를 써서 "내보낼 땐 통과, 실행 땐 거절"이 없게 한다.
+
+### §3.2 모양과 부풀리기
+- 모양: 볼록 다각형(3~8점) · 원. 판정은 모두 **"부풀린 모양"**(원래 모양 + 영웅 반지름 `R`) 기준.
+  - 원: `dist² ≤ (r + R)²`.
+  - 다각형: 점이 다각형 안 **또는** 어느 변까지의 거리² ≤ `R²`.
+- 곱셈·덧셈·나눗셈·비교만 쓴다(§3.6).
+
+### §3.3 격자 `NavGrid`
+- 범위 = 경기장(−HalfX..+HalfX, −HalfY..+HalfY). 칸 수 = `ceil(2·Half / CellSize)`. 칸 (i, j) 중심 = (−HalfX + (i+0.5)·Cell, −HalfY + (j+0.5)·Cell).
+- 칸 중심이 어느 부풀린 모양 안이면 **막힌 칸**. 매치 시작에 한 번 계산(`bool[]`).
+- `CellOf(p, team)` = 내림 나눗셈 후 범위로 clamp. 칸 경계에 정확히 걸린 점은 팀 0 = 오른쪽·위 칸, **팀 1 = X만 거울 내림(왼쪽 칸)**, Y는 두 팀 모두 위 칸(✅S2 보충 — x=0 중앙선 같은 경계 점에서도 거울 유지). 팀이 없는 호출은 팀 0.
+- **진영 거울 순서**(✅S2): 동률을 고정 순서로 깰 때 팀 0(왼쪽)은 동·서·북·남·북동·북서·남동·남서, 팀 1(오른쪽)은 동서를 뒤집은 서·동·북·남·북서·북동·남서·남동. 대칭 맵에서 두 팀이 서로 거울처럼 같은 선택을 하게 한다. 팀이 없는 호출(맵 검사 등)은 팀 0 순서.
+- `NearestFree(p, team)` / `SnapToFree(p, team)`: p의 칸이 막혔으면 BFS로 **가장 얕은 깊이의 빈 칸들**을 모은 뒤, 그중 **칸 중심이 원래 점 p에 가장 가까운 칸**(거리² 비교)을 고른다. 거리²까지 같으면 위 진영 거울 순서(BFS 방문 순서)에서 먼저인 칸. 빈 칸이 하나도 없으면 원래 칸(맵 검사가 막음, §8).
+
+### §3.4 A\* `GridPathfinder`
+- 8방향, 비용 직선 10 · 대각 14(정수). 휴리스틱 = 옥타일(정수). 대각선은 양옆 두 칸이 모두 열렸을 때만(모서리 긁기 금지).
+- 동률: f 작은 순 → h 작은 순 → 칸 번호 작은 순. 칸 번호는 **팀 0 = j·W + i, 팀 1 = j·W + (W−1−i)**(좌우 뒤집은 번호, ✅S2). 이웃 순서도 진영 거울 순서(§3.3). → 같은 입력이면 항상 같은 경로, 대칭 맵의 거울 입력이면 거울 경로.
+- 시작·목표 칸이 막혔으면 `NearestFree(점, team)`로 바꿔서 찾는다.
+- 길이 없으면(분리된 영역) **실패** → 호출자는 직선 이동 + 밀어내기(§3.7)로 대체. 맵 검사가 분리를 막으므로 정상 데이터에서는 일어나지 않는다.
+- 할당: 열린 목록·닫힌 표시·부모 배열은 `NavGrid`당 한 번 만들어 재사용(틱 중 할당 0).
+
+### §3.5 경로 다듬기 · 따라가기
+- **목표점 경기장 안으로**(✅S4, 장애물 맵만): `PathFollower.Step` 진입 때 목표점을 먼저 `ClampToArena`와 같은 범위로 끌어온 뒤, 그 점으로 검사하고 그 점을 향해 걷는다(측면 지점이 경기장 밖에 찍혀도 검사한 선 = 걷는 선). 열린 맵은 이 단계도 건너뛰어 v1 그대로(경계에 눌리며 미끄러짐).
+- **직선 먼저**: 현재 위치 → 목표점 선분이 막힌 칸을 지나지 않으면(격자 선분 검사, 칸 단위 슈퍼커버) **A\* 없이 직선** `MoveTowards`. → 장애물이 없는 곳에서는 v1과 같은 움직임.
+  - 선분 검사는 **출발 칸과 도착 칸을 빼고** 본다(✅S1): 바위에 밀려 붙어 선 영웅은 칸 중심이 바위 쪽이라 자기 칸이 막힌 칸인 경우가 많고, 그걸 세면 바위에서 멀어지는 이동까지 막혀 쓸데없는 A\*를 탄다. 벽을 놓치지 않는 조건 = 칸 크기 ≤ R × 4/3(§2.2).
+- 막히면 A\* → 칸 중심 목록 → **줄 당기기**(앞에서부터 직선으로 보이는 가장 먼 점만 남김, 같은 격자 선분 검사) → 코너 목록. 마지막 점 = 실제 목표점(칸 중심이 아님).
+- `PathFollower`(영웅마다 하나): 코너 목록·현재 인덱스·캐시한 목표 칸.
+  - **다시 찾는 때**: ① 목표 칸이 캐시와 다를 때 ② 이번 라운드 첫 이동 ③ 경로가 아닌 이동(뒷걸음·후퇴·밀어내기로 칸이 바뀜)이 있었을 때(`Dirty`). ④ 직선으로 걸은 틱이 있었을 때(그 틱에 저장된 코너 목록을 버림 — 옛 코너는 이미 영웅 위치에서 시작하지 않음. 다음에 직선이 막히면 새로 찾는다, ✅재리뷰).
+  - 이동: 남은 step으로 현재 코너를 향해 `MoveTowards`, 코너에 닿으면 남은 거리를 다음 코너로 이어서 쓴다(한 틱에 여러 코너 가능, 최대 코너 수만큼).
+- 틱당 A\* 횟수 상한 없음(영웅 10명 × 1,232칸 — 측정에서 문제되면 ⏸Q9).
+
+### §3.6 결정성
+- 격자·A\*·줄 당기기 = 정수 또는 곱셈·덧셈·나눗셈·비교만. **`Math.Sin/Cos/Atan2` 금지**(플랫폼마다 결과가 다를 수 있음). `Math.Sqrt`는 IEEE 정확 반올림이라 이동 최종 계산에만 허용(지금 규칙 그대로, `SimVec2` 주석).
+- 난수 없음(`CombatRng` 소비 0) → 맵이 있어도 RNG 흐름은 그대로.
+- float 계산 고정(`(float)` 캐스트) 하드닝은 기존 ⏸ "sim float 계산 미고정"과 함께(v2 서버 재시뮬).
+
+### §3.7 장애물 밀어내기 `ObstaclePush`
+- 지금 `ClampToArena`를 부르는 **모든 자리**(일반 이동 뒤, 표적 없음 분기, 후퇴 `RetreatTurn`)에서 `ClampToArena` **다음에** `PushOutOfObstacles(c)` 실행. 살아 있는 모든 영웅, 매 틱, 움직였든 안 움직였든.
+- 부풀린 모양 안이면 가장 가까운 바깥 점으로 옮긴다(원: 중심에서 방사 방향 / 다각형: 가장 가까운 변의 바깥 법선 방향으로 `R`만큼). 여러 모양이 겹치면 순서대로 1회씩(최대 2바퀴), 그 뒤 다시 경계 clamp. **순서**: 팀 0 = 목록 순서, 팀 1 = 팀 0 순서의 각 모양을 그 **거울 짝**으로 바꾼 순서(X=0에 걸친 모양은 자기 자신이 짝, ✅재리뷰). `SimMap`이 만들 때 짝을 찾아 둔다(§8.1 대칭 검사와 같은 짝 찾기·오차 ≤ 1). 짝이 없는 모양은 자기 자신(대칭 검사가 실제 맵에서는 막음).
+  - 원 중심에 정확히 있으면(방향 없음) **+Y**로 민다(✅S6). +Y는 X 거울에 변하지 않아 대칭이 유지된다.
+  - 다각형 안에서 두 변까지 거리가 같으면(✅S3): ① 바깥 법선의 |Y|가 큰 변(위·아래 면) 먼저 → ② 그래도 같으면 법선이 **그 영웅의 진영 쪽**을 향하는 변(팀 0 = −X, 팀 1 = +X). → ③ 그래도 같으면(같은 nx·반대 ny — 예: 정사각 바위 정확히 한가운데) **+Y 법선**(✅S3 보충, S6과 같은 방향). 변 번호는 쓰지 않는다(번호 순서는 거울 대칭이 아님).
+- 칸이 바뀌면 `PathFollower.Dirty = true`.
+- 투사체는 밀지 않는다(장애물을 넘어감, design D5).
+
+### §3.8 기존 이동 → 경로 (design §4.4의 코드 자리)
+| 자리 | 지금 | 바뀐 뒤 (맵에 장애물이 있을 때) |
+|---|---|---|
+| `HeroAi` Advance | `MoveTowards(engaged.Position)` | `PathFollower.Step(c, engaged.Position, step)` |
+| `HeroAi.HoldAtDistance` 접근 | `MoveTowards(targetPos)` | `PathFollower.Step` |
+| `HeroAi.HoldAtDistance` 뒷걸음 | `MoveAwayFrom` | 그대로 + 밀어내기(벽에 닿으면 미끄러짐 = 밀어내기 결과), `Dirty` |
+| `HeroAi.FlankMove` | `MoveTowards(flankPos)` | 측면 지점을 경기장 안으로 끌어온 뒤(§3.5) 막힌 칸이면 `SnapToFree(점, team)`으로 바꾸고 `PathFollower.Step` |
+| `HeroAi.HoldLineMove` 보호 | `MoveTowards(protectPos)` | 측면과 같은 처리 |
+| 아군 스킬 접근(`CombatSimulation` 6단계) | `MoveTowards(SkillApproachTarget)` | `PathFollower.Step` |
+| `RetreatTurn` | `MoveAwayFrom` | 그대로 + 밀어내기, `Dirty` |
+- 거리 판정(사거리·유지 거리·가장 가까운 적)은 **직선 거리 그대로**(design D5). 장애물 건너편 적이 사거리 안이면 공격한다.
+- 유지 거리 판정(`sqrDist > holdSqr`)도 직선 거리라, 장애물 건너편 적에게 "가까우니 멈춤"이 될 수 있다 — 원거리는 쏠 수 있으니 문제없고, 근접은 사거리(150~200) 안이면 때린다. 의도된 v2 한계(시야·사격 차단 = v3+).
+
+## §4 sim — 경유 지점 (M4)
+
+### §4.1 `HeroCombatant` 경로 상태
+| 필드 | 수명 | 뜻 |
+|---|---|---|
+| `PendingWaypoints` (`SimVec2[2]` + 개수) | 컨트롤러가 라운드 시작 전에 채움 | 이번 라운드 경유 지점 |
+| `RouteActive` (bool) | 라운드 | 경로 이동 중 |
+| `RouteIndex` (int) | 라운드 | 지금 향하는 지점(0 = ①) |
+- sim ctor 라운드 시작 처리(team-tactics §7.3 순서의 **1단계 `ResetRoundAiState` 직후**): `RouteActive = 개수 > 0`, `RouteIndex = 0`, 지점을 경로 상태로 복사하고 **`PendingWaypoints` 비움**. → 다음 라운드에 컨트롤러가 다시 채우지 않으면 경로 없음(✅design Q2).
+
+### §4.2 틱 규칙 (`CombatSimulation` 영웅 처리 6단계)
+```
+(1)~(5) 표적·스킬·공격 — 그대로 (경로 중에도 평소대로, ✅design Q1)
+(6) 이동:
+    moveLocked = MoveLockRemaining > 0 || HitStunRemaining > 0       // 그대로
+    if !moveLocked:
+        if c.RouteActive:  RouteStep(c)                               // 역할 이동·스킬 접근보다 우선
+        elif c.SkillApproachTarget != null: (지금 그대로)
+        else: HeroAi.ApplyMovement(...)
+    ClampToArena(c); PushOutOfObstacles(c)
+    TickHitStun
+RouteStep(c):
+    goal = route[RouteIndex]
+    PathFollower.Step(c, goal, EffectiveMoveSpeed * dt)
+    if SqrDistance(c.Position, goal) <= ArriveRadius²:
+        RouteIndex++
+        if RouteIndex == count: RouteActive = false   // 다음 틱부터 평소 AI (✅design Q6 — 대기 없음)
+```
+- **해제 = 마지막 지점 도착**(✅design Q1). 피격·적 접근으로 해제되지 않는다.
+- **예외 = 강제 행동 시작**(✅QB): 강제 행동이 시작되는 자리에서 `CancelRoute(c)`(`RouteActive = false`, 남은 지점 버림)를 부른다. 한 번 해제되면 그 라운드에 경로로 돌아가지 않는다(강제 행동이 끝나면 평소 AI).
+  | 강제 행동 | 부르는 자리 | 지금 |
+  |---|---|---|
+  | 보존 후퇴 | `CombatSimulation` 틱에서 `RetreatRemaining = PreserveSeconds` 대입 직후(후퇴 시작 틱, `RetreatTurn`보다 앞) | 있음 |
+  | 도발 등 이동을 강제로 정하는 효과 | 그 효과가 걸리는 자리 | 없음 — ⏸Q11(그 효과를 만들 때 이 표에 추가) |
+- 이동 잠금·경직은 경로도 멈춘다(그 틱 이동 단계 전체를 건너뛰는 지금 규칙 그대로).
+- 도착 틱에 남은 step은 버린다(다음 틱부터 다음 지점 또는 평소 AI).
+- **표적이 없는 분기**(`engaged == null` → `continue`)에서는 경로도 움직이지 않는다 — 적이 없으면 그 틱에 라운드가 끝나므로 영향 없음.
+- 도착 판정 경계: `<=`(정확히 반경이면 도착). 지점이 칸 중심으로 옮겨져 있어(§4.3) 밀어내기 때문에 영영 못 닿는 경우는 없다.
+
+### §4.3 지점 정리 (같은 규칙을 세 곳에서)
+`WaypointRules.Normalize(points, map)` — 순수 함수, Meta 또는 Combat.
+1. NaN·무한대 버림 → 앞 2개만.
+2. 경기장 경계로 clamp.
+3. 막힌 칸이면 `SnapToFree(점, 그 영웅의 team)` 칸 중심으로 옮김(§3.3, 진영 거울 순서).
+| 부르는 곳 | 언제 |
+|---|---|
+| `MatchAssembler`(플레이어 draft·적 덱 — 적은 X 반전 뒤) | 매치 시작 조립 |
+| `MatchController.ApplyPlayerTactics` | 30초 창 편집 반영 |
+| `FormationScreen`(지점을 놓을 때) | 화면에 옮겨진 자리를 바로 보여 줌 |
+- 열린 맵(로비 무대 포함)에서는 1·2만.
+
+### §4.4 라운드별 흐름
+```
+Setup: draft.Heroes[k].Waypoints (프리셋에서 불러온 값, 화면에서 수정) ─전투 시작→ Build
+  → 플레이어 영웅 PendingWaypoints = Normalize(draft 값)
+  → 적 영웅 PendingWaypoints = Normalize(X 반전한 적 덱 Waypoints)
+라운드 1 sim ctor: Pending → 경로, Pending 비움
+라운드 1 끝 → TacticEdit 열림: 컨트롤러가 보관한 draft의 Waypoints를 모두 비움 (화면에 지점 없음)
+  플레이어가 찍음 → ApplyPlayerTactics(draft) → 생존 플레이어 영웅 Pending = Normalize(draft 값)
+  적: 채우지 않음 (2라운드부터 평소 AI, design §5.5)
+라운드 2 sim ctor: Pending → 경로 ...
+```
+- draft는 `Begin`에서 받은 **깊은 복사**라 프리셋은 바뀌지 않는다(지금 규칙, design §5.4).
+- TacticEdit 30초가 끝날 때(만료·준비 완료) 이미 반영돼 있으므로 유실 없음(지금 즉시 반영 규칙).
+
+## §5 저작 도구 (M2)
+
+### §5.1 컴포넌트
+- `MapAuthoring`(맵 프리팹 root): `MapId`, `DisplayName`. 주소는 `Maps/{MapId}` 규칙(Addressables 주소를 그 이름으로 바꿀 것 — `editor-authoring.md` 함정).
+- `MapObstacle`(장애물 프리팹 root): 데이터 없음(표시용 마커). 같은 GameObject 또는 자식의 **콜라이더 1개**에서 모양을 뽑는다.
+  | 콜라이더 | 내보내기 |
+  |---|---|
+  | `BoxCollider` | 월드 바닥 투영 꼭짓점 4개 → 다각형(Y축 외 회전은 무시하고 Warn) |
+  | `SphereCollider`·`CapsuleCollider`(세로) | 원(반지름 = x·z 축척 큰 쪽) |
+  | 그 밖(Mesh 등) | **내보내기 Error**(그 맵 JSON을 쓰지 않음) |
+- 좌표 변환 = `SimWorld.FromWorld(w, scale)`(지금 함수, 높이 버림). scale = Match 씬과 같은 `SimToWorldScale`(0.01).
+
+### §5.2 내보내기 시점
+- **프리팹 저장 훅**(`PrefabStage.prefabSaved`): 저장한 프리팹에 `MapAuthoring`이 있으면 `Assets/_Project/Art/Maps/` 아래 모든 맵 프리팹을 다시 읽어 `MapTable.json` 전체를 다시 쓴다(행 = `MapId` 순).
+- 메뉴 `FantasyManager/Map/Export All Maps`(같은 동작).
+- 쓰기 전에 맵 검사(§8.1). Error가 하나라도 있으면 **파일을 쓰지 않고** Console Error + 다이얼로그 없음(저장 자체는 막지 않음). 통과·실패 모두 검증 결과 파일을 남긴다(§5.5).
+- 결과가 기존 파일과 같으면 쓰지 않는다(불필요한 diff·LFS 없음, JSON은 텍스트라 LFS 아님).
+
+### §5.3 Scene 뷰 격자 표시
+- 맵 프리팹을 열었을 때 `MapGridGizmo`가 경기장 사각형·배치 구역·막힌 칸(반투명 빨강)·부풀린 외곽선을 그린다. 계산은 sim의 `NavGrid` 그대로(에디터에서 Combat 코드 호출).
+- 토글: 메뉴 `FantasyManager/Map/Show Nav Grid`.
+
+### §5.4 회색 상자 → 꾸미기
+- 회색 상자: BlockBits·기본 Cube + `MapObstacle`. 꾸미기: 같은 발자국 콜라이더를 가진 KayKit 장애물 프리팹으로 교체. 발자국이 같으면 JSON 동일 = sim 결과 동일(§11 테스트로 확인 가능).
+
+### §5.5 미리 막기 — 검증 결과 파일 · 커밋 훅 · 빌드 직전 검사 (✅QD)
+맵 로드 실패 원인 중 개발 실수 두 가지를 실행 전에 막는다. 데이터 검증기(data-validator §6)와 같은 방식.
+| 실수 | 막는 곳 |
+|---|---|
+| ① 맵 표에는 있는데 프리팹이 없음 / Addressable 등록 누락 / 주소·`MapId` 불일치 / 프리팹을 고쳤는데 JSON이 옛것 | 내보내기 검사(§8.1) + 커밋 훅 + 빌드 직전 검사 + EditMode `MapTable_UpToDate` |
+| ② Player 빌드에 Addressables 빌드 누락 | 이미 막혀 있음: `AddressableAssetSettings.asset`의 `BuildAddressablesWithPlayerBuild = 1`. 빌드 직전 검사가 이 값이 꺼져 있으면 빌드 중단 |
+- **검증 결과 파일** `Logs/generated-data-validation/last-result.json`(`Logs/`라 git 밖, Unity가 지우지 않음): `{ schema: 1, passed, errorCount, errors[], files: [{file, sha256}] }`. `files` = 아래 "지키는 파일" 전부의 해시. `MapExporter`·`EnemyDeckExporter`·메뉴 `FantasyManager/Map/Validate Generated Data`가 매번 덮어쓴다(통과·실패 모두).
+- **지키는 파일**: `Assets/_Project/Art/Maps/**/*.prefab`(맵·장애물 프리팹), `Assets/AddressableAssetsData/AssetGroups/*.asset`(등록 누락), `Assets/StreamingAssets/GameData/MapTable.json`, `Assets/StreamingAssets/GameData/EnemyDeckTable.json`.
+- **커밋 훅** `require-map-validation.ps1`(PreToolUse, `require-data-validation.ps1`과 같은 판정 순서): `git commit`이고 스테이징된 변경에 지키는 파일이 있으면 → 결과 파일 없음·파싱 실패·schema ≠ 1·`passed != true`·지금 해시 집합 ≠ 결과의 해시 집합·스테이징 안 된 변경이 남은 지키는 파일 = 차단. 훅 입력·git 읽기 실패 = 통과(fail open), 결과 파일 문제 = 차단(fail closed). 안내문: "Editor에서 `FantasyManager/Map/Validate Generated Data` 실행(닫혀 있으면 CLI `-executeMethod FantasyManager.Editor.GeneratedDataCheck.ValidateAll`)".
+- **빌드 직전 검사** `GeneratedDataCheck : IPreprocessBuildWithReport`: §8.1 맵 검사 + §8.2 적 덱 검사 + `MapTable_UpToDate`와 같은 비교 + 맵 표 행 1개 이상 + `BuildAddressablesWithPlayerBuild` 확인 → 하나라도 실패면 `BuildFailedException`(빌드 중단, 이유를 Console에).
+- `.claude/settings.json`에 훅 등록(기존 `require-data-validation.ps1` 옆) — M2 착수 때 diff를 보여 주고 적용.
+
+## §6 맵 선택 · 로드 (M5, 일부 M2)
+
+### §6.1 고르기
+```
+PickMap(maps sorted by MapId, matchSeed):
+    h = SplitMix32((uint)matchSeed ^ 0x4D415053u)   // "MAPS"
+    return maps[h % count]
+```
+- 적 덱 고르기(`PickEnemyDeck`, 지금 `PickEnemyPreset`)는 `seed % count`라 맵을 같은 식으로 고르면 프리셋과 맵이 묶인다(짝수 개일 때) → **다른 해시**를 쓴다.
+- `CombatRng`를 쓰지 않는다(메타 쪽 선택). 디버그: `MatchLauncher`에 `_debugMapId`(비우면 무작위).
+- 맵이 0개 = 열린 맵(경고 없음 — 맵 없는 EditMode 테스트·기존 측정 경로). 맵 표가 비면 빌드 직전 검사(§5.5)가 Player 빌드를 막으므로 실제 게임에서는 이 길로 오지 않는다. 맵 표에 행이 있는데 로드에 실패하는 경우는 §6.2(열린 맵으로 대신하지 않음).
+
+### §6.2 로드 순서 (`MatchLauncher.Start`)
+```
+요청 받기 → seed → MapData = PickMap → IAssetService.Load<GameObject>(PrefabAddress)
+   ├ 성공: Instantiate(MapRoot 아래) → MapLighting.Apply() → EnterFormation() → stage.Activate()
+   └ 실패: Log.Error(MapId·주소·원인) → ConfirmPopup 버튼 하나 "맵을 불러오지 못했습니다" [로비로]
+           → SceneFlow.LoadLobby()   (EnterFormation 하지 않음 — 매치는 시작되지 않은 것)
+Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전에 열리지 않는다.
+```
+- **실패하면 열린 맵으로 대신하지 않는다**(✅QD): 맵 파일을 일부러 망가뜨려 장애물 없는 맵에서 싸우는 어뷰징 통로가 되고, v2 서버 재시뮬(서버가 정한 맵)과 결과가 어긋난다.
+- **아무것도 남기지 않는다**: 보상·시즌 결과는 결과 화면(`MatchResultScreen`)에서만 적용되고 매치 시작에서 소모하는 것은 없다(2026-11-27 코드 확인). 실패는 전투 전이라 기록·보상·소모 0. 앞으로 매치 시작에 소모(입장권 등)가 생기면 그 spec이 이 경로의 되돌림을 정한다.
+- 실패 = 로드 결과가 실패이거나, 성공했는데 root에 `MapAuthoring`이 없거나 `MapId`가 고른 행과 다름, 또는 고른 행에 잘못된 장애물이 있어 `MapFactory`가 실패(§3.1, ✅S5). 시간 제한은 두지 않는다(로컬 로드, v2 다운로드는 타이틀에서 — §15).
+- 팝업: 기존 `ConfirmPopup`에 "취소 버튼 숨김" 모드 추가(`cancelLabel == null`). 뒤로 가기 = [로비로]와 같음. 직접 Play(로비 요청 없음, 디버그)도 같은 처리(`LoadLobby`는 로비 씬이 빌드 목록에 있어 동작).
+- 맵 프리팹은 Match 씬과 함께 사라진다(씬 로드로 파괴). `IAssetService`는 캐시를 유지(지금 정책).
+- `MatchAssembler.Build`에 고른 `MapData`(맵 0개면 null)를 넘긴다 → `MatchSetup.Map`.
+- `_debugAutoStart`도 같은 순서(맵 로드 콜백 안에서 `StartBattle`, 실패면 같은 팝업).
+
+### §6.3 조명 `MapLighting` (✅design Q4)
+- 맵 프리팹 root 컴포넌트, 값만: 주광 색·세기·회전, 환경광(단색 또는 3색), 안개 켬/색/거리, 카메라 배경색.
+- `Apply()`: Match 씬의 주광(`MatchLauncher`에 `[SerializeField] Light _mainLight`)과 `RenderSettings`에 덮어쓴다. 굽기 없음.
+- 주광 그림자 거리: URP 에셋 값 변경은 `ProjectSettings`가 아니지만 공용 에셋이라 바꾸기 전에 물어본다(M5).
+
+### §6.4 배치와 막힌 칸
+- Setup·DeckEdit 배치는 지금 규칙(구역 안·`Formation_MinSpacing`) **+ 막힌 칸이면 가장 가까운 빈 자리**(겹침 처리 `FormationMath`의 "가장 가까운 빈 자리"에 막힌 칸 조건 추가). 로비 무대(열린 맵)는 변화 없음.
+- 프리셋에서 불러온 배치 좌표가 막힌 칸이면 같은 규칙으로 옮겨 보여 준다(Setup 시작 때).
+- **배치 구역 안에도 장애물을 둘 수 있다**(✅QA, design §3.1 정정 완료). 맵 검사가 구역 빈 칸 비율과 두 구역 연결을 지킨다(§8.1). 옮긴 자리도 구역 밖이면 안 된다: "가장 가까운 빈 자리" 후보는 **구역 안의 빈 칸**만(구역 안에 빈 칸이 하나도 없는 맵은 검사에서 막힘).
+- 적 배치(적 덱, X 반전 뒤)도 같은 규칙으로 옮긴다(`MatchAssembler`, 매치 시작 때 한 번).
+
+### §6.5 이벤트 · 전달 목록
+| 무엇 | 누가 → 누구 | 방식 |
+|---|---|---|
+| 맵 데이터 | `IGameDataProvider` → `MatchAssembler` → `MatchSetup.Map` → 라운드마다 sim ctor | 값 전달(불변 객체) |
+| 맵 프리팹 로드 완료·실패 | `IAssetService` 콜백 → `MatchLauncher` | 콜백 1회. 씬이 먼저 내려가면(로비 복귀) 콜백에서 `this == null` 확인 후 무시. 실패 → 팝업 → `SceneFlow.LoadLobby()` |
+| 경유 지점(플레이어) | `FormationScreen` draft → `StartBattle`/`ApplyPlayerTactics` → `HeroCombatant.PendingWaypoints` | 지금 draft 경로 그대로(새 이벤트 없음) |
+| 경로 상태 → 화면 | `HeroCombatant.RouteActive/RouteIndex` → `RouteLineView` | 매 프레임 읽기(이벤트 없음 → 구독 해제 문제 없음) |
+| 지점 드래그 | `FormationField` 입력 → `FormationScreen` | 기존 드래그 콜백에 "표식" 대상 추가, 구독은 기존 `OnEnable`↔`OnDisable` 쌍 |
+| 적 덱 내보내기 | UI → `DevHooks.ExportEnemyDeck` → Editor | static 델리게이트(에디터 로드 때 1회 등록, 빌드 null) |
+- 새 C# 이벤트·`UnityEvent` 없음. sim 관찰자(`ISimObserver`)에도 새 콜백 없음(경로 도착은 화면이 상태를 읽어서 처리).
+
+## §7 화면 — 경유 지점 편집 · 경로 선 (M4)
+
+### §7.1 목업 (3D 편성 필드 위 표시, 새 패널 없음)
+```
+┌ 편성 필드 (쿼터뷰) ───────────────────────────────────┐
+│   [폰 A]──────①⚑────────②⚑        ← 선택된 영웅: 굵은 실선 (클래스색)│
+│   [폰 B]·····①⚑                   ← 다른 아군: 가는 실선            │
+│   [폰 C]                          ← 경로 없음: 표시 없음            │
+│        ▓▓ 장애물 ▓▓   (선은 장애물을 돌아감)                     │
+└──────────────────────────────────────────────────────┘
+ 폰 짧은 클릭 → 기존 컨텍스트 팝업(역할·작전) + 맨 아래 새 줄:
+   ┌ 경로  [경로 찍기]  [지우기] ┐
+```
+- 표식 ⚑ = 바닥에 세운 작은 깃발 + 번호(①/②), 3D 월드 오브젝트(`WaypointMarkerView`, 풀링). 선 = 바닥 `LineRenderer`(`RouteLineView`).
+- 아래 바·위 띠는 바뀌지 않는다.
+
+### §7.2 조작 (DeckEdit · Setup · TacticEdit 공통)
+| 동작 | 결과 |
+|---|---|
+| 팝업 `경로 찍기` | 팝업 닫힘 → **찍기 모드**(토스트 "땅을 눌러 경유 지점 ①을 찍으세요"). 땅을 누를 때마다 지점 추가, 2개가 되면 자동 종료. Esc·우클릭·빈 땅 대신 다른 폰 클릭 = 종료 |
+| 찍기 모드에서 이미 2개 | 버튼 대신 "지우고 다시 찍기"(기존 2개 삭제 후 ①부터) |
+| 표식 끌기 | 지점 이동(놓는 순간 §4.3 정리 → 옮겨진 자리로 스냅). **언제든 가능**(찍기 모드 아님도) |
+| 표식 짧은 클릭 | 그 지점 삭제(①을 지우면 ②가 ①이 됨) |
+| 팝업 `지우기` | 그 영웅 지점 모두 삭제 |
+- 누르기 우선순위: 표식 > 폰 > 땅(표식 집기 반경은 폰보다 작게, `FormationMath.PickNearest` 재사용).
+- TacticEdit: 폰은 끌 수 없지만(배치 잠금, 지금 규칙) **표식은 끌 수 있다**. 쓰러진 영웅은 선택·표식 없음.
+- 모바일: 같은 동작(짧은 탭·끌기). 우클릭 없음 → Esc 대신 찍기 모드 중 토스트에 `완료` 없이 2개 자동 종료 + 다른 폰 탭 = 종료.
+- 편집할 때마다 draft 변경(DeckEdit = 미저장 표시, TacticEdit = `OnDraftChanged` → 즉시 반영, 지금 규칙).
+
+### §7.3 경로 선 계산
+- 영웅 위치 → ① → ②를 **sim과 같은 `GridPathfinder` + `PathSmoother`**로 계산(실제 맵). 로비 무대 = 직선.
+- 다시 계산하는 때: 지점·폰이 바뀔 때만(매 프레임 아님).
+
+### §7.4 전투 중 (✅design Q5)
+- **아군만**, 선 투명도 40%(`TODO` 잠정), 영웅의 **지금 위치 → 남은 지점**. 지나간 지점의 표식은 사라짐. `RouteActive == false`가 되면 선·표식 모두 사라짐.
+- 뷰가 매 프레임 `HeroCombatant.RouteActive/RouteIndex`를 읽는다(읽기 전용, 이벤트 없음). 선 모양은 지점이 지나갈 때만 다시 계산.
+- 라운드 끝·TacticEdit 진입 때 전투용 선 모두 제거(편집용 표시로 교체).
+
+## §8 검사
+
+### §8.1 맵 검사 (`MapValidator`, 내보내기 때 + 빌드 직전 + EditMode 테스트)
+| 규칙 | 등급 |
+|---|---|
+| `MapId` 비어 있음·중복 | Error |
+| 프리팹이 Addressables에 등록돼 있지 않음 / 주소 ≠ `Maps/{MapId}` (✅QD ①) | Error |
+| 맵 표 행의 `PrefabAddress`가 가리키는 프리팹이 없음, 또는 그 프리팹의 `MapAuthoring.MapId` ≠ 행 `MapId` | Error |
+| 콜라이더 없음·지원 안 하는 콜라이더 | Error |
+| 다각형이 볼록이 아님·점 3개 미만·9개 이상·NaN/무한 좌표·원 반지름 ≤ 0 (실행 때와 같은 `MapShape.TryCreate*`, ✅S5) | Error |
+| 모양이 경기장 밖으로 완전히 나감 | Error |
+| **좌우 대칭**: 모든 모양에 X 거울 짝이 있다(꼭짓점·중심·반지름 오차 ≤ 1 sim 단위, X=0에 걸친 모양은 자기 자신이 짝) — M2 내보내기는 오른쪽 짝의 좌표를 왼쪽 짝의 **정확한 X 반전값**으로 맞춰 쓴다(오차 0, sim 거울 결과가 비트 단위로 같게, ✅재리뷰). | Error |
+| **연결**: 두 배치 구역의 빈 칸이 서로 이어져 있다(BFS) | Error |
+| 배치 구역마다 빈 칸 비율 < 70% `TODO` 잠정(✅QA) | Error |
+| 적 덱 배치 좌표(X 반전 뒤)가 막힌 칸 | Warn(실행 때 옮겨짐) |
+- 데이터 검증기(`DataValidator`) 쪽: 새 ConstantTable 키 범위(칸 크기 > 0, 반지름 > 0, 도착 반경 > 0) + **칸 크기 ≤ 반지름 × 4/3** Error + **경기장 폭·높이 = 칸 크기의 배수** Error(§2.2, ✅S1·S2 보충). `EnemyPreset` 규칙은 삭제(표가 없어짐, §8.2로 옮김).
+
+### §8.2 적 덱 검사 (`EnemyDeckExporter` 저장 때 + 빌드 직전 + EditMode 테스트, M6)
+| 규칙 | 등급 |
+|---|---|
+| `Id` 중복·0 이하, 행 0개 | Error |
+| 영웅 0명·6명 이상, 라인업 `HeroId`가 `Heroes`에 없음·중복 | Error |
+| `HeroInfo.IsValid()` 실패, `CharacterId`·발현 성격·기본 스킬·리더 자질 Id가 해당 표에 없음 | Error |
+| 역할 3축·작전 8행·팀 전술 enum 이름이 알 수 없음 | Error(작성자가 쓴 값과 다르게 도는 경우 — data-validator 기준) |
+| `LeaderHeroId`가 라인업에 없음 | Error |
+| 배치 좌표가 플레이어 배치 구역 밖 / 경유 지점 3개 이상·NaN·경기장 밖 | Error |
+- data-validator ⏸Q3(프리셋 좌표 범위)는 이 표의 "배치 구역 밖 = Error"로 닫는다.
+
+## §9 꾸미기 · 가림 · 로비 (M5)
+
+### §9.1 에셋 반입
+- `D:\Download\KayKit_*.zip`의 `fbx(unity)` 중 쓰는 것만 → `Assets/_Project/Art/Environment/KayKit/{Hexagon,Forest,Dungeon,BlockBits}/`(+ 텍스처 아틀라스). LFS(`.gitattributes` 확인, 바꿀 일이 있으면 물어봄).
+- 장애물 프리팹 → `Assets/_Project/Art/Maps/Obstacles/`, 맵 프리팹 → `Assets/_Project/Art/Maps/`(Addressable, 주소 `Maps/{MapId}`).
+- 사용자 Editor 작업 → **빌드 시트**로 넘김(장애물 프리팹 묶음: 이름·메시·발자국 콜라이더 크기, 맵 프리팹 계층). 프리팹 계층 규칙은 CLAUDE.md UI 빌드 시트와 같은 형식.
+
+### §9.2 가림 반투명 `OcclusionFader` (✅design Q8)
+- 대상: `FadeOnOcclude` 컴포넌트가 붙은 렌더러(장애물·장식, 원경 제외).
+- 10Hz로(매 프레임 아님) 카메라 → 살아 있는 영웅 10명 머리 위치로 `Physics.RaycastNonAlloc`(할당 0) → 맞은 `FadeOnOcclude`를 반투명으로, 0.3초 동안 안 맞으면 되돌림.
+- 반투명 방식(투명 머티리얼 교체 vs 디더링 셰이더) — ⏸Q6, M5 착수 때 KayKit 머티리얼(URP Lit 여부)을 보고 정함.
+- 표시 전용(sim 무관). 편성 카메라에서도 동작.
+
+### §9.3 로비 배경
+- Lobby 씬 `FormationStage` 주변에 KayKit 마을 프리팹(`Art/Maps/LobbyBackdrop.prefab`)을 **씬에 직접 배치**(로비에서 항상 보이는 배경 — Addressables 불필요, 씬 참조). 무대 배치 영역(평지)은 그대로.
+- 로비 조명도 `MapLighting` 같은 값 묶음으로(로비 씬 전용 인스턴스).
+
+## §10 적 프리셋 확장 — 적 덱 스냅샷 (M6, ✅QC)
+
+### §10.1 내보내기 도구 (에디터 전용)
+- DeckEdit 화면에 디버그 버튼 `적 프리셋으로 내보내기` — **에디터에서만 보임**(`#if UNITY_EDITOR`, Player 빌드에 없음).
+- 경로: UI가 `Core`의 `DevHooks.ExportEnemyDeck`(static `Action<DeckPresetData>`, 빌드에서는 null)을 부르고, Editor asmdef의 `[InitializeOnLoad] EnemyDeckExporter`가 등록 → UI가 Editor를 참조하지 않는다.
+- 변환 = **통째 복사, 버리는 것 없음**(§2.4):
+  | 덱 | 스냅샷 |
+  |---|---|
+  | 라인업 영웅들의 `HeroInfo` | `Heroes`에 깊은 복사(유전 발현·풀·리더 자질·이름·레벨), `HeroId` → `E{Id}_{k}`, 개인 필드 지움 |
+  | 라인업(배치·역할 3축·작전 8행·경유 지점) | `Deck.Heroes`에 깊은 복사, `HeroId`만 바꿈. **좌표는 그대로**(뒤집지 않음) |
+  | 기동·운영·리더 | `Deck.MoveTactic/OpTactic`, `Deck.LeaderHeroId`(바꾼 Id) |
+- 새 `Id` = 기존 최대 + 1. `Name` = 내보낼 때 입력 칸(빈칸이면 `"Deck {Id}"`).
+- 저장 순서: 표 읽기 → 행 추가 → §8.2 검사 → 통과면 `EnemyDeckTable.json` 전체 다시 쓰기(행 = `Id` 순) + 검증 결과 파일(§5.5) → 토스트 "적 덱 N 추가". 실패면 **파일을 쓰지 않고** 토스트로 실패 + Console에 이유.
+- 5명 미만 덱도 그대로(빈 슬롯 없음, 라인업 길이 = 영웅 수).
+
+### §10.2 적 팀 조립 (`MatchAssembler`)
+- `PickEnemyDeck(data, matchSeed)` = 지금 `PickEnemyPreset` 규칙 그대로(`Id` 순 정렬, `seed % count`) — 맵 고르기와 독립(§6.1).
+- 조립 = **플레이어 팀과 같은 길**: `BuildPlayerTeam`의 영웅 한 명 조립(`HeroInfo` + `LineupEntryData` → 전투원, 역할·작전 8행·리더 자질)을 공용 함수로 떼어 내고, 적은 그 함수를 스냅샷의 `Heroes`(영웅 찾기)·`Deck.Heroes`(라인업)로 부른다. 그 뒤 **X 반전**: 위치 (−X, Y), 경유 지점 각 (−X, Y) → 막힌 칸 옮기기(§6.4) → `WaypointRules.Normalize`(§4.3).
+- 리더 = `DeckLeaderRules.Resolve(조립된 적 Id, Deck.LeaderHeroId)`(플레이어와 같은 규칙; 지금의 "LeaderSlot 범위 밖 = Warn + 첫 영웅"은 Resolve의 "없으면 첫 영웅"으로 바뀜 — 검사 §8.2가 미리 막으므로 실행 중에는 안전망).
+- 팀 전술 = `ParseTactics(Deck.MoveTactic, Deck.OpTactic)`(지금 적 프리셋과 같은 규칙: 빈칸도 Warn).
+- 스냅샷이 0개·조립 결과 0명 = 지금처럼 거울 대체(`BuildMirrorFallback`, enemy-preset §0 안전망).
+- Setup 적 미리보기(`FormationStage.SpawnEnemyPreviews`·`PawnRoster.Collect`)도 `EnemyDeckData`를 받는다(X 반전한 좌표, 캐릭터 = `HeroInfo.Genetic.CharacterId`).
+- v2 방어 덱: 서버가 이 `EnemyDeckData`와 같은 형식으로 저장하고 내려주면 같은 조립 함수로 쓴다(§15).
+
+### §10.3 기존 CSV 표 없애기
+- `EnemyPresetTable.csv`·`EnemyPresetTable.json`·`EnemyPresetData`·`CsvToJsonImporter`의 변환·`DataValidator`의 `EnemyPreset` 규칙·`BundledJsonProvider` 등록을 지운다(M6). CSV를 지우면 데이터 검증 훅의 CSV 해시 집합이 바뀌므로 `ConvertAll`을 한 번 다시 돌린다.
+- **기존 프리셋 1·2 옮기기**: 같은 `Id`로 스냅샷 행을 만든다. 영웅 = 그 캐릭터의 1세대 기본 영웅(지금 `AddEnemySlot`이 쓰는 값과 같은 발현), 라인업 = 지금 좌표를 **X 반전해 왼쪽 좌표로** 저장(조립 때 다시 뒤집혀 지금과 같은 자리), 역할 3축 = 지금 칸, 작전 8행 = 빈 목록(= 클래스 기본, 지금과 같음), 리더 = `LeaderSlot`의 영웅.
+- 동작이 같은지 테스트로 확인: 옮기기 전 커밋의 조립 결과(전투원 능력치·스킬·역할·위치·리더·팀 전술)와 옮긴 뒤가 같다(`EnemyDeck_ConvertedMatchesOldPresets`, 기대값은 옮기기 전에 뽑아 고정).
+- 이름이 `EnemyPreset`인 다른 spec 문단(enemy-preset · data-validator · static-data-pipeline · team-tactics · deck-leader 등)은 M6에서 enemy-preset spec 맨 위에 "§10으로 대체" 안내를 달고, 나머지는 다음에 그 파일을 고칠 때 맞춘다(CLAUDE.md 규칙 이전 방침).
+
+### §10.4 초안 10개
+- 성격(역할·전술·경유 지점·캐릭터 조합으로 가름): 돌진 강행군 / 방진 거북이 / 원딜 카이팅 / 좌측 우회 / 우측 우회 / 양 갈래 협공 / 힐러 보존 / 일점사 저격 / 리더 집중 보호 / 혼성 균형.
+- Claude가 `EnemyDeckTable.json`에 초안 행을 직접 쓴다(영웅 = 1세대 기본 영웅, Id 3~12). 메뉴 `Validate Generated Data`를 통과해야 커밋된다(§5.5).
+- 사용자는 실제 영웅(유전 발현 포함)으로 비슷한 덱을 만들어 내보내기로 새 행을 추가하고, 마음에 드는 쪽을 남긴다(지우기 = 행 삭제 후 검증 메뉴).
+
+### §10.5 측정
+- 기준 덱 상대 적 덱 × 맵 2개 승률. 범위·기준 덱 = ⏸design Q11(M6 측정 전 결정).
+
+## §11 테스트 (EditMode)
+| 테스트 | 확인 |
+|---|---|
+| `OpenMap_BitIdentical` | `map == null`·장애물 0인 맵으로 기존 골든 매치(`MeleeGoldenTests` 등) 결과가 그대로 |
+| `NavGrid_BlockedCells` | 원·다각형·부풀리기 경계(정확히 `R`이면 막힘, `<=`) |
+| `NavGrid_NearestFree_FixedOrder` | 원래 점에 가장 가까운 칸 우선, 거리 동률이면 고정 순서 |
+| `NavGrid_NearestFree_Mirrored` | 대칭 맵에서 팀 0의 점 p와 팀 1의 거울 점 → 서로 거울인 칸(S2) |
+| `Pathfinder_MirroredTie` | 길이가 같은 두 길 → 팀 0과 팀 1이 거울 경로(S2) |
+| `Push_TieMirrored` | 사각 안 위·옆 동률 → 위·아래 면 우선, 거울 위치 두 영웅이 거울 결과 / 원 중심 = +Y(S3·S6) |
+| `Path_GoalClampedOnObstacleMap` | 경기장 밖 측면 목표 → 끌어온 점으로 검사·이동, 열린 맵은 v1 그대로(S4) |
+| `Segment_ExcludesEndpointCells` | 바위에 붙은 영웅이 멀어지는 직선 = 열림(A\* 0회), 얇은 벽 건너 직선 = 막힘(S1) |
+| `DataValidator_CellSizeBound` | 칸 크기 > R × 4/3 → Error(S1) |
+| `SimMap_SharedAcrossRounds` | 같은 `SimMap`으로 sim 두 개를 차례로 돌려도 각각 단독 실행과 같은 결과 |
+| `PathFollower_RepathTriggers` | 목표 칸 변경·라운드 첫 이동·`Dirty`(밀어내기·뒷걸음) 각각에서 다시 찾기, 한 틱 여러 코너 |
+| `Pathfinder_GoesAround` | 벽 하나 → 우회 경로, 모서리 긁기 없음 |
+| `Pathfinder_Deterministic` | 같은 입력 100회 같은 경로 |
+| `Pathfinder_Unreachable_FallsBack` | 분리된 목표 → 실패 → 직선 + 밀어내기 |
+| `Smoother_StraightWhenClear` | 직선이 열려 있으면 A\* 호출 0회(카운터) |
+| `Push_OutOfObstacle` | 안으로 들어간 영웅이 바깥으로, 겹친 모양 |
+| `Route_ArrivesThenNormalAi` | ① → ② → 해제, 도착 틱 다음부터 역할 이동 |
+| `Route_NotCancelledByHit` | 맞아도 해제 안 됨 |
+| `Route_AttacksWhileMoving` | 경로 중 사거리 안 적 공격 |
+| `Route_MoveLockPauses` | 공격 직후 잠금 동안 경로 멈춤 |
+| `Route_ClearedNextRound` | Pending을 다시 안 채우면 2라운드 경로 없음 |
+| `Waypoint_Normalize` | NaN·3개·경계 밖·막힌 칸 |
+| `PickMap_IndependentOfPreset` | 시드 0~999에서 맵 × 적 덱 조합이 모두 나옴 |
+| `MapExport_RoundTrip` | 회색 상자 프리팹 → JSON → `SimMap` → 같은 막힌 칸 |
+| `MapValidator_Rules` | §8.1 각 규칙(Addressable 미등록·`MapId` 불일치 포함) |
+| `MapTable_UpToDate` | 맵 프리팹을 다시 내보낸 결과 = 커밋된 `MapTable.json` |
+| `EnemyDeck_MirroredAtAssembly` | 왼쪽 좌표 스냅샷 → 적 위치·경유 지점 X 반전, 막힌 칸 옮김 |
+| `EnemyDeck_SameBuildAsPlayer` | 같은 `HeroInfo`+라인업을 플레이어로/적으로 조립 → 위치 부호만 다르고 능력치·스킬·작전 8행·리더 자질 같음 |
+| `EnemyDeck_ConvertedMatchesOldPresets` | 옮긴 프리셋 1·2 = 옮기기 전 조립 결과(§10.3) |
+| `EnemyDeckValidator_Rules` | §8.2 각 규칙 |
+| `MapLoadFailure_ReturnsToLobby` | 로드 실패·`MapId` 불일치 → `EnterFormation` 안 부름, 로비 요청 1회(`SceneFlow` 대역) |
+| `Route_CancelledByRetreat` | 경로 중 보존 후퇴 시작 틱에 해제, 후퇴 끝난 뒤 평소 AI |
+| `EnemyDeckExport_CopiesAll` | 내보내기 변환(§10.1 표): 유전·작전 8행·경유 지점 보존, Id 바꿈, 좌표 그대로 |
+| `Route_Symmetric` | 거울 배치 + 거울 경유 지점 + 대칭 맵 → 두 팀 결과 대칭 |
+
+## §12 시뮬레이션 (사용자 시나리오)
+1. **로비 덱 편집**: 궁수 리나를 누름 → 팝업 `경로 찍기` → 무대 왼쪽 위 땅을 누름(① 생김, 직선) → 앞쪽을 누름(② 생김, 자동 종료) → 저장. 세이브 `LineupEntryData.Waypoints` 2개.
+2. **매치 시작**: `MatchLauncher.Start` → seed → `PickMap` = 숲 → 프리팹 로드 → 조명 적용 → Formation → Setup 화면. 리나의 ②가 큰 바위 안 → `Normalize`로 바위 옆으로 옮겨져 보임, 선은 바위를 돌아감. ②를 끌어 바위 뒤로 옮김(draft만 바뀜, 프리셋 그대로).
+3. **전투 시작**: `Build`(map = 숲) → 리나 `PendingWaypoints` = ①② → 라운드 1 sim ctor → `RouteActive`. 적(적 덱 6 "좌측 우회", 왼쪽 좌표로 저장된 것을 X 반전)도 경로 2개.
+4. **라운드 1**: 리나가 ①로 걸어가며 사거리 안 적을 쏜다(경로 유지). 맞아도 계속 간다. ② 도착 → 다음 틱부터 Retreat 역할대로 카이팅. 아군 선이 흐리게 보이다 도착과 함께 사라짐. 적 좌측 우회조는 바위 왼쪽으로 돌아온다.
+5. **라운드 1 끝 → TacticEdit**: draft 경유 지점 비워짐 → 화면에 지점 없음. 상대가 왼쪽으로 온 걸 보고 전사 그라르의 ①을 왼쪽 길목에 찍음 → `ApplyPlayerTactics` → 그라르 `Pending` = ①.
+6. **라운드 2**: 그라르만 경로, 적은 평소 AI. → 매치 끝 → 결과 → 로비. 로비 프리셋의 리나 경유 지점은 1단계 값 그대로.
+- 빈칸 점검: (2)에서 프리셋 배치 좌표 자체가 바위 안이면? → §6.4. (3)에서 맵 로드 실패면? → §6.2 팝업 → 로비(아무것도 소모 안 함). (4)에서 리나가 보존 후퇴에 들어가면? → §4.2 그 틱에 경로 해제, 복귀 뒤 평소 AI. (5)에서 쓰러진 영웅의 지점은? → 선택 불가(§7.2), Pending 안 채움.
+
+## §13 Open Questions
+> **이 단계에서 막는 것: 없음.** (QA~QE 2026-11-27 사용자 결정)
+
+- ✅ **QA 배치 구역 안 장애물** — 허용. 막힌 칸이면 구역 안 가장 가까운 빈 자리(§6.4), 맵 검사로 구역 빈 칸 70% 이상 + 두 구역 연결(§8.1). design §3.1 정정.
+- ✅ **QB 강제 행동과 경로** — 보존 후퇴가 시작되면 경로 해제, 복귀 뒤 평소 AI(§4.2). 앞으로 도발처럼 이동을 강제하는 효과도 같은 규칙(사용자).
+- ✅ **QC 적 프리셋 = 덱 통째 스냅샷** — 유전·이름·작전 8행·경유 지점까지 다 기록(`EnemyDeckTable.json`, §2.4·§10). v2 방어 덱과 같은 형식. CSV `EnemyPresetTable`은 없애고 기존 2개는 같은 동작으로 옮김(사용자: "다 기록하는 게 맞다").
+- ✅ **QD 맵 로드 실패** — 열린 맵으로 대신하지 않고 팝업 → 로비, 아무것도 소모 안 함(§6.2). 개발 실수는 검증 결과 파일·커밋 훅·빌드 직전 검사로 미리 막음(§5.5). 다운로드 실패는 타이틀에서 막을 일(§15). 이유: 열린 맵 대체는 어뷰징 통로 + 서버 재시뮬과 어긋남(사용자).
+- ✅ **QE 세이브 schema** — 2 그대로(필드 추가뿐). design §5.4 정정.
+- ✅ **M1 리뷰 S1~S6** (2026-11-27 사용자 "추천안대로"):
+  - S1: 직선 검사에서 출발·도착 칸 제외 + 칸 크기 ≤ R×4/3 검증기 Error(§2.2·§3.5·§8.1).
+  - S2: 빈 칸 고르기 = 원래 점에 가장 가까운 칸 → 진영 거울 순서. A\* 칸 번호 동률도 팀 1은 좌우 뒤집음(§3.3·§3.4).
+  - S3: 다각형 안 밀어내기 동률 = 위·아래 면 → 자기 진영 쪽 → +Y(§3.7).
+  - 보충(같은 날 사용자 결정): 벽 양쪽 두 끝이 모두 붙은 경우 = 알려진 한계 / 칸 경계 점은 팀 1 X 거울 내림 + 경기장 크기 배수 검사 / 반지름 0 = Error.
+  - S4: 장애물 맵에서 목표점을 먼저 경기장 안으로 끌어옴(§3.5).
+  - S5: 잘못된 장애물 = M1 경고, M5부터 맵 로드 실패. 맵 검사와 같은 검사 함수(§3.1·§6.2·§8.1).
+  - S6: 원 중심 = +Y로 밀기(§3.7).
+- ⏸ **Q6 반투명 방식** — M5 착수 때 KayKit 머티리얼을 보고. 다시 볼 시점 = M5.
+- ⏸ **Q7 주광 그림자 거리(URP 에셋)** — 공용 에셋 변경이라 M5에서 물어봄.
+- ⏸ **Q9 A\* 횟수 상한** — 측정(M3)에서 틱 시간이 문제될 때.
+- ⏸ **Q10 경로 선 투명도·두께·색** — `TODO` 잠정값, M4 Play Mode에서.
+- ⏸ **Q11 도발 등 강제 이동 효과** — 그런 효과를 만들 때 §4.2 표에 `CancelRoute` 자리를 추가. 다시 볼 시점 = 도발 스킬 도입.
+- ⏸ **design Q11 적 덱 승률 범위·기준 덱** — M6 측정 전.
+- ✅ design Q1~Q10·Q7b — design 문서 그대로.
+
+## §14 경계 · 타이밍
+| 상태 | 시작 | 판정 | 끝 | 정상 동작 재개 |
+|---|---|---|---|---|
+| 경로 이동 | 라운드 sim ctor(1단계 직후) | 매 틱 6단계, 이동 뒤 `SqrDistance <= ArriveRadius²` | 마지막 지점 도착 틱 | **다음 틱** 6단계부터 평소 AI |
+| 경로 해제(강제 행동) | — | 보존 후퇴 시작 틱, `RetreatRemaining` 대입 직후 | 같은 틱(그 틱은 `RetreatTurn`) | 후퇴가 끝난 다음 틱부터 평소 AI(경로로 안 돌아감) |
+| 경로 일시 정지 | 이동 잠금·경직 > 0 | 6단계 진입 때 | 잠금·경직 0 | 같은 틱 |
+| 다시 찾기 | 목표 칸 변경·`Dirty`·라운드 첫 이동 | `PathFollower.Step` 진입 때 | — | 같은 틱 |
+| 밀어내기 | — | 매 틱, 경계 clamp 직후 | — | — |
+| 경유 지점 비움 | — | — | TacticEdit 진입(draft) / sim ctor(Pending) | 다음 라운드 |
+- 값 경계: 부풀린 원 `dist² ≤ (r+R)²`, 도착 `<=`, 칸 경계 위 점 = 내림 나눗셈(팀 0 오른쪽·위 칸, 팀 1은 X만 왼쪽 칸 — §3.3), 경기장 경계 밖 점 = clamp 후 판정(장애물 맵의 이동 목표점도 clamp 후 검사·이동, §3.5). 부풀린 경계 위(`==`)의 점은 막힘으로 보고 밀어낸다 — 밀어낸 점이 float 반올림으로 경계 안쪽 ulp에 걸려 다음 틱 다시 밀리는 미세 떨림은 허용(이동량 < 1 sim 단위, 결정성 영향 없음).
+- 입력: 경유 지점 0개 = 경로 없음 / NaN = 그 점 버림 / 3개 이상 = 앞 2개 / 막힌 칸 = 옮김. 적 덱 경유 지점 3개 이상·NaN·경기장 밖 = 적 덱 검사 Error(파일 미기록, §8.2). 옛 세이브 `Waypoints` null = 빈 목록.
+- **의도된 예외**: 거리 판정(사거리·유지 거리·가장 가까운 적·오라 반경)은 장애물을 무시한 직선 거리 그대로(D5).
+
+## §15 v2·v3+ 백로그
+- `[v2]` 맵·콘텐츠 다운로드와 검증은 타이틀 화면에서(로비 진입 전 — 매치 중 다운로드 실패가 없게, ✅QD) · 서버 재시뮬은 서버가 정한 맵으로 · 방어 덱 = `EnemyDeckData` 형식으로 서버 저장(§10.2) · 장비가 싸움에 쓰이게 되면 스냅샷에 장비 남기기(§2.4) · 맵 선택 확장(시즌 순환·방어자 선택, design Q9b) · 적 AI 30초 창 경유 지점 · A\* 상한.
+- `[v3+]` 높이·경사(그때 NavMesh 재평가) · 시야·사격 차단 · 동적 장애물 · 영웅끼리 충돌 · 맵 3개 이상 · 구운 조명(design Q4b).

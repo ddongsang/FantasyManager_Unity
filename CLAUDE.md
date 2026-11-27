@@ -108,6 +108,7 @@
 - **Determinism**: custom seeded RNG (`CombatRng`, xorshift128) — owned by `Combat`, part of the client+server shared-sim contract (NOT a shared Core util). Server-authoritative logic (breeding/gacha) does not use it (ADR 2026-09-11).
 - **Assembly layering**: `Data` is lowest (POCO/DTO/`IGameDataProvider`/`SaveData`, no deps); `Core` refs `Data`; domains ref `Data`+`Core` (ADR 2026-09-11).
 - **Composition root**: `App` asmdef (top of graph) owns bootstrap — creates/injects services, refs Core+all domains. `Core` stays infra-only (no domain refs); domain services live in domain asmdefs; the locator (`GameServices`) holds interfaces, `Register` opened to App via `InternalsVisibleTo` (ADR 2026-09-16).
+- **Pathfinding**: sim-internal grid A*, no NavMesh. Map data = prefab-authored → exported JSON; with `EnemyDeckTable.json`, these are the editor-generated exceptions to CSV→JSON, guarded by a validation result file + commit hook + pre-build check. A failed map load aborts the match (no open-map fallback) (ADR 2026-11-27).
 - **Client/server split**: 3 tiers — client-only (UI) / shared deterministic sim (combat) / server-authoritative (breeding, gacha, economy). v1 runs server-auth logic client-side but designs it as server-authoritative; formal asmdef split is v2 (ADR 2026-09-11).
 
 > Add to this section as you make architectural decisions. One line each. Detail goes in `docs/architecture.md` and `docs/decisions.md`.
@@ -146,7 +147,8 @@
   - Server-side result verification (clients simulate, server re-simulates with the same seed)
   - Gameplay surface complete: Rogue / Healer characters added, UI polished, season system live
   - **Data-driven AI graph for hero AI** — the v1 code evaluator is refactored behind a data-driven graph (Unity Behavior package or a custom graph), per-role assets, data swap without code changes. Evaluate Unity Behavior vs custom at that time (trade-offs-first rule).
-  - **NavMesh + AI pathfinding** via `com.unity.ai.navigation` (installed) — terrain-based movement replaces straight-line. Basic obstacles. Determinism: stabilize NavMesh path queries via seeded input or include path coordinates in server re-simulation.
+  - **Grid A* pathfinding inside the sim** (pure C#, `Combat`) — obstacle-aware movement replaces straight-line; NavMesh (`com.unity.ai.navigation`) is NOT used (server re-sim determinism, ADR 2026-11-27). Basic flat obstacles, 2 maps (scene-authored prefabs → exported `MapTable.json`). Per-hero waypoints (max 2). Re-evaluate NavMesh at v3+ height terrain.
+  - **Enemy decks = full deck snapshots** (`EnemyDeckTable.json`: `HeroInfo` incl. genetics + lineup incl. personal tactics/waypoints), the same format v2 defender decks will use; `EnemyPresetTable.csv` is retired (ADR 2026-11-27).
   - Gacha / league live with backend persistence
 - **v3+ — Live operations expansion**
   - Terrain diversity (height, line-of-sight blockers, corridors, 3–5 maps)
