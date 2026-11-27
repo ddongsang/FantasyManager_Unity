@@ -65,7 +65,7 @@ namespace FantasyManager.Data
                 if (tag.Category != CategoryClass && tag.Category != CategoryPersonality)
                 {
                     issues.Add(new DataIssue(false,
-                        $"RecruitTagTable: Id={tag.Id} Category '{tag.Category}' is not '{CategoryClass}' or '{CategoryPersonality}'."));
+                        $"RecruitTagTable: Id={tag.Id} Category '{tag.Category}' is not '{CategoryClass}' or '{CategoryPersonality}'.", DataIssueCodes.RecruitTagCategory));
                 }
             }
 
@@ -95,7 +95,7 @@ namespace FantasyManager.Data
                         if (!knownTokens.Contains(token))
                         {
                             issues.Add(new DataIssue(false,
-                                $"RecruitPoolTable: Id={row.Id} tag '{token}' is not in RecruitTagTable (it never biases anything)."));
+                                $"RecruitPoolTable: Id={row.Id} tag '{token}' is not in RecruitTagTable (it never biases anything).", DataIssueCodes.RecruitPoolTagUnknown));
                         }
                     }
                 }
@@ -133,7 +133,7 @@ namespace FantasyManager.Data
                 if (!HeroGrades.TryParse(time.Grade, out HeroGrade grade))
                 {
                     issues.Add(new DataIssue(false,
-                        $"RecruitTimeTable: Id={time.Id} Grade '{time.Grade}' is not one of N/R/SR/SSR (row never drawn)."));
+                        $"RecruitTimeTable: Id={time.Id} Grade '{time.Grade}' is not one of N/R/SR/SSR (row never drawn).", DataIssueCodes.RecruitTimeGrade));
                     continue;
                 }
                 if (time.DurationSeconds > 0 && time.Weight > 0) timeGrades.Add(grade);

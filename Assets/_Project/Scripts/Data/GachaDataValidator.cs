@@ -9,11 +9,28 @@ namespace FantasyManager.Data
         public readonly bool IsError;
         public readonly string Message;
 
-        public DataIssue(bool isError, string message)
+        /// <summary>Optional rule code (null for most issues). The Editor DataValidator promotes selected Warn codes to Error at import time (data-validator spec §4.3).</summary>
+        public readonly string Code;
+
+        public DataIssue(bool isError, string message, string code = null)
         {
             IsError = isError;
             Message = message;
+            Code = code;
         }
+    }
+
+    /// <summary>Rule codes for <see cref="DataIssue.Code"/> (data-validator spec §4.3 — the Warn rules the Editor import promotes to Error).</summary>
+    public static class DataIssueCodes
+    {
+        public const string GachaGradeParse = "Gacha.GradeParse";
+        public const string RewardMatchOutcome = "Reward.MatchOutcome";
+        public const string RewardModeOutcomeDuplicate = "Reward.ModeOutcomeDuplicate";
+        public const string RewardEssenceKey = "Reward.EssenceKey";
+        public const string SkillUnknownEnum = "Skill.UnknownEnum";
+        public const string RecruitTagCategory = "Recruit.TagCategory";
+        public const string RecruitPoolTagUnknown = "Recruit.PoolTagUnknown";
+        public const string RecruitTimeGrade = "Recruit.TimeGrade";
     }
 
     /// <summary>
@@ -68,7 +85,8 @@ namespace FantasyManager.Data
                 if (!HeroGrades.TryParse(c.Grade, out HeroGrade grade))
                 {
                     issues.Add(new DataIssue(false,
-                        $"CharacterTable: Id={c.Id} Grade '{c.Grade}' is not one of N/R/SR/SSR (runtime treats it as N)."));
+                        $"CharacterTable: Id={c.Id} Grade '{c.Grade}' is not one of N/R/SR/SSR (runtime treats it as N).",
+                        DataIssueCodes.GachaGradeParse));
                 }
                 gradeById[c.Id] = grade;
             }

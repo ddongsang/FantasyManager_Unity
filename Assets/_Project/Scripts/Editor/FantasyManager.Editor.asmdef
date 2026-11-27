@@ -2,7 +2,9 @@
     "name": "FantasyManager.Editor",
     "references": [
         "FantasyManager.Data",
-        "FantasyManager.Core"
+        "FantasyManager.Core",
+        "FantasyManager.Combat",
+        "FantasyManager.Genetics"
     ],
     "includePlatforms": [
         "Editor"

@@ -66,11 +66,11 @@ namespace FantasyManager.Data
 
                 if (Array.IndexOf(OutcomeNames, row.MatchOutcome) < 0)
                 {
-                    issues.Add(new DataIssue(false, $"{tag} MatchOutcome '{row.MatchOutcome}' is not Win/Lose/Draw (row unused)."));
+                    issues.Add(new DataIssue(false, $"{tag} MatchOutcome '{row.MatchOutcome}' is not Win/Lose/Draw (row unused).", DataIssueCodes.RewardMatchOutcome));
                 }
                 if (!seenPairs.Add(row.PvPMode + "\u001f" + row.MatchOutcome))
                 {
-                    issues.Add(new DataIssue(false, $"{tag} duplicates an earlier PvPMode × MatchOutcome row (first row wins)."));
+                    issues.Add(new DataIssue(false, $"{tag} duplicates an earlier PvPMode × MatchOutcome row (first row wins).", DataIssueCodes.RewardModeOutcomeDuplicate));
                 }
 
                 if (row.GoldReward < 0) issues.Add(new DataIssue(true, $"{tag} GoldReward={row.GoldReward} must be >= 0."));
@@ -84,7 +84,7 @@ namespace FantasyManager.Data
                 }
                 else if (row.EssenceReward <= 0 && !string.IsNullOrEmpty(row.EssenceKey) && !keyKnown)
                 {
-                    issues.Add(new DataIssue(false, $"{tag} EssenceKey '{row.EssenceKey}' is not in EssenceTypeTable (unused: reward is 0)."));
+                    issues.Add(new DataIssue(false, $"{tag} EssenceKey '{row.EssenceKey}' is not in EssenceTypeTable (unused: reward is 0).", DataIssueCodes.RewardEssenceKey));
                 }
             }
 

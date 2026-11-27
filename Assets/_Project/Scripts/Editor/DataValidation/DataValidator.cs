@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using FantasyManager.Combat;
+using FantasyManager.Data;
+using FantasyManager.Genetics;
+
+namespace FantasyManager.Editor
+{
+    /// <summary>
+    /// Import-time data validation (data-validator spec §4): cross-table references, enum names, value ranges,
+    /// plus the existing runtime validators with selected Warn rules re-classified as Error (by
+    /// <see cref="DataIssue.Code"/>). Pure static, engine-free. A null table (failed Phase 1) skips every rule
+    /// that reads it, as the source or as a reference target (spec §10).
+    ///
+    /// Enum names are checked against the REAL enums (Combat / Genetics) with the same rules as the runtime
+    /// parsers: a name only — no numeric string ("3") and no comma combination ("A, B") — case rule per column.
+    /// </summary>
+    public static class DataValidator
+    {
+        private static readonly string[] PvPModes = { "SyncPvP", "AsyncPvP" };
+
+        public static List<DataIssue> Validate(ImportedTables t)
+        {
+            var o = new List<DataIssue>();
+            if (t == null) return o;
+
+            ValidateCharacter(t, o);
+            ValidateHeroClass(t, o);
+            ValidateDominanceTables(t, o);
+            ValidateLeaderTrait(t, o);
+            ValidateTactics(t, o);
+            ValidateEnemyPreset(t, o);
+            ValidateTeamInstruction(t, o);
+            ValidateMatchReward(t, o);
+            ValidateSeasonReward(t, o);
+            RunRuntimeValidators(t, o);
+            return o;
+        }
+
+        // ── CharacterTable ────────────────────────────────────────────────
+        private static void ValidateCharacter(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.Character == null) return;
+
+            HashSet<int> personalityIds = IdSet(t.PersonalityDominance, r => r.Id);
+            HashSet<int> skillIds = IdSet(t.SkillBasicDominance, r => r.Id);
+            HashSet<int> traitIds = IdSet(t.LeaderTrait, r => r.Id);
+            HashSet<string> classIds = StringSet(t.HeroClass, r => r.ClassId);
+
+            foreach (CharacterData c in t.Character)
+            {
+                if (c == null) continue;
+                const string T = "CharacterTable";
+
+                if (personalityIds != null && !personalityIds.Contains(c.InitialPersonalityId))
+                    Bad(o, T, c.Id, "InitialPersonalityId", c.InitialPersonalityId, "not found in PersonalityDominanceTable");
+                if (skillIds != null && !skillIds.Contains(c.InitialBasicSkillId))
+                    Bad(o, T, c.Id, "InitialBasicSkillId", c.InitialBasicSkillId, "not found in SkillBasicDominanceTable");
+                if (classIds != null && (c.ClassId == null || !classIds.Contains(c.ClassId)))
+                    Bad(o, T, c.Id, "ClassId", c.ClassId, "not found in HeroClassTable");
+                if (traitIds != null && !traitIds.Contains(c.InitialLeaderTraitId))
+                    Bad(o, T, c.Id, "InitialLeaderTraitId", c.InitialLeaderTraitId, "not found in LeaderTraitTable");
+
+                if (!HeroGrades.TryParse(c.Grade, out _))
+                    Bad(o, T, c.Id, "Grade", c.Grade, "is not one of N/R/SR/SSR");
+
+                if (!(c.BaseHP > 0)) Bad(o, T, c.Id, "BaseHP", c.BaseHP, "must be > 0");
+                if (!(c.BaseAttack > 0)) Bad(o, T, c.Id, "BaseAttack", c.BaseAttack, "must be > 0");
+                if (!(c.BaseSpeed > 0)) Bad(o, T, c.Id, "BaseSpeed", c.BaseSpeed, "must be > 0");
+                if (!(c.BaseDefense >= 0)) Bad(o, T, c.Id, "BaseDefense", c.BaseDefense, "must be >= 0");
+            }
+        }
+
+        // ── HeroClassTable ────────────────────────────────────────────────
+        private static void ValidateHeroClass(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.HeroClass == null) return;
+            HashSet<string> classIds = StringSet(t.HeroClass, r => r.ClassId);
+
+            foreach (HeroClassData h in t.HeroClass)
+            {
+                if (h == null) continue;
+                const string T = "HeroClassTable";
+
+                if (h.BaseClassId == null || !classIds.Contains(h.BaseClassId))
+                    Bad(o, T, h.Id, "BaseClassId", h.BaseClassId, "not found in HeroClassTable.ClassId");
+
+                if (!(h.BaseAttackRange > 0f)) Bad(o, T, h.Id, "BaseAttackRange", h.BaseAttackRange, "must be > 0");
+                if (!InRange(h.BaseEvadeChance, 0f, 100f)) Bad(o, T, h.Id, "BaseEvadeChance", h.BaseEvadeChance, "must be within 0~100");
+                if (!InRange(h.BaseCritChance, 0f, 100f)) Bad(o, T, h.Id, "BaseCritChance", h.BaseCritChance, "must be within 0~100");
+                if (!(h.BaseCritMultiplier >= 1f)) Bad(o, T, h.Id, "BaseCritMultiplier", h.BaseCritMultiplier, "must be >= 1");
+                if (!(h.TierLevel >= 1)) Bad(o, T, h.Id, "TierLevel", h.TierLevel, "must be >= 1");
+            }
+        }
+
+        // ── Dominance columns (Personality / SkillBasic) ──────────────────
+        private static void ValidateDominanceTables(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.PersonalityDominance != null)
+            {
+                foreach (PersonalityAlleleData r in t.PersonalityDominance)
+                {
+                    if (r != null && !IsEnumName<AlleleDominance>(r.Dominance, true, false))
+                        Bad(o, "PersonalityDominanceTable", r.Id, "Dominance", r.Dominance, "is not Dominant/Recessive");
+                }
+            }
+            if (t.SkillBasicDominance != null)
+            {
+                foreach (SkillBasicAlleleData r in t.SkillBasicDominance)
+                {
+                    if (r != null && !IsEnumName<AlleleDominance>(r.Dominance, true, false))
+                        Bad(o, "SkillBasicDominanceTable", r.Id, "Dominance", r.Dominance, "is not Dominant/Recessive");
+                }
+            }
+        }
+
+        // ── LeaderTraitTable ──────────────────────────────────────────────
+        private static void ValidateLeaderTrait(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.LeaderTrait == null) return;
+            const string T = "LeaderTraitTable";
+
+            foreach (LeaderTraitData r in t.LeaderTrait)
+            {
+                if (r == null) continue;
+
+                if (!IsEnumName<AlleleDominance>(r.Dominance, true, false))
+                    Bad(o, T, r.Id, "Dominance", r.Dominance, "is not Dominant/Recessive");
+
+                // Case-sensitive, None excluded (LeaderTraitDef.Resolve parity).
+                if (!IsEnumName<LeaderEffectType>(r.EffectType, false, true))
+                {
+                    Bad(o, T, r.Id, "EffectType", r.EffectType, "is not a LeaderEffectType");
+                    continue;
+                }
+
+                LeaderEffectType type = (LeaderEffectType)Enum.Parse(typeof(LeaderEffectType), r.EffectType, false);
+                if (type == LeaderEffectType.SkillKillRefund || type == LeaderEffectType.SkillCastRefund)
+                {
+                    if (!InRange(r.Param1, 0f, 1f)) Bad(o, T, r.Id, "Param1", r.Param1, $"must be within 0~1 for {type}");
+                }
+                if (type == LeaderEffectType.SkillCastRefund)
+                {
+                    if (!InRange(r.Param2, 0f, 1f)) Bad(o, T, r.Id, "Param2", r.Param2, $"must be within 0~1 for {type}");
+                }
+            }
+        }
+
+        // ── Tactic condition / action / default tactic / default hero role ─
+        private static void ValidateTactics(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.TacticCondition != null)
+            {
+                foreach (TacticConditionData r in t.TacticCondition)
+                {
+                    if (r == null) continue;
+                    if (!IsEnumName<ConditionCategory>(r.Category, true, true))
+                        Bad(o, "TacticConditionTable", r.Id, "Category", r.Category, "is not a ConditionCategory");
+                    if (!IsEnumName<Comparator>(r.Comparator, true, true))
+                        Bad(o, "TacticConditionTable", r.Id, "Comparator", r.Comparator, "is not a Comparator");
+                }
+            }
+
+            if (t.TacticAction != null)
+            {
+                foreach (TacticActionData r in t.TacticAction)
+                {
+                    if (r == null) continue;
+                    if (!IsEnumName<ActionCategory>(r.Category, true, true))
+                        Bad(o, "TacticActionTable", r.Id, "Category", r.Category, "is not an ActionCategory");
+                    if (!IsEnumName<TargetSelector>(r.TargetSelector, true, true))
+                        Bad(o, "TacticActionTable", r.Id, "TargetSelector", r.TargetSelector, "is not a TargetSelector");
+                }
+            }
+
+            HashSet<string> classIds = StringSet(t.HeroClass, r => r.ClassId);
+            HashSet<int> conditionIds = IdSet(t.TacticCondition, r => r.Id);
+            HashSet<int> actionIds = IdSet(t.TacticAction, r => r.Id);
+
+            if (t.DefaultTactic != null)
+            {
+                const string T = "DefaultTacticTable";
+                var seenSlots = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (DefaultTacticData r in t.DefaultTactic)
+                {
+                    if (r == null) continue;
+
+                    if (classIds != null && (r.ClassId == null || !classIds.Contains(r.ClassId)))
+                        Bad(o, T, r.Id, "ClassId", r.ClassId, "not found in HeroClassTable");
+
+                    // ConditionId 0 = no condition (ConditionEvaluator parity).
+                    if (r.ConditionId != 0 && conditionIds != null && !conditionIds.Contains(r.ConditionId))
+                        Bad(o, T, r.Id, "ConditionId", r.ConditionId, "not found in TacticConditionTable");
+
+                    // ActionId 0 = empty slot — valid only together with ConditionId 0 (LineupDefaults.IsEmptySlot).
+                    if (r.ActionId == 0)
+                    {
+                        if (r.ConditionId != 0)
+                            Bad(o, T, r.Id, "ActionId", r.ActionId, "is 0 (empty) but ConditionId is not 0");
+                    }
+                    else if (actionIds != null && !actionIds.Contains(r.ActionId))
+                    {
+                        Bad(o, T, r.Id, "ActionId", r.ActionId, "not found in TacticActionTable");
+                    }
+
+                    if (!IsEnumName<TacticTarget>(r.ConditionTarget, true, false))
+                        Bad(o, T, r.Id, "ConditionTarget", r.ConditionTarget, "is not a TacticTarget");
+
+                    if (!(r.SlotIndex >= 0)) Bad(o, T, r.Id, "SlotIndex", r.SlotIndex, "must be >= 0");
+                    if (!seenSlots.Add(r.ClassId + "\u001f" + r.SlotIndex))
+                        Bad(o, T, r.Id, "SlotIndex", r.SlotIndex, $"duplicates an earlier row of ClassId '{r.ClassId}'");
+                    if (!(r.UtilityScore >= 0f)) Bad(o, T, r.Id, "UtilityScore", r.UtilityScore, "must be >= 0");
+                }
+            }
+
+            if (t.DefaultHeroRole != null)
+            {
+                const string T = "DefaultHeroRoleTable";
+                var seenClasses = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (DefaultHeroRoleData r in t.DefaultHeroRole)
+                {
+                    if (r == null) continue;
+
+                    if (classIds != null && (r.ClassId == null || !classIds.Contains(r.ClassId)))
+                        Bad(o, T, r.Id, "ClassId", r.ClassId, "not found in HeroClassTable");
+                    if (r.ClassId != null && !seenClasses.Add(r.ClassId))
+                        Bad(o, T, r.Id, "ClassId", r.ClassId, "duplicates an earlier row");
+
+                    if (!IsEnumName<PositionBehavior>(r.Position, true, false))
+                        Bad(o, T, r.Id, "Position", r.Position, "is not a PositionBehavior");
+                    if (!IsEnumName<TargetPriority>(r.Target, true, false))
+                        Bad(o, T, r.Id, "Target", r.Target, "is not a TargetPriority");
+                    if (!IsEnumName<ReactionPattern>(r.Reaction, true, false))
+                        Bad(o, T, r.Id, "Reaction", r.Reaction, "is not a ReactionPattern");
+                }
+            }
+        }
+
+        // ── EnemyPresetTable ──────────────────────────────────────────────
+        private static void ValidateEnemyPreset(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.EnemyPreset == null) return;
+            const string T = "EnemyPresetTable";
+            HashSet<int> charIds = IdSet(t.Character, r => r.Id);
+
+            foreach (EnemyPresetData p in t.EnemyPreset)
+            {
+                if (p == null) continue;
+
+                int[] ids = { p.Slot0_CharId, p.Slot1_CharId, p.Slot2_CharId, p.Slot3_CharId, p.Slot4_CharId };
+                string[] pos = { p.Slot0_Position, p.Slot1_Position, p.Slot2_Position, p.Slot3_Position, p.Slot4_Position };
+                string[] tgt = { p.Slot0_Target, p.Slot1_Target, p.Slot2_Target, p.Slot3_Target, p.Slot4_Target };
+                string[] rea = { p.Slot0_Reaction, p.Slot1_Reaction, p.Slot2_Reaction, p.Slot3_Reaction, p.Slot4_Reaction };
+
+                for (int s = 0; s < 5; s++)
+                {
+                    if (ids[s] == 0) continue; // empty slot — nothing else is checked
+
+                    if (charIds != null && !charIds.Contains(ids[s]))
+                        Bad(o, T, p.Id, $"Slot{s}_CharId", ids[s], "not found in CharacterTable");
+                    if (!IsEnumName<PositionBehavior>(pos[s], true, false))
+                        Bad(o, T, p.Id, $"Slot{s}_Position", pos[s], "is not a PositionBehavior");
+                    if (!IsEnumName<TargetPriority>(tgt[s], true, false))
+                        Bad(o, T, p.Id, $"Slot{s}_Target", tgt[s], "is not a TargetPriority");
+                    if (!IsEnumName<ReactionPattern>(rea[s], true, false))
+                        Bad(o, T, p.Id, $"Slot{s}_Reaction", rea[s], "is not a ReactionPattern");
+                }
+
+                if (p.LeaderSlot < 0 || p.LeaderSlot > 4)
+                    Bad(o, T, p.Id, "LeaderSlot", p.LeaderSlot, "out of range 0~4");
+                else if (ids[p.LeaderSlot] == 0)
+                    Bad(o, T, p.Id, "LeaderSlot", p.LeaderSlot, "points at an empty slot");
+
+                // Empty / "None" = no tactic (pass); anything else must be a name.
+                if (!string.IsNullOrEmpty(p.EnemyMoveTactic) && !IsEnumName<MoveTactic>(p.EnemyMoveTactic, true, false))
+                    Bad(o, T, p.Id, "EnemyMoveTactic", p.EnemyMoveTactic, "is not a MoveTactic");
+                if (!string.IsNullOrEmpty(p.EnemyOpTactic) && !IsEnumName<OpTactic>(p.EnemyOpTactic, true, false))
+                    Bad(o, T, p.Id, "EnemyOpTactic", p.EnemyOpTactic, "is not an OpTactic");
+            }
+        }
+
+        // ── TeamInstructionTable ──────────────────────────────────────────
+        private static void ValidateTeamInstruction(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.TeamInstruction == null) return;
+            const string T = "TeamInstructionTable";
+
+            foreach (TeamInstructionData r in t.TeamInstruction)
+            {
+                if (r == null) continue;
+
+                if (string.Equals(r.Category, "Move", StringComparison.Ordinal))
+                {
+                    if (!IsEnumName<MoveTactic>(r.Value, true, true))
+                        Bad(o, T, r.Id, "Value", r.Value, "is not a MoveTactic");
+                }
+                else if (string.Equals(r.Category, "Op", StringComparison.Ordinal))
+                {
+                    if (!IsEnumName<OpTactic>(r.Value, true, true))
+                        Bad(o, T, r.Id, "Value", r.Value, "is not an OpTactic");
+                }
+                else
+                {
+                    Bad(o, T, r.Id, "Category", r.Category, "is not Move/Op");
+                }
+            }
+        }
+
+        // ── MatchRewardTable / SeasonRewardTable ──────────────────────────
+        private static void ValidateMatchReward(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.MatchReward == null) return;
+            foreach (MatchRewardData r in t.MatchReward)
+            {
+                if (r != null && Array.IndexOf(PvPModes, r.PvPMode) < 0)
+                    Bad(o, "MatchRewardTable", r.Id, "PvPMode", r.PvPMode, "is not SyncPvP/AsyncPvP");
+            }
+        }
+
+        private static void ValidateSeasonReward(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.SeasonReward == null) return;
+            foreach (SeasonRewardData r in t.SeasonReward)
+            {
+                if (r == null) continue;
+                if (!(r.GoldReward >= 0)) Bad(o, "SeasonRewardTable", r.Id, "GoldReward", r.GoldReward, "must be >= 0");
+                if (!(r.EssenceReward >= 0)) Bad(o, "SeasonRewardTable", r.Id, "EssenceReward", r.EssenceReward, "must be >= 0");
+                if (!(r.PremiumCurrencyReward >= 0)) Bad(o, "SeasonRewardTable", r.Id, "PremiumCurrencyReward", r.PremiumCurrencyReward, "must be >= 0");
+            }
+        }
+
+        // ── Shared runtime validators (Data layer) + §4.3 promotion by Code ─
+        private static void RunRuntimeValidators(ImportedTables t, List<DataIssue> o)
+        {
+            // combat-projectile §2: negative ProjectileSpeed → Error (+ corrected to 0 in place; nothing is written anyway).
+            if (t.HeroClass != null)
+                AddPromoted(o, CsvTableValidator.SanitizeProjectileSpeeds(t.HeroClass));
+
+            // Gacha_TenPull_MinGrade from ConstantTable (fallback SR = runtime default).
+            if (t.Character != null && t.GachaBanner != null && t.GachaBannerChar != null)
+            {
+                HeroGrade tenPullMinGrade = HeroGrade.SR;
+                if (t.Constant != null)
+                {
+                    foreach (ConstantData c in t.Constant)
+                    {
+                        if (c != null && c.Key == "Gacha_TenPull_MinGrade") { tenPullMinGrade = (HeroGrade)c.IntValue; break; }
+                    }
+                }
+                AddPromoted(o, CsvTableValidator.ValidateBanners(t.GachaBanner, t.GachaBannerChar, t.Character, tenPullMinGrade));
+            }
+
+            if (t.Character != null && t.RecruitPool != null && t.RecruitTag != null && t.RecruitTime != null)
+                AddPromoted(o, CsvTableValidator.ValidateRecruit(t.RecruitPool, t.RecruitTag, t.RecruitTime, t.Character));
+
+            if (t.Constant != null && t.EssenceType != null)
+                AddPromoted(o, CsvTableValidator.ValidateBreeding(t.Constant, t.EssenceType));
+
+            if (t.MatchReward != null && t.Constant != null && t.EssenceType != null)
+                AddPromoted(o, CsvTableValidator.ValidateRewards(t.MatchReward, t.Constant, t.EssenceType));
+
+            if (t.Skill != null)
+                AddPromoted(o, CsvTableValidator.ValidateSkills(t.Skill, t.SkillBasicDominance, t.HeroClass));
+        }
+
+        private static void AddPromoted(List<DataIssue> o, List<DataIssue> issues)
+        {
+            foreach (DataIssue issue in issues)
+            {
+                if (!issue.IsError && issue.Code != null)
+                {
+                    // The Gacha Grade parse failure is already an Error from the CharacterTable.Grade rule above
+                    // (spec §4.3 "하나로") — drop the duplicate instead of listing it twice.
+                    if (issue.Code == DataIssueCodes.GachaGradeParse) continue;
+                    if (IsPromotedCode(issue.Code))
+                    {
+                        o.Add(new DataIssue(true, issue.Message, issue.Code));
+                        continue;
+                    }
+                }
+                o.Add(issue);
+            }
+        }
+
+        private static bool IsPromotedCode(string code)
+        {
+            switch (code)
+            {
+                case DataIssueCodes.RewardMatchOutcome:
+                case DataIssueCodes.RewardModeOutcomeDuplicate:
+                case DataIssueCodes.RewardEssenceKey:
+                case DataIssueCodes.SkillUnknownEnum:
+                case DataIssueCodes.RecruitTagCategory:
+                case DataIssueCodes.RecruitPoolTagUnknown:
+                case DataIssueCodes.RecruitTimeGrade:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        // ── helpers ───────────────────────────────────────────────────────
+        /// <summary>
+        /// Name-only enum check: non-empty, starts with a letter, no ',' (flag combination), parses (ignoreCase per
+        /// column) to a DEFINED value; optionally rejects the zero/None value. Numeric strings never pass.
+        /// </summary>
+        public static bool IsEnumName<T>(string s, bool ignoreCase, bool excludeNone) where T : struct, Enum
+        {
+            if (string.IsNullOrEmpty(s) || !char.IsLetter(s[0]) || s.IndexOf(',') >= 0) return false;
+            if (!Enum.TryParse(s, ignoreCase, out T v) || !Enum.IsDefined(typeof(T), v)) return false;
+            return !excludeNone || !EqualityComparer<T>.Default.Equals(v, default);
+        }
+
+        private static bool InRange(float v, float min, float max) => v >= min && v <= max; // NaN → false
+
+        private static void Bad(List<DataIssue> o, string table, int id, string column, object value, string reason) =>
+            o.Add(new DataIssue(true, $"{table}: Id={id} {column} '{value}' {reason}."));
+
+        private static HashSet<int> IdSet<TRow>(List<TRow> rows, Func<TRow, int> id) where TRow : class
+        {
+            if (rows == null) return null;
+            var set = new HashSet<int>();
+            foreach (TRow r in rows)
+            {
+                if (r != null) set.Add(id(r));
+            }
+            return set;
+        }
+
+        private static HashSet<string> StringSet<TRow>(List<TRow> rows, Func<TRow, string> key) where TRow : class
+        {
+            if (rows == null) return null;
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TRow r in rows)
+            {
+                string k = r != null ? key(r) : null;
+                if (k != null) set.Add(k);
+            }
+            return set;
+        }
+    }
+}

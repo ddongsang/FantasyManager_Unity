@@ -7,9 +7,8 @@ namespace FantasyManager.Editor
     /// <summary>
     /// Table-agnostic validation primitives (static-data-pipeline spec §4.4)
     /// — pure static, unit-testable. Header/duplicate checks are hard
-    /// errors that block writing that table's JSON. Cross-table reference
-    /// checks are handled separately by CsvToJsonImporter as warnings only
-    /// (spec §13 Q11) — not part of this class.
+    /// errors. Cross-table rules live in DataValidator; any Error (here or
+    /// there) blocks writing ALL JSON (data-validator spec §2).
     /// </summary>
     public static class CsvTableValidator
     {
@@ -30,7 +29,7 @@ namespace FantasyManager.Editor
         /// Acquisition spec §3.1 banner checks — delegates to the shared Data-layer
         /// <see cref="GachaDataValidator"/> (same rules as runtime GachaService and the
         /// shipped-data test), incl. the CharacterTable.Grade check. The importer logs
-        /// the issues and never blocks writing JSON.
+        /// the issues; any Error blocks ALL JSON (data-validator spec §2).
         /// </summary>
         public static List<DataIssue> ValidateBanners(
             IReadOnlyList<GachaBannerData> banners,
@@ -42,7 +41,7 @@ namespace FantasyManager.Editor
         /// <summary>
         /// Acquisition spec §7.4 recruit checks — delegates to the shared Data-layer
         /// <see cref="RecruitDataValidator"/> (same rules as runtime RecruitService and the
-        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// shipped-data test). Any Error blocks ALL JSON at import (DataValidator, data-validator spec §2).
         /// </summary>
         public static List<DataIssue> ValidateRecruit(
             IReadOnlyList<RecruitPoolData> pool,
@@ -54,7 +53,7 @@ namespace FantasyManager.Editor
         /// <summary>
         /// Acquisition spec §8.5 breeding constant checks — delegates to the shared Data-layer
         /// <see cref="BreedingDataValidator"/> (same rules as runtime BreedingSlotService and the
-        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// shipped-data test). Any Error blocks ALL JSON at import (DataValidator, data-validator spec §2).
         /// </summary>
         public static List<DataIssue> ValidateBreeding(
             IReadOnlyList<ConstantData> constants,
@@ -64,7 +63,7 @@ namespace FantasyManager.Editor
         /// <summary>
         /// Rewards-season spec §5.5 reward checks — delegates to the shared Data-layer
         /// <see cref="RewardDataValidator"/> (same rules as runtime MatchSettlementService and the
-        /// shipped-data test). The importer logs the issues and never blocks writing JSON.
+        /// shipped-data test). Any Error blocks ALL JSON at import (DataValidator, data-validator spec §2).
         /// </summary>
         public static List<DataIssue> ValidateRewards(
             IReadOnlyList<MatchRewardData> rewards,
@@ -76,7 +75,7 @@ namespace FantasyManager.Editor
         /// Skills spec §2.2 SkillTable checks — delegates to the shared Data-layer
         /// <see cref="SkillDataValidator"/> (same rules as the shipped-data test). Alleles / classes may be
         /// null (that table failed to convert) — their cross-checks are then skipped. The importer logs the
-        /// issues and never blocks writing JSON.
+        /// issues; any Error blocks ALL JSON (data-validator spec §2).
         /// </summary>
         public static List<DataIssue> ValidateSkills(
             IReadOnlyList<SkillData> skills,
@@ -87,7 +86,7 @@ namespace FantasyManager.Editor
         /// <summary>
         /// combat-projectile §2 — a negative HeroClassTable.ProjectileSpeed is an Error and is
         /// corrected IN PLACE to 0 (melee) so the written JSON is sane. 0 (melee) and positive values
-        /// pass untouched. The importer logs the issues and never blocks writing JSON. (Runtime
+        /// pass untouched. Any Error blocks ALL JSON at import (DataValidator, data-validator spec §2). (Runtime
         /// CombatantFactory.BuildStats applies the same "&lt;= 0 → 0" floor for un-sanitized data.)
         /// </summary>
         public static List<DataIssue> SanitizeProjectileSpeeds(IReadOnlyList<HeroClassData> rows)

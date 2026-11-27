@@ -15,190 +15,258 @@ namespace FantasyManager.Editor
     /// Assets/_Project/Data/{Table}.csv, validates, reshapes UE-only fields,
     /// and writes Assets/StreamingAssets/GameData/{Table}.json.
     ///
-    /// Validation (spec §4.4): header/type/duplicate-id failures are HARD
-    /// errors — that table's JSON is not written, other tables continue.
-    /// Cross-table reference checks (spec §13 Q11) are WARNING only and
-    /// never block writing.
+    /// Validation (data-validator spec): Phase 1 (header/type/duplicate-id) and
+    /// Phase 2 (DataValidator: references, enum names, ranges) failures are all
+    /// Errors, and ANY Error blocks ALL JSON (atomic write). A result file with
+    /// pass/fail + CSV hashes is always written (read by the commit hook).
     /// </summary>
     public static class CsvToJsonImporter
     {
+        private const int TotalTables = 21;
+
+        /// <summary>Default location of the validation result file (git-ignored, survives Unity launches).</summary>
+        public static string DefaultResultPath =>
+            Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "data-validation", "last-result.json");
+
         [MenuItem("FantasyManager/Data/Convert CSV → JSON")]
         public static void ConvertAll()
         {
             string dataFolder = Path.Combine(Application.dataPath, "_Project", "Data");
             string outputFolder = Path.Combine(Application.dataPath, "StreamingAssets", "GameData");
-            Directory.CreateDirectory(outputFolder);
 
-            // ── Phase 1: parse + self-contained validation (header/type/dup id) ──
-            bool okConstant = TryConvertConstantTable(dataFolder, out var constantRows);
-            bool okCharacter = TryConvertCharacterTable(dataFolder, out var characterRows);
-            bool okPersonality = TryConvertPersonalityDominanceTable(dataFolder, out var personalityRows);
-            bool okSkillBasic = TryConvertSkillBasicDominanceTable(dataFolder, out var skillBasicRows);
-            bool okHeroClass = TryConvertHeroClassTable(dataFolder, out var heroClassRows);
-            bool okTacticCondition = TryConvertTacticConditionTable(dataFolder, out var tacticConditionRows);
-            bool okTacticAction = TryConvertTacticActionTable(dataFolder, out var tacticActionRows);
-            bool okDefaultTactic = TryConvertDefaultTacticTable(dataFolder, out var defaultTacticRows);
-            bool okDefaultHeroRole = TryConvertDefaultHeroRoleTable(dataFolder, out var defaultHeroRoleRows);
-            bool okEnemyPreset = TryConvertEnemyPresetTable(dataFolder, out var enemyPresetRows);
-            bool okTeamInstruction = TryConvertTeamInstructionTable(dataFolder, out var teamInstructionRows);
-            bool okMatchReward = TryConvertMatchRewardTable(dataFolder, out var matchRewardRows);
-            bool okSeasonReward = TryConvertSeasonRewardTable(dataFolder, out var seasonRewardRows);
-            bool okGachaBanner = TryConvertGachaBannerTable(dataFolder, out var gachaBannerRows);
-            bool okGachaBannerChar = TryConvertGachaBannerCharTable(dataFolder, out var gachaBannerCharRows);
-            bool okRecruitPool = TryConvertRecruitPoolTable(dataFolder, out var recruitPoolRows);
-            bool okRecruitTag = TryConvertRecruitTagTable(dataFolder, out var recruitTagRows);
-            bool okRecruitTime = TryConvertRecruitTimeTable(dataFolder, out var recruitTimeRows);
-            bool okEssenceType = TryConvertEssenceTypeTable(dataFolder, out var essenceTypeRows);
-            bool okSkill = TryConvertSkillTable(dataFolder, out var skillRows);
-            bool okLeaderTrait = TryConvertLeaderTraitTable(dataFolder, out var leaderTraitRows);
+            DataValidationResult result = Convert(dataFolder, outputFolder, DefaultResultPath);
 
-            // ── Phase 2: cross-table reference checks — warning only (spec §13 Q11) ──
-            if (okCharacter && okHeroClass)
-            {
-                var classIds = new HashSet<string>(heroClassRows.Select(c => c.ClassId));
-                foreach (var c in characterRows)
-                {
-                    if (!classIds.Contains(c.ClassId))
-                        Log.Warn($"CharacterTable: Id={c.Id} ClassId '{c.ClassId}' not found in HeroClassTable.");
-                }
-            }
-
-            // combat-projectile §2: negative ProjectileSpeed → Error + written as 0 (melee). Never blocks JSON.
-            if (okHeroClass)
-            {
-                foreach (DataIssue issue in CsvTableValidator.SanitizeProjectileSpeeds(heroClassRows))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // Acquisition spec §3.1: grade consistency + probability sum + pool references.
-            if (okCharacter && okGachaBanner && okGachaBannerChar)
-            {
-                // Gacha_TenPull_MinGrade from the freshly converted ConstantTable (fallback SR = runtime default).
-                HeroGrade tenPullMinGrade = HeroGrade.SR;
-                if (okConstant)
-                {
-                    ConstantData minGrade = constantRows.FirstOrDefault(c => c.Key == "Gacha_TenPull_MinGrade");
-                    if (minGrade != null) tenPullMinGrade = (HeroGrade)minGrade.IntValue;
-                }
-
-                foreach (DataIssue issue in CsvTableValidator.ValidateBanners(gachaBannerRows, gachaBannerCharRows, characterRows, tenPullMinGrade))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // Acquisition spec §7.4: recruit pool / tag / time checks (shared RecruitDataValidator; log only,
-            // never blocks JSON). Supersedes the old inline pool CharacterId check.
-            if (okCharacter && okRecruitPool && okRecruitTag && okRecruitTime)
-            {
-                foreach (DataIssue issue in CsvTableValidator.ValidateRecruit(recruitPoolRows, recruitTagRows, recruitTimeRows, characterRows))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // Acquisition spec §8.5: breeding constants + essence type (shared BreedingDataValidator; log only).
-            if (okConstant && okEssenceType)
-            {
-                foreach (DataIssue issue in CsvTableValidator.ValidateBreeding(constantRows, essenceTypeRows))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // Rewards-season spec §5.5: match reward rows + rank-point/season constants (shared RewardDataValidator; log only).
-            if (okMatchReward && okConstant && okEssenceType)
-            {
-                foreach (DataIssue issue in CsvTableValidator.ValidateRewards(matchRewardRows, constantRows, essenceTypeRows))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // Skills spec §2.2: SkillTable rules + allele / class-skill references (shared SkillDataValidator; log only).
-            if (okSkill)
-            {
-                foreach (DataIssue issue in CsvTableValidator.ValidateSkills(skillRows,
-                             okSkillBasic ? skillBasicRows : null, okHeroClass ? heroClassRows : null))
-                {
-                    if (issue.IsError) Log.Error(issue.Message);
-                    else Log.Warn(issue.Message);
-                }
-            }
-
-            // deck-leader §3.2/§3.3: leader-trait references (warning only, never blocks JSON).
-            if (okCharacter && okLeaderTrait)
-            {
-                var traitIds = new HashSet<int>(leaderTraitRows.Select(t => t.Id));
-                foreach (var c in characterRows)
-                {
-                    if (!traitIds.Contains(c.InitialLeaderTraitId))
-                        Log.Warn($"CharacterTable: Id={c.Id} InitialLeaderTraitId {c.InitialLeaderTraitId} not found in LeaderTraitTable.");
-                }
-            }
-            if (okEnemyPreset)
-            {
-                foreach (var p in enemyPresetRows)
-                {
-                    if (p.LeaderSlot < 0 || p.LeaderSlot > 4)
-                        Log.Warn($"EnemyPresetTable: Id={p.Id} LeaderSlot {p.LeaderSlot} out of range 0~4.");
-                }
-            }
-
-            // ── Phase 3: write (only for tables that passed Phase 1) ──
-            int success = 0;
-            success += WriteIfOk(okConstant, outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });
-            success += WriteIfOk(okCharacter, outputFolder, "CharacterTable", new CharacterTable { rows = characterRows });
-            success += WriteIfOk(okPersonality, outputFolder, "PersonalityDominanceTable", new PersonalityDominanceTable { rows = personalityRows });
-            success += WriteIfOk(okSkillBasic, outputFolder, "SkillBasicDominanceTable", new SkillBasicDominanceTable { rows = skillBasicRows });
-            success += WriteIfOk(okHeroClass, outputFolder, "HeroClassTable", new HeroClassTable { rows = heroClassRows });
-            success += WriteIfOk(okTacticCondition, outputFolder, "TacticConditionTable", new TacticConditionTable { rows = tacticConditionRows });
-            success += WriteIfOk(okTacticAction, outputFolder, "TacticActionTable", new TacticActionTable { rows = tacticActionRows });
-            success += WriteIfOk(okDefaultTactic, outputFolder, "DefaultTacticTable", new DefaultTacticTable { rows = defaultTacticRows });
-            success += WriteIfOk(okDefaultHeroRole, outputFolder, "DefaultHeroRoleTable", new DefaultHeroRoleTable { rows = defaultHeroRoleRows });
-            success += WriteIfOk(okEnemyPreset, outputFolder, "EnemyPresetTable", new EnemyPresetTable { rows = enemyPresetRows });
-            success += WriteIfOk(okTeamInstruction, outputFolder, "TeamInstructionTable", new TeamInstructionTable { rows = teamInstructionRows });
-            success += WriteIfOk(okMatchReward, outputFolder, "MatchRewardTable", new MatchRewardTable { rows = matchRewardRows });
-            success += WriteIfOk(okSeasonReward, outputFolder, "SeasonRewardTable", new SeasonRewardTable { rows = seasonRewardRows });
-            success += WriteIfOk(okGachaBanner, outputFolder, "GachaBannerTable", new GachaBannerTable { rows = gachaBannerRows });
-            success += WriteIfOk(okGachaBannerChar, outputFolder, "GachaBannerCharTable", new GachaBannerCharTable { rows = gachaBannerCharRows });
-            success += WriteIfOk(okRecruitPool, outputFolder, "RecruitPoolTable", new RecruitPoolTable { rows = recruitPoolRows });
-            success += WriteIfOk(okRecruitTag, outputFolder, "RecruitTagTable", new RecruitTagTable { rows = recruitTagRows });
-            success += WriteIfOk(okRecruitTime, outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
-            success += WriteIfOk(okEssenceType, outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
-            success += WriteIfOk(okSkill, outputFolder, "SkillTable", new SkillTable { rows = skillRows });
-            success += WriteIfOk(okLeaderTrait, outputFolder, "LeaderTraitTable", new LeaderTraitTable { rows = leaderTraitRows });
-
-            const int totalTables = 21;
-            Log.Info($"CsvToJsonImporter: converted {success}/{totalTables} tables (failed {totalTables - success}).");
-
-            AssetDatabase.Refresh();
+            if (result.JsonWritten || result.writeFailed) AssetDatabase.Refresh(); // writeFailed: some JSON may have changed
+            if (Application.isBatchMode) EditorApplication.Exit(result.passed && result.ResultFileWritten ? 0 : 1);
         }
 
-        private static int WriteIfOk<TWrapper>(bool ok, string outputFolder, string tableName, TWrapper wrapper)
+        /// <summary>
+        /// Testable core of <see cref="ConvertAll"/> (paths injected). Never calls Exit / AssetDatabase.Refresh.
+        /// </summary>
+        public static DataValidationResult Convert(string dataFolder, string outputFolder, string resultPath)
         {
-            if (!ok)
+            try
             {
-                Log.Error($"{tableName}: skipped writing JSON due to validation errors above.");
-                return 0;
+                return ConvertCore(dataFolder, outputFolder, resultPath);
+            }
+            catch (Exception e)
+            {
+                // Unexpected exception in parse/validate: still overwrite the result file with passed=false so a stale
+                // "passed" result can never satisfy the commit hook (spec §3 "result file always written").
+                string msg = $"CsvToJsonImporter: unexpected exception — {e.GetType().Name}: {e.Message}";
+                Log.Error(msg);
+                var failed = new DataValidationResult
+                {
+                    schema = DataValidationResult.CurrentSchema,
+                    finishedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+                    passed = false,
+                    writeFailed = false,
+                    errorCount = 1,
+                    warnCount = 0,
+                    csv = new List<DataValidationResult.CsvHash>(),
+                    errors = new List<string> { msg },
+                    warnings = new List<string>(),
+                };
+                failed.ResultFileWritten = failed.Write(resultPath);
+                return failed;
+            }
+        }
+
+        private static DataValidationResult ConvertCore(string dataFolder, string outputFolder, string resultPath)
+        {
+            var csv = new CsvSnapshot(dataFolder);
+
+            // ── Phase 1: parse + self-contained validation (header/type/dup id) ──
+            bool okConstant = TryConvertConstantTable(csv, out var constantRows);
+            bool okCharacter = TryConvertCharacterTable(csv, out var characterRows);
+            bool okPersonality = TryConvertPersonalityDominanceTable(csv, out var personalityRows);
+            bool okSkillBasic = TryConvertSkillBasicDominanceTable(csv, out var skillBasicRows);
+            bool okHeroClass = TryConvertHeroClassTable(csv, out var heroClassRows);
+            bool okTacticCondition = TryConvertTacticConditionTable(csv, out var tacticConditionRows);
+            bool okTacticAction = TryConvertTacticActionTable(csv, out var tacticActionRows);
+            bool okDefaultTactic = TryConvertDefaultTacticTable(csv, out var defaultTacticRows);
+            bool okDefaultHeroRole = TryConvertDefaultHeroRoleTable(csv, out var defaultHeroRoleRows);
+            bool okEnemyPreset = TryConvertEnemyPresetTable(csv, out var enemyPresetRows);
+            bool okTeamInstruction = TryConvertTeamInstructionTable(csv, out var teamInstructionRows);
+            bool okMatchReward = TryConvertMatchRewardTable(csv, out var matchRewardRows);
+            bool okSeasonReward = TryConvertSeasonRewardTable(csv, out var seasonRewardRows);
+            bool okGachaBanner = TryConvertGachaBannerTable(csv, out var gachaBannerRows);
+            bool okGachaBannerChar = TryConvertGachaBannerCharTable(csv, out var gachaBannerCharRows);
+            bool okRecruitPool = TryConvertRecruitPoolTable(csv, out var recruitPoolRows);
+            bool okRecruitTag = TryConvertRecruitTagTable(csv, out var recruitTagRows);
+            bool okRecruitTime = TryConvertRecruitTimeTable(csv, out var recruitTimeRows);
+            bool okEssenceType = TryConvertEssenceTypeTable(csv, out var essenceTypeRows);
+            bool okSkill = TryConvertSkillTable(csv, out var skillRows);
+            bool okLeaderTrait = TryConvertLeaderTraitTable(csv, out var leaderTraitRows);
+
+            // ── Phase 2: DataValidator (references / enum names / ranges / promoted rules) ──
+            var tables = new ImportedTables
+            {
+                Constant = constantRows, Character = characterRows, PersonalityDominance = personalityRows,
+                SkillBasicDominance = skillBasicRows, HeroClass = heroClassRows, TacticCondition = tacticConditionRows,
+                TacticAction = tacticActionRows, DefaultTactic = defaultTacticRows, DefaultHeroRole = defaultHeroRoleRows,
+                EnemyPreset = enemyPresetRows, TeamInstruction = teamInstructionRows, MatchReward = matchRewardRows,
+                SeasonReward = seasonRewardRows, GachaBanner = gachaBannerRows, GachaBannerChar = gachaBannerCharRows,
+                RecruitPool = recruitPoolRows, RecruitTag = recruitTagRows, RecruitTime = recruitTimeRows,
+                EssenceType = essenceTypeRows, Skill = skillRows, LeaderTrait = leaderTraitRows,
+            };
+
+            var errors = new List<string>(csv.Errors);
+            var warnings = new List<string>();
+            foreach (DataIssue issue in DataValidator.Validate(tables))
+            {
+                if (issue.IsError)
+                {
+                    Log.Error(issue.Message);
+                    errors.Add(issue.Message);
+                }
+                else
+                {
+                    Log.Warn(issue.Message);
+                    warnings.Add(issue.Message);
+                }
             }
 
+            // ── Phase 3: atomic write — any Phase-1 failure or Phase-2 Error → zero JSON (data-validator spec §2/§3) ──
+            bool writeFailed = false;
+            bool jsonWritten = false;
+            bool phase1Ok = okConstant && okCharacter && okPersonality && okSkillBasic && okHeroClass && okTacticCondition &&
+                            okTacticAction && okDefaultTactic && okDefaultHeroRole && okEnemyPreset && okTeamInstruction &&
+                            okMatchReward && okSeasonReward && okGachaBanner && okGachaBannerChar && okRecruitPool &&
+                            okRecruitTag && okRecruitTime && okEssenceType && okSkill && okLeaderTrait;
+            bool passed = errors.Count == 0 && phase1Ok;
+            if (passed)
+            {
+                try
+                {
+                    Directory.CreateDirectory(outputFolder);
+                    WriteJson(outputFolder, "ConstantTable", new ConstantTable { rows = constantRows });
+                    WriteJson(outputFolder, "CharacterTable", new CharacterTable { rows = characterRows });
+                    WriteJson(outputFolder, "PersonalityDominanceTable", new PersonalityDominanceTable { rows = personalityRows });
+                    WriteJson(outputFolder, "SkillBasicDominanceTable", new SkillBasicDominanceTable { rows = skillBasicRows });
+                    WriteJson(outputFolder, "HeroClassTable", new HeroClassTable { rows = heroClassRows });
+                    WriteJson(outputFolder, "TacticConditionTable", new TacticConditionTable { rows = tacticConditionRows });
+                    WriteJson(outputFolder, "TacticActionTable", new TacticActionTable { rows = tacticActionRows });
+                    WriteJson(outputFolder, "DefaultTacticTable", new DefaultTacticTable { rows = defaultTacticRows });
+                    WriteJson(outputFolder, "DefaultHeroRoleTable", new DefaultHeroRoleTable { rows = defaultHeroRoleRows });
+                    WriteJson(outputFolder, "EnemyPresetTable", new EnemyPresetTable { rows = enemyPresetRows });
+                    WriteJson(outputFolder, "TeamInstructionTable", new TeamInstructionTable { rows = teamInstructionRows });
+                    WriteJson(outputFolder, "MatchRewardTable", new MatchRewardTable { rows = matchRewardRows });
+                    WriteJson(outputFolder, "SeasonRewardTable", new SeasonRewardTable { rows = seasonRewardRows });
+                    WriteJson(outputFolder, "GachaBannerTable", new GachaBannerTable { rows = gachaBannerRows });
+                    WriteJson(outputFolder, "GachaBannerCharTable", new GachaBannerCharTable { rows = gachaBannerCharRows });
+                    WriteJson(outputFolder, "RecruitPoolTable", new RecruitPoolTable { rows = recruitPoolRows });
+                    WriteJson(outputFolder, "RecruitTagTable", new RecruitTagTable { rows = recruitTagRows });
+                    WriteJson(outputFolder, "RecruitTimeTable", new RecruitTimeTable { rows = recruitTimeRows });
+                    WriteJson(outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
+                    WriteJson(outputFolder, "SkillTable", new SkillTable { rows = skillRows });
+                    WriteJson(outputFolder, "LeaderTraitTable", new LeaderTraitTable { rows = leaderTraitRows });
+                    jsonWritten = true;
+                }
+                catch (Exception e)
+                {
+                    writeFailed = true;
+                    passed = false;
+                    string msg = $"CsvToJsonImporter: writing JSON failed — {e.Message} (JSON set may be mixed).";
+                    Log.Error(msg);
+                    errors.Add(msg);
+                }
+            }
+
+            // ── Result file (always) ──
+            var result = new DataValidationResult
+            {
+                schema = DataValidationResult.CurrentSchema,
+                finishedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+                passed = passed,
+                writeFailed = writeFailed,
+                errorCount = errors.Count,
+                warnCount = warnings.Count,
+                csv = csv.HashEntries(),
+                errors = DataValidationResult.Cap(errors),
+                warnings = DataValidationResult.Cap(warnings),
+                JsonWritten = jsonWritten,
+            };
+            result.ResultFileWritten = result.Write(resultPath);
+
+            if (passed)
+                Log.Info($"CsvToJsonImporter: converted {TotalTables}/{TotalTables} tables ({warnings.Count} warning(s)).");
+            else if (writeFailed)
+                Log.Error($"CsvToJsonImporter: JSON write failed — {errors.Count} error(s), {warnings.Count} warning(s); JSON set may be mixed.");
+            else
+                Log.Error($"CsvToJsonImporter: validation failed — {errors.Count} error(s), {warnings.Count} warning(s); no JSON written.");
+
+            return result;
+        }
+
+        private static void WriteJson<TWrapper>(string outputFolder, string tableName, TWrapper wrapper)
+        {
             string json = JsonUtility.ToJson(wrapper, prettyPrint: true);
             File.WriteAllText(Path.Combine(outputFolder, tableName + ".json"), json);
-            return 1;
+        }
+
+        /// <summary>
+        /// Phase-1 input: every *.csv in the data folder read ONCE as bytes. The same bytes feed both the parser and
+        /// the SHA-256 in the result file (data-validator spec §3.1), so the hash always matches what was validated.
+        /// Phase-1 failures are also collected in <see cref="Errors"/> for the result file.
+        /// </summary>
+        private sealed class CsvSnapshot
+        {
+            public readonly string Folder;
+            public readonly SortedDictionary<string, byte[]> Files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+            public readonly Dictionary<string, string> ReadErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+            public readonly List<string> Errors = new List<string>();
+
+            public CsvSnapshot(string folder)
+            {
+                Folder = folder;
+                string[] paths;
+                try
+                {
+                    paths = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.csv", SearchOption.TopDirectoryOnly) : Array.Empty<string>();
+                }
+                catch (Exception e)
+                {
+                    Fail($"CsvToJsonImporter: cannot list CSV folder {folder} — {e.Message}");
+                    return;
+                }
+
+                foreach (string path in paths)
+                {
+                    string name = Path.GetFileName(path);
+                    // "*.csv" can also match longer extensions (".csvx") on some runtimes — keep exact .csv only.
+                    if (!string.Equals(Path.GetExtension(name), ".csv", StringComparison.OrdinalIgnoreCase)) continue;
+                    try { Files[name] = File.ReadAllBytes(path); }
+                    catch (Exception e) { ReadErrors[name] = e.Message; }
+                }
+            }
+
+            public void Fail(string message)
+            {
+                Log.Error(message);
+                Errors.Add(message);
+            }
+
+            // Same decoding as File.ReadAllText (UTF-8, BOM detected).
+            public static string Decode(byte[] bytes)
+            {
+                using (var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, true))
+                    return reader.ReadToEnd();
+            }
+
+            public List<DataValidationResult.CsvHash> HashEntries()
+            {
+                var list = new List<DataValidationResult.CsvHash>(Files.Count);
+                foreach (KeyValuePair<string, byte[]> kv in Files)
+                    list.Add(new DataValidationResult.CsvHash { file = kv.Key, sha256 = DataValidationResult.Sha256Hex(kv.Value) });
+                return list;
+            }
         }
 
         // ── §3.4 Global ──────────────────────────────────────────────────
-        private static bool TryConvertConstantTable(string dataFolder, out List<ConstantData> rows) =>
+        private static bool TryConvertConstantTable(CsvSnapshot csv, out List<ConstantData> rows) =>
             TryConvertTable(
-                "ConstantTable", dataFolder,
+                "ConstantTable", csv,
                 new[] { "---", "IntValue", "FloatValue", "StringValue" },
                 (row, idx) => new ConstantData
                 {
@@ -211,9 +279,9 @@ namespace FantasyManager.Editor
                 out rows);
 
         // ── §3.1 Genetics ────────────────────────────────────────────────
-        private static bool TryConvertCharacterTable(string dataFolder, out List<CharacterData> rows) =>
+        private static bool TryConvertCharacterTable(CsvSnapshot csv, out List<CharacterData> rows) =>
             TryConvertTable(
-                "CharacterTable", dataFolder,
+                "CharacterTable", csv,
                 new[] { "---", "DisplayName", "SpawnClass", "BaseHP", "BaseAttack", "BaseDefense", "BaseSpeed", "InitialPersonalityId", "InitialBasicSkillId", "ClassId", "Grade", "InitialLeaderTraitId" },
                 (row, idx) => new CharacterData
                 {
@@ -233,9 +301,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertPersonalityDominanceTable(string dataFolder, out List<PersonalityAlleleData> rows) =>
+        private static bool TryConvertPersonalityDominanceTable(CsvSnapshot csv, out List<PersonalityAlleleData> rows) =>
             TryConvertTable(
-                "PersonalityDominanceTable", dataFolder,
+                "PersonalityDominanceTable", csv,
                 new[] { "---", "AlleleName", "Dominance" },
                 (row, idx) => new PersonalityAlleleData
                 {
@@ -247,9 +315,9 @@ namespace FantasyManager.Editor
                 out rows);
 
         // deck-leader §3.1 — Param1~3 meaning varies by EffectType; unused = 0.
-        private static bool TryConvertLeaderTraitTable(string dataFolder, out List<LeaderTraitData> rows) =>
+        private static bool TryConvertLeaderTraitTable(CsvSnapshot csv, out List<LeaderTraitData> rows) =>
             TryConvertTable(
-                "LeaderTraitTable", dataFolder,
+                "LeaderTraitTable", csv,
                 new[] { "---", "DisplayName", "Description", "EffectType", "Param1", "Param2", "Param3", "Dominance" },
                 (row, idx) => new LeaderTraitData
                 {
@@ -265,9 +333,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertSkillBasicDominanceTable(string dataFolder, out List<SkillBasicAlleleData> rows) =>
+        private static bool TryConvertSkillBasicDominanceTable(CsvSnapshot csv, out List<SkillBasicAlleleData> rows) =>
             TryConvertTable(
-                "SkillBasicDominanceTable", dataFolder,
+                "SkillBasicDominanceTable", csv,
                 new[] { "---", "AlleleName", "Dominance" },
                 (row, idx) => new SkillBasicAlleleData
                 {
@@ -279,9 +347,9 @@ namespace FantasyManager.Editor
                 out rows);
 
         // ── §3.2 Combat ──────────────────────────────────────────────────
-        private static bool TryConvertHeroClassTable(string dataFolder, out List<HeroClassData> rows) =>
+        private static bool TryConvertHeroClassTable(CsvSnapshot csv, out List<HeroClassData> rows) =>
             TryConvertTable(
-                "HeroClassTable", dataFolder,
+                "HeroClassTable", csv,
                 new[] { "---", "ClassId", "DisplayName", "BaseAttackRange", "BaseEvadeChance", "BaseCritChance", "BaseCritMultiplier", "BaseClassId", "TierLevel", "ClassColor", "ClassIcon", "ProjectileSpeed", "ClassSkillId" },
                 (row, idx) => new HeroClassData
                 {
@@ -302,9 +370,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertTacticConditionTable(string dataFolder, out List<TacticConditionData> rows) =>
+        private static bool TryConvertTacticConditionTable(CsvSnapshot csv, out List<TacticConditionData> rows) =>
             TryConvertTable(
-                "TacticConditionTable", dataFolder,
+                "TacticConditionTable", csv,
                 new[] { "---", "Category", "Comparator", "DisplayName" },
                 (row, idx) => new TacticConditionData
                 {
@@ -316,9 +384,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertTacticActionTable(string dataFolder, out List<TacticActionData> rows) =>
+        private static bool TryConvertTacticActionTable(CsvSnapshot csv, out List<TacticActionData> rows) =>
             TryConvertTable(
-                "TacticActionTable", dataFolder,
+                "TacticActionTable", csv,
                 new[] { "---", "Category", "TargetSelector", "AbilityTag", "DisplayName" },
                 (row, idx) => new TacticActionData
                 {
@@ -331,9 +399,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertDefaultTacticTable(string dataFolder, out List<DefaultTacticData> rows) =>
+        private static bool TryConvertDefaultTacticTable(CsvSnapshot csv, out List<DefaultTacticData> rows) =>
             TryConvertTable(
-                "DefaultTacticTable", dataFolder,
+                "DefaultTacticTable", csv,
                 new[] { "---", "ClassId", "SlotIndex", "ConditionId", "ConditionTarget", "ConditionParam", "ActionId", "ActionParam", "bEnabled", "UtilityScore" },
                 (row, idx) => new DefaultTacticData
                 {
@@ -351,9 +419,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertDefaultHeroRoleTable(string dataFolder, out List<DefaultHeroRoleData> rows) =>
+        private static bool TryConvertDefaultHeroRoleTable(CsvSnapshot csv, out List<DefaultHeroRoleData> rows) =>
             TryConvertTable(
-                "DefaultHeroRoleTable", dataFolder,
+                "DefaultHeroRoleTable", csv,
                 new[] { "---", "ClassId", "Position", "Target", "Reaction" },
                 (row, idx) => new DefaultHeroRoleData
                 {
@@ -392,10 +460,10 @@ namespace FantasyManager.Editor
         public static string[] TeamInstructionColumns() =>
             new[] { "---", "Category", "Value", "DisplayName", "Effect", "Cost" };
 
-        private static bool TryConvertEnemyPresetTable(string dataFolder, out List<EnemyPresetData> rows)
+        private static bool TryConvertEnemyPresetTable(CsvSnapshot csv, out List<EnemyPresetData> rows)
         {
             return TryConvertTable(
-                "EnemyPresetTable", dataFolder,
+                "EnemyPresetTable", csv,
                 EnemyPresetColumns(),
                 (row, idx) => new EnemyPresetData
                 {
@@ -424,9 +492,9 @@ namespace FantasyManager.Editor
                 out rows);
         }
 
-        private static bool TryConvertTeamInstructionTable(string dataFolder, out List<TeamInstructionData> rows) =>
+        private static bool TryConvertTeamInstructionTable(CsvSnapshot csv, out List<TeamInstructionData> rows) =>
             TryConvertTable(
-                "TeamInstructionTable", dataFolder,
+                "TeamInstructionTable", csv,
                 TeamInstructionColumns(),
                 (row, idx) => new TeamInstructionData
                 {
@@ -442,9 +510,9 @@ namespace FantasyManager.Editor
 
         // Skills spec §2.1 — 25 columns + 4 trailing conditional-power columns. Enum-like columns stay string
         // (validated as Warn by SkillDataValidator, parsed by Combat's SkillCatalog at assembly).
-        private static bool TryConvertSkillTable(string dataFolder, out List<SkillData> rows) =>
+        private static bool TryConvertSkillTable(CsvSnapshot csv, out List<SkillData> rows) =>
             TryConvertTable(
-                "SkillTable", dataFolder,
+                "SkillTable", csv,
                 new[]
                 {
                     "---", "DisplayName", "Description", "BaseSkillId", "TargetSide", "Delivery", "Range", "ProjectileSpeed",
@@ -483,9 +551,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertMatchRewardTable(string dataFolder, out List<MatchRewardData> rows) =>
+        private static bool TryConvertMatchRewardTable(CsvSnapshot csv, out List<MatchRewardData> rows) =>
             TryConvertTable(
-                "MatchRewardTable", dataFolder,
+                "MatchRewardTable", csv,
                 new[] { "---", "PvPMode", "MatchOutcome", "GoldReward", "EssenceKey", "EssenceReward", "HeroExpReward", "Notes" },
                 (row, idx) => new MatchRewardData
                 {
@@ -501,9 +569,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertSeasonRewardTable(string dataFolder, out List<SeasonRewardData> rows) =>
+        private static bool TryConvertSeasonRewardTable(CsvSnapshot csv, out List<SeasonRewardData> rows) =>
             TryConvertTable(
-                "SeasonRewardTable", dataFolder,
+                "SeasonRewardTable", csv,
                 new[] { "---", "RankAbsoluteMax", "RankPercentTopMax", "GoldReward", "EssenceReward", "PremiumCurrencyReward", "Title" },
                 (row, idx) => new SeasonRewardData
                 {
@@ -519,9 +587,9 @@ namespace FantasyManager.Editor
                 out rows);
 
         // ── §3.3 Meta ────────────────────────────────────────────────────
-        private static bool TryConvertGachaBannerTable(string dataFolder, out List<GachaBannerData> rows) =>
+        private static bool TryConvertGachaBannerTable(CsvSnapshot csv, out List<GachaBannerData> rows) =>
             TryConvertTable(
-                "GachaBannerTable", dataFolder,
+                "GachaBannerTable", csv,
                 new[] { "---", "BannerId", "DisplayName", "RateUpCharacterId" },
                 (row, idx) => new GachaBannerData
                 {
@@ -533,9 +601,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertGachaBannerCharTable(string dataFolder, out List<GachaBannerCharData> rows) =>
+        private static bool TryConvertGachaBannerCharTable(CsvSnapshot csv, out List<GachaBannerCharData> rows) =>
             TryConvertTable(
-                "GachaBannerCharTable", dataFolder,
+                "GachaBannerCharTable", csv,
                 new[] { "---", "BannerId", "CharacterId", "Probability" },
                 (row, idx) => new GachaBannerCharData
                 {
@@ -547,9 +615,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertRecruitPoolTable(string dataFolder, out List<RecruitPoolData> rows) =>
+        private static bool TryConvertRecruitPoolTable(CsvSnapshot csv, out List<RecruitPoolData> rows) =>
             TryConvertTable(
-                "RecruitPoolTable", dataFolder,
+                "RecruitPoolTable", csv,
                 new[] { "---", "CharacterId", "Weight", "Tags" },
                 (row, idx) =>
                 {
@@ -570,9 +638,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertRecruitTagTable(string dataFolder, out List<RecruitTagData> rows) =>
+        private static bool TryConvertRecruitTagTable(CsvSnapshot csv, out List<RecruitTagData> rows) =>
             TryConvertTable(
-                "RecruitTagTable", dataFolder,
+                "RecruitTagTable", csv,
                 new[] { "---", "TagId", "TagToken", "DisplayName", "Category" },
                 (row, idx) =>
                 {
@@ -591,9 +659,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertRecruitTimeTable(string dataFolder, out List<RecruitTimeData> rows) =>
+        private static bool TryConvertRecruitTimeTable(CsvSnapshot csv, out List<RecruitTimeData> rows) =>
             TryConvertTable(
-                "RecruitTimeTable", dataFolder,
+                "RecruitTimeTable", csv,
                 new[] { "---", "Grade", "DurationSeconds", "Weight" },
                 (row, idx) => new RecruitTimeData
                 {
@@ -605,9 +673,9 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        private static bool TryConvertEssenceTypeTable(string dataFolder, out List<EssenceTypeData> rows) =>
+        private static bool TryConvertEssenceTypeTable(CsvSnapshot csv, out List<EssenceTypeData> rows) =>
             TryConvertTable(
-                "EssenceTypeTable", dataFolder,
+                "EssenceTypeTable", csv,
                 new[] { "---", "Key", "DisplayName" },
                 (row, idx) =>
                 {
@@ -626,41 +694,46 @@ namespace FantasyManager.Editor
         // ── Shared per-table pipeline: read → parse → validate header/type/dup ──
         private static bool TryConvertTable<TRow>(
             string tableName,
-            string dataFolder,
+            CsvSnapshot snapshot,
             string[] expectedColumns,
             Func<string[], Dictionary<string, int>, TRow> mapRow,
             Func<TRow, string> idKeySelector,
             out List<TRow> rows)
         {
             rows = null;
-            string csvPath = Path.Combine(dataFolder, tableName + ".csv");
-            if (!File.Exists(csvPath))
+            string fileName = tableName + ".csv";
+            if (snapshot.ReadErrors.TryGetValue(fileName, out string readError))
             {
-                Log.Error($"{tableName}: CSV not found at {csvPath}");
+                snapshot.Fail($"{tableName}: CSV read failed — {readError}");
+                return false;
+            }
+            if (!snapshot.Files.TryGetValue(fileName, out byte[] bytes))
+            {
+                snapshot.Fail($"{tableName}: CSV not found at {Path.Combine(snapshot.Folder, fileName)}");
                 return false;
             }
 
             List<string[]> table;
             try
             {
-                table = CsvParser.Parse(File.ReadAllText(csvPath));
+                table = CsvParser.Parse(CsvSnapshot.Decode(bytes));
             }
             catch (Exception e)
             {
-                Log.Error($"{tableName}: CSV read failed — {e.Message}");
+                snapshot.Fail($"{tableName}: CSV read failed — {e.Message}");
                 return false;
             }
 
             if (table.Count == 0)
             {
-                Log.Error($"{tableName}: CSV has no header row.");
+                snapshot.Fail($"{tableName}: CSV has no header row.");
                 return false;
             }
 
             string[] header = table[0];
             if (!CsvTableValidator.HeaderMatches(header, expectedColumns))
             {
-                Log.Error($"{tableName}: header column mismatch. Expected=[{string.Join(",", expectedColumns)}] Actual=[{string.Join(",", header)}]");
+                snapshot.Fail($"{tableName}: header column mismatch. Expected=[{string.Join(",", expectedColumns)}] Actual=[{string.Join(",", header)}]");
                 return false;
             }
 
@@ -675,7 +748,7 @@ namespace FantasyManager.Editor
                 string[] csvRow = table[r];
                 if (csvRow.Length != header.Length)
                 {
-                    Log.Error($"{tableName}: row {r} has {csvRow.Length} columns, expected {header.Length}.");
+                    snapshot.Fail($"{tableName}: row {r} has {csvRow.Length} columns, expected {header.Length}.");
                     ok = false;
                     continue;
                 }
@@ -687,7 +760,7 @@ namespace FantasyManager.Editor
                 }
                 catch (Exception e)
                 {
-                    Log.Error($"{tableName}: row {r} — {e.Message}");
+                    snapshot.Fail($"{tableName}: row {r} — {e.Message}");
                     ok = false;
                     continue;
                 }
@@ -697,7 +770,7 @@ namespace FantasyManager.Editor
 
             if (ok && CsvTableValidator.TryFindDuplicate(result.Select(idKeySelector), out string dup))
             {
-                Log.Error($"{tableName}: duplicate id/key '{dup}'.");
+                snapshot.Fail($"{tableName}: duplicate id/key '{dup}'.");
                 ok = false;
             }
 

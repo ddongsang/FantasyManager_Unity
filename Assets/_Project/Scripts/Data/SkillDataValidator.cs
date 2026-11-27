@@ -6,7 +6,7 @@ namespace FantasyManager.Data
     /// <summary>
     /// SkillTable validator (skills spec §2.2). Pure, engine-free and logger-free (Data layer) — same
     /// pattern as <see cref="BreedingDataValidator"/> / <see cref="GachaDataValidator"/>: the Editor importer
-    /// (CsvTableValidator.ValidateSkills) and the shipped-data test apply the SAME rules. Never blocks JSON.
+    /// (CsvTableValidator.ValidateSkills) and the shipped-data test apply the SAME rules. At import, any Error blocks ALL JSON (data-validator spec §2).
     ///
     /// Rules:
     ///  Error — duplicate Id.
@@ -168,7 +168,7 @@ namespace FantasyManager.Data
             {
                 if (string.Equals(names[i], value, StringComparison.OrdinalIgnoreCase)) return;
             }
-            issues.Add(new DataIssue(false, $"{at} unknown {column} '{value}' (falls back to the default)."));
+            issues.Add(new DataIssue(false, $"{at} unknown {column} '{value}' (falls back to the default).", DataIssueCodes.SkillUnknownEnum));
         }
 
         private static bool Is(string value, string name) =>
