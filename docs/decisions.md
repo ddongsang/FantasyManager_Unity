@@ -2775,4 +2775,11 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **Why this**: 핵심 루프가 닫혔고 v1 과제도 전부 끝났다. 검증기는 게임 기능이 아닌 도구라 선언을 막을 이유가 없다. 다만 v2에서 CSV가 늘기 전에 먼저 만든다.
 **Trade-offs accepted**: 아트 없이 v1을 닫으므로 테스터 눈에 아직 "게임처럼" 보이지 않는다. Release Stages의 v1 설명(가챠·브리딩·리그 = stub)은 실제와 다르지만 당시 계획 기록으로 그대로 둔다.
 
+## 2026-11-27: 데이터 검증기 — Error 하나면 JSON 전체 미기록 + CSV 해시 커밋 훅
+**Context**: 임포터 검증이 여러 곳에 흩어져 있고, static-data-pipeline Q11(2026-09-15)에 따라 테이블 간 참조와 enum 오타 대부분이 경고만 남기고 JSON을 썼다. 오타(`ForceMarch`)는 런타임에서 조용히 기본값으로 바뀌어 "전술이 안 먹는다"로만 보였다. CSV를 고친 뒤 변환하지 않거나 오류를 무시하고 커밋하는 것도 막을 수 없었다.
+**Decision**: `Editor/DataValidation/DataValidator`에 규칙(ID 참조·값 범위·enum 이름)을 모은다. Error 기준은 "작성자가 쓴 값과 다른 데이터로 게임이 돈다"이다. Error가 하나라도 있으면 JSON 21개를 모두 쓰지 않는다(Q11 대체). 검증할 때마다 결과(통과 여부 + CSV SHA-256)를 `Logs/data-validation/last-result.json`에 쓰고, Claude PreToolUse 훅이 스테이징된 CSV가 있을 때 이 파일만 읽어 커밋을 막는다. enum 이름은 진짜 enum과 비교하려고 Editor asmdef에 Combat·Genetics 참조를 추가한다. 런타임 검증기(`Data/*DataValidator`)의 등급은 바꾸지 않고, 임포트할 때만 규칙 코드로 올린다. spec `data-validator.md`.
+**Alternatives considered**: 오류 난 테이블만 차단(옛 JSON과 새 JSON이 섞임) / 결과 파일 시각 비교(checkout 때 시각이 바뀌면 오판) / enum 이름 목록 복사(enum과 어긋날 위험) / 런타임 검증기 등급 자체를 올리기(런타임 동작이 바뀜) / git pre-commit 훅(Sourcetree 커밋까지 잡지만 버전 관리 밖 — ⏸Q4).
+**Why this**: 커밋된 JSON 묶음이 항상 서로 맞고, 커밋된 CSV는 항상 검증을 통과한 상태가 된다. Q11이 피하려던 "편집 중 일시적 깨짐"은 커밋 전에 고치면 되므로 대가가 작다.
+**Trade-offs accepted**: 편집 중 오류 하나 때문에 다른 테이블의 변경도 Play Mode에 반영되지 않는다. Sourcetree로 직접 커밋하면 훅이 보지 못한다. 음수 `ProjectileSpeed`처럼 "Error지만 JSON은 쓰던" 경우도 이제 막는다.
+
 <!-- 새 항목은 이 줄 위에 추가하세요 -->

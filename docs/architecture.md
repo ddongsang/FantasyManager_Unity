@@ -29,7 +29,7 @@
 - `FantasyManager.UI` — uGUI HUD + UI Toolkit 메뉴
 - `FantasyManager.Match` — 매치 씬 런타임(상태머신·틱펌프·`HeroView`·HP바·관전 카메라·어셈블러·HUD). Data·Core·Combat + `Unity.Cinemachine`·`Unity.TextMeshPro` 참조, **최상위 소비자**(어떤 asmdef도 Match 미참조, 단방향) — 5단계 신규(ADR 2026-09-18)
 - `FantasyManager.App` — **컴포지션 루트**(`GameBootstrap`) — 영속 서비스 생성·주입 (Core+전 도메인 참조, **최상위**)
-- `FantasyManager.Editor` — 에디터 툴, CSV→JSON 임포터 (Editor asmdef)
+- `FantasyManager.Editor` — 에디터 툴, CSV→JSON 임포터 + 데이터 검증기 `DataValidation/` (Editor asmdef). 참조: Data·Core·Combat·Genetics (enum 이름 검증용, ADR 2026-11-27)
 - `FantasyManager.Tests` — EditMode/PlayMode (Test Framework)
 - 계층 원칙 (2026-09-11 정정): **`Data`가 최하위**(의존 0 — POCO/DTO/`IGameDataProvider`/`SaveData`). `Core` → `Data`. `Hero`/`UI`/`Meta`/`Combat`/`Genetics` → `Data`·`Core`. `UI`는 `Combat`/`Meta`/`Genetics`도 참조. 역방향/순환 금지. (이전 "`Core` 최하위"는 provider가 Data POCO 반환 → Core→Data 불가피라 모순 → Data 최하위로 정정. `CombatRng`는 전투 전용·클라·서버 공유 sim 계약이라 **Combat 소유**, Core/공용 아님 — `decisions.md` 2026-09-11 참조.)
 - **컴포지션 루트 (2026-09-16 정정)**: 서비스 조립(`GameBootstrap`)은 **`App`(최상위)** — Core+전 도메인 참조로 `new`+주입. `Core`는 인프라만(도메인 무참조), 도메인 서비스는 각 도메인 asmdef(`HeroCollection`→`Hero`). 로케이터(`GameServices`)는 인터페이스만 보유, `Register`는 `InternalsVisibleTo`로 App만. 이전 "부트스트랩=Core"는 서비스가 Core로 쏠려 god-module 되는 구조라 App 최상위로 정정 (`decisions.md` 2026-09-16).

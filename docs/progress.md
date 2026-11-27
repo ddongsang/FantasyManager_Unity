@@ -4,10 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**v1 종료 선언** (2026-11-26, ADR) — first-playable 완료 조건 충족 + v1 과제(3D 비주얼·스킬·팀 전술·덱 리더) 완료. CLAUDE.md Release Stages "(current)" = v2. 열린 항목에 꼬리표 `[v1 잔여]`(v2 기능 작업 전 또는 해당 파일 손댈 때) / `[v2]` / `[v3+]`. 캐릭터·배경 아트 → `[v2]`, "3라운드" ❗ → ⏸. **다음 = 데이터 검증기 `[v1 잔여]` → v2 첫 과제 선택(후보: 맵 지형·이동 지정).**
+**데이터 검증기 완료** (2026-11-27, ADR) — spec `data-validator.md`. Error 하나면 JSON 21개 모두 미기록(Q11 대체), 결과 파일 `Logs/data-validation/last-result.json`(통과 여부 + CSV SHA-256), 커밋 훅 `require-data-validation.ps1`(`settings.local.json` 등록, 6가지 경우 확인). EditMode 검증기 105 통과(전체 1,528 중 실패 4 → 테스트 수정), 실제 CSV Error 0·JSON diff 0. **다음 = v2 첫 과제 선택(후보: 맵 지형·이동 지정) — design부터.**
 
-**(이전)** **덱 리더 완료** (2026-11-26) — L3 표시 → 마력 순환(연쇄 마법 대체) → L4 측정·수치 확정 → Play Mode 피드백 2회: L5(30초 창 리더 자유 교체·쓰러진 리더 창 진입 때 자동 교체, `리더` 드롭다운, 설명 줄 앞 표시, 임시 리더·은색 왕관·결과 화면 기여 줄 삭제 — ADR) → L5b(아래 바 두 줄 180px, 펼친 목록 최소 380px, 스크롤바 게임 테마, 30초 창 쓰러진 영웅 회색·거부). EditMode 1,423 중 실패 0, Play Mode 확인(사용자). **다음 = 데이터 검증기 또는 v1 종료 선언(사용자 선택).**
-
+**(이전)** **v1 종료 선언** (2026-11-26, ADR) — first-playable 완료 조건 충족 + v1 과제(3D 비주얼·스킬·팀 전술·덱 리더) 완료. CLAUDE.md Release Stages "(current)" = v2. 열린 항목에 꼬리표 `[v1 잔여]`(v2 기능 작업 전 또는 해당 파일 손댈 때) / `[v2]` / `[v3+]`. 캐릭터·배경 아트 → `[v2]`, "3라운드" ❗ → ⏸. **다음 = 데이터 검증기 `[v1 잔여]` → v2 첫 과제 선택(후보: 맵 지형·이동 지정).**
 
 
 
@@ -34,14 +33,13 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-11-21: **일점사 +10 + 측정 종료** — 일점사 변형 측정(`RunFocusFireVariants`, 2,196칸), spec team-tactics §3.4·§12 Q-J ✅ / Q-K ⏸, 상수·CSV·JSON·테스트(Rules·Sim).
-- 2026-11-23: **공용 토스트 T1** — spec meta-ui §19(+ acquisition §10·style-guide §9 동기화), `ToastLayer`·`UiRoot`·USS, 편성·가챠·영입·브리딩·시작 팝업 2곳 이전, `ToastLayerTests`·`AcquisitionToastTests`.
 - 2026-11-24: **Play Mode 전술 체감 확인** — combat-baseline Q6 ✅ · Q3 다시 볼 시점 변경, meta-ui §19 토스트 값 확정, team-tactics Q-K 사례 1건, 새 과제(박진감·전술 체감) 등록.
 - 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
 - 2026-11-25: **덱 리더 design·spec + L1** — design·spec `deck-leader.md`, ADR "덱 리더", genetics·team-tactics·hero-data-model·static-data-pipeline 정정, `LeaderTraitTable`·리더 자질 풀·세이브 schema 2·`DeckLeaderRules`, `LeaderTraitGeneticsTests`(골든 6)·`DeckLeaderRulesTests`·`SaveMigrationTests`.
 - 2026-11-25: **덱 리더 L2 + 피해 공식 변경** — `Combat/Leader/`(규칙·카탈로그·관찰자), `CombatSimulation` 리더 훅·`ScaleDamage`, `TeamTacticRules` 합×곱 공식, `MatchAssembler`·`MatchController` 임시 리더, `MatchStatsCollector` 기여, ADR "피해 공식", `Leader*Tests`·`BonusDamageTests`·`InterimLeaderTests`.
 - 2026-11-26: **덱 리더 L3~L5b** — L3 표시(`LeaderBarRules`·축복 아이콘·`FloatingTextKind.LeaderProc`·주황 `+N`·상세·브리딩), 마력 순환(`SkillCastRefund`), L4 `LeaderTraitExperiment`·수치 확정(CSV·spec §3.1), L5 `MatchController.SetLeader`·`리더` 드롭다운·설명 표시(ADR "30초 창 자유 교체"), L5b 아래 바 두 줄·`Scrollbar.uss`·쓰러진 영웅 회색, `MatchLeaderTests`·`LeaderDisplayTests`.
 - 2026-11-26: **v1 종료 선언** — ADR "v1(MVP) 종료 선언", CLAUDE.md Release Stages "(current)" v1 → v2, `first-playable.md` 상태 완료, progress 이월 꼬리표 `[v1 잔여]`/`[v2]`/`[v3+]`.
+- 2026-11-27: **데이터 검증기** — spec `data-validator.md` + ADR, `DataValidator`(참조·enum 이름·값 범위, Error 하나면 JSON 전체 미기록), 결과 파일 + CSV 해시 커밋 훅 `require-data-validation.ps1`, `DataIssue.Code`(임포트 시 Warn→Error 상향), Editor asmdef → Combat·Genetics, `DataValidatorTests`·`CsvImportAtomicTests`.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -57,9 +55,7 @@
 > - [x] **스킬 시스템** — spec `skills.md` §16. [x] K1 sim 코어(2026-10-29) → [x] K2 데이터·UI·신규 영웅·돌연변이(2026-11-02) → [x] K3 애니·떠다니는 글자·자리 표시 VFX(2026-11-02)
 > - [x] **팀 전술 재설계** (v1 완료 2026-11-21) — [x] 측정 도구 + 진영 편향 수정(2026-11-09) → [x] design 원칙 + 합격 기준 + 레버 후보(T1~T17) → [x] 기준선 재조정 `combat-baseline.md`(2026-11-10) → [x] Q7 레버 구조(안 B, 칸 2개) → [x] 기동 칸 측정(2026-11-11) → [x] 두 번째 칸 + 2칸 조합 측정, v1 목록 확정(2026-11-13) → [x] spec 전 결정(Q15·Q5·Q6) → [x] spec(2026-11-13) → [x] 구현(1단계 시뮬·데이터·조립 ✅ / 2단계 UI ✅, 2026-11-16) → [x] Play Mode 확인(A7) → [x] §12 재측정(K=1, 보존 대가 +10%, 2026-11-17) → [x] 상태 아이콘 줄(2026-11-18) → [⏸] 결사 보강(2026-11-18 보류) → [x] 근접 미러 원인 측정 + 진영 공정성(2026-11-20) → [x] 근접 미러 보강(강행군 상한 ×1.25, 2026-11-20) → [x] 방진 재측정(2/8, 2026-11-21) → [x] 일점사 재측정(+10, 2026-11-21) → [x] v1 수치 측정 종료(남은 약점 = Q-K ⏸ 플레이테스트)
 > - [x] **덱 리더** (v1 마지막 과제, 2026-11-26 완료) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [x] L2 sim(Opus) → [x] L3 표시 → [x] L4 측정(§10.1·§10.2·§10.3) → [x] L5·L5b Play Mode 피드백(자유 교체·드롭다운·두 줄 바)
-> - [ ] `[v1 잔여]` **데이터 검증기 (← 다음)** (사용자 2026-11-25, v2 첫 과제보다 먼저) — 임포터 검증 규칙을 한곳에 모아 ID 참조·값 범위·enum 이름을 확인, 오류면 JSON을 만들지 않음. 커밋 훅: CSV가 바뀌었는데 마지막 검증 결과가 통과가 아니면 커밋 차단(검증 결과 파일만 읽음, Unity 실행 없음). 덱 리더와 별도 과제.
-> - [x] **v1 종료 선언** (2026-11-26) — ADR + progress 이월 꼬리표 `[v1 잔여]`/`[v2]`/`[v3+]` + `first-playable.md` 상태 + CLAUDE.md Release Stages "(current)" 이동
-> - [ ] **v2 첫 과제 선택** (데이터 검증기 뒤) — 후보: 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. design부터.
+> - [ ] **v2 첫 과제 선택 (← 다음)** (데이터 검증기 완료 2026-11-27) — 후보: 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. design부터.
 
 ## 막힘 / 미해결 질문
 - `[v2]` **스킬 VFX 에셋 보류** (2026-10-29) — Buff Collection은 사용 가능, Fire Ball 02는 VFX Graph 패키지 필요, Fab 2종은 Niagara 전용이라 불가. **K3는 자리 표시 VFX로 완료**, 맞는 팩을 찾으면 카탈로그 칸만 채운다(spec ⏸Q9).
@@ -76,6 +72,7 @@
 - `[v2]` **맵 지형·이동 지점 지정** (사용자 희망 2026-11-25) — 평지·직선 돌진이 단조롭다. v1 종료 뒤 v2 첫 과제 후보. 추천: 경로 찾기 = sim 안 격자 A*(Unity NavMesh는 결정성·테스트 때문에 sim 밖), 이동 지정 = 배치·30초 창에서만, 맵 1개 + 높이 없는 장애물. design부터.
 - `[v2]` **캐릭터 풀 확장** (2026-11-25) — 덱 리더 뒤 별도 과제(v2 후보). 병목 = 3D 모델(지금 8명이 모델 5개 공유, 외형 = 전략 신호 규칙과 충돌). 리더 효과는 카탈로그(`deck-leader.md` §4.2)에서 고른다.
 - `[v2]` **기존 sim float 계산 미고정** (⏸ 2026-11-25) — 방진 반경·이동 속도·전력 투구 HP 등 기존 계산은 `(float)` 고정이 없다. 같은 런타임에서는 결정적이지만 고정하면 기존 골든 값이 바뀔 수 있다. 다시 볼 시점 = v2 서버 재시뮬 결정성 하드닝.
+- `[v2]` **데이터 검증기 보류 항목** (⏸ spec `data-validator.md` §13 Q3~Q8, 2026-11-27) — 프리셋 좌표 범위(맵 크기 확정 때), Sourcetree 직접 커밋·`commit -a`는 훅이 못 봄, ConstantTable 키 레지스트리, CSV 저장 시 자동 변환, JSON 원자적 교체, JSON만 바뀐 커밋. 다시 볼 시점은 항목마다 spec에.
 - `[v1 잔여]` **테스트 동률 흔적 정리** (2026-11-20) — `FakeCombatContext` 동률 기준을 §6.8로, `NearestTie_BreaksByHeroIdAscending` 이름, HeroId 주석 6곳(HitStunTests, CombatProjectileTests:235, MatchStatsCollectorTests:282, MeleeGoldenTests:18/106, SkillSimTests:668). 다음에 해당 파일 손댈 때.
 - `[v1 잔여]` **`HeroGrades.Of` 이관** (A1 리뷰 LOW, 2026-10-13 — 2026-11-19 메모에서 옮김) — 컬렉션·결과 화면이 등급 문자열을 직접 읽음(`CollectionCardBinder`, `RecruitResultScreen`, `BreedingResultScreen`의 `character?.Grade`). 다음에 해당 파일을 손댈 때 `HeroGrades.Of`로 이관.
 - `[v1 잔여]` **스펙 동기화 점검** (⏸ 2026-10-13 메모에서 옮김, 다시 볼 시점 = 다음 스펙 정리 때) — genetics-breeding / hero-data-model / meta-ui / match-flow / migration §7 반영 여부 + UE 시절 스펙의 SUPERSEDED 표기(현재 2곳뿐).
@@ -94,6 +91,7 @@
 - `[v2]` **v2 출시 전 publisher 메일 확정 필요** — SURIYUN (Mega Monsters) + Batata Studio (POLY STYLE) UE 재사용 권리 서면 확인. 답변 못 받으면 자산 교체. ADR 2026-06-18 액션 아이템
 
 ## 활성 명세
+- `docs/specs/data-validator.md` — 데이터 검증기(전체 차단·결과 파일·커밋 훅). 구현·검증 완료(2026-11-27)
 - `docs/specs/enemy-preset.md` — 데이터 드리븐 TeamB preset mini-spec (2026-07-13 완료)
 - `docs/specs/hero-visuals.md` — 영웅 3D 비주얼(모델·애니·투사체 뷰). V0·V1 완료(2026-10-23)
 - `docs/specs/combat-projectile.md` — sim 투사체(도착 틱 데미지). P1 구현 완료(2026-10-27)
@@ -104,6 +102,6 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-11-27, 데이터 검증기 끝)**: ➡️ v2 첫 과제 선택(사용자) → design부터. 후보 = 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. CSV를 고치면 커밋 전에 `ConvertAll`(CLI 또는 메뉴)을 돌려야 커밋 훅을 통과한다.
 - **다음 세션 시작점 (2026-11-26, v1 종료 뒤)**: ➡️ 데이터 검증기 `[v1 잔여]`("다음 할 일" 설명대로 — spec부터) → 그다음 v2 첫 과제 선택(사용자). 꼬리표 뜻: `[v1 잔여]` = v2 기능 작업 전 또는 해당 파일 손댈 때, `[v2]`·`[v3+]` = CLAUDE.md Release Stages 단계. 덱 리더 v2 백로그 = spec `deck-leader.md` §16.
-- **다음 세션 시작점 (2026-11-26, 덱 리더 끝)**: ➡️ 데이터 검증기(별도 과제, "다음 할 일") 또는 v1 종료 선언 — 순서는 사용자가 정함. → v1 종료 선언 완료(같은 날).
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
