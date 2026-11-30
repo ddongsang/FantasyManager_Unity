@@ -544,3 +544,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-11-30)
 - **다음 세션 시작점 (2026-11-27, 맵 M1 끝)**: ➡️ M2 GO 받기(모델 제안: 저작 도구·검증은 Sonnet, 검증기 거울 짝 찾기는 M1의 `MapShape.FindMirrorPartners` 재사용). M2 할 일 중 잊기 쉬운 것: 내보내기는 오른쪽 짝 좌표를 왼쪽 짝의 정확한 X 반전값으로 쓴다(§8.1), 훅 `require-map-validation.ps1` 등록 전 `settings.json` diff 보여 주기, M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`).
+
+## 현재 집중 작업 (moved 2026-11-30)
+**(이전)** **맵 지형 M2 저작 도구 완료** (2026-11-30) — spec `map-terrain.md` §5·§8.1(G1~G6, R1~R10). `MapAuthoring`/`MapObstacle`, 프리팹 저장 시 `MapTable.json` 자동 생성(거울 짝 정확히 맞추기), Scene 뷰 격자 표시, `MapValidator`(대칭·구역 빈 칸 70%·구역 빈 칸 전부 한 덩어리·Addressable 주소), 검증 결과 파일 + 커밋 훅 `require-map-validation.ps1` + 빌드 직전 검사, 회색 상자 맵 2개(Forest·Fortress, 코드 생성). EditMode 1609 통과, Editor 스모크 통과. **다음 = M3 측정(회색 상자 맵 2개 × 진영 공정성·라운드 길이 → 배치 확정).**
+
+## 최근 완료 (moved 2026-11-30)
+- 2026-11-26: **덱 리더 L3~L5b** — L3 표시(`LeaderBarRules`·축복 아이콘·`FloatingTextKind.LeaderProc`·주황 `+N`·상세·브리딩), 마력 순환(`SkillCastRefund`), L4 `LeaderTraitExperiment`·수치 확정(CSV·spec §3.1), L5 `MatchController.SetLeader`·`리더` 드롭다운·설명 표시(ADR "30초 창 자유 교체"), L5b 아래 바 두 줄·`Scrollbar.uss`·쓰러진 영웅 회색, `MatchLeaderTests`·`LeaderDisplayTests`.
+
+## 미래의 나에게 메모 (moved 2026-11-30)
+- **다음 세션 시작점 (2026-11-30, 맵 M2 끝)**: ➡️ M3 측정 — 회색 상자 맵 2개 × 기존 기준(진영 공정성·라운드 길이), 배치 좌표 확정(`GreyboxMapBuilder` 표 = spec §5.4 `TODO` 잠정). "3라운드까지 가는 판이 없음" ⏸도 이때 본다. 맵을 고치면 Prefab Mode 저장(자동 내보내기) 또는 `Validate Generated Data` 뒤에 커밋(훅). 잊기 쉬운 것: M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`), `MapZoneRect` 기본값은 Meta `PlayerZone` 기본값과 손으로 맞춰 둬야 함(Editor가 Meta를 참조하지 않음).
