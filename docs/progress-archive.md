@@ -520,3 +520,9 @@
 
 ## 최근 완료 (moved 2026-11-30)
 - 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
+
+## 막힘 / 미해결 질문 (moved 2026-11-30)
+- ~~**[공개 전] 커밋 이력 개인정보** (⏸ 2026-11-30) — 커밋 작성자·메시지에 Gmail·네이버 주소와 PC 이름이 남아 있음. 저장소 공개 전에 그대로 둘지, 이력을 다시 써서 지울지 결정(다시 쓰면 해시가 모두 바뀜). 다시 볼 시점 = 저장소를 공개하기 직전.~~ → ✅ 2026-11-30 해결: 124개 커밋 작성자·커미터를 `shnam` + GitHub noreply 주소로 재작성(날짜·내용 유지), force push, 전역 git·Sourcetree 설정 변경, GitHub "Block command line pushes that expose my email" 켬. 문서 속 옛 해시 6곳 갱신.
+
+## 미래의 나에게 메모 (moved 2026-11-30)
+- ~~**폰트 OFL 파일 원문 대조 (2026-11-30)**: Fonts 폴더의 OFL 2개는 저작권 문구만 폰트 파일에서 읽었고, 본문은 표준 SIL OFL 1.1 전문을 직접 적었다. 공개 전에 openfontlicense.org 원문과 한 번 대조할 것.~~ → ✅ 2026-11-30 대조 완료: 4조 "and"가 원문은 "or"인 오류 발견 → Google Fonts 공식 `OFL.txt` 원문 그대로 교체.
