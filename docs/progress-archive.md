@@ -535,3 +535,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-11-30)
 - **다음 세션 시작점 (2026-11-27, 데이터 검증기 끝)**: ➡️ v2 첫 과제 선택(사용자) → design부터. 후보 = 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. CSV를 고치면 커밋 전에 `ConvertAll`(CLI 또는 메뉴)을 돌려야 커밋 훅을 통과한다.
+
+## 현재 집중 작업 (moved 2026-11-30)
+**(이전)** **맵 지형·경로 찾기 M1 완료** (2026-11-27, ADR 3건) — design·spec `map-terrain.md`(M1~M6). sim 안 격자 A*(`Combat/Map/` 8파일), 직선 먼저 → A* + 줄 당기기, 경계 clamp 뒤 밀어내기, 대칭 맵에서 팀 1만 좌우 뒤집어 처리해 두 진영 결과가 정확히 거울. 열린 맵 = v1 비트 동일(골든 그대로). EditMode 1539 통과. **다음 = M2 저작 도구(MapAuthoring·내보내기·MapValidator·검증 결과 파일·커밋 훅 — 훅 등록은 diff 먼저).**
+
+## 최근 완료 (moved 2026-11-30)
+- 2026-11-25: **덱 리더 L2 + 피해 공식 변경** — `Combat/Leader/`(규칙·카탈로그·관찰자), `CombatSimulation` 리더 훅·`ScaleDamage`, `TeamTacticRules` 합×곱 공식, `MatchAssembler`·`MatchController` 임시 리더, `MatchStatsCollector` 기여, ADR "피해 공식", `Leader*Tests`·`BonusDamageTests`·`InterimLeaderTests`.
+
+## 미래의 나에게 메모 (moved 2026-11-30)
+- **다음 세션 시작점 (2026-11-27, 맵 M1 끝)**: ➡️ M2 GO 받기(모델 제안: 저작 도구·검증은 Sonnet, 검증기 거울 짝 찾기는 M1의 `MapShape.FindMirrorPartners` 재사용). M2 할 일 중 잊기 쉬운 것: 내보내기는 오른쪽 짝 좌표를 왼쪽 짝의 정확한 X 반전값으로 쓴다(§8.1), 훅 `require-map-validation.ps1` 등록 전 `settings.json` diff 보여 주기, M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`).

@@ -4,9 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**맵 지형 M2 저작 도구 완료** (2026-11-30) — spec `map-terrain.md` §5·§8.1(G1~G6, R1~R10). `MapAuthoring`/`MapObstacle`, 프리팹 저장 시 `MapTable.json` 자동 생성(거울 짝 정확히 맞추기), Scene 뷰 격자 표시, `MapValidator`(대칭·구역 빈 칸 70%·구역 빈 칸 전부 한 덩어리·Addressable 주소), 검증 결과 파일 + 커밋 훅 `require-map-validation.ps1` + 빌드 직전 검사, 회색 상자 맵 2개(Forest·Fortress, 코드 생성). EditMode 1609 통과, Editor 스모크 통과. **다음 = M3 측정(회색 상자 맵 2개 × 진영 공정성·라운드 길이 → 배치 확정).**
+**맵 지형 M3 측정 완료 — 배치 확정** (2026-11-30) — spec `map-terrain.md` §16(QM1·QM2). `MapTerrainExperiment`(열린 맵·Forest·Fortress × 진영 공정·실제 판·상성·비용, 30,600판 7.8분). 진영 공정 46~54% ✅, 판도 차이 두 맵 모두 ✅, 비용 ×2.5·틱당 최대 A* 10 ✅(Q9 안 엶). 라운드 길이는 맵과 무관(2R 전멸 93~98%). Fortress × 프리셋 2(방진·보존) 플레이어 40% → 23% = ⏸QM4(M6에서). §5.4 배치 초안 그대로 확정. **다음 = M4 경유 지점.**
 
-**(이전)** **맵 지형·경로 찾기 M1 완료** (2026-11-27, ADR 3건) — design·spec `map-terrain.md`(M1~M6). sim 안 격자 A*(`Combat/Map/` 8파일), 직선 먼저 → A* + 줄 당기기, 경계 clamp 뒤 밀어내기, 대칭 맵에서 팀 1만 좌우 뒤집어 처리해 두 진영 결과가 정확히 거울. 열린 맵 = v1 비트 동일(골든 그대로). EditMode 1539 통과. **다음 = M2 저작 도구(MapAuthoring·내보내기·MapValidator·검증 결과 파일·커밋 훅 — 훅 등록은 diff 먼저).**
+**(이전)** **맵 지형 M2 저작 도구 완료** (2026-11-30) — spec `map-terrain.md` §5·§8.1(G1~G6, R1~R10). `MapAuthoring`/`MapObstacle`, 프리팹 저장 시 `MapTable.json` 자동 생성(거울 짝 정확히 맞추기), Scene 뷰 격자 표시, `MapValidator`(대칭·구역 빈 칸 70%·구역 빈 칸 전부 한 덩어리·Addressable 주소), 검증 결과 파일 + 커밋 훅 `require-map-validation.ps1` + 빌드 직전 검사, 회색 상자 맵 2개(Forest·Fortress, 코드 생성). EditMode 1609 통과, Editor 스모크 통과. **다음 = M3 측정(회색 상자 맵 2개 × 진영 공정성·라운드 길이 → 배치 확정).**
 
 
 
@@ -33,13 +33,13 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-11-25: **덱 리더 L2 + 피해 공식 변경** — `Combat/Leader/`(규칙·카탈로그·관찰자), `CombatSimulation` 리더 훅·`ScaleDamage`, `TeamTacticRules` 합×곱 공식, `MatchAssembler`·`MatchController` 임시 리더, `MatchStatsCollector` 기여, ADR "피해 공식", `Leader*Tests`·`BonusDamageTests`·`InterimLeaderTests`.
 - 2026-11-26: **덱 리더 L3~L5b** — L3 표시(`LeaderBarRules`·축복 아이콘·`FloatingTextKind.LeaderProc`·주황 `+N`·상세·브리딩), 마력 순환(`SkillCastRefund`), L4 `LeaderTraitExperiment`·수치 확정(CSV·spec §3.1), L5 `MatchController.SetLeader`·`리더` 드롭다운·설명 표시(ADR "30초 창 자유 교체"), L5b 아래 바 두 줄·`Scrollbar.uss`·쓰러진 영웅 회색, `MatchLeaderTests`·`LeaderDisplayTests`.
 - 2026-11-26: **v1 종료 선언** — ADR "v1(MVP) 종료 선언", CLAUDE.md Release Stages "(current)" v1 → v2, `first-playable.md` 상태 완료, progress 이월 꼬리표 `[v1 잔여]`/`[v2]`/`[v3+]`.
 - 2026-11-27: **데이터 검증기** — spec `data-validator.md` + ADR, `DataValidator`(참조·enum 이름·값 범위, Error 하나면 JSON 전체 미기록), 결과 파일 + CSV 해시 커밋 훅 `require-data-validation.ps1`, `DataIssue.Code`(임포트 시 Warn→Error 상향), Editor asmdef → Combat·Genetics, `DataValidatorTests`·`CsvImportAtomicTests`.
 - 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.
 - 2026-11-30: **포트폴리오 공개 전 정리** — README를 프로젝트 소개로 재작성, architecture 머리말·overview 엔진 표기(Unity 6) 갱신, overview·decisions IP 작품명 제거, UE 에이전트 2개 삭제, 폰트 OFL 라이선스 2개(Noto Sans KR·Barlow Condensed) 추가 → Google Fonts 공식 원문으로 교체. 커밋 이력 124개 작성자를 GitHub noreply 주소로 재작성(force push), 소개글을 루트 `README.md`로 이동.
 - 2026-11-30: **맵 M2 저작 도구** — `Match/Map/`(MapAuthoring·MapObstacle), `Editor/Map/`(MapExporter·MapShapeExtractor·MapMirrorSnap·MapValidator·MapSourceCollector·MapGridGizmo·GreyboxMapBuilder·GeneratedDataCheck/Result), 훅 `require-map-validation.ps1` 등록, Editor asmdef → Match·Addressables, 회색 상자 `Forest`/`Fortress` 프리팹 + `MapTable.json`, `MapExportTests`·`MapValidatorTests`·`GeneratedDataCheckTests`.
+- 2026-11-30: **맵 M3 측정** — spec `map-terrain.md` §16(계획·결과), `MapTerrainExperiment`, 보고서 `Logs/cli/map-m3.md`, 배치 초안 확정(`GreyboxMapBuilder` TODO 제거).
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -55,7 +55,7 @@
 > - [x] **스킬 시스템** — spec `skills.md` §16. [x] K1 sim 코어(2026-10-29) → [x] K2 데이터·UI·신규 영웅·돌연변이(2026-11-02) → [x] K3 애니·떠다니는 글자·자리 표시 VFX(2026-11-02)
 > - [x] **팀 전술 재설계** (v1 완료 2026-11-21) — [x] 측정 도구 + 진영 편향 수정(2026-11-09) → [x] design 원칙 + 합격 기준 + 레버 후보(T1~T17) → [x] 기준선 재조정 `combat-baseline.md`(2026-11-10) → [x] Q7 레버 구조(안 B, 칸 2개) → [x] 기동 칸 측정(2026-11-11) → [x] 두 번째 칸 + 2칸 조합 측정, v1 목록 확정(2026-11-13) → [x] spec 전 결정(Q15·Q5·Q6) → [x] spec(2026-11-13) → [x] 구현(1단계 시뮬·데이터·조립 ✅ / 2단계 UI ✅, 2026-11-16) → [x] Play Mode 확인(A7) → [x] §12 재측정(K=1, 보존 대가 +10%, 2026-11-17) → [x] 상태 아이콘 줄(2026-11-18) → [⏸] 결사 보강(2026-11-18 보류) → [x] 근접 미러 원인 측정 + 진영 공정성(2026-11-20) → [x] 근접 미러 보강(강행군 상한 ×1.25, 2026-11-20) → [x] 방진 재측정(2/8, 2026-11-21) → [x] 일점사 재측정(+10, 2026-11-21) → [x] v1 수치 측정 종료(남은 약점 = Q-K ⏸ 플레이테스트)
 > - [x] **덱 리더** (v1 마지막 과제, 2026-11-26 완료) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [x] L2 sim(Opus) → [x] L3 표시 → [x] L4 측정(§10.1·§10.2·§10.3) → [x] L5·L5b Play Mode 피드백(자유 교체·드롭다운·두 줄 바)
-> - [ ] **맵 지형·이동 지정 (← 지금)** — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [x] M2 저작 도구·검증 (2026-11-30) → [ ] M3 측정 → [ ] M4 경유 지점 → [ ] M5 맵 로드·꾸미기 → [ ] M6 적 덱 스냅샷
+> - [ ] **맵 지형·이동 지정 (← 지금)** — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [x] M2 저작 도구·검증 (2026-11-30) → [x] M3 측정·배치 확정 (2026-11-30) → [ ] M4 경유 지점 → [ ] M5 맵 로드·꾸미기 → [ ] M6 적 덱 스냅샷
 
 ## 막힘 / 미해결 질문
 - `[v2]` **스킬 VFX 에셋 보류** (2026-10-29) — Buff Collection은 사용 가능, Fire Ball 02는 VFX Graph 패키지 필요, Fab 2종은 Niagara 전용이라 불가. **K3는 자리 표시 VFX로 완료**, 맞는 팩을 찾으면 카탈로그 칸만 채운다(spec ⏸Q9).
@@ -64,7 +64,7 @@
 - `[v2]` **HUD 사선 모양** (2026-10-20) — uGUI는 SVG 불가라 직사각형. v2에서 Vector Graphics 패키지 또는 PNG 검토
 - `[v2]` **공격 보호 비율 모션별 조정** (⏸ combat-baseline §13 Q8) — 공통 0.45. 어색한 모션이 보이면.
 - `[v2]` **기준선 잠정 수치** (⏸ combat-baseline Q3) — Play Mode 어색함 없음(2026-11-24). 다시 볼 시점 = 박진감 과제에서 전투 속도를 손볼 때.
-- `[v2]` **3라운드까지 가는 판이 없음** (2026-11-18, Play Mode 2026-11-24) — 플레이한 판은 모두 2라운드에 끝났고 1라운드 종료가 1회 있었다. 11-09 경기 길이 목표("대등하면 2~3라운드, 압도하면 1라운드도 가능", HP ×5)대로 나온 결과다. ⏸ (❗에서 바꿈, v1 종료 2026-11-26) 결정할 것: 3라운드가 실제로 나와야 하는가 — 나와야 한다면 HP 배율이나 이월 규칙을 바꾸는데, 그러면 라운드가 길어져 박진감 과제와 부딪힌다. 다시 볼 시점 = 맵 M3 측정 때(지형·우회 동선이 라운드 길이를 바꿈, 2026-11-25 → 2026-11-27 변경).
+- `[v2]` **3라운드까지 가는 판이 없음** (2026-11-18, Play Mode 2026-11-24) — 플레이한 판은 모두 2라운드에 끝났고 1라운드 종료가 1회 있었다. 11-09 경기 길이 목표("대등하면 2~3라운드, 압도하면 1라운드도 가능", HP ×5)대로 나온 결과다. ⏸ (❗에서 바꿈, v1 종료 2026-11-26) 결정할 것: 3라운드가 실제로 나와야 하는가 — 나와야 한다면 HP 배율이나 이월 규칙을 바꾸는데, 그러면 라운드가 길어져 박진감 과제와 부딪힌다. ~~다시 볼 시점 = 맵 M3 측정 때~~ → M3(2026-11-30)에서 맵이 라운드 길이를 바꾸지 않음을 확인(세 맵 모두 2R 전멸 93~98%). **다시 볼 시점 = 박진감 과제 또는 v2 밸런스 패스.**
 - `[v2]` **결사 항전 약함 (A2 ❌)** (⏸ 2026-11-18 보류 — 사용자: 중요도 낮음. 다시 볼 시점 = 영웅 풀이 늘어 "튼튼한 캐리" 조합이 생길 때 또는 v2 밸런스 패스) (2026-11-17) — A1 3건 모두 "결사 < 보존". 가설: 결사에 맞는 캐릭터가 없음 → 조합 기준 측정(튼튼한 캐리 + 약한 지원 4) 먼저. → team-tactics Q-K(남은 약점 묶음, 플레이테스트)로 합침.
 - `[v2]` **상태 아이콘이 합친 결과만 보임** (⏸ 2026-11-21 Play Mode) — 방진·일점사에서 리더는 −8% + 20% = +12%라 "받는 피해 증가"만 떠서 "리더는 방진이 안 걸렸다"로 읽힐 수 있다. 규칙(§9.2)대로이고, 원인 설명은 v2 백로그(길게 누르기)에 있다.
 - `[v2]` **상태 아이콘 겹침** (⏸ Play Mode 2026-11-18, 2026-11-24 다시 확인됨) — 영웅이 몰리면 아이콘 줄이 겹침. 크기(칸 22, 배율 0.015)는 TODO 잠정. → 전술 체감 과제 B(전술 표시)와 함께 다룬다.
@@ -102,6 +102,6 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-11-30, 맵 M3 끝)**: ➡️ M4 경유 지점 — 착수 전 확인: UI asmdef가 Combat을 참조하는지(§1, 없으면 `IRoutePreview`), ⏸Q10 선 모양은 M4 Play Mode에서. 측정 재실행 = `-testFilter FantasyManager.Tests.EditMode.MapTerrainExperiment`(약 8분). 잊기 쉬운 것: ⏸QM4 Fortress 수비 유리는 M6 적 덱 측정 때 다시 본다.
 - **다음 세션 시작점 (2026-11-30, 맵 M2 끝)**: ➡️ M3 측정 — 회색 상자 맵 2개 × 기존 기준(진영 공정성·라운드 길이), 배치 좌표 확정(`GreyboxMapBuilder` 표 = spec §5.4 `TODO` 잠정). "3라운드까지 가는 판이 없음" ⏸도 이때 본다. 맵을 고치면 Prefab Mode 저장(자동 내보내기) 또는 `Validate Generated Data` 뒤에 커밋(훅). 잊기 쉬운 것: M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`), `MapZoneRect` 기본값은 Meta `PlayerZone` 기본값과 손으로 맞춰 둬야 함(Editor가 Meta를 참조하지 않음).
-- **다음 세션 시작점 (2026-11-27, 맵 M1 끝)**: ➡️ M2 GO 받기(모델 제안: 저작 도구·검증은 Sonnet, 검증기 거울 짝 찾기는 M1의 `MapShape.FindMirrorPartners` 재사용). M2 할 일 중 잊기 쉬운 것: 내보내기는 오른쪽 짝 좌표를 왼쪽 짝의 정확한 X 반전값으로 쓴다(§8.1), 훅 `require-map-validation.ps1` 등록 전 `settings.json` diff 보여 주기, M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`).
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
