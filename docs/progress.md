@@ -43,8 +43,8 @@
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
-> - [x] **1단계 프로젝트 기반** (2026-09-14 완료·검증, 커밋 ba47622) — asmdef 8 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService + Log. spec `project-foundation.md`.
-> - [x] **2단계 정적 데이터 파이프라인** (2026-09-15 완료·검증, 커밋 522c323) — csv 17종 → Editor 변환기 → StreamingAssets JSON 17 → DTO 17 + `BundledJsonProvider`(Core, 리치 getter 19). EditMode 23 + Play Mode 스모크 통과. spec `static-data-pipeline.md`.
+> - [x] **1단계 프로젝트 기반** (2026-09-14 완료·검증, 커밋 7ddfa38) — asmdef 8 + GameBootstrap/GameServices + CombatRng + IGameDataProvider 골격 + SaveService + Log. spec `project-foundation.md`.
+> - [x] **2단계 정적 데이터 파이프라인** (2026-09-15 완료·검증, 커밋 7e76cd3) — csv 17종 → Editor 변환기 → StreamingAssets JSON 17 → DTO 17 + `BundledJsonProvider`(Core, 리치 getter 19). EditMode 23 + Play Mode 스모크 통과. spec `static-data-pipeline.md`.
 > - [x] **3단계 영웅 데이터 모델** (2026-09-16 완료·검증·커밋) — 모델 POCO 5종 + `IHeroCollection`(Data) + `HeroCollection`/`HeroFactory`(Hero asmdef) + `SaveData.Heroes`/`UserId` + App 컴포지션 루트(GameBootstrap 이동). EditMode 35 통과. spec `hero-data-model.md`.
 > - [x] **4~7단계** 전투 시뮬 코어 / 매치 흐름 / 3계층 AI / 유전 — 완료·커밋 (상세 = `progress-archive.md`)
 > - [x] **8단계 메타 UI** (2026-10-12 완료) — spec `meta-ui.md` §14 슬라이스 6개. [x] S1 데이터·흐름 → [x] S2 UITK 기반 + 로비 → [x] S3 컬렉션/상세 → [x] S4-0 데이터 조회 일반화 → [x] S4 편성 필드 + 덱 편집 → [x] S5 전투 준비 + 핸드오프 → [x] S6 TacticEdit + HUD

@@ -1,6 +1,6 @@
 # 전투 투사체 — sim 안의 비행 시간 (combat-projectile)
 
-> **상태**: **P1 구현 완료 (2026-10-27)** — Opus 구현·리뷰(근접 비트 동일 판정), CSV 재임포트, EditMode 통과. **근접 골든 테스트 통과** — `MeleeGoldenTests` 기대값은 P1 이전 코드(HEAD 86088fb)에서 stash 후 batchmode로 뽑은 비트 지문이고, P1 코드에서 그대로 일치(근접 비트 동일 실증). EditMode 803 통과. **Play Mode 스모크 통과(2026-10-27)** — 원거리 피격 지연·근접 즉시·매치 완주·정산 정상. 화면 투사체는 `hero-visuals.md` V3.
+> **상태**: **P1 구현 완료 (2026-10-27)** — Opus 구현·리뷰(근접 비트 동일 판정), CSV 재임포트, EditMode 통과. **근접 골든 테스트 통과** — `MeleeGoldenTests` 기대값은 P1 이전 코드(HEAD 785bc0f)에서 stash 후 batchmode로 뽑은 비트 지문이고, P1 코드에서 그대로 일치(근접 비트 동일 실증). EditMode 803 통과. **Play Mode 스모크 통과(2026-10-27)** — 원거리 피격 지연·근접 즉시·매치 완주·정산 정상. 화면 투사체는 `hero-visuals.md` V3.
 > **동기**: `hero-visuals.md` Q7 = **C** (사용자 2026-10-21). 원거리 공격이 "공격 순간 즉시 데미지(히트스캔)"에서 **"투사체가 날아가 도착한 틱에 데미지"**로 바뀐다. 화면의 화살과 HP 감소가 일치하고, 비행 중 타겟이 죽으면 헛방이 되는 **진짜 전투 규칙**이 된다.
 > **결정성 등급**: 🔴 높음. `CombatSimulation` 틱 루프, RNG 소비, AI 상태 갱신 시점을 바꾼다. CLAUDE.md 모델 선택 규칙에 따라 **구현·리뷰 = Opus**(effort high)로 제안.
 > **관련**: `combat-sim-core.md` §3(롤 순서 계약)·§6.2(틱 순서)·§7(결정성 원칙), `combat-ai.md` §11(AI 상태 갱신), `rewards-season.md` §6(통계 수집), `hero-visuals.md` §9(투사체 뷰).
