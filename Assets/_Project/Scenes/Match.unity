@@ -697,6 +697,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 5822b87dbabec014ebb4daa34d318211, type: 3}
   - {fileID: 21300000, guid: 9fbc236a1fcab2f4991960df6f355e98, type: 3}
   - {fileID: 21300000, guid: 25c4c2593835ba141bca6a1afe4007e7, type: 3}
+  _routeMaterial: {fileID: 2100000, guid: dfadc0d6f1029554e8a99f0f9bf2e518, type: 2}
 --- !u!114 &349474613
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2277,6 +2278,7 @@ MonoBehaviour:
   _enemyPreviewColor: {r: 1, g: 0.3, b: 0.3, a: 1}
   _zoneIndicator: {fileID: 871453965}
   _zoneIndicatorLift: 0.01
+  _routeMaterial: {fileID: 2100000, guid: dfadc0d6f1029554e8a99f0f9bf2e518, type: 2}
 --- !u!4 &1358567578
 Transform:
   m_ObjectHideFlags: 0
@@ -2309,6 +2311,7 @@ MonoBehaviour:
   _camera: {fileID: 961739752}
   _simToWorldScale: 0.01
   _pickRadiusPx: 60
+  _markerPickRadiusPx: 36
   _dragThresholdPx: 8
 --- !u!1 &1363116446
 GameObject:

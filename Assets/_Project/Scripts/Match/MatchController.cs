@@ -172,6 +172,9 @@ namespace FantasyManager.Match
         /// <summary>Both teams' combatants (null before Begin) — the roster the sim's tactic sums scan (status icons, §9.2).</summary>
         public IReadOnlyList<HeroCombatant> AllCombatants => _allCombatants;
 
+        /// <summary>The match's SimMap (null = open map, always in M4 — map-terrain §4.5; also null before Begin). Read-only view input (route lines).</summary>
+        public SimMap Map => _setup?.Map;
+
         /// <summary>A team's combatant list (null before Begin) — read-only view input (leader / dead count, §9).</summary>
         public IReadOnlyList<HeroCombatant> TeamOf(int teamId) =>
             _setup == null ? null : teamId == 0 ? _setup.Team0 : _setup.Team1;
@@ -232,6 +235,7 @@ namespace FantasyManager.Match
                 return false;
             }
             if (!MatchAssembler.ApplyTactics(_data, _setup, draft)) return false;
+            ApplyPlayerWaypoints(draft);
 
             _playerDraft = draft.DeepCopy();
             Log.Match($"MatchController: player tactics applied for round {_roundIndex + 2} " +
@@ -251,6 +255,55 @@ namespace FantasyManager.Match
             // deck-leader §6.3 — nothing leader-related here: the window entry already settled a living leader.
             AdvanceToNextRound();
             return true;
+        }
+
+        // map-terrain §4.4 — the window's waypoints → next round: each LIVING Team0 hero matched by HeroId (first entry
+        // wins on a duplicate, ApplyTactics parity) gets Pending = Normalize(draft value); a dead hero gets none.
+        // _setup.Map is null in M4 (open map, §4.5).
+        private void ApplyPlayerWaypoints(DeckPresetData draft)
+        {
+            List<LineupEntryData> entries = draft.Heroes;
+            if (entries == null || _setup.Team0 == null) return;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LineupEntryData entry = entries[i];
+                if (entry == null || string.IsNullOrEmpty(entry.HeroId) || IsDuplicateHeroBefore(entries, i)) continue;
+
+                HeroCombatant hero = FindIn(_setup.Team0, entry.HeroId);
+                if (hero == null) continue;
+                if (!hero.IsAlive)
+                {
+                    hero.PendingWaypoints.Clear();
+                    continue;
+                }
+                hero.PendingWaypoints = WaypointRules.Normalize(entry.Waypoints, _setup.Map, 0, _setup.Tuning, hero.HeroId);
+            }
+        }
+
+        private static bool IsDuplicateHeroBefore(List<LineupEntryData> entries, int index)
+        {
+            string id = entries[index].HeroId;
+            for (int j = 0; j < index; j++)
+            {
+                if (entries[j] != null && entries[j].HeroId == id) return true;
+            }
+            return false;
+        }
+
+        // map-terrain §4.4 — TacticEdit entry: the stored draft's waypoints are all cleared, so the screen starts with no
+        // points and a round the player does not route runs without one. The draft is a deep copy — the preset is untouched.
+        private void ClearDraftWaypoints()
+        {
+            List<LineupEntryData> entries = _playerDraft?.Heroes;
+            if (entries == null) return;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LineupEntryData entry = entries[i];
+                if (entry == null) continue;
+                if (entry.Waypoints == null) entry.Waypoints = new List<WaypointData>();
+                else entry.Waypoints.Clear();
+            }
         }
 
         // deck-leader §6.3 — on TacticEdit entry, both teams: leader dead (or no leader id — debug path) → the
@@ -326,7 +379,8 @@ namespace FantasyManager.Match
             float hold = _setup.Tuning.EngageHoldMul;
             _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds,
                 _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning,
-                CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex));
+                CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex), map: _setup.Map); // map-terrain §4.5 — null in M4
+            // (the ctor moves each hero's PendingWaypoints into its round route and clears them, §4.1)
             // deck-leader §8.6 — the round's Team0 leader (alive at round start) gets a result-screen row.
             _statsCollector?.NoteRoundLeader(_sim.LeaderSideOf(0).Leader);
             _accumulator = 0f;
@@ -396,6 +450,7 @@ namespace FantasyManager.Match
 
             _stateTimer = _setup.Config.TacticEditDuration; // <=0 data → default window (MatchConfig guard)
             OpenLeaderWindow(); // deck-leader §6.3 — right before entering TacticEdit
+            ClearDraftWaypoints(); // map-terrain §4.4 — the window starts with no waypoints
             SetState(MatchState.TacticEdit);
         }
 

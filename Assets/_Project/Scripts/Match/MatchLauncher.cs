@@ -45,6 +45,11 @@ namespace FantasyManager.Match
             "(0 DamageGivenUp, 1 DamageTakenDown, 2 DamageTakenUp, 3 AttackSpeedUp, 4 AttackSpeedDown, 5 MoveSpeedUp, " +
             "6 MoveSpeedDown, 7 SkillCooldownUp, 8 HealReceivedUp). icon_status_*.png imported as Sprite (2D and UI). Missing entry = that icon hidden.")]
         [SerializeField] private Sprite[] _statusIconSprites;
+        // map-terrain §7.1 (✅K1): battle route lines / markers. Drag Art/Materials/M_RouteLine.mat here (Shader.Find is not
+        // used — the shader could be stripped from a Player build). Empty = one Warn, no battle route display.
+        [Tooltip("M_RouteLine.mat (URP Unlit transparent) — the battle route lines and markers (map-terrain §7.1). Empty = not drawn.")]
+        [SerializeField] private Material _routeMaterial;
+        private BattleRouteView _routeView;     // runtime-attached in StartBattle (no scene placement)
         private MatchState _lastState = MatchState.Booting;
         private PlaceholderVfxPool _vfxPool;    // runtime-created in StartBattle (no scene placement)
 
@@ -117,7 +122,13 @@ namespace FantasyManager.Match
             // §8.6 step 2: Formation phase. MatchEntry sees State == Formation and pushes the Setup screen
             // (which loads the draft, spawns ally pawns and the enemy preview on this stage).
             _controller.EnterFormation();
-            if (_stage != null) _stage.Activate();
+            if (_stage != null)
+            {
+                // map-terrain §7.1 ✅M1: the formation camera frames the whole arena (computed from the arena, not hand-placed).
+                CombatTuning tuning = CombatTuning.Resolve(GameServices.Data);
+                _stage.SetArena(tuning.ArenaHalfX, tuning.ArenaHalfY);
+                _stage.Activate();
+            }
             else Log.Warn("MatchLauncher: no FormationStage assigned — Setup has no 3D field (check the Match scene).");
         }
 
@@ -189,6 +200,12 @@ namespace FantasyManager.Match
                     _vfxPool = new GameObject("PlaceholderVfxPool").AddComponent<PlaceholderVfxPool>(); // scene-scoped, dies with the scene
                     _vfxPool.Init(_controller, _placeholderVfxMaterial);
                 }
+                if (_routeView == null)
+                {
+                    float simScale = _controller.SimToWorldScale;
+                    _routeView = gameObject.AddComponent<BattleRouteView>();
+                    _routeView.Init(_controller, _routeMaterial, sim => SimWorld.ToWorld(sim, simScale)); // once per match
+                }
                 SpawnTeam(setup.Team0, viewObserver);
                 SpawnTeam(setup.Team1, viewObserver);
                 // S6: data + the battle draft (deep copy) are kept by the controller for TacticEdit (§8.8).
@@ -226,8 +243,24 @@ namespace FantasyManager.Match
 
                 viewObserver.Register(combatant, view);
                 if (_cameraRig != null) _cameraRig.AddTarget(view.transform);
-                if (combatant.TeamId == 0) _team0Views.Add((combatant, view));
+                if (combatant.TeamId == 0)
+                {
+                    _team0Views.Add((combatant, view));
+                    if (_routeView != null) _routeView.Register(combatant, RouteColorOf(combatant)); // §7.4: allies only
+                }
             }
+        }
+
+        // Route line colour = the hero's class colour (map-terrain §7.1); grey when the class colour is missing.
+        private static Color RouteColorOf(HeroCombatant combatant)
+        {
+            HeroClassData cls = GameServices.Data.GetByKey<HeroClassData>(combatant.ClassId);
+            if (cls != null && !string.IsNullOrEmpty(cls.ClassColorHex) &&
+                ColorUtility.TryParseHtmlString(cls.ClassColorHex, out Color color))
+            {
+                return color;
+            }
+            return Color.grey;
         }
 
         /// <summary>

@@ -146,6 +146,7 @@ namespace FantasyManager.UI
                 OnPrimary = _ => controller.EndTacticEdit(),
                 OnDraftChanged = d => controller.ApplyPlayerTactics(d),
                 LiveTokens = _liveTokens,
+                Map = controller.Map, // map-terrain §4.5: null in M4 (open map); M5 = the picked map
                 // deck-leader §8.1 / §8.2: the screen re-reads the current leader on every refresh (no event) and
                 // reads LeaderAutoReplaced once when it opens (the toast).
                 LeaderId = () => controller.LeaderIdOf(0),
@@ -184,6 +185,7 @@ namespace FantasyManager.UI
                 OnPrimary = launcher.StartBattle,
                 InitialPresetIndex = launcher.PresetIndex,
                 MatchSeed = launcher.MatchSeed,
+                Map = null, // map-terrain §4.5: Setup runs before MatchSetup exists; M5 passes the picked map from the launcher
             });
             ui.Stack.Push(_formation);
         }

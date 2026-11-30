@@ -48,6 +48,10 @@ namespace FantasyManager.UI
         public Func<string> LeaderId;
         public Func<string, bool> SetLeader;
         public Func<bool> LeaderAutoReplaced;
+
+        // map-terrain §4.5/§7.3: the match's SimMap for the waypoint snap (§4.3) and the route line shape. Null = open map
+        // (M4: always; the lobby DeckEdit always). M5 passes the picked map for Setup / TacticEdit.
+        public SimMap Map;
     }
 
     /// <summary>
@@ -73,7 +77,8 @@ namespace FantasyManager.UI
         // TacticEdit (team-tactics §8.4, 2026-11-16): the label's bottom edge sits this many SCREEN pixels above the battle
         // HP bar's top edge (projected). TODO tune at the Play Mode smoke.
         private const float TacticEditLabelGapPx = 8f;
-        private const float PopupAnchorHeightM = 0.9f;   // popup anchor = capsule body centre (1.8 m capsule)
+        private const float MarkerAnchorHeightM = 0.5f;  // × anchor = pole middle (RouteStyle.MarkerPickLiftM)
+        private const float PopupAnchorHeightM = 0.9f;  // popup anchor = capsule body centre (1.8 m capsule)
         private static readonly UnityEngine.Vector2 FallbackPopupSize = new(520f, 480f); // before first layout
         private const string AlwaysLabel = "항상";       // ConditionId 0
         private const string NoActionLabel = "없음";     // ActionId 0 (empty slot)
@@ -116,6 +121,7 @@ namespace FantasyManager.UI
         private readonly Dictionary<string, HeroView> _liveViews = new(); // TacticEdit: heroId → battle HeroView (HP bar anchor)
         private readonly HashSet<string> _liveAllyIds = new();// TacticEdit: living ally ids (= LiveTokens) → who gets a name label
         private bool _liveTokensAttached;      // TacticEdit: stage.AttachLiveTokens done → Detach on Dispose
+        private bool _cameraOnly;              // TacticEdit: stage.ActivateCameraOnly done → DeactivateCameraOnly on Dispose
 
         private readonly FormationDraft _draft = new();
         private readonly PlayerZone _zone;
@@ -167,6 +173,24 @@ namespace FantasyManager.UI
         private readonly ToastLayer _toast;
         private readonly Button _btnPrimary;
 
+        // Waypoint editing (map-terrain §7). Points live in the draft; the stage draws markers + lines.
+        private readonly SimMap _map;                                   // null = open map
+        private readonly CombatTuning _tuning;                          // arena bounds for WaypointRules.Normalize
+        private readonly WaypointPickMode _pick = new();
+        private readonly Button _btnRoutePick;
+        private readonly Button _btnRouteClear;
+        private readonly Button _btnMarkerDelete;                       // "×" next to the selected marker (§7.2 ✅M3b)
+        private string _markerHeroId;                                   // selected marker: hero + point index (null = none)
+        private int _markerIndex = -1;
+        private string _markerTokenId;                                  // cached WaypointTokenId (no per-frame string building)
+        private readonly Label _fieldHint;                              // the always-on hint line under the field (§7.2 L2)
+        private int _lastDragVersion;                                   // FormationField.DragVersion already drawn (M2 coalescing)
+        private int _liveRedrawCount;                                   // test seam: live drag redraws done
+        private RoutePathPreview _preview;                              // lazy (allocates the nav search buffers)
+        private readonly List<SimVec2> _routePoints = new(FormationDraft.MaxWaypoints);
+        private readonly List<SimVec2> _routePath = new(8);
+        private readonly List<WaypointData> _snapBuffer = new(1);
+
         // Option lists (built once)
         private readonly List<HeroInfo> _owned = new();
         private readonly List<string> _conditionLabels = new();
@@ -217,6 +241,7 @@ namespace FantasyManager.UI
             _field = _stage != null ? _stage.Field : null; // Unity null check (destroyed stage = null)
             _modal = args.Modal;
             _toast = args.Toast;
+            _map = args.Map;
             _requestBack = args.RequestBack;
             _close = args.Close;
             _onPrimary = args.OnPrimary;
@@ -228,6 +253,7 @@ namespace FantasyManager.UI
                 : new PlayerZone(PlayerZone.DefaultXMin, PlayerZone.DefaultXMax, PlayerZone.DefaultYMin, PlayerZone.DefaultYMax);
             // TODO 튜닝: 80 sim ≈ 0.8 m (spec §8.3) — fallback = the CSV value.
             _minSpacing = _data != null ? _data.GetConstant("Formation_MinSpacing", DefaultMinSpacing) : DefaultMinSpacing;
+            _tuning = _data != null ? CombatTuning.Resolve(_data) : CombatTuning.Default;
 
             // Warn (not Error): the screen stays fully usable without a stage (EditMode tests run this way);
             // the scene-side missing-stage case is already an Error in LobbyEntry.
@@ -285,6 +311,11 @@ namespace FantasyManager.UI
             _leaderChip.Add(_leaderChipIcon);
             _btnPrimary = Require<Button>("btn-primary");
             _fieldArea = Require<VisualElement>("field-area");
+            _btnRoutePick = Require<Button>("btn-route-pick");
+            _btnRouteClear = Require<Button>("btn-route-clear");
+            _btnMarkerDelete = Require<Button>("btn-marker-delete");
+            SetDisplay(_btnMarkerDelete, false);
+            _fieldHint = Require<Label>("field-hint");
 
             BuildOptionLists();
             ApplyModeLayout();
@@ -295,9 +326,13 @@ namespace FantasyManager.UI
             RegisterClick(Require<Button>("btn-back"), OnBackClicked);
             RegisterClick(_btnPrimary, OnPrimaryClicked);
             RegisterClick(_btnRemove, OnRemoveClicked);
+            RegisterClick(_btnRoutePick, OnRoutePickClicked);   // map-terrain §7.2 (unbound with the rest in Dispose)
+            RegisterClick(_btnRouteClear, OnRouteClearClicked);
+            RegisterClick(_btnMarkerDelete, OnMarkerDeleteClicked);
             RegisterClick(Require<Button>("btn-popup-close"), ClosePopup);
             if (_popup != null) RegisterCallback<GeometryChangedEvent>(_popup, OnPopupGeometryChanged);
             if (_formationRoot != null) RegisterCallback<GeometryChangedEvent>(_formationRoot, OnPopupGeometryChanged);
+            if (_fieldArea != null) RegisterCallback<GeometryChangedEvent>(_fieldArea, OnFieldAreaGeometryChanged);
             RegisterCallback<ChangeEvent<string>>(_rolePosition, OnRolePositionChanged);
             RegisterCallback<ChangeEvent<string>>(_roleTarget, OnRoleTargetChanged);
             RegisterCallback<ChangeEvent<string>>(_roleReaction, OnRoleReactionChanged);
@@ -335,15 +370,18 @@ namespace FantasyManager.UI
                 Subscribe(() => field.TokenSelected += OnTokenSelected, () => field.TokenSelected -= OnTokenSelected);
                 Subscribe(() => field.TokenMoved += OnTokenMoved, () => field.TokenMoved -= OnTokenMoved);
                 Subscribe(() => field.TokenDragStarted += OnTokenDragStarted, () => field.TokenDragStarted -= OnTokenDragStarted);
-                Subscribe(() => field.EmptyFieldClicked += ClosePopup, () => field.EmptyFieldClicked -= ClosePopup);
+                Subscribe(() => field.EmptyFieldClicked += OnEmptyFieldClicked, () => field.EmptyFieldClicked -= OnEmptyFieldClicked);
             }
 
             // Head name labels follow the pawns every frame (drags, camera blend). Runs only while
             // the screen is in a panel; paused on hide. One scheduled item, allocation-free tick.
-            _labelUpdater = Root.schedule.Execute(UpdateNameLabels).Every(0);
+            // The same tick polls the field's right click (waypoint pick mode end, map-terrain §7.2).
+            _labelUpdater = Root.schedule.Execute(OnFrame).Every(0);
 
             if (_stage != null)
             {
+                // map-terrain §7.1 ✅M1: arena first (the camera frame + Lobby ground derive from it), then the zone indicator.
+                _stage.SetArena(_tuning.ArenaHalfX, _tuning.ArenaHalfY);
                 _stage.SetZone(_zone);
                 if (_field != null) _field.SetEditable(_mode != FormationMode.TacticEdit);
                 // DeckEdit owns the Lobby stage lifetime (activate here, deactivate in OnDispose).
@@ -355,6 +393,10 @@ namespace FantasyManager.UI
                 {
                     _stage.AttachLiveTokens(args.LiveTokens);
                     _liveTokensAttached = true;
+                    // map-terrain §7.1 ✅M1: the same fixed whole-arena view as DeckEdit / Setup (camera only — no visuals, no
+                    // pawns). Back to the battle camera in OnDispose = when MatchEntry pops this screen at the next round start.
+                    _stage.ActivateCameraOnly();
+                    _cameraOnly = true;
                 }
             }
 
@@ -412,6 +454,9 @@ namespace FantasyManager.UI
             EndListDrag();
             CancelRelocationForTeardown();
             ClosePopup();
+            DeselectMarker();
+            EndPickModeQuiet();                       // no pick mode / markers under another screen (hint restored)
+            if (_stage != null) _stage.ClearEditRoutes();
             _labelUpdater?.Pause();
         }
 
@@ -426,16 +471,27 @@ namespace FantasyManager.UI
         {
             RefreshOwnedList();
             RefreshTabs();
+            RefreshRouteDisplay();
             _labelUpdater?.Resume();
         }
 
         /// <summary>
-        /// Esc order (spec §8.3/§8.4): list drag → cancel preview (no change); relocation drag →
-        /// pawn back to its pre-drag spot (no change — user 2026-10-07); open popup → close;
-        /// then the mode's back handling.
+        /// Esc order (spec §8.3/§8.4, map-terrain §7.2 ✅K4): waypoint pick mode → end (FIRST); list drag → cancel
+        /// preview (no change); relocation drag (pawn OR marker) → back to its pre-drag spot (no change — user
+        /// 2026-10-07); open popup → close; then the mode's back handling.
         /// </summary>
         public override bool OnBackRequested()
         {
+            if (_pick.Active)
+            {
+                EndPickMode();
+                return true;
+            }
+            if (_markerHeroId != null) // §7.2 M3b: marker deselect comes right after the pick mode
+            {
+                DeselectMarker();
+                return true;
+            }
             if (_drag.Phase == ListDragPhase.Dragging)
             {
                 EndListDrag(); // Esc cancels an in-progress list drag first
@@ -447,6 +503,7 @@ namespace FantasyManager.UI
                 // "cancel = delete"). No TokenMoved, no draft change, not dirty. Removing is done by
                 // dropping on the strip / outside the zone, or 제외.
                 _field.CancelDrag(restorePosition: true);
+                RefreshRouteDisplay(); // the live-dragged line goes back to the stored points (M2)
                 return true;
             }
             if (_popupOpen)
@@ -476,6 +533,9 @@ namespace FantasyManager.UI
             EndListDrag(); // releases pointer capture + despawns an uncommitted preview pawn
             CancelRelocationForTeardown();
             ClosePopup();
+            DeselectMarker();
+            EndPickModeQuiet();
+            if (_stage != null) _stage.ClearEditRoutes(); // markers / lines gone with the screen (no-op after stage OnDestroy)
             _labelUpdater?.Pause();
             if (_field != null) _field.SetSelected(null);
             if (_mode == FormationMode.DeckEdit && _stage != null) _stage.Deactivate(); // pawns despawned, camera back
@@ -483,6 +543,8 @@ namespace FantasyManager.UI
             // No-op after the stage's OnDestroy (scene teardown order).
             if (_liveTokensAttached && _stage != null) _stage.DetachLiveTokens();
             _liveTokensAttached = false;
+            if (_cameraOnly && _stage != null) _stage.DeactivateCameraOnly(); // battle camera again (no-op after stage OnDestroy)
+            _cameraOnly = false;
         }
 
         // ── Setup ────────────────────────────────────────────────────────
@@ -549,14 +611,29 @@ namespace FantasyManager.UI
                 };
             }
 
-            Label hint = Root.Q<Label>("field-hint");
-            if (hint != null)
-            {
-                hint.text = _mode == FormationMode.TacticEdit
-                    ? "영웅을 클릭해 전술을 편집하세요"
-                    : "보유 영웅을 위로 끌어 필드에 배치하세요 · 영웅 클릭 = 전술 편집";
-            }
+            RefreshFieldHint();
             RefreshTitle();
+        }
+
+        // ── Field hint line (map-terrain §7.2 ✅L2) ──────────────────────
+
+        private string NormalHintText() => _mode == FormationMode.TacticEdit
+            ? "영웅을 클릭해 전술을 편집하세요"
+            : "보유 영웅을 위로 끌어 필드에 배치하세요 · 영웅 클릭 = 전술 편집";
+
+        /// <summary>Touch wording of the pick hint (no Esc / right click). Defaults to the platform; a test seam.</summary>
+        internal bool UseTouchHint { get; set; } = UnityEngine.Application.isMobilePlatform; // TODO(spec §7.2): no shared touch check exists yet
+
+        /// <summary>
+        /// The hint line shows the pick text (with the NEXT point's number) while the mode is on and the mode's normal text
+        /// otherwise. Called from every place the mode or the point count can change, so it can never go stale.
+        /// </summary>
+        private void RefreshFieldHint()
+        {
+            if (_fieldHint == null) return;
+            _fieldHint.text = _pick.Active
+                ? WaypointPickMode.Hint(_draft.WaypointCountOf(_pick.HeroId), UseTouchHint)
+                : NormalHintText();
         }
 
         // Bottom horizontal strip (spec §8.1, 2026-10-07). Unity 6.3 ListView has no horizontal
@@ -850,8 +927,9 @@ namespace FantasyManager.UI
                 id => heroes != null && heroes.Get(id) != null,
                 id => LineupDefaults.ClassDefaultSlots(data, heroes?.Get(id))); // 0-slot entry = class default (§8.7)
 
+            EndPickModeQuiet(); // a reload (tab switch) ends any waypoint pick mode
             RespawnPawns();
-            SelectHero(null); // no auto-select: the popup opens only on a pawn click (spec §8.3)
+            SelectHero(null); // no auto-select: the popup opens only on a pawn click (spec §8.3) — also redraws the routes
             SyncNameLabels();
             RefreshTacticBar(); // §8: dropdown values, description, weak-Skirmish suffix, leader chip
 
@@ -1314,12 +1392,16 @@ namespace FantasyManager.UI
         internal void SelectHero(string heroId)
         {
             _selectedHeroId = heroId != null && _draft.Contains(heroId) ? heroId : null;
+            DeselectMarker(); // a pawn click / popup close / reload drops the marker selection (§7.2 M3b)
+            // Selecting a hero ends the pick mode (map-terrain §7.2 ✅K2: another pawn clicked = mode off + that pawn selected).
+            if (_selectedHeroId != null && _pick.Active) EndPickModeQuiet(); // (the route display is redrawn at the end)
             if (_field != null) _field.SetSelected(_selectedHeroId);
             RefreshHeroPanel();
             _popupOpen = _selectedHeroId != null;
             SetDisplay(_popup, _popupOpen);
             if (_popupOpen) PositionPopup();
             RebindOwned();
+            RefreshRouteDisplay(); // the selected hero's line is the thick one
         }
 
         /// <summary>Close the context popup + deselect (✕, empty-field click, drag start, Esc, hide).</summary>
@@ -1334,6 +1416,22 @@ namespace FantasyManager.UI
         private void OnPopupGeometryChanged(GeometryChangedEvent evt)
         {
             if (_popupOpen) PositionPopup(); // popup measured / window resized
+        }
+
+        // map-terrain §7.1 M1 smoke: fit the arena into the part of the screen the field area leaves uncovered (the bottom strip /
+        // bar and the top bar sit over the 3D view). Fractions of the panel height → FormationStage.SetViewportInsets.
+        private void OnFieldAreaGeometryChanged(GeometryChangedEvent evt) => ReportViewportInsets();
+
+        private void ReportViewportInsets()
+        {
+            if (_stage == null || _fieldArea?.panel == null) return; // no panel in EditMode
+            float panelH = _fieldArea.panel.visualTree.layout.height;
+            UnityEngine.Rect field = _fieldArea.worldBound;
+            if (!(panelH > 0f) || !(field.height > 0f)) return; // before layout (NaN-safe)
+            float top = field.yMin;
+            if (_mode == FormationMode.TacticEdit) top += TacticEditTopInsetPx; // uGUI HUD header band (same as PopupArea)
+            _stage.SetViewportInsets(UnityEngine.Mathf.Clamp01((panelH - field.yMax) / panelH),
+                UnityEngine.Mathf.Clamp01(top / panelH));
         }
 
         // Pawn world → screen (field camera) → panel → formation-root local; placed by the pure
@@ -1513,6 +1611,7 @@ namespace FantasyManager.UI
         {
             LineupEntryData entry = _draft.Find(_selectedHeroId);
             _tacticList?.Clear();
+            RefreshRouteButtons();
             if (entry == null) return;
 
             HeroInfo hero = _heroes?.Get(entry.HeroId);
@@ -1627,17 +1726,117 @@ namespace FantasyManager.UI
         // ── Field events ─────────────────────────────────────────────────
 
         // Short click on a pawn (FormationField fires on release, not press) → popup.
-        private void OnTokenSelected(string heroId)
+        // A waypoint marker's short click = open that hero's popup, like a pawn click (map-terrain §7.2 ✅M3; pick mode ends).
+        internal void OnTokenSelected(string heroId)
         {
+            if (WaypointTokenId.TryParse(heroId, out string markerHero, out int markerIndex))
+            {
+                HandleMarkerClick(markerHero, markerIndex);
+                return;
+            }
             if (!_draft.Contains(heroId)) return; // e.g. enemy preview tokens (S5)
-            SelectHero(heroId);
+            SelectHero(heroId); // also ends the pick mode (K2)
         }
 
         // Relocation drag started → close the popup + deselect (re-open only by clicking again, §8.4).
-        private void OnTokenDragStarted(string heroId) => ClosePopup();
-
-        private void OnTokenMoved(string heroId, float x, float y)
+        // A marker drag leaves the popup alone. Pick mode (§7.2 ✅L1): starting a drag on ANOTHER hero's pawn ends the mode (same
+        // rule as clicking another pawn); the routed hero's own pawn keeps it.
+        internal void OnTokenDragStarted(string heroId)
         {
+            if (WaypointTokenId.IsMarker(heroId))
+            {
+                if (heroId == _markerTokenId) DeselectMarker(); // dragging the selected marker drops the selection (§7.2 M3b)
+                return;
+            }
+            if (_pick.Active && heroId != _pick.HeroId) EndPickMode();
+            DeselectMarker();
+            ClosePopup();
+        }
+
+        // A click on empty ground: pick mode = place the next waypoint there (§7.2); otherwise close the popup as before.
+        private void OnEmptyFieldClicked()
+        {
+            if (!_pick.Active)
+            {
+                DeselectMarker();
+                ClosePopup();
+                return;
+            }
+            if (_field != null && _field.TryScreenToSim(_field.LastEmptyClickScreenPos, out SimVec2 raw)) PlaceWaypoint(raw);
+        }
+
+        // Per-frame (scheduler): name labels follow the pawns; a field right click ends the pick mode (§7.2 ✅K4).
+        private void OnFrame()
+        {
+            if (_field != null && _field.TryConsumeRightClick() && _pick.Active) EndPickMode();
+            PollLiveDrag();
+            UpdateNameLabels();
+            if (_markerHeroId != null) PositionMarkerDelete(); // follows the marker (camera reframe / drag redraw); allocation-free
+        }
+
+        // Live route redraw while a marker / pawn is dragged (§7.3 ✅M2): the field counts applied drag moves; this per-frame poll
+        // redraws only when the count changed, so any number of moves inside one frame = one redraw. No event, no allocation.
+        private void PollLiveDrag()
+        {
+            if (_field == null) return;
+            PollLiveDragCore(_field.RelocatingHeroId, _field.DragVersion, _field.DragSim);
+        }
+
+        // The coalescing rule: nothing while no drag is live or the drag counter has not moved since the last redraw. Also the test seam.
+        internal void PollLiveDragCore(string tokenId, int dragVersion, SimVec2 raw)
+        {
+            if (tokenId == null || dragVersion == _lastDragVersion) return;
+            _lastDragVersion = dragVersion;
+            ApplyLiveDrag(tokenId, raw);
+        }
+
+        /// <summary>
+        /// Redraws the dragged hero's line with the token at the RAW cursor point (no Normalize, §7.3 ✅M2): a marker token
+        /// replaces that waypoint, a pawn token moves the line's start. Draft untouched; the drop redraws everything. Internal =
+        /// test seam (EditMode has no pointer).
+        /// </summary>
+        internal void ApplyLiveDrag(string tokenId, SimVec2 raw)
+        {
+            string heroId = tokenId;
+            int markerIndex = -1;
+            if (WaypointTokenId.TryParse(tokenId, out string markerHero, out int index))
+            {
+                heroId = markerHero;
+                markerIndex = index;
+            }
+            IReadOnlyList<WaypointData> waypoints = _draft.WaypointsOf(heroId);
+            if (!CanEditRoute(heroId) || waypoints == null || waypoints.Count == 0) return;
+            if (markerIndex >= waypoints.Count) return;
+
+            _routePoints.Clear();
+            for (int k = 0; k < waypoints.Count && k < FormationDraft.MaxWaypoints; k++)
+            {
+                WaypointData wp = waypoints[k];
+                if (wp == null) continue;
+                _routePoints.Add(k == markerIndex ? raw : new SimVec2(wp.X, wp.Y));
+            }
+            if (_routePoints.Count == 0) return;
+
+            LineupEntryData entry = _draft.Find(heroId);
+            // A dragged pawn may be anywhere (outside the zone = about to be removed): keep the line's start on the arena grid.
+            SimVec2 start = markerIndex < 0
+                ? new SimVec2(Math.Clamp(raw.X, -_tuning.ArenaHalfX, _tuning.ArenaHalfX),
+                    Math.Clamp(raw.Y, -_tuning.ArenaHalfY, _tuning.ArenaHalfY))
+                : RouteStartSim(entry);
+            _preview ??= new RoutePathPreview(_map);
+            _preview.Build(start, _routePoints, 0, 0, _routePath);
+            _liveRedrawCount++;
+            if (_stage != null) _stage.UpdateEditRouteLine(heroId, _routePath);
+        }
+
+        internal void OnTokenMoved(string heroId, float x, float y)
+        {
+            if (WaypointTokenId.TryParse(heroId, out string markerHero, out int markerIndex))
+            {
+                HandleMarkerDrop(markerHero, markerIndex, new SimVec2(x, y));
+                return;
+            }
+
             bool overList = false;
             if (_field != null && _ownedPanel != null && Root.panel != null &&
                 _ownedPanel.resolvedStyle.display != DisplayStyle.None)
@@ -1810,6 +2009,7 @@ namespace FantasyManager.UI
 
             if (_stage != null) _stage.DespawnPawn(heroId);
             if (_selectedHeroId == heroId) ClosePopup();
+            if (_pick.Active && _pick.HeroId == heroId) EndPickModeQuiet(); // its hero left the lineup (§7.2)
             SyncNameLabels();
             OnDraftChanged();
             // deck-leader §5.3: removing the leader hands the crown to the new first hero + a Success toast.
@@ -1824,7 +2024,224 @@ namespace FantasyManager.UI
             RefreshTitle();
             RefreshTacticBar(); // lineup changes move the weak-Skirmish suffix and the leader chip (§8.3/§8.4)
             RebindOwned(); // in-lineup / full state
+            RefreshRouteButtons();
+            RefreshFieldHint(); // the pick hint names the NEXT point number
+            RefreshRouteDisplay(); // a pawn moved / a point changed / a hero left → lines + markers follow
             _draftChangedCallback?.Invoke(_draft.ToPreset());
+        }
+
+        // ── Waypoints (map-terrain §7) ───────────────────────────────────
+
+        // Route editing allowed for a lineup hero; TacticEdit also needs a LIVING ally (dead heroes have no token, §7.2).
+        private bool CanEditRoute(string heroId) =>
+            !string.IsNullOrEmpty(heroId) && _draft.Contains(heroId) &&
+            (_mode != FormationMode.TacticEdit || _liveAllyIds.Contains(heroId));
+
+        /// <summary>Popup 경로 찍기 / 지우고 다시 찍기 (§7.2). Internal = test seam for the real button path.</summary>
+        internal void OnRoutePickClicked()
+        {
+            string heroId = _selectedHeroId;
+            if (!CanEditRoute(heroId)) return;
+
+            DeselectMarker();
+            ClosePopup(); // popup closes → pick mode (the selection ring goes; the routed hero keeps the thick line)
+            if (!_pick.Begin(_draft, heroId, out bool deleted))
+            {
+                RefreshFieldHint(); // Begin ends any old mode on refusal — keep "every end path restores the hint"
+                return;
+            }
+
+            if (deleted) OnDraftChanged(); // "지우고 다시 찍기": the old two points are gone → draft edit
+            RefreshFieldHint(); // the hint line carries the instruction while the mode lasts (✅L2, no toast)
+            RefreshRouteDisplay();
+        }
+
+        /// <summary>
+        /// "×" next to the selected marker (§7.2 ✅M3b): deletes that point (① gone → ② becomes ①), deselects, and goes through
+        /// the normal draft-changed path. Internal = test seam for the real button path.
+        /// </summary>
+        internal void OnMarkerDeleteClicked()
+        {
+            string heroId = _markerHeroId;
+            int index = _markerIndex;
+            if (heroId == null) return;
+            DeselectMarker();
+            if (!CanEditRoute(heroId) || !_draft.RemoveWaypoint(heroId, index)) return;
+            OnDraftChanged(); // buttons / lines / markers follow
+        }
+
+        /// <summary>Popup 지우기 — all points of the selected hero (§7.2). Internal = test seam.</summary>
+        internal void OnRouteClearClicked()
+        {
+            DeselectMarker();
+            string heroId = _selectedHeroId;
+            if (!CanEditRoute(heroId)) return;
+            if (_draft.ClearWaypoints(heroId)) OnDraftChanged();
+        }
+
+        // Pick-mode ground press: snap (§4.3) → append; the mode ends itself at 2 points (§7.2). Internal = test seam
+        // (EditMode has no pointer / camera).
+        internal bool PlaceWaypoint(SimVec2 raw)
+        {
+            if (!_pick.Active) return false;
+            string heroId = _pick.HeroId;
+            if (!CanEditRoute(heroId) || !TrySnapWaypoint(raw, heroId, out SimVec2 snapped))
+            {
+                EndPickMode();
+                return false;
+            }
+            if (!_pick.Place(_draft, snapped.X, snapped.Y))
+            {
+                EndPickMode();
+                return false;
+            }
+
+            OnDraftChanged(); // also refreshes the hint: next number while picking, the normal text once the 2nd point ended the mode
+            return true;
+        }
+
+        // Marker short click (§7.2 ✅M3b): select that marker (× appears next to it). The hero popup is not opened (an open one
+        // closes), a pick mode ends first. Clicking the selected marker again keeps it. A hero that cannot be edited (dead in
+        // TacticEdit) or a point that does not exist = ignored. Nothing is deleted here.
+        internal void HandleMarkerClick(string heroId, int index)
+        {
+            if (!CanEditRoute(heroId) || index < 0 || index >= _draft.WaypointCountOf(heroId)) return;
+            ClosePopup();       // also drops any older marker selection (SelectHero)
+            EndPickMode();      // idempotent; redraws when it ended
+            _markerHeroId = heroId;
+            _markerIndex = index;
+            _markerTokenId = WaypointTokenId.Make(heroId, index);
+            SetDisplay(_btnMarkerDelete, true);
+            PositionMarkerDelete();
+        }
+
+        // Idempotent: every marker-deselect path lands here.
+        private void DeselectMarker()
+        {
+            _markerHeroId = null;
+            _markerIndex = -1;
+            _markerTokenId = null;
+            SetDisplay(_btnMarkerDelete, false);
+        }
+
+        // The selected point vanished (hero left / point deleted / hero not editable): selection goes with it. Called on every route redraw.
+        private void ValidateMarkerSelection()
+        {
+            if (_markerHeroId == null) return;
+            if (!CanEditRoute(_markerHeroId) || _markerIndex >= _draft.WaypointCountOf(_markerHeroId)) DeselectMarker();
+        }
+
+        // Marker world (token lifted to the pole middle) → field camera screen → panel → formation-root local — same chain as the popup.
+        // Out of view / behind the camera = the button hides until the marker is visible again. No allocation.
+        private void PositionMarkerDelete()
+        {
+            if (_btnMarkerDelete == null || _formationRoot == null || _field == null || Root.panel == null || _markerTokenId == null) return;
+            if (!_field.TryGetTokenWorld(_markerTokenId, out UnityEngine.Vector3 world))
+            {
+                SetDisplay(_btnMarkerDelete, false); // token not (yet) registered
+                return;
+            }
+            world.y += MarkerAnchorHeightM;
+            if (!_field.TryWorldToScreen(world, out UnityEngine.Vector2 screen))
+            {
+                SetDisplay(_btnMarkerDelete, false);
+                return;
+            }
+            UnityEngine.Vector2 local = _formationRoot.WorldToLocal(PanelCoords.ScreenToPanel(Root.panel, screen));
+            SetDisplay(_btnMarkerDelete, true);
+            _btnMarkerDelete.style.left = local.x;
+            _btnMarkerDelete.style.top = local.y;
+        }
+
+        // Marker drag release (§7.2): snap (§4.3) → the point moves there ("snap to the moved spot"); anything refused
+        // still redraws so the marker returns to its stored point. Works in every mode incl. TacticEdit.
+        internal void HandleMarkerDrop(string heroId, int index, SimVec2 raw)
+        {
+            if (CanEditRoute(heroId) && TrySnapWaypoint(raw, heroId, out SimVec2 snapped) &&
+                _draft.MoveWaypoint(heroId, index, snapped.X, snapped.Y))
+            {
+                OnDraftChanged();
+                return;
+            }
+            RefreshRouteDisplay();
+        }
+
+        // Every end path of the pick mode lands here or in EndPickModeQuiet, so the hint line is always restored (✅L2).
+        private void EndPickMode()
+        {
+            if (!_pick.Active) return;
+            EndPickModeQuiet();
+            RefreshRouteDisplay(); // the thick line goes back to the selected hero (if any)
+        }
+
+        // Ends the mode + restores the mode's normal hint; the caller redraws (or is tearing down). Idempotent.
+        private void EndPickModeQuiet()
+        {
+            _pick.End();
+            RefreshFieldHint();
+        }
+
+        // WaypointRules.Normalize on the single placed / dropped point (team 0), so the screen shows the snapped spot.
+        private bool TrySnapWaypoint(SimVec2 raw, string heroId, out SimVec2 snapped)
+        {
+            _snapBuffer.Clear();
+            _snapBuffer.Add(new WaypointData(raw.X, raw.Y));
+            RoutePoints r = WaypointRules.Normalize(_snapBuffer, _map, 0, _tuning, heroId);
+            snapped = r.Count > 0 ? r[0] : default;
+            return r.Count > 0;
+        }
+
+        private void RefreshRouteButtons()
+        {
+            int count = _draft.WaypointCountOf(_selectedHeroId);
+            if (_btnRoutePick != null) _btnRoutePick.text = WaypointPickMode.ButtonLabel(count);
+            if (_btnRouteClear != null) _btnRouteClear.SetEnabled(count > 0);
+        }
+
+        // Edit display (§7.1): every editable ally with points gets a line + markers; the selected / routed hero thick.
+        // Redrawn only on draft / selection / pick-mode changes (never per frame). No stage / no material = nothing drawn.
+        private void RefreshRouteDisplay()
+        {
+            ValidateMarkerSelection(); // before the stage check: the selection must not outlive its point even without a stage
+            if (_stage == null || !_stage.BeginEditRoutes()) return;
+
+            string focus = _pick.Active ? _pick.HeroId : _selectedHeroId;
+            _preview ??= new RoutePathPreview(_map);
+            IReadOnlyList<LineupEntryData> heroes = _draft.Heroes;
+            for (int i = 0; i < heroes.Count; i++)
+            {
+                LineupEntryData e = heroes[i];
+                if (e == null || e.Waypoints == null || e.Waypoints.Count == 0 || !CanEditRoute(e.HeroId)) continue;
+
+                _routePoints.Clear();
+                for (int k = 0; k < e.Waypoints.Count && k < FormationDraft.MaxWaypoints; k++)
+                {
+                    WaypointData wp = e.Waypoints[k];
+                    if (wp != null) _routePoints.Add(new SimVec2(wp.X, wp.Y));
+                }
+                if (_routePoints.Count == 0) continue;
+
+                _preview.Build(RouteStartSim(e), _routePoints, 0, 0, _routePath);
+                _stage.DrawEditRoute(e.HeroId, RouteColorOf(e.HeroId), e.HeroId == focus, _routePath, _routePoints);
+            }
+            _stage.EndEditRoutes();
+        }
+
+        // Route start = the hero's spot: the live token in TacticEdit (battle HeroView), the draft position otherwise.
+        private SimVec2 RouteStartSim(LineupEntryData e)
+        {
+            if (_mode == FormationMode.TacticEdit && _field != null &&
+                _field.TryGetTokenWorld(e.HeroId, out UnityEngine.Vector3 world))
+            {
+                return _field.WorldToSim(world);
+            }
+            return new SimVec2(e.PosX, e.PosY);
+        }
+
+        private UnityEngine.Color RouteColorOf(string heroId)
+        {
+            HeroInfo hero = _heroes?.Get(heroId);
+            return hero != null ? FormationStage.ClassColorOf(_data, hero) : UnityEngine.Color.grey;
         }
 
         // ── Tabs / primary / back ────────────────────────────────────────
@@ -1933,7 +2350,16 @@ namespace FantasyManager.UI
         internal string SelectedHeroId => _selectedHeroId;
         internal VisualElement TacticList => _tacticList;
         internal ListDragPhase ListDragPhase => _drag.Phase;
-
+        internal bool IsRoutePickActive => _pick.Active;
+        internal string RoutePickHeroId => _pick.HeroId;
+        internal string RoutePickButtonText => _btnRoutePick?.text;
+        internal bool RouteClearEnabled => _btnRouteClear != null && _btnRouteClear.enabledSelf;
+        internal string FieldHintText => _fieldHint?.text;
+        internal int LiveRedrawCount => _liveRedrawCount;
+        internal void OnEmptyFieldClickedForTest() => OnEmptyFieldClicked();
+        internal string SelectedMarkerHeroId => _markerHeroId;
+        internal int SelectedMarkerIndex => _markerIndex;
+        internal bool MarkerDeleteVisible => _btnMarkerDelete != null && _btnMarkerDelete.style.display.value == DisplayStyle.Flex;
         internal string DescRowText(int index) => _descRows[index].Text?.text;
         internal bool DescRowVisible(int index) => _descRows[index].Row != null && _descRows[index].Row.style.display.value != DisplayStyle.None;
         internal IReadOnlyList<string> MoveTacticLabels => _moveLabels;

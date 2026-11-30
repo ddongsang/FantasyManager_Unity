@@ -33,8 +33,31 @@ namespace FantasyManager.Data
     }
 
     /// <summary>
+    /// One waypoint (map-terrain §2.3) — sim coordinates. Normalized at use time by
+    /// Combat's WaypointRules (NaN dropped, first 2 kept, clamped, snapped off blocked cells).
+    /// </summary>
+    [Serializable]
+    public class WaypointData
+    {
+        public float X;
+        public float Y;
+
+        public WaypointData()
+        {
+        }
+
+        public WaypointData(float x, float y)
+        {
+            X = x;
+            Y = y;
+        }
+
+        public WaypointData DeepCopy() => (WaypointData)MemberwiseClone(); // value fields only
+    }
+
+    /// <summary>
     /// One lineup hero: placement (2D sim coordinates — no height, spec §7.5)
-    /// + 3-axis role + tactic slots (max 8).
+    /// + 3-axis role + tactic slots (max 8) + waypoints (0–2, map-terrain §2.3).
     /// </summary>
     [Serializable]
     public class LineupEntryData
@@ -47,6 +70,10 @@ namespace FantasyManager.Data
         public string RoleReaction;      // ReactionPattern enum name
         public List<TacticSlotData> TacticSlots = new(); // max 8
 
+        // map-terrain §2.3 — 0~2 points, order = ①, ②. Save schema stays 2: an old save reads this as
+        // empty or null (no migration) — every reader treats null as empty.
+        public List<WaypointData> Waypoints = new();
+
         public LineupEntryData DeepCopy()
         {
             var copy = (LineupEntryData)MemberwiseClone();
@@ -56,6 +83,14 @@ namespace FantasyManager.Data
                 foreach (TacticSlotData slot in TacticSlots)
                 {
                     if (slot != null) copy.TacticSlots.Add(slot.DeepCopy());
+                }
+            }
+            copy.Waypoints = new List<WaypointData>(Waypoints?.Count ?? 0); // null (old save) → empty
+            if (Waypoints != null)
+            {
+                foreach (WaypointData wp in Waypoints)
+                {
+                    if (wp != null) copy.Waypoints.Add(wp.DeepCopy());
                 }
             }
             return copy;

@@ -82,6 +82,9 @@ namespace FantasyManager.Combat
         // path / push-out branch below is skipped and the round is bit-identical to the pre-terrain sim.
         private readonly SimMap _navMap;
 
+        // map-terrain §4.2 — RouteArriveRadius², resolved once (arrival = SqrDistance <= this, boundary inclusive).
+        private readonly float _routeArriveSqr;
+
         private int _tickCount;
         private RoundEndReason _endReason;
         private bool _ended;
@@ -163,6 +166,10 @@ namespace FantasyManager.Combat
             _tuning = tuning;
             _arenaHalfX = tuning.ArenaHalfX > 0f ? tuning.ArenaHalfX : CombatTuning.DefaultArenaHalfX;
             _arenaHalfY = tuning.ArenaHalfY > 0f ? tuning.ArenaHalfY : CombatTuning.DefaultArenaHalfY;
+            // map-terrain §4.2 — waypoint arrival radius². §2.2 (J2): a non-positive (or NaN) arrive radius falls back to
+            // the default (ArenaHalfX pattern; NaN fails the > 0 test).
+            float arrive = tuning.RouteArriveRadius > 0f ? tuning.RouteArriveRadius : CombatTuning.DefaultRouteArriveRadius;
+            _routeArriveSqr = arrive * arrive;
             _skillObserver = observer as ISkillObserver;
             _skills = new SkillExecutor(this, _processOrder, _skillObserver, tuning, tickInterval);
 
@@ -192,6 +199,7 @@ namespace FantasyManager.Combat
             for (int i = 0; i < _processOrder.Count; i++)
             {
                 _processOrder[i].ResetRoundAiState();       // also clears the Preserve retreat state (team-tactics §5.1)
+                _processOrder[i].BeginRoundRoute();         // map-terrain §4.1 — right after step 1: Pending → route, Pending cleared
                 _processOrder[i].ResetRoundSkillState(tuning.SkillInitialCooldownRatio);
             }
 
@@ -368,6 +376,7 @@ namespace FantasyManager.Combat
                         TeamTacticRules.RetreatCapAllows(c, _processOrder, _tacticTuning.PreserveMinEngaged))
                     {
                         c.RetreatRemaining = _tacticTuning.PreserveSeconds;
+                        c.CancelRoute(); // map-terrain §4.2 ✅QB — forced action ends the route for this round
                         c.RetreatUsed = true;
                     }
                     if (c.RetreatRemaining > 0f)
@@ -450,8 +459,15 @@ namespace FantasyManager.Combat
                 // Terrain (map-terrain §3.8): with obstacles the approach moves go through the hero's PathFollower
                 // (straight when the grid line is clear) and every living hero is pushed out of obstacles right after
                 // the clamp; _navMap == null → exactly the open-map statements.
+                // Waypoint route (map-terrain §4.2) outranks the skill approach and the role movement; a move lock / hit
+                // stun pauses it like any movement. RouteActive is false for every hero without waypoints → the
+                // branches below are exactly the pre-route code.
                 bool moveLocked = c.MoveLockRemaining > 0f || c.HitStunRemaining > 0f;
-                if (!moveLocked && c.SkillApproachTarget != null)
+                if (!moveLocked && c.RouteActive)
+                {
+                    RouteStep(c);
+                }
+                else if (!moveLocked && c.SkillApproachTarget != null)
                 {
                     if (_navMap == null)
                     {
@@ -877,6 +893,17 @@ namespace FantasyManager.Combat
                 ImpactTick = _tickCount + flightTicks, // >= launch tick + 1
                 Skill = skill,
             });
+        }
+
+        // map-terrain §4.2 — one route step: approach the current waypoint (open map = straight MoveTowards; obstacle
+        // map = the hero's PathFollower), then arrival = SqrDistance <= ArriveRadius² (judged after the move, before the
+        // arena clamp / push-out) → next point, or the route ends and normal AI takes over from the NEXT tick. The
+        // step left over on the arrival tick is discarded. Position-only, no RNG.
+        private void RouteStep(HeroCombatant c)
+        {
+            SimVec2 goal = c.RoutePoint(c.RouteIndex);
+            HeroAi.MoveToward(c, goal, c.EffectiveMoveSpeed * _tickInterval, _navMap);
+            if (SimVec2.SqrDistance(c.Position, goal) <= _routeArriveSqr) c.AdvanceRoute();
         }
 
         // combat-baseline §4 — symmetric arena bounds, applied to every living hero right after its

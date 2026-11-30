@@ -776,6 +776,7 @@ MonoBehaviour:
   _camera: {fileID: 961739752}
   _simToWorldScale: 0.01
   _pickRadiusPx: 60
+  _markerPickRadiusPx: 36
   _dragThresholdPx: 8
 --- !u!114 &1844469733
 MonoBehaviour:
@@ -800,6 +801,7 @@ MonoBehaviour:
   _enemyPreviewColor: {r: 1, g: 0.3, b: 0.3, a: 1}
   _zoneIndicator: {fileID: 95976219}
   _zoneIndicatorLift: 0.01
+  _routeMaterial: {fileID: 2100000, guid: dfadc0d6f1029554e8a99f0f9bf2e518, type: 2}
 --- !u!4 &1844469734
 Transform:
   m_ObjectHideFlags: 0

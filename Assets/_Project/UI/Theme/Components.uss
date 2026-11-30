@@ -852,6 +852,25 @@
     font-size: 15px;
 }
 .formation-remove { margin-top: 14px; align-self: flex-end; min-width: 140px; }
+/* Popup route row (map-terrain 7.2): title + pick button + clear button, pinned under the scroll area. */
+.route-row {
+    flex-direction: row; align-items: center; flex-shrink: 0;
+    padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 10px;
+    border-top-width: 1px;
+    border-top-color: var(--color-border);
+}
+.route-row-title { min-width: 72px; font-size: 17px; -unity-font-style: bold; color: var(--color-ink-soft); }
+/* Marker delete button (map-terrain 7.2, M3b): small square, absolutely placed from C# next to the selected marker (left/top = marker anchor). */
+.marker-delete {
+    position: absolute;
+    display: none;
+    width: 48px; min-width: 48px; height: 48px; min-height: 48px;
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    translate: 28px -50%;
+    font-size: 28px;
+}
+.route-btn { min-width: 160px; margin-left: 8px; margin-right: 0; margin-top: 0; margin-bottom: 0; }
 
 /* Bottom bar = ink band + gold rule; dark dropdowns; big gold primary (save / start / ready). */
 .formation-bar {

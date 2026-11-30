@@ -12,6 +12,9 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using CombatTuning = FantasyManager.Combat.CombatTuning;
+using SimVec2 = FantasyManager.Combat.SimVec2;
+using WaypointTokenId = FantasyManager.Match.WaypointTokenId;
 
 namespace FantasyManager.Tests.EditMode
 {
@@ -1259,6 +1262,570 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsTrue(s.Draft.IsDirty);
             StringAssert.Contains("실패", _toast.LastAcceptedText);
             Assert.AreEqual(ToastKind.Failure, _toast.CurrentKind);
+        }
+
+        // ── Waypoint editing (map-terrain §7.2, M4b) ─────────────────────
+        // TacticEdit input draft = the shared TwoHeroDraft (deck-leader section above).
+
+        private const string DeckEditHint = "보유 영웅을 위로 끌어 필드에 배치하세요 · 영웅 클릭 = 전술 편집";
+        private const string TacticEditHint = "영웅을 클릭해 전술을 편집하세요";
+        private const string PickHint1 = "땅을 눌러 경유 지점 ①을 찍으세요 · Esc/우클릭 = 끝내기";
+        private const string PickHint2 = "땅을 눌러 경유 지점 ②를 찍으세요 · Esc/우클릭 = 끝내기";
+        private const string PickHint1Touch = "땅을 눌러 경유 지점 ①을 찍으세요 · 다른 영웅 탭 = 끝내기";
+
+        [Test]
+        public void Route_PickFlow_ContinuesAtSecond_AutoFinishes_MarksDirty_ButtonLabels()
+        {
+            (FormationScreen s, _) = Build();
+            s.UseTouchHint = false;
+            s.SelectHero("w1");
+            Assert.AreEqual("경로 찍기", s.RoutePickButtonText);
+            Assert.IsFalse(s.RouteClearEnabled, "nothing to clear yet");
+
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+            Assert.AreEqual("w1", s.RoutePickHeroId);
+            Assert.IsFalse(s.IsPopupOpen, "the popup closes when the pick mode starts");
+            Assert.AreEqual(PickHint1, s.FieldHintText, "L2: the hint line carries the instruction (no toast)");
+            Assert.IsNull(_toast.LastAcceptedText, "L2: no pick toast");
+            Assert.IsFalse(s.Draft.IsDirty, "starting the mode alone is not an edit");
+
+            Assert.IsTrue(s.PlaceWaypoint(new SimVec2(100f, 50f)));
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.IsTrue(s.IsRoutePickActive, "one point: still picking");
+            Assert.AreEqual(PickHint2, s.FieldHintText, "the hint names the next number");
+
+            Assert.IsTrue(s.PlaceWaypoint(new SimVec2(200f, -50f)));
+            Assert.IsFalse(s.IsRoutePickActive, "2 points = the mode ends by itself");
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "auto end restores the normal hint");
+            Assert.AreEqual(2, s.Draft.WaypointCountOf("w1"));
+            Assert.IsFalse(s.PlaceWaypoint(new SimVec2(0f, 0f)), "no mode, no point");
+
+            s.SelectHero("w1");
+            Assert.AreEqual("지우고 다시 찍기", s.RoutePickButtonText, "2 points: the button restarts the route");
+            Assert.IsTrue(s.RouteClearEnabled);
+        }
+
+        [Test]
+        public void Route_RepickWithTwoPoints_DeletesBothThenStartsAtFirst()
+        {
+            (FormationScreen s, _) = Build();
+            s.UseTouchHint = false;
+            s.Draft.AddWaypoint("w1", 1f, 1f);
+            s.Draft.AddWaypoint("w1", 2f, 2f);
+            s.Draft.MarkClean();
+
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+
+            Assert.AreEqual(0, s.Draft.WaypointCountOf("w1"));
+            Assert.IsTrue(s.Draft.IsDirty, "the deletion is a draft edit");
+            Assert.IsTrue(s.IsRoutePickActive);
+            Assert.AreEqual(PickHint1, s.FieldHintText);
+        }
+
+        [Test]
+        public void Route_PlacedPoint_IsNormalizedIntoTheArena()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+
+            s.PlaceWaypoint(new SimVec2(99999f, -99999f));
+
+            WaypointData p = s.Draft.WaypointsOf("w1")[0];
+            Assert.AreEqual(CombatTuning.DefaultArenaHalfX, p.X, "§4.3: the screen shows the clamped spot");
+            Assert.AreEqual(-CombatTuning.DefaultArenaHalfY, p.Y);
+        }
+
+        [Test]
+        public void Route_ClearButton_RemovesAllPoints_AndDirties()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 1f, 1f);
+            s.Draft.MarkClean();
+            s.SelectHero("w1");
+            Assert.IsTrue(s.RouteClearEnabled);
+
+            s.OnRouteClearClicked();
+
+            Assert.AreEqual(0, s.Draft.WaypointCountOf("w1"));
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.IsFalse(s.RouteClearEnabled);
+        }
+
+        [Test]
+        public void Route_Esc_EndsPickModeFirst_BeforePopupAndBack()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+
+            Assert.IsTrue(s.OnBackRequested(), "Esc consumed by the pick mode");
+            Assert.IsFalse(s.IsRoutePickActive);
+            Assert.AreEqual(0, _closeCount);
+            Assert.IsFalse(s.OnBackRequested(), "second Esc: clean DeckEdit pops as before");
+        }
+
+        [Test]
+        public void Route_PickMode_EndsOnTabSwitch_AndWhenItsHeroLeavesTheLineup()
+        {
+            (FormationScreen s, _) = Build();
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            s.OnTabClicked(1); // clean draft: switches at once
+            Assert.IsFalse(s.IsRoutePickActive, "a reload ends the mode");
+
+            s.SelectHero("a1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+            s.HandleRelocationDrop("a1", 0f, 0f, droppedOnOwnedList: true); // removed from the lineup
+            Assert.IsFalse(s.IsRoutePickActive);
+        }
+
+        [Test]
+        public void Route_MarkerClick_SelectsMarker_NoPopup_DeletesNothing()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.AddWaypoint("w1", 20f, 20f);
+            s.Draft.MarkClean();
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+
+            Assert.AreEqual("w1", s.SelectedMarkerHeroId);
+            Assert.AreEqual(0, s.SelectedMarkerIndex);
+            Assert.IsTrue(s.MarkerDeleteVisible);
+            Assert.IsFalse(s.IsPopupOpen, "M3b: no hero popup");
+            Assert.IsNull(s.SelectedHeroId);
+            Assert.AreEqual(2, s.Draft.WaypointCountOf("w1"), "nothing is deleted");
+            Assert.IsFalse(s.Draft.IsDirty);
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0)); // same marker again keeps it
+            Assert.AreEqual(0, s.SelectedMarkerIndex);
+            Assert.IsTrue(s.MarkerDeleteVisible);
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 1)); // another marker moves the selection
+            Assert.AreEqual(1, s.SelectedMarkerIndex);
+        }
+
+        [Test]
+        public void Route_MarkerClick_ClosesAnOpenPopup()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.SelectHero("w1");
+            Assert.IsTrue(s.IsPopupOpen);
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.AreEqual("w1", s.SelectedMarkerHeroId);
+        }
+
+        [Test]
+        public void Route_MarkerClick_MissingPointOrDeadHero_Ignored()
+        {
+            var received = new List<DeckPresetData>();
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                onDraftChanged: received.Add, liveAllies: new[] { "a1" });
+            s.Draft.AddWaypoint("w1", 5f, 5f); // dead hero
+            s.Draft.AddWaypoint("a1", 6f, 6f);
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+            Assert.IsNull(s.SelectedMarkerHeroId, "dead hero in TacticEdit");
+            s.OnTokenSelected(WaypointTokenId.Make("a1", 1));
+            Assert.IsNull(s.SelectedMarkerHeroId, "point 2 does not exist");
+            s.OnTokenSelected(WaypointTokenId.Make("a1", 0));
+            Assert.AreEqual("a1", s.SelectedMarkerHeroId);
+        }
+
+        [Test]
+        public void Route_DeleteButton_RemovesSelectedPoint_SecondShiftsDown_Dirty_Deselects()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.AddWaypoint("w1", 20f, 20f);
+            s.Draft.MarkClean();
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+
+            s.OnMarkerDeleteClicked();
+
+            Assert.AreEqual(1, s.Draft.WaypointCountOf("w1"));
+            Assert.AreEqual(20f, s.Draft.WaypointsOf("w1")[0].X, "② became ①");
+            Assert.IsTrue(s.Draft.IsDirty);
+            Assert.IsNull(s.SelectedMarkerHeroId);
+            Assert.IsFalse(s.MarkerDeleteVisible);
+
+            s.OnMarkerDeleteClicked(); // nothing selected: nothing
+            Assert.AreEqual(1, s.Draft.WaypointCountOf("w1"));
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 1)); // ② is gone
+            Assert.IsNull(s.SelectedMarkerHeroId);
+        }
+
+        [Test]
+        public void Route_DeleteButton_SecondPoint_LeavesFirst()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.AddWaypoint("w1", 20f, 20f);
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 1));
+
+            s.OnMarkerDeleteClicked();
+
+            Assert.AreEqual(1, s.Draft.WaypointCountOf("w1"));
+            Assert.AreEqual(10f, s.Draft.WaypointsOf("w1")[0].X);
+        }
+
+        [Test]
+        public void Route_DeleteButton_TacticEdit_AppliesAtOnce()
+        {
+            var received = new List<DeckPresetData>();
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                onDraftChanged: received.Add, liveAllies: new[] { "a1" });
+            s.Draft.AddWaypoint("a1", 6f, 6f);
+            s.OnTokenSelected(WaypointTokenId.Make("a1", 0));
+            Assert.AreEqual(0, received.Count);
+
+            s.OnMarkerDeleteClicked();
+
+            Assert.AreEqual(0, s.Draft.WaypointCountOf("a1"));
+            Assert.AreEqual(1, received.Count, "TacticEdit: applied at once");
+        }
+
+        [Test]
+        public void Route_MarkerDeselect_OnEveryPath()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f); // lineup = [w1, a1]
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            string marker = WaypointTokenId.Make("w1", 0);
+
+            s.OnTokenSelected(marker);
+            s.OnTokenSelected("a1"); // pawn click
+            Assert.IsNull(s.SelectedMarkerHeroId, "pawn click");
+            s.ClosePopup();
+
+            s.OnTokenSelected(marker);
+            s.OnEmptyFieldClickedForTest(); // empty ground
+            Assert.IsNull(s.SelectedMarkerHeroId, "empty ground");
+
+            s.OnTokenSelected(marker);
+            s.OnTokenDragStarted("w1"); // pawn drag start
+            Assert.IsNull(s.SelectedMarkerHeroId, "pawn drag");
+            s.ClosePopup();
+
+            s.OnTokenSelected(marker);
+            s.OnTokenDragStarted(WaypointTokenId.Make("w1", 1)); // another marker's drag leaves it
+            Assert.IsNotNull(s.SelectedMarkerHeroId);
+            s.OnTokenDragStarted(marker); // its own drag
+            Assert.IsNull(s.SelectedMarkerHeroId, "own marker drag");
+
+            s.OnTokenSelected(marker);
+            s.OnRouteClearClicked(); // 지우기 (nothing selected hero: still deselects)
+            Assert.IsNull(s.SelectedMarkerHeroId, "지우기");
+
+            s.OnTokenSelected(marker);
+            s.OnHide();
+            Assert.IsNull(s.SelectedMarkerHeroId, "hide");
+
+            s.OnTokenSelected(marker);
+            s.Draft.MarkClean(); // a dirty DeckEdit draft would ask for a confirm instead of reloading
+            s.OnTabClicked(1); // reload
+            Assert.IsNull(s.SelectedMarkerHeroId, "tab reload");
+            Assert.IsFalse(s.MarkerDeleteVisible);
+        }
+
+        [Test]
+        public void Route_MarkerDeselect_WhenHeroLeavesOrPointVanishes()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.Draft.AddWaypoint("a1", 10f, 10f);
+            s.OnTokenSelected(WaypointTokenId.Make("a1", 0));
+            s.HandleRelocationDrop("a1", 0f, 0f, droppedOnOwnedList: true); // a1 leaves the lineup
+            Assert.IsNull(s.SelectedMarkerHeroId, "hero left");
+
+            s.Draft.AddWaypoint("w1", 1f, 1f);
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+            s.Draft.ClearWaypoints("w1"); // the point vanishes behind the screen's back
+            s.HandleMarkerDrop("w1", 0, new SimVec2(0f, 0f)); // any redraw path validates
+            Assert.IsNull(s.SelectedMarkerHeroId, "point gone");
+        }
+
+        [Test]
+        public void Route_Esc_Order_PickMode_ThenMarkerDeselect_ThenBack()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.MarkClean();
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+
+            Assert.IsTrue(s.OnBackRequested(), "Esc deselects the marker");
+            Assert.IsNull(s.SelectedMarkerHeroId);
+            Assert.AreEqual(0, _closeCount);
+            Assert.IsFalse(s.OnBackRequested(), "second Esc: clean DeckEdit pops as before");
+
+            // Pick mode ends before the marker deselect (a marker click ends the mode, so set the selection back afterwards).
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+            Assert.IsTrue(s.OnBackRequested());
+            Assert.IsFalse(s.IsRoutePickActive);
+        }
+
+        [Test]
+        public void Route_MarkerClickDuringPickMode_EndsModeAndSelectsMarker()
+        {
+            (FormationScreen s, _) = Build();
+            s.UseTouchHint = false;
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.MarkClean();
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+            Assert.AreEqual(PickHint2, s.FieldHintText, "one point exists: the hint names ②");
+
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+
+            Assert.IsFalse(s.IsRoutePickActive);
+            Assert.AreEqual("w1", s.SelectedMarkerHeroId);
+            Assert.IsTrue(s.MarkerDeleteVisible);
+            Assert.IsFalse(s.IsPopupOpen);
+            Assert.AreEqual(1, s.Draft.WaypointCountOf("w1"), "nothing is deleted");
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "the normal hint is back");
+        }
+
+        [Test]
+        public void Route_PopupChips_AreGone()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.IsNull(s.Root.Q<Button>("btn-route-chip-1"));
+            Assert.IsNull(s.Root.Q<Button>("btn-route-chip-2"));
+            Assert.IsNotNull(s.Root.Q<Button>("btn-marker-delete"));
+        }
+
+        [Test]
+        public void Route_PickMode_DragStartOnAnotherHero_EndsMode_OwnPawnKeepsIt()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f); // lineup = [w1, a1]
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+
+            s.OnTokenDragStarted("w1"); // the routed hero's own pawn
+            Assert.IsTrue(s.IsRoutePickActive, "L1: own pawn keeps the mode");
+
+            s.OnTokenDragStarted(WaypointTokenId.Make("w1", 0)); // a marker drag never ends it
+            Assert.IsTrue(s.IsRoutePickActive);
+
+            s.OnTokenDragStarted("a1"); // another hero's pawn
+            Assert.IsFalse(s.IsRoutePickActive, "L1: another hero's drag ends the mode");
+            Assert.AreEqual(DeckEditHint, s.FieldHintText);
+        }
+
+        // ── Field hint (map-terrain §7.2 ✅L2) ───────────────────────────
+
+        [Test]
+        public void Hint_DeckEdit_NormalText()
+        {
+            (FormationScreen s, _) = Build();
+            Assert.AreEqual(DeckEditHint, s.FieldHintText);
+        }
+
+        [Test]
+        public void Hint_TacticEdit_NormalText_AndPickHintRestoresIt()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft, liveAllies: new[] { "w1", "a1" });
+            s.UseTouchHint = false;
+            Assert.AreEqual(TacticEditHint, s.FieldHintText);
+
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.AreEqual(PickHint1, s.FieldHintText);
+            s.OnBackRequested();
+            Assert.AreEqual(TacticEditHint, s.FieldHintText);
+        }
+
+        [Test]
+        public void Hint_TouchVariant_NamesTheTapInsteadOfEscAndRightClick()
+        {
+            (FormationScreen s, _) = Build();
+            s.UseTouchHint = true;
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.AreEqual(PickHint1Touch, s.FieldHintText);
+        }
+
+        [Test]
+        public void Hint_RestoredOnEveryEndPath()
+        {
+            // 1) Esc
+            (FormationScreen s, _) = Build();
+            s.UseTouchHint = false;
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.AreEqual(PickHint1, s.FieldHintText);
+            s.OnBackRequested();
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "Esc / right click");
+
+            // 2) another pawn selected
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            s.OnTokenSelected("a1");
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "another pawn clicked");
+
+            // 3) preset tab reload
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.AreEqual(PickHint1, s.FieldHintText);
+            s.Draft.MarkClean();
+            s.OnTabClicked(1);
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "tab switch reload");
+
+            // 4) the routed hero leaves the lineup
+            s.SelectHero("a1");
+            s.OnRoutePickClicked();
+            s.HandleRelocationDrop("a1", 0f, 0f, droppedOnOwnedList: true);
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "hero removed");
+
+            // 5) hide (another screen on top)
+            s.Draft.MarkClean();
+            s.OnTabClicked(0);
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.AreEqual(PickHint1, s.FieldHintText);
+            s.OnHide();
+            Assert.AreEqual(DeckEditHint, s.FieldHintText, "hide");
+        }
+
+        // ── Live route redraw while dragging (map-terrain §7.3 ✅M2) ─────
+
+        [Test]
+        public void LiveDrag_RedrawsOncePerChangedDragVersion_AndLeavesTheDraftAlone()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.AddWaypoint("w1", 20f, 20f);
+            s.Draft.MarkClean();
+            string marker = WaypointTokenId.Make("w1", 1);
+
+            s.PollLiveDragCore(null, 1, new SimVec2(0f, 0f)); // no drag live: nothing
+            Assert.AreEqual(0, s.LiveRedrawCount);
+
+            s.PollLiveDragCore(marker, 1, new SimVec2(300f, 40f));
+            s.PollLiveDragCore(marker, 1, new SimVec2(300f, 40f)); // same frame / same counter: coalesced
+            s.PollLiveDragCore(marker, 1, new SimVec2(310f, 40f));
+            Assert.AreEqual(1, s.LiveRedrawCount);
+
+            s.PollLiveDragCore(marker, 2, new SimVec2(310f, 40f)); // the field applied another move
+            Assert.AreEqual(2, s.LiveRedrawCount);
+
+            Assert.AreEqual(20f, s.Draft.WaypointsOf("w1")[1].X, "the draft changes only on the drop");
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void LiveDrag_PawnDrag_RedrawsOnlyHeroesWithPoints_NoNormalizeNoDraftChange()
+        {
+            (FormationScreen s, _) = Build();
+            s.CompleteListDrop("a1", -500f, 200f);
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.MarkClean();
+
+            s.ApplyLiveDrag("a1", new SimVec2(-100f, 0f)); // a1 has no route: no line to move
+            Assert.AreEqual(0, s.LiveRedrawCount);
+
+            s.ApplyLiveDrag("w1", new SimVec2(-99999f, 99999f)); // far outside: still fine (display start is arena-clamped)
+            Assert.AreEqual(1, s.LiveRedrawCount);
+            Assert.AreEqual(10f, s.Draft.WaypointsOf("w1")[0].X);
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void Route_MarkerDrop_MovesPointToTheSnappedSpot()
+        {
+            (FormationScreen s, _) = Build();
+            s.Draft.AddWaypoint("w1", 10f, 10f);
+            s.Draft.AddWaypoint("w1", 20f, 20f);
+            s.Draft.MarkClean();
+
+            s.OnTokenMoved(WaypointTokenId.Make("w1", 1), 300f, -40f);
+            Assert.AreEqual(300f, s.Draft.WaypointsOf("w1")[1].X);
+            Assert.AreEqual(-40f, s.Draft.WaypointsOf("w1")[1].Y);
+            Assert.AreEqual(10f, s.Draft.WaypointsOf("w1")[0].X, "the other point is untouched");
+            Assert.IsTrue(s.Draft.IsDirty);
+
+            s.Draft.MarkClean();
+            s.OnTokenMoved(WaypointTokenId.Make("w1", 7), 1f, 1f); // unknown index: nothing
+            Assert.IsFalse(s.Draft.IsDirty);
+        }
+
+        [Test]
+        public void Route_PawnClickDuringPickMode_EndsModeAndSelectsThatPawn()
+        {
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                liveAllies: new[] { "w1", "a1" });
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsTrue(s.IsRoutePickActive);
+
+            s.OnTokenSelected("a1"); // another pawn
+
+            Assert.IsFalse(s.IsRoutePickActive);
+            Assert.AreEqual("a1", s.SelectedHeroId);
+            Assert.IsTrue(s.IsPopupOpen);
+        }
+
+        [Test]
+        public void Route_TacticEdit_EditsApplyAtOnce_DeadHeroCannotBeRouted()
+        {
+            var received = new List<DeckPresetData>();
+            (FormationScreen s, _) = Build(mode: FormationMode.TacticEdit, initialDraft: TwoHeroDraft,
+                onDraftChanged: received.Add, liveAllies: new[] { "a1" }); // w1 is dead (no live token)
+
+            // Living hero: pick + place → OnDraftChanged at once with the point in the copy.
+            s.SelectHero("a1");
+            s.OnRoutePickClicked();
+            s.PlaceWaypoint(new SimVec2(300f, 0f));
+            Assert.AreEqual(1, received.Count);
+            Assert.AreEqual(1, received[0].Heroes[1].Waypoints.Count);
+
+            // A marker drag works in TacticEdit (pawns are locked, markers are not).
+            s.OnTokenMoved(WaypointTokenId.Make("a1", 0), 400f, 10f);
+            Assert.AreEqual(2, received.Count);
+            Assert.AreEqual(400f, received[1].Heroes[1].Waypoints[0].X);
+
+            // Dead hero: no pick mode, no marker edits.
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            Assert.IsFalse(s.IsRoutePickActive);
+            s.Draft.AddWaypoint("w1", 5f, 5f);
+            int before = received.Count;
+            s.OnTokenMoved(WaypointTokenId.Make("w1", 0), 9f, 9f);
+            s.OnTokenSelected(WaypointTokenId.Make("w1", 0));
+            Assert.AreEqual(before, received.Count);
+            Assert.AreEqual(5f, s.Draft.WaypointsOf("w1")[0].X);
+            Assert.AreEqual(1, s.Draft.WaypointCountOf("w1"));
+        }
+
+        [Test]
+        public void Route_SavedWithThePreset_AndReloaded()
+        {
+            (FormationScreen s, IDeckPresets presets) = Build();
+            s.SelectHero("w1");
+            s.OnRoutePickClicked();
+            s.PlaceWaypoint(new SimVec2(100f, 50f));
+            s.OnPrimaryClicked(); // 저장
+
+            Assert.IsFalse(s.Draft.IsDirty);
+            DeckPresetData stored = presets.Get(0);
+            Assert.AreEqual(1, stored.Heroes[0].Waypoints.Count);
+            Assert.AreEqual(100f, stored.Heroes[0].Waypoints[0].X);
         }
 
         private static DeckPresetData PresetSeed()

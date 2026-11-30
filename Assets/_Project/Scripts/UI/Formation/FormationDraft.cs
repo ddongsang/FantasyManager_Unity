@@ -174,6 +174,59 @@ namespace FantasyManager.UI
             return true;
         }
 
+        // ── Waypoints (map-terrain §2.3 / §7.2) ──────────────────────────
+        // Sim coordinates, already snapped by WaypointRules.Normalize at the call site (FormationScreen, §4.3).
+        // Every successful edit marks the draft dirty (DeckEdit unsaved marker; TacticEdit forwards the copy at once).
+
+        public const int MaxWaypoints = FantasyManager.Combat.RoutePoints.Capacity;
+
+        /// <summary>Waypoints of a lineup hero in order ①, ②; null = hero not in the lineup. Read-only view.</summary>
+        public IReadOnlyList<WaypointData> WaypointsOf(string heroId) => Find(heroId)?.Waypoints;
+
+        public int WaypointCountOf(string heroId) => Find(heroId)?.Waypoints?.Count ?? 0;
+
+        /// <summary>Appends a waypoint. false = hero not in the lineup or already at <see cref="MaxWaypoints"/> (no change).</summary>
+        public bool AddWaypoint(string heroId, float x, float y)
+        {
+            LineupEntryData e = Find(heroId);
+            if (e == null) return false;
+            e.Waypoints ??= new List<WaypointData>(); // old save → empty list
+            if (e.Waypoints.Count >= MaxWaypoints) return false;
+            e.Waypoints.Add(new WaypointData(x, y));
+            IsDirty = true;
+            return true;
+        }
+
+        /// <summary>Replaces waypoint <paramref name="index"/>. false = hero / index unknown (no change).</summary>
+        public bool MoveWaypoint(string heroId, int index, float x, float y)
+        {
+            LineupEntryData e = Find(heroId);
+            if (e?.Waypoints == null || index < 0 || index >= e.Waypoints.Count) return false;
+            e.Waypoints[index] = new WaypointData(x, y);
+            IsDirty = true;
+            return true;
+        }
+
+        /// <summary>Deletes waypoint <paramref name="index"/>; a later point shifts down (② becomes ①). false = unknown (no change).</summary>
+        public bool RemoveWaypoint(string heroId, int index)
+        {
+            LineupEntryData e = Find(heroId);
+            if (e?.Waypoints == null || index < 0 || index >= e.Waypoints.Count) return false;
+            e.Waypoints.RemoveAt(index);
+            IsDirty = true;
+            return true;
+        }
+
+        /// <summary>Deletes every waypoint of the hero. false = hero unknown or already empty (no change, not dirty).</summary>
+        public bool ClearWaypoints(string heroId)
+        {
+            LineupEntryData e = Find(heroId);
+            if (e?.Waypoints == null || e.Waypoints.Count == 0) return false;
+            e.Waypoints.Clear();
+            IsDirty = true;
+            return true;
+        }
+
         /// <summary>value = Combat enum NAME (PositionBehavior / TargetPriority / ReactionPattern).</summary>
         public bool SetRole(string heroId, RoleAxis axis, string value)
         {

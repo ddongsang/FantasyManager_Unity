@@ -89,6 +89,15 @@
 
                 <ui:Button name="btn-remove" class="btn btn--danger formation-remove" text="제외" />
             </ui:ScrollView>
+            <!-- Route row (map-terrain spec 7.2): the popup's last row, outside the scroll so it stays visible. Buttons are wired from C#. -->
+            <ui:VisualElement name="route-row" class="route-row">
+                <ui:Label class="route-row-title" text="경로" picking-mode="Ignore" />
+                <ui:Button name="btn-route-pick" class="btn route-btn" text="경로 찍기" />
+                <ui:Button name="btn-route-clear" class="btn btn--ghost route-btn" text="지우기" />
+            </ui:VisualElement>
         </ui:VisualElement>
+
+        <!-- Waypoint marker delete button (map-terrain spec 7.2, M3b): hidden until a marker is selected; placed next to the marker from C#. Pickable, so the 3D field ignores presses on it. -->
+        <ui:Button name="btn-marker-delete" class="btn btn--danger marker-delete" text="×" picking-mode="Position" />
     </ui:VisualElement>
 </ui:UXML>

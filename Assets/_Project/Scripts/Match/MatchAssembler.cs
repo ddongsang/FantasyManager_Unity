@@ -58,8 +58,15 @@ namespace FantasyManager.Match
             // deck-leader §1/§6.1 — same pattern for leader traits (unknown EffectType warns once, at build).
             LeaderTraitCatalog leaderTraits = LeaderTraitCatalog.Build(data);
 
+            // Resolved before the teams: the waypoint Normalize needs the arena (map-terrain §4.3). Same single
+            // Resolve as before, only earlier (pure data read).
+            CombatTuning tuning = CombatTuning.Resolve(data);
+            SimMap map = null; // map-terrain §4.5 (✅H1) — M4 has no map; M5 picks it here (PickMap)
+
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
-            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits);
+            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits, map,
+                in tuning);
+            // Enemy waypoints: the current CSV preset has none → every enemy's Pending stays empty (snapshots = M6, §10.2).
             List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits,
                 out TeamTactics enemySlots, out string enemyLeaderId);
 
@@ -80,10 +87,11 @@ namespace FantasyManager.Match
                 Team1 = team1,
                 MatchSeed = matchSeed,
                 Config = cfg,
-                Tuning = CombatTuning.Resolve(data),
+                Tuning = tuning,
                 Team0Tactics = team0Tactics,
                 Team1Tactics = team1Tactics,
                 TacticTuning = TeamTacticTuning.Resolve(data),
+                Map = map,
             };
         }
 
@@ -255,7 +263,7 @@ namespace FantasyManager.Match
 
         private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills,
-            LeaderTraitCatalog leaderTraits)
+            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
         {
             var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
             if (lineup == null) return team0;
@@ -297,6 +305,9 @@ namespace FantasyManager.Match
                 {
                     CombatantFactory.ReportIgnoredSkillSlots(combatant); // the lineup's own slots (once per assembly)
                 }
+
+                // map-terrain §4.4 — the draft's waypoints → round 1 (the sim ctor moves Pending into the route).
+                combatant.PendingWaypoints = WaypointRules.Normalize(entry.Waypoints, map, 0, in tuning, entry.HeroId);
 
                 selected.Add(hero);
                 team0.Add(combatant);

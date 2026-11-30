@@ -76,6 +76,51 @@ namespace FantasyManager.Combat
         //    Null / unused on an open map (no map or 0 obstacles) → every path branch is skipped.
         public PathFollower Path;
 
+        // ── Waypoint route (map-terrain §4.1). PendingWaypoints is filled by the controller/assembler BEFORE the round's
+        //    sim ctor (already WaypointRules-normalized); the ctor moves it into the round's route and clears it
+        //    (BeginRoundRoute), so an unfilled next round has no route (✅design Q2). Fixed two slots — no allocation.
+        //    RouteActive / RouteIndex / RouteCount / RoutePoint are read-only for views (§7.4, polled per frame).
+        public RoutePoints PendingWaypoints;
+        private RoutePoints _route;
+
+        /// <summary>§4.2 — walking the route this round (priority over role / skill-approach movement).</summary>
+        public bool RouteActive { get; private set; }
+
+        /// <summary>§4.1 — the waypoint currently headed for (0 = ①). Remaining = RoutePoint(RouteIndex..RouteCount-1).</summary>
+        public int RouteIndex { get; private set; }
+
+        /// <summary>Points in this round's route (0 after CancelRoute).</summary>
+        public int RouteCount => _route.Count;
+
+        public SimVec2 RoutePoint(int index) => _route[index];
+
+        /// <summary>§4.1 — round start, right after ResetRoundAiState: Pending → route, Pending cleared.</summary>
+        public void BeginRoundRoute()
+        {
+            _route = PendingWaypoints;
+            RouteActive = _route.Count > 0;
+            RouteIndex = 0;
+            PendingWaypoints.Clear();
+        }
+
+        /// <summary>§4.2 — arrived at the current point: next one, or route finished (normal AI from the next tick).</summary>
+        internal void AdvanceRoute()
+        {
+            RouteIndex++;
+            if (RouteIndex >= _route.Count) RouteActive = false;
+        }
+
+        /// <summary>
+        /// §4.2 (✅QB) — a forced action (Preserve retreat start) ends the route; the remaining points are dropped and the
+        /// route never resumes this round.
+        /// </summary>
+        public void CancelRoute()
+        {
+            RouteActive = false;
+            RouteIndex = 0;
+            _route.Clear();
+        }
+
         // ── Hit stun (combat-baseline §12.1) — set only by CombatSimulation.ApplyHitStun.
         public float HitStunRemaining;              // seconds; > 0 skips the whole movement step (OR'd with MoveLockRemaining). Round-scoped
         public int HitStunSerial;                   // VIEW-ONLY: +1 every time a stun starts/restarts; never reset (view compares it)

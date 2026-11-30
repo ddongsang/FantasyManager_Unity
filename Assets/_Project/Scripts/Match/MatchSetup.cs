@@ -30,5 +30,9 @@ namespace FantasyManager.Match
         public TeamTactics Team0Tactics = TeamTactics.None;
         public TeamTactics Team1Tactics = TeamTactics.None;
         public TeamTacticTuning TacticTuning = TeamTacticTuning.Default;
+
+        // map-terrain §3.1/§4.5 — the match's immutable SimMap, handed to every round's CombatSimulation and to the
+        // waypoint Normalize calls. M4: always null (= open map); M5's Build fills the picked map.
+        public SimMap Map;
     }
 }
