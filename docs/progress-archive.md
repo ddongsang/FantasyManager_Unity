@@ -526,3 +526,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-11-30)
 - ~~**폰트 OFL 파일 원문 대조 (2026-11-30)**: Fonts 폴더의 OFL 2개는 저작권 문구만 폰트 파일에서 읽었고, 본문은 표준 SIL OFL 1.1 전문을 직접 적었다. 공개 전에 openfontlicense.org 원문과 한 번 대조할 것.~~ → ✅ 2026-11-30 대조 완료: 4조 "and"가 원문은 "or"인 오류 발견 → Google Fonts 공식 `OFL.txt` 원문 그대로 교체.
+
+## 현재 집중 작업 (moved 2026-11-30)
+**(이전)** **데이터 검증기 완료** (2026-11-27, ADR) — spec `data-validator.md`. Error 하나면 JSON 21개 모두 미기록(Q11 대체), 결과 파일 `Logs/data-validation/last-result.json`(통과 여부 + CSV SHA-256), 커밋 훅 `require-data-validation.ps1`(`settings.local.json` 등록, 6가지 경우 확인). EditMode 검증기 105 통과(전체 1,528 중 실패 4 → 테스트 수정), 실제 CSV Error 0·JSON diff 0. **다음 = v2 첫 과제 선택(후보: 맵 지형·이동 지정) — design부터.**
+
+## 최근 완료 (moved 2026-11-30)
+- 2026-11-25: **덱 리더 design·spec + L1** — design·spec `deck-leader.md`, ADR "덱 리더", genetics·team-tactics·hero-data-model·static-data-pipeline 정정, `LeaderTraitTable`·리더 자질 풀·세이브 schema 2·`DeckLeaderRules`, `LeaderTraitGeneticsTests`(골든 6)·`DeckLeaderRulesTests`·`SaveMigrationTests`.
+
+## 미래의 나에게 메모 (moved 2026-11-30)
+- **다음 세션 시작점 (2026-11-27, 데이터 검증기 끝)**: ➡️ v2 첫 과제 선택(사용자) → design부터. 후보 = 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. CSV를 고치면 커밋 전에 `ConvertAll`(CLI 또는 메뉴)을 돌려야 커밋 훅을 통과한다.

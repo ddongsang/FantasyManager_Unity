@@ -1,7 +1,7 @@
 # 맵 지형 · 경로 찾기 · 경유 지점 · 적 프리셋 확장 — 구현 명세 [Unity, v2]
 
 > design: `docs/design/02-systems/map-terrain.md` (확정 2026-11-27).
-> 상태: **확정 — M1 구현 중** (2026-11-27). QA~QE + M1 리뷰 S1~S6 결정 반영. 막는 항목 없음(§13).
+> 상태: **확정 — M1 완료, M2 착수** (2026-11-30). QA~QE + M1 리뷰 S1~S6 + M2 착수 G1~G6 결정 반영. 막는 항목 없음(§13).
 > UE 대응 spec 없음(UE 시절 맵·이동 지정 결정 없음) → "Design cross-check" 대조표 해당 없음.
 
 ## §0 범위
@@ -33,10 +33,10 @@
 | **Match** | `MatchLauncher` · `MatchController` · `FormationField` · `FormationStage` · `PawnRoster` | 맵 로드 순서·실패 처리(§6.2), 경유 지점 → 라운드 적용(§4.4), 배치 막힌 칸 처리, 적 미리보기 = `EnemyDeckData`(§10.2) |
 | **UI** | `FormationScreen` · `ConfirmPopup` | 경로 편집(§7) · 버튼 하나 모드(`cancelLabel == null` → 취소 버튼 숨김, §6.2) |
 | **Editor** | `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter` · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
-| **Hook** | `.claude/hooks/require-map-validation.ps1`(신규) + `.claude/settings.json` 등록 | §5.5 |
+| **Hook** | `.claude/hooks/require-map-validation.ps1`(신규) + `.claude/settings.local.json` 등록(기존 데이터 검증 훅과 같은 파일, ✅G2) | §5.5 |
 | **Tests** | `Map*Tests`(§11) | EditMode |
 
-- 레이어링: Data ← Core ← Combat/Meta ← Match/UI ← App, Editor는 위 전부 참조(기존). **새 asmdef·새 참조 없음**(Editor → Match 참조가 이미 있는지 M2 착수 때 확인, 없으면 추가 요청).
+- 레이어링: Data ← Core ← Combat/Meta ← Match/UI ← App, Editor는 위 전부 참조. **새 asmdef 없음.** M2 착수 때 확인 결과 `FantasyManager.Editor`에 Match·Addressables 참조가 없어 **`FantasyManager.Match`·`Unity.Addressables`·`Unity.Addressables.Editor` 3개를 추가**한다(✅G1, 2026-11-30 사용자 승인) — `MapAuthoring`/`MapObstacle` 읽기, Addressable 등록·주소 검사, `BuildAddressablesWithPlayerBuild` 확인용.
 - 어셈블리 경계: `FormationScreen`(UI)이 경로 미리보기를 위해 `GridPathfinder`(Combat)를 부른다 — UI asmdef가 Combat을 참조하는지 M4 착수 때 확인(없으면 Match 쪽 `IRoutePreview` 인터페이스로 감싼다).
 
 ## §2 데이터
@@ -239,22 +239,49 @@ Setup: draft.Heroes[k].Waypoints (프리셋에서 불러온 값, 화면에서 �
   | 콜라이더 | 내보내기 |
   |---|---|
   | `BoxCollider` | 월드 바닥 투영 꼭짓점 4개 → 다각형(Y축 외 회전은 무시하고 Warn) |
-  | `SphereCollider`·`CapsuleCollider`(세로) | 원(반지름 = x·z 축척 큰 쪽) |
+  | `SphereCollider`·`CapsuleCollider`(세로 = `direction` Y축) | 원(반지름 = x·z 축척 큰 쪽) |
+  | 눕힌 `CapsuleCollider`(`direction` X·Z축) | **내보내기 Error**(✅G5 — 바닥 투영이 원이 아님) |
   | 그 밖(Mesh 등) | **내보내기 Error**(그 맵 JSON을 쓰지 않음) |
+  - 세는 콜라이더(✅R2) = 그 `MapObstacle` 아래의 **켜진**(`enabled`, 활성 GameObject) 콜라이더 중, 더 안쪽 자식 `MapObstacle`에 속한 것은 뺀다. 0개 또는 2개 이상 = Error.
+  - 세운 캡슐인데 Transform이 Y축 밖으로 기울어 있으면 Warn 후 세운 원으로 처리(✅R3, Box와 같은 규칙).
 - 좌표 변환 = `SimWorld.FromWorld(w, scale)`(지금 함수, 높이 버림). scale = Match 씬과 같은 `SimToWorldScale`(0.01).
 
 ### §5.2 내보내기 시점
-- **프리팹 저장 훅**(`PrefabStage.prefabSaved`): 저장한 프리팹에 `MapAuthoring`이 있으면 `Assets/_Project/Art/Maps/` 아래 모든 맵 프리팹을 다시 읽어 `MapTable.json` 전체를 다시 쓴다(행 = `MapId` 순).
+- **프리팹 저장 훅**(`PrefabStage.prefabSaved`): 저장한 프리팹이 **`Assets/_Project/Art/Maps/` 아래에 있으면**(맵 프리팹이든 `Obstacles/`의 장애물 프리팹이든, ✅G6 — 장애물 발자국만 바꿔도 맵 JSON이 낡으므로) 그 아래 모든 맵 프리팹(root에 `MapAuthoring`)을 다시 읽어 `MapTable.json` 전체를 다시 쓴다(행 = `MapId` 순). Prefab Mode 밖에서 고친 경우(훅이 안 걸림)는 커밋 훅·`MapTable_UpToDate`가 잡는다.
+- **거울 짝 정확히 맞추기**(§8.1 대칭, ✅G5): 맵 하나의 모양 목록에서 `MapShape.FindMirrorPartners`(오차 ≤ 1)로 짝을 찾은 뒤
+  - 두 모양 짝: 중심 X가 음수인 쪽(왼쪽)을 기준으로, 오른쪽 짝 = 왼쪽의 정확한 X 반전값(꼭짓점 (−x, y), 원 (−CX, CY, 같은 Radius))으로 덮어쓴다.
+  - 자기 자신이 짝(X=0에 걸친 모양): 원은 `CX = 0`. 다각형은 거울 꼭짓점 쌍마다 `|x|`를 두 값의 평균으로, `y`도 평균으로 맞추고, X≈0 꼭짓점은 `x = 0`.
+  - 반전하면 꼭짓점 순서가 시계 방향이 되므로 **반시계로 다시 정렬**하고, 시작 꼭짓점 = y가 가장 작은 점(같으면 x가 작은 점)으로 고정 → 같은 입력이면 항상 같은 JSON(diff 안정).
+  - 짝이 없는 모양은 그대로 두고 대칭 검사(§8.1)가 Error로 막는다.
+  - 모양 목록 순서 = 계층 순회 순서(`GetComponentsInChildren<MapObstacle>(true)`), 비활성 GameObject는 제외.
 - 메뉴 `FantasyManager/Map/Export All Maps`(같은 동작).
 - 쓰기 전에 맵 검사(§8.1). Error가 하나라도 있으면 **파일을 쓰지 않고** Console Error + 다이얼로그 없음(저장 자체는 막지 않음). 통과·실패 모두 검증 결과 파일을 남긴다(§5.5).
-- 결과가 기존 파일과 같으면 쓰지 않는다(불필요한 diff·LFS 없음, JSON은 텍스트라 LFS 아님).
+- 결과가 기존 파일과 같으면 쓰지 않는다(불필요한 diff·LFS 없음, JSON은 텍스트라 LFS 아님). 비교는 줄바꿈(CRLF/LF)을 맞춘 뒤.
+- 좌표는 콜라이더에서 뽑을 때 **소수점 3자리로 반올림**(−0은 0)한 뒤 거울 맞추기를 한다(✅R8) — 기기마다 같은 JSON, 거울 정확성 유지. 자기 짝 대칭화의 평균값은 3자리가 아닐 수 있다(무해).
+- 맵 프리팹이 0개: 파일이 없으면 쓰지 않고, 있으면 빈 표 `{"rows":[]}`로 다시 쓴다(✅R4 — 빌드 직전 검사의 "행 1개 이상"이 막는다).
 
 ### §5.3 Scene 뷰 격자 표시
 - 맵 프리팹을 열었을 때 `MapGridGizmo`가 경기장 사각형·배치 구역·막힌 칸(반투명 빨강)·부풀린 외곽선을 그린다. 계산은 sim의 `NavGrid` 그대로(에디터에서 Combat 코드 호출).
 - 토글: 메뉴 `FantasyManager/Map/Show Nav Grid`.
 
 ### §5.4 회색 상자 → 꾸미기
-- 회색 상자: BlockBits·기본 Cube + `MapObstacle`. 꾸미기: 같은 발자국 콜라이더를 가진 KayKit 장애물 프리팹으로 교체. 발자국이 같으면 JSON 동일 = sim 결과 동일(§11 테스트로 확인 가능).
+- 회색 상자: 기본 Cube·Cylinder + `MapObstacle`(BlockBits는 M5 에셋 반입 때). 꾸미기: 같은 발자국 콜라이더를 가진 KayKit 장애물 프리팹으로 교체. 발자국이 같으면 JSON 동일 = sim 결과 동일(§11 테스트로 확인 가능).
+- **회색 상자 생성 메뉴**(✅G3) `FantasyManager/Map/Create Grey-box Maps` — 사용자 Editor 작업 없이 코드로 만든다(batchmode `-executeMethod FantasyManager.Editor.Map.GreyboxMapBuilder.CreateAll`로도 실행).
+  - 만드는 것: `Assets/_Project/Art/Maps/{MapId}.prefab` 2개. root = `MapAuthoring`(MapId·DisplayName) + 바닥 판(Plane, 콜라이더 없음 — 경기장 크기 표시용), 장애물 = 자식 GameObject(Cube → `BoxCollider`, Cylinder → `CapsuleCollider` 세로로 교체) + `MapObstacle`. 중첩 프리팹 없음(장애물 프리팹 묶음은 M5).
+  - Addressable 등록: `Default Local Group`, 주소 `Maps/{MapId}`.
+  - 프리팹이 이미 있으면 **덮어쓰지 않고** 건너뛴다(Log, 사람이 고친 배치를 보호). 다시 만들려면 프리팹을 지우고 실행. 단 건너뛴 프리팹이라도 Addressable 등록이 빠져 있거나 주소가 다르면 등록·주소만 고친다(✅R9 — 첫 실행이 등록 전에 실패해도 다시 실행으로 복구).
+  - 끝에 `Export All Maps`(§5.2)를 부른다 → `MapTable.json` + 검증 결과 파일.
+  - 좌표는 아래 초안(sim 단위, 축척 0.01로 월드 변환). **M3 측정으로 확정**(`TODO` 잠정). 오른쪽(+X) 짝은 표의 왼쪽 값을 X 반전해 만든다.
+
+  | 맵 | 모양 (왼쪽 / X=0) | 의도 |
+  |---|---|---|
+  | **Forest** "숲속 공터" | 원 (0, +130) r110 · 원 (0, −130) r110 — 중앙 큰 바위 2개(자기 짝) | 중앙을 막아 위·아래 두 갈래 |
+  | | 원 (−450, ±380) r70 — 바위 무리 2개 | 갈래 길 엄폐 |
+  | | 원 (−750, +150) r60 — 나무 무리 | 배치 구역 안 엄폐("원딜을 바위 뒤에") |
+  | | 사각 중심 (−650, −250) 160×80, Y축 30° 회전 — 쓰러진 통나무 | 회전 사각 → 다각형 내보내기 경로 |
+  | **Fortress** "성채 앞 들판" | 사각 중심 (0, ±350) 60×400 — 성벽 2개(자기 짝, y 150~550) | 가운데 성문 틈(빈 칸 4줄) + 위·아래 가장자리 먼 우회로(빈 칸 2줄) |
+  | | 사각 중심 (−450, 0) 100×100 — 상자 더미 | 성문 앞 엄폐 |
+  | | 사각 중심 (−700, ±350) 250×40 — 울타리 2개 | 배치 구역 안 방진 자리 |
 
 ### §5.5 미리 막기 — 검증 결과 파일 · 커밋 훅 · 빌드 직전 검사 (✅QD)
 맵 로드 실패 원인 중 개발 실수 두 가지를 실행 전에 막는다. 데이터 검증기(data-validator §6)와 같은 방식.
@@ -264,9 +291,12 @@ Setup: draft.Heroes[k].Waypoints (프리셋에서 불러온 값, 화면에서 �
 | ② Player 빌드에 Addressables 빌드 누락 | 이미 막혀 있음: `AddressableAssetSettings.asset`의 `BuildAddressablesWithPlayerBuild = 1`. 빌드 직전 검사가 이 값이 꺼져 있으면 빌드 중단 |
 - **검증 결과 파일** `Logs/generated-data-validation/last-result.json`(`Logs/`라 git 밖, Unity가 지우지 않음): `{ schema: 1, passed, errorCount, errors[], files: [{file, sha256}] }`. `files` = 아래 "지키는 파일" 전부의 해시. `MapExporter`·`EnemyDeckExporter`·메뉴 `FantasyManager/Map/Validate Generated Data`가 매번 덮어쓴다(통과·실패 모두).
 - **지키는 파일**: `Assets/_Project/Art/Maps/**/*.prefab`(맵·장애물 프리팹), `Assets/AddressableAssetsData/AssetGroups/*.asset`(등록 누락), `Assets/StreamingAssets/GameData/MapTable.json`, `Assets/StreamingAssets/GameData/EnemyDeckTable.json`.
+  - **없는 파일**(✅G4 — 예: M6 전의 `EnemyDeckTable.json`, 맵을 만들기 전의 `MapTable.json`): 고정 경로 두 JSON은 없어도 `files`에 넣고 `sha256: ""`로 적는다. 훅도 없는 파일을 빈 해시로 계산한다 → "없음 → 없음"은 같음, "없음 → 생김"은 다름(다시 검증해야 커밋). 글롭(`*.prefab`·`*.asset`)은 있는 파일만.
+  - 경로 표기 = 프로젝트 루트 기준 `/` 구분, 정렬 = 서수(ordinal) 순 — 검증기(C#)와 훅(PowerShell)이 같은 문자열을 만든다. 해시 = 파일 바이트 SHA-256 소문자 hex.
+  - `EnemyDeckTable.json`이 없으면 §8.2 적 덱 검사는 건너뛴다(M6에서 활성화).
 - **커밋 훅** `require-map-validation.ps1`(PreToolUse, `require-data-validation.ps1`과 같은 판정 순서): `git commit`이고 스테이징된 변경에 지키는 파일이 있으면 → 결과 파일 없음·파싱 실패·schema ≠ 1·`passed != true`·지금 해시 집합 ≠ 결과의 해시 집합·스테이징 안 된 변경이 남은 지키는 파일 = 차단. 훅 입력·git 읽기 실패 = 통과(fail open), 결과 파일 문제 = 차단(fail closed). 안내문: "Editor에서 `FantasyManager/Map/Validate Generated Data` 실행(닫혀 있으면 CLI `-executeMethod FantasyManager.Editor.GeneratedDataCheck.ValidateAll`)".
-- **빌드 직전 검사** `GeneratedDataCheck : IPreprocessBuildWithReport`: §8.1 맵 검사 + §8.2 적 덱 검사 + `MapTable_UpToDate`와 같은 비교 + 맵 표 행 1개 이상 + `BuildAddressablesWithPlayerBuild` 확인 → 하나라도 실패면 `BuildFailedException`(빌드 중단, 이유를 Console에).
-- `.claude/settings.json`에 훅 등록(기존 `require-data-validation.ps1` 옆) — M2 착수 때 diff를 보여 주고 적용.
+- **빌드 직전 검사** `GeneratedDataCheck : IPreprocessBuildWithReport`: §8.1 맵 검사 + §8.2 적 덱 검사 + `MapTable_UpToDate`와 같은 비교 + 맵 표 행 1개 이상 + `BuildAddressablesWithPlayerBuild` 확인 → 하나라도 실패면 `BuildFailedException`(빌드 중단, 이유를 Console에). `BuildAddressablesWithPlayerBuild`는 `BuildWithPlayer`만 켜짐으로 본다 — `PreferencesValue`(환경설정 따름)도 중단(✅R5, 기기마다 달라질 수 있으므로).
+- `.claude/settings.local.json`에 훅 등록(기존 `require-data-validation.ps1`이 등록된 파일, 그 옆 — ✅G2) — 적용 전에 diff를 보여 준다.
 
 ## §6 맵 선택 · 로드 (M5, 일부 M2)
 
@@ -366,11 +396,13 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | 맵 표 행의 `PrefabAddress`가 가리키는 프리팹이 없음, 또는 그 프리팹의 `MapAuthoring.MapId` ≠ 행 `MapId` | Error |
 | 콜라이더 없음·지원 안 하는 콜라이더 | Error |
 | 다각형이 볼록이 아님·점 3개 미만·9개 이상·NaN/무한 좌표·원 반지름 ≤ 0 (실행 때와 같은 `MapShape.TryCreate*`, ✅S5) | Error |
-| 모양이 경기장 밖으로 완전히 나감 | Error |
+| Addressables 설정 자체가 없음(맵 0개여도, ✅R10) | Error |
+| 모양이 경기장 밖으로 완전히 나감 — 부풀리지 않은 모양의 감싸는 사각형이 경기장 범위와 겹치지 않음(✅R6) | Error |
 | **좌우 대칭**: 모든 모양에 X 거울 짝이 있다(꼭짓점·중심·반지름 오차 ≤ 1 sim 단위, X=0에 걸친 모양은 자기 자신이 짝) — M2 내보내기는 오른쪽 짝의 좌표를 왼쪽 짝의 **정확한 X 반전값**으로 맞춰 쓴다(오차 0, sim 거울 결과가 비트 단위로 같게, ✅재리뷰). | Error |
-| **연결**: 두 배치 구역의 빈 칸이 서로 이어져 있다(BFS) | Error |
-| 배치 구역마다 빈 칸 비율 < 70% `TODO` 잠정(✅QA) | Error |
+| **연결**: 두 배치 구역의 **모든** 빈 칸이 한 덩어리로 이어져 있다(BFS, A\*와 같은 이동 규칙 — 8방향·모서리 긁기 금지). 구역 안에 갇힌 빈 칸이 하나라도 있으면 Error(✅R1 — 그 칸에 놓인 영웅이 못 나옴) | Error |
+| 배치 구역마다 빈 칸 비율 < 70% `TODO` 잠정(✅QA). 정확히 70%는 통과. 비율이 실패한 구역이 있으면 연결 검사는 건너뜀(메시지 하나) | Error |
 | 적 덱 배치 좌표(X 반전 뒤)가 막힌 칸 | Warn(실행 때 옮겨짐) |
+- **배치 구역 출처**(✅R7): ConstantTable `Match_PlayerZone_XMin/XMax/YMin/YMax`(생성된 `ConstantTable.json`에서 읽음), 적 구역 = X 반전. 칸이 구역 안인지 = 칸 중심 기준. 표를 읽지 못하면 기본값(−1000/−200/−700/700, `PlayerZone` 기본값과 같게 유지)으로 검사하고 Warn. 장애물 0개 맵은 유효.
 - 데이터 검증기(`DataValidator`) 쪽: 새 ConstantTable 키 범위(칸 크기 > 0, 반지름 > 0, 도착 반경 > 0) + **칸 크기 ≤ 반지름 × 4/3** Error + **경기장 폭·높이 = 칸 크기의 배수** Error(§2.2, ✅S1·S2 보충). `EnemyPreset` 규칙은 삭제(표가 없어짐, §8.2로 옮김).
 
 ### §8.2 적 덱 검사 (`EnemyDeckExporter` 저장 때 + 빌드 직전 + EditMode 테스트, M6)
@@ -502,6 +534,14 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
   - S4: 장애물 맵에서 목표점을 먼저 경기장 안으로 끌어옴(§3.5).
   - S5: 잘못된 장애물 = M1 경고, M5부터 맵 로드 실패. 맵 검사와 같은 검사 함수(§3.1·§6.2·§8.1).
   - S6: 원 중심 = +Y로 밀기(§3.7).
+- ✅ **M2 착수 결정 G1~G6** (2026-11-30 사용자 "추천대로"):
+  - G1: Editor asmdef에 `FantasyManager.Match`·`Unity.Addressables`·`Unity.Addressables.Editor` 참조 추가(§1).
+  - G2: 훅 등록 = `.claude/settings.local.json`(기존 데이터 검증 훅과 같은 파일, §5.5).
+  - G3: 회색 상자 맵 2개 = 코드 생성 메뉴(사용자 Editor 작업 없음), 배치 초안 좌표 §5.4(M3에서 확정).
+  - G4: 없는 지키는 파일 = `sha256: ""`로 기록, 훅도 같은 규칙. 적 덱 파일이 없으면 §8.2 건너뜀(§5.5).
+  - G5: 내보내기 거울 맞추기 = 왼쪽 기준 X 반전 + 자기 짝 대칭화 + 반시계·고정 시작점 정렬, 눕힌 캡슐 = Error(§5.1·§5.2).
+  - G6: 프리팹 저장 훅 = `Art/Maps/` 아래 프리팹 저장이면 모두 내보내기(§5.2).
+- ✅ **M2 구현·리뷰 공백 R1~R10** (2026-11-30 사용자 "추천안대로"): R1 구역 빈 칸 전부 한 덩어리(§8.1) · R2 켜진 콜라이더만 세고 안쪽 `MapObstacle` 것은 뺌(§5.1) · R3 기운 세운 캡슐 = Warn(§5.1) · R4 맵 0개 = 빈 표(§5.2) · R5 `PreferencesValue` = 꺼짐(§5.5) · R6 "완전히 나감" = 감싸는 사각형(§8.1) · R7 배치 구역 출처(§8.1) · R8 좌표 3자리 반올림(§5.2) · R9 회색 상자 재실행이 빠진 등록을 고침(§5.4) · R10 Addressables 설정 없음 = Error(§8.1).
 - ⏸ **Q6 반투명 방식** — M5 착수 때 KayKit 머티리얼을 보고. 다시 볼 시점 = M5.
 - ⏸ **Q7 주광 그림자 거리(URP 에셋)** — 공용 에셋 변경이라 M5에서 물어봄.
 - ⏸ **Q9 A\* 횟수 상한** — 측정(M3)에서 틱 시간이 문제될 때.
