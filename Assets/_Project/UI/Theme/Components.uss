@@ -1000,7 +1000,8 @@
     font-size: 40px;
     -unity-slice-left: 34;
 }
-.formation-primary .pull-chevrons { right: 34px; top: 26px; }
+/* Vertically centred on the label (bar height changes moved a fixed top: 26px off the text, 2026-11-30 smoke). */
+.formation-primary .pull-chevrons { right: 34px; top: 50%; translate: 0 -50%; }
 /* List → field drag shows the real 3D preview pawn (match-ui §13.14) — no UI ghost element. */
 
 /* ---- Gacha (acquisition spec §10.3, mockup 05; flat sporty 2026-10-19). Longhand only. ---- */
