@@ -15,7 +15,7 @@ namespace FantasyManager.Editor.Map
     /// draft maps (root = <see cref="MapAuthoring"/> + a collider-less floor plane + one child per obstacle with
     /// <see cref="MapObstacle"/>), registers each as an Addressable (<c>Default Local Group</c>, address <c>Maps/{MapId}</c>)
     /// and finishes with <see cref="MapExporter.ExportAll"/>. An existing prefab is skipped (never overwritten — delete it
-    /// to regenerate). Layout = the spec's draft table, TODO: provisional until the M3 measurement. Callable from batch mode:
+    /// to regenerate). Layout = the spec's §5.4 table (confirmed by the M3 measurement, §16.7). Callable from batch mode:
     /// <c>-executeMethod FantasyManager.Editor.Map.GreyboxMapBuilder.CreateAll</c>.
     /// </summary>
     public static class GreyboxMapBuilder
