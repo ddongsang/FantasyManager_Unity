@@ -33,13 +33,13 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
 - 2026-11-25: **덱 리더 design·spec + L1** — design·spec `deck-leader.md`, ADR "덱 리더", genetics·team-tactics·hero-data-model·static-data-pipeline 정정, `LeaderTraitTable`·리더 자질 풀·세이브 schema 2·`DeckLeaderRules`, `LeaderTraitGeneticsTests`(골든 6)·`DeckLeaderRulesTests`·`SaveMigrationTests`.
 - 2026-11-25: **덱 리더 L2 + 피해 공식 변경** — `Combat/Leader/`(규칙·카탈로그·관찰자), `CombatSimulation` 리더 훅·`ScaleDamage`, `TeamTacticRules` 합×곱 공식, `MatchAssembler`·`MatchController` 임시 리더, `MatchStatsCollector` 기여, ADR "피해 공식", `Leader*Tests`·`BonusDamageTests`·`InterimLeaderTests`.
 - 2026-11-26: **덱 리더 L3~L5b** — L3 표시(`LeaderBarRules`·축복 아이콘·`FloatingTextKind.LeaderProc`·주황 `+N`·상세·브리딩), 마력 순환(`SkillCastRefund`), L4 `LeaderTraitExperiment`·수치 확정(CSV·spec §3.1), L5 `MatchController.SetLeader`·`리더` 드롭다운·설명 표시(ADR "30초 창 자유 교체"), L5b 아래 바 두 줄·`Scrollbar.uss`·쓰러진 영웅 회색, `MatchLeaderTests`·`LeaderDisplayTests`.
 - 2026-11-26: **v1 종료 선언** — ADR "v1(MVP) 종료 선언", CLAUDE.md Release Stages "(current)" v1 → v2, `first-playable.md` 상태 완료, progress 이월 꼬리표 `[v1 잔여]`/`[v2]`/`[v3+]`.
 - 2026-11-27: **데이터 검증기** — spec `data-validator.md` + ADR, `DataValidator`(참조·enum 이름·값 범위, Error 하나면 JSON 전체 미기록), 결과 파일 + CSV 해시 커밋 훅 `require-data-validation.ps1`, `DataIssue.Code`(임포트 시 Warn→Error 상향), Editor asmdef → Combat·Genetics, `DataValidatorTests`·`CsvImportAtomicTests`.
 - 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.
+- 2026-11-30: **포트폴리오 공개 전 정리** — README를 프로젝트 소개로 재작성, architecture 머리말·overview 엔진 표기(Unity 6) 갱신, overview·decisions IP 작품명 제거, UE 에이전트 2개 삭제, 폰트 OFL 라이선스 2개(Noto Sans KR·Barlow Condensed) 추가.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -58,6 +58,7 @@
 > - [ ] **맵 지형·이동 지정 (← 지금)** — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [ ] M2 저작 도구·검증 → [ ] M3 측정 → [ ] M4 경유 지점 → [ ] M5 맵 로드·꾸미기 → [ ] M6 적 덱 스냅샷
 
 ## 막힘 / 미해결 질문
+- **[공개 전] 커밋 이력 개인정보** (⏸ 2026-11-30) — 커밋 작성자·메시지에 Gmail·네이버 주소와 PC 이름이 남아 있음. 저장소 공개 전에 그대로 둘지, 이력을 다시 써서 지울지 결정(다시 쓰면 해시가 모두 바뀜). 다시 볼 시점 = 저장소를 공개하기 직전.
 - `[v2]` **스킬 VFX 에셋 보류** (2026-10-29) — Buff Collection은 사용 가능, Fire Ball 02는 VFX Graph 패키지 필요, Fab 2종은 Niagara 전용이라 불가. **K3는 자리 표시 VFX로 완료**, 맞는 팩을 찾으면 카탈로그 칸만 채운다(spec ⏸Q9).
 - `[v2]` **캐릭터·배경 아트 없음** (2026-10-20) — 로비·가챠 배경, 컬렉션 카드, 리빌 화면 모두 클래스색 + 실루엣 자리 표시. 게임처럼 보이는 데 가장 큰 영향(스타일가이드 §1·§12)
 - `[v2]` **가챠 배너 썸네일·`PICK UP` 캡션** (2026-10-20) — 배너 버튼이 이름만 가짐 → 배너 데이터 + C# 필요
@@ -105,3 +106,4 @@
 - **다음 세션 시작점 (2026-11-27, 맵 M1 끝)**: ➡️ M2 GO 받기(모델 제안: 저작 도구·검증은 Sonnet, 검증기 거울 짝 찾기는 M1의 `MapShape.FindMirrorPartners` 재사용). M2 할 일 중 잊기 쉬운 것: 내보내기는 오른쪽 짝 좌표를 왼쪽 짝의 정확한 X 반전값으로 쓴다(§8.1), 훅 `require-map-validation.ps1` 등록 전 `settings.json` diff 보여 주기, M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`).
 - **다음 세션 시작점 (2026-11-27, 데이터 검증기 끝)**: ➡️ v2 첫 과제 선택(사용자) → design부터. 후보 = 맵 지형·이동 지정(사용자 희망), 캐릭터 풀 확장, 박진감·전술 체감, 서버 인프라. CSV를 고치면 커밋 전에 `ConvertAll`(CLI 또는 메뉴)을 돌려야 커밋 훅을 통과한다.
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
+- **폰트 OFL 파일 원문 대조 (2026-11-30)**: Fonts 폴더의 OFL 2개는 저작권 문구만 폰트 파일에서 읽었고, 본문은 표준 SIL OFL 1.1 전문을 직접 적었다. 공개 전에 openfontlicense.org 원문과 한 번 대조할 것.

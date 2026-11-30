@@ -23,7 +23,7 @@
 1. 메인 Claude 세션에서 토론
 2. 결정사항은 해당 `design/` 문서에 추가
 3. 구현 준비되면 → `specs/{name}.md` 작성
-4. `ue-cpp-implementer` 서브에이전트에 위임
+4. `unity-csharp-implementer` 서브에이전트에 위임
 5. 메인 세션에서 코드 검토
 6. `git-commit` 스킬로 커밋
 7. `progress.md` 업데이트

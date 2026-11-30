@@ -517,3 +517,6 @@
 
 ## 미래의 나에게 메모 (moved 2026-11-27)
 - **다음 세션 시작점 (2026-11-26, v1 종료 뒤)**: ➡️ 데이터 검증기 `[v1 잔여]`("다음 할 일" 설명대로 — spec부터) → 그다음 v2 첫 과제 선택(사용자). 꼬리표 뜻: `[v1 잔여]` = v2 기능 작업 전 또는 해당 파일 손댈 때, `[v2]`·`[v3+]` = CLAUDE.md Release Stages 단계. 덱 리더 v2 백로그 = spec `deck-leader.md` §16.
+
+## 최근 완료 (moved 2026-11-30)
+- 2026-11-24: **커밋 전 마무리 확인 훅** — `.claude/hooks/require-end-of-day.ps1`(PreToolUse, `git commit` 직전에 마지막 end-of-day 이후 바뀐 파일이 있으면 차단). 이 프로젝트용 ignore(`docs/`·`CLAUDE.md`·`.claude/rules/`·`.meta`), `/end-of-day` 직접 입력 인식, `settings.local.json` 쉼표 오류 수정(훅·권한 무효였음).
