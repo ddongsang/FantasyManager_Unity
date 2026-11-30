@@ -4,7 +4,10 @@
         "FantasyManager.Data",
         "FantasyManager.Core",
         "FantasyManager.Combat",
-        "FantasyManager.Genetics"
+        "FantasyManager.Genetics",
+        "FantasyManager.Match",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor"
     ],
     "includePlatforms": [
         "Editor"

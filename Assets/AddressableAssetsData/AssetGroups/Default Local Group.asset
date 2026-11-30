@@ -85,6 +85,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 80e4f8694574ffe4d9cf47f09c3b0292
+    m_Address: Maps/Forest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 83a228534dda4e242b4c56ac557145b1
+    m_Address: Maps/Fortress
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9661a52db53845843be168d3e00991ec
     m_Address: Assets/_Project/Art/Characters/KayKit/Animators/AOC_Healer.overrideController
     m_ReadOnly: 0
