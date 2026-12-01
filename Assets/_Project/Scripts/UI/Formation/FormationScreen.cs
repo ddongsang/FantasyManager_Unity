@@ -49,8 +49,9 @@ namespace FantasyManager.UI
         public Func<string, bool> SetLeader;
         public Func<bool> LeaderAutoReplaced;
 
-        // map-terrain §4.5/§7.3: the match's SimMap for the waypoint snap (§4.3) and the route line shape. Null = open map
-        // (M4: always; the lobby DeckEdit always). M5 passes the picked map for Setup / TacticEdit.
+        // map-terrain §4.5/§7.3/§6.4: the match's SimMap for the waypoint snap (§4.3), the route line shape and the
+        // blocked-cell placement. Null = open map (the lobby DeckEdit always). Setup = MatchLauncher.Map, TacticEdit =
+        // MatchController.Map (the same instance, §6.2 ✅N7).
         public SimMap Map;
     }
 
@@ -435,14 +436,15 @@ namespace FantasyManager.UI
             // mirrored to X = -XMax). Known gap, kept as-is (safety net only; spec note pending).
             if (preset == null) return;
 
+            // map-terrain §6.4 (M5a-Q1): with a map, the preview shows the SAME relocated positions the battle uses.
             if (_stage != null)
             {
-                IReadOnlyList<EnemyPreviewSlot> spawned = _stage.SpawnEnemyPreviews(preset);
+                IReadOnlyList<EnemyPreviewSlot> spawned = _stage.SpawnEnemyPreviews(preset, _map, _zone);
                 for (int i = 0; i < spawned.Count; i++) _enemyPreview.Add(spawned[i]);
             }
             else
             {
-                EnemyPreviewSlot.Collect(preset, _enemyPreview); // stage-less (tests): labels/ids only
+                EnemyPreviewSlot.Collect(preset, _enemyPreview, _map, _zone); // stage-less (tests): labels/ids only
             }
         }
 
@@ -926,6 +928,7 @@ namespace FantasyManager.UI
             _draft.Load(source,
                 id => heroes != null && heroes.Get(id) != null,
                 id => LineupDefaults.ClassDefaultSlots(data, heroes?.Get(id))); // 0-slot entry = class default (§8.7)
+            RelocateBlockedPlacements(); // map-terrain §6.4: Setup with a map only (before the pawns spawn)
 
             EndPickModeQuiet(); // a reload (tab switch) ends any waypoint pick mode
             RespawnPawns();
@@ -1871,7 +1874,16 @@ namespace FantasyManager.UI
         }
 
         // Overlap avoidance (§8.3): others = every other lineup hero; reused buffer (no per-drop list).
+        // map-terrain §6.4 ✅N8 (Setup with a map; Lobby DeckEdit has none → unchanged): a drop on a blocked cell first
+        // moves to the nearest free cell centre in the PlayerZone (rule 2), then the overlap search, whose candidates
+        // must not be blocked either (rule 3).
         private SimVec2 ResolveDrop(SimVec2 drop, string excludeHeroId)
+        {
+            FillOthers(excludeHeroId);
+            return ResolvePlacement(_map, _zone, _minSpacing, _othersBuffer, drop);
+        }
+
+        private void FillOthers(string excludeHeroId)
         {
             _othersBuffer.Clear();
             IReadOnlyList<LineupEntryData> heroes = _draft.Heroes;
@@ -1881,8 +1893,64 @@ namespace FantasyManager.UI
                 if (e == null || e.HeroId == excludeHeroId) continue;
                 _othersBuffer.Add(new SimVec2(e.PosX, e.PosY));
             }
-            FormationMath.ResolveNonOverlapping(drop, _othersBuffer, _minSpacing, _zone, out SimVec2 placed);
+        }
+
+        // The pure core of ResolveDrop (test seam): blocked-cell relocation (rule 2) then the overlap search (rule 3).
+        internal static SimVec2 ResolvePlacement(SimMap map, PlayerZone zone, float minSpacing, List<SimVec2> others,
+            SimVec2 drop)
+        {
+            SimVec2 start = drop;
+            if (map != null)
+            {
+                start = PlacementRules.RelocateIfBlocked(map, drop, 0, zone.XMin, zone.XMax, zone.YMin, zone.YMax,
+                    out PlacementRelocation outcome);
+                if (outcome == PlacementRelocation.NoFreeCell)
+                {
+                    Log.Warn($"FormationScreen: ({drop.X}, {drop.Y}) is on a blocked cell of map '{map.MapId}' and the " +
+                        "player zone has no free cell — kept.");
+                }
+            }
+            FormationMath.ResolveNonOverlapping(start, others, minSpacing, zone, map, out SimVec2 placed);
             return placed;
+        }
+
+        // §6.4 ✅M5a-Q5 (test seam): the preset-load relocation runs in Setup with an obstacle map only — on EVERY preset
+        // load (start + tab switch). DeckEdit (open map) and TacticEdit (placement locked) never relocate on load.
+        internal static bool ShouldRelocateOnLoad(FormationMode mode, SimMap map) =>
+            map != null && map.HasObstacles && mode == FormationMode.Setup;
+
+        // map-terrain §6.4 — Setup start / tab reload: preset positions on a blocked cell are moved by the same rule as a
+        // drop (relocate + overlap search). Others keep their loaded positions; entries are processed in lineup order.
+        // Called after _draft.Load and before the pawns spawn. The draft stays "clean" (a presentation of the loaded
+        // preset); the stored preset is untouched (the draft is a deep copy) — the battle uses the moved values.
+        private void RelocateBlockedPlacements()
+        {
+            if (!ShouldRelocateOnLoad(_mode, _map)) return;
+
+            bool moved = false;
+            IReadOnlyList<LineupEntryData> heroes = _draft.Heroes;
+            for (int i = 0; i < heroes.Count; i++)
+            {
+                LineupEntryData e = heroes[i];
+                if (e == null) continue;
+                var pos = new SimVec2(e.PosX, e.PosY);
+                FillOthers(e.HeroId);
+                SimVec2 placed = RelocatePresetPoint(_map, _zone, _minSpacing, _othersBuffer, pos);
+                if (placed.X == pos.X && placed.Y == pos.Y) continue;
+                moved |= _draft.Move(e.HeroId, placed.X, placed.Y);
+            }
+            if (moved) _draft.MarkClean();
+        }
+
+        // Preset coordinate → placement (test seam). M5a 리뷰(a)4: pull into the zone FIRST (ClampToZone), then judge
+        // blocked on the pulled-in coordinate (rule 1). Free after the pull-in → the ORIGINAL coordinate is returned
+        // unchanged (a free out-of-zone preset coordinate was never moved before either); blocked → rules 2 + 3 from it.
+        internal static SimVec2 RelocatePresetPoint(SimMap map, PlayerZone zone, float minSpacing, List<SimVec2> others,
+            SimVec2 raw)
+        {
+            SimVec2 pos = FormationMath.ClampToZone(raw, zone);
+            if (!PlacementRules.IsBlocked(map, pos, 0)) return raw;
+            return ResolvePlacement(map, zone, minSpacing, others, pos);
         }
 
         // ── Edits ────────────────────────────────────────────────────────

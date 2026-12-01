@@ -225,6 +225,71 @@ namespace FantasyManager.Combat
         }
 
         /// <summary>
+        /// §6.4 ✅N8 rule 2 — <see cref="NearestFree(SimVec2, int)"/> restricted to a rectangle (the team's placement
+        /// zone). The team's cell of <paramref name="p"/> when free (unchanged, like NearestFree); else the same BFS
+        /// (8-neighbour, <paramref name="team"/>'s mirrored order, shallowest depth first, closest centre to
+        /// <paramref name="p"/> by squared distance, exact tie → first visited) where a CANDIDATE is a free cell whose
+        /// centre lies inside [xMin, xMax] × [yMin, yMax] (edges inclusive; the bounds may be given in either order).
+        /// Non-candidate cells — blocked ones and free ones outside the rectangle — are walked through, so the search
+        /// can reach the zone around a rock that straddles its edge. With the whole arena as the rectangle the result
+        /// equals NearestFree. No candidate at all → the cell of p (still blocked; the map validator forbids zones
+        /// without free cells, §8.1). Allocation-free (the NearestFree scratch buffers).
+        /// </summary>
+        public int NearestFreeInRect(SimVec2 p, int team, float xMin, float xMax, float yMin, float yMax)
+        {
+            int cell = CellOf(p, team);
+            if (!_blocked[cell]) return cell;
+
+            float loX = Math.Min(xMin, xMax), hiX = Math.Max(xMin, xMax);
+            float loY = Math.Min(yMin, yMax), hiY = Math.Max(yMin, yMax);
+
+            int[] ndi = NeighborDiOf(team);
+            int gen = NextBfsGeneration();
+            int head = 0, tail = 0;
+            _bfsQueue[tail++] = cell;
+            _bfsMark[cell] = gen;
+
+            // Same level-by-level walk as NearestFreeFrom; only the candidate test differs. Candidates are never
+            // enqueued (the search stops at the first depth that has one); every other newly seen cell is.
+            while (head < tail)
+            {
+                int levelEnd = tail;
+                int best = -1;
+                float bestSqr = 0f;
+                while (head < levelEnd)
+                {
+                    int cur = _bfsQueue[head++];
+                    int ci = cur % Width, cj = cur / Width;
+                    for (int d = 0; d < NeighborCount; d++)
+                    {
+                        int ni = ci + ndi[d], nj = cj + NeighborDj[d];
+                        if (ni < 0 || nj < 0 || ni >= Width || nj >= Height) continue;
+                        int n = nj * Width + ni;
+                        if (_bfsMark[n] == gen) continue;
+                        _bfsMark[n] = gen;
+
+                        SimVec2 c = CellCenter(ni, nj);
+                        bool candidate = !_blocked[n] && c.X >= loX && c.X <= hiX && c.Y >= loY && c.Y <= hiY;
+                        if (!candidate)
+                        {
+                            _bfsQueue[tail++] = n;
+                            continue;
+                        }
+                        // Strictly smaller only → on an exact tie the first visited (team order) wins.
+                        float sqr = SimVec2.SqrDistance(c, p);
+                        if (best < 0 || sqr < bestSqr)
+                        {
+                            best = n;
+                            bestSqr = sqr;
+                        }
+                    }
+                }
+                if (best >= 0) return best;
+            }
+            return cell;
+        }
+
+        /// <summary>
         /// §3.8 FlankMove / HoldLine (and §4.3 waypoints, M4): the point itself when its cell is free, else the centre
         /// of <see cref="NearestFree(SimVec2, int)"/> (team-mirrored tie order, §3.3). Team-less callers pass 0.
         /// </summary>

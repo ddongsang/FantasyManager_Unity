@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using FantasyManager.Core;
 using FantasyManager.Data;
+using FantasyManager.Match;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -47,6 +48,7 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("RecruitTimeTable", new RecruitTimeTable { rows = new List<RecruitTimeData>() });
             WriteTable("EssenceTypeTable", new EssenceTypeTable { rows = new List<EssenceTypeData>() });
             WriteTable("LeaderTraitTable", new LeaderTraitTable { rows = new List<LeaderTraitData>() }); // required (deck-leader §3.1)
+            WriteTable("MapTable", new MapTable { rows = new List<MapData>() }); // graceful (map-terrain §6.1) — avoids the missing-file Warn
         }
 
         [TearDown]
@@ -182,10 +184,8 @@ namespace FantasyManager.Tests.EditMode
         // ── Generic lookup (meta-ui S4-0) ────────────────────────────────
 
         // Row types in the Data assembly that the provider intentionally does
-        // NOT load (with reason).
-        // - MapData: map-terrain M1 adds the DTO only; MapTable.json (editor-exported) and its provider registration
-        //   arrive in M2 (§1) — remove it from this set then.
-        private static readonly HashSet<Type> NotProviderLoaded = new() { typeof(MapData) };
+        // NOT load (with reason). (MapData left this set in map-terrain M5a — MapTable is registered now.)
+        private static readonly HashSet<Type> NotProviderLoaded = new();
 
         [Test]
         public void Provider_RegistersEveryTableRowType()
@@ -203,7 +203,92 @@ namespace FantasyManager.Tests.EditMode
             }
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
-            Assert.AreEqual(21, registered.Count, "21 tables (19 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable)");
+            Assert.AreEqual(22, registered.Count,
+                "22 tables (19 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable + MapTable)");
+        }
+
+        // map-terrain §6.1 / §1 — MapTable rows by MapId (file order kept).
+        [Test]
+        public void Provider_MapTable_ByKey()
+        {
+            WriteTable("MapTable", new MapTable
+            {
+                rows = new List<MapData>
+                {
+                    new MapData { MapId = "Fortress", DisplayName = "성채 앞 들판", PrefabAddress = "Maps/Fortress", Obstacles = new List<MapObstacleData>() },
+                    new MapData
+                    {
+                        MapId = "Forest", DisplayName = "숲속 공터", PrefabAddress = "Maps/Forest",
+                        Obstacles = new List<MapObstacleData>
+                        {
+                            new MapObstacleData { Shape = MapObstacleData.ShapeCircle, Points = new List<float>(), CX = 0f, CY = 130f, Radius = 110f },
+                        },
+                    },
+                }
+            });
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.IsLoaded);
+            IReadOnlyList<MapData> rows = provider.GetRows<MapData>();
+            Assert.AreEqual(2, rows.Count);
+            Assert.AreEqual("Fortress", rows[0].MapId, "file order");
+            MapData forest = provider.GetByKey<MapData>("Forest");
+            Assert.IsNotNull(forest);
+            Assert.AreEqual("Maps/Forest", forest.PrefabAddress);
+            Assert.AreEqual(110f, forest.Obstacles[0].Radius);
+        }
+
+        // map-terrain §5.2 R4 / §6.1 — no MapTable.json (0 map prefabs) is NOT a boot failure: Warn, empty rows, loaded.
+        [Test]
+        public void Provider_MissingMapTable_IsGraceful()
+        {
+            File.Delete(Path.Combine(_fixtureFolder, "MapTable.json"));
+            LogAssert.Expect(LogType.Warning, new Regex("MapTable"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.IsLoaded);
+            Assert.AreEqual(0, provider.GetRows<MapData>().Count);
+            Assert.IsFalse(provider.MapTableUnreadable, "a MISSING file is the open map, not a failure");
+        }
+
+        // map-terrain §6.4 M5a 리뷰(b)1 — MapTable.json EXISTS but is corrupt: no open-map fallback → the map load fails.
+        [Test]
+        public void Provider_CorruptMapTable_IsUnreadable_AndMapLoadFails()
+        {
+            File.WriteAllText(Path.Combine(_fixtureFolder, "MapTable.json"), "{ this is not json");
+            LogAssert.Expect(LogType.Error, new Regex("MapTable.*unreadable"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.MapTableUnreadable);
+            Assert.IsTrue(provider.IsLoaded, "boot is not gated — the MATCH map load fails instead");
+            Assert.AreEqual(0, provider.GetRows<MapData>().Count);
+
+            MapLoadResult result = null;
+            int calls = 0;
+            MapLoader.Load(provider, null, 11, null, r => { result = r; calls++; });
+            Assert.AreEqual(1, calls, "callback exactly once");
+            Assert.IsTrue(result.Failed, "corrupt MapTable → load failure, not the open map");
+            Assert.IsNull(result.Row);
+            StringAssert.Contains("unreadable", result.Error);
+        }
+
+        [Test]
+        public void Provider_EmptyMapTableRows_IsOpenMap_NotUnreadable()
+        {
+            var provider = new BundledJsonProvider(_fixtureFolder); // SetUp wrote an empty-rows MapTable
+            provider.LoadAll();
+
+            Assert.IsFalse(provider.MapTableUnreadable);
+            MapLoadResult result = null;
+            MapLoader.Load(provider, null, 11, null, r => result = r);
+            Assert.IsFalse(result.Failed);
+            Assert.IsNull(result.Row, "open map");
         }
 
         [Test]

@@ -27,7 +27,10 @@ namespace FantasyManager.UI
         /// <summary>Test seam: the open popup (Confirm()/Cancel() without a panel to click on).</summary>
         internal ConfirmPopup Current => _current;
 
-        /// <summary>Shows a confirm popup. Returns false (and warns) if one is already open.</summary>
+        /// <summary>
+        /// Shows a confirm popup. Returns false (and warns) if one is already open.
+        /// <paramref name="cancelLabel"/> null = one-button popup (no cancel button, Back/Esc = OK — map-terrain §6.2).
+        /// </summary>
         public bool ShowConfirm(string title, string body, string okLabel, string cancelLabel,
             Action onOk, Action onCancel = null)
         {

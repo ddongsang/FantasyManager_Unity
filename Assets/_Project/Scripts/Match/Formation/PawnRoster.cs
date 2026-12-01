@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using FantasyManager.Combat;
 using FantasyManager.Data;
+using FantasyManager.Meta;
 
 namespace FantasyManager.Match
 {
@@ -75,6 +77,23 @@ namespace FantasyManager.Match
             Add(into, preset.Id, 2, preset.Slot2_CharId, preset.Slot2_PosX, preset.Slot2_PosY);
             Add(into, preset.Id, 3, preset.Slot3_CharId, preset.Slot3_PosX, preset.Slot3_PosY);
             Add(into, preset.Id, 4, preset.Slot4_CharId, preset.Slot4_PosX, preset.Slot4_PosY);
+        }
+
+        /// <summary>
+        /// <see cref="Collect(EnemyPresetData, List{EnemyPreviewSlot})"/> + the battle assembly's blocked-cell
+        /// relocation (map-terrain §6.4 ✅N8, M5a-Q1: preview = actual) — the SAME
+        /// <see cref="MatchAssembler.RelocateEnemyPoint"/>. Null map → identical to the plain overload.
+        /// </summary>
+        public static void Collect(EnemyPresetData preset, List<EnemyPreviewSlot> into, SimMap map, PlayerZone playerZone)
+        {
+            Collect(preset, into);
+            if (map == null || !map.HasObstacles) return;
+            for (int i = 0; i < into.Count; i++)
+            {
+                EnemyPreviewSlot s = into[i];
+                SimVec2 placed = MatchAssembler.RelocateEnemyPoint(map, new SimVec2(s.PosX, s.PosY), playerZone, out _);
+                into[i] = new EnemyPreviewSlot(s.Id, s.CharacterId, placed.X, placed.Y);
+            }
         }
 
         private static void Add(List<EnemyPreviewSlot> into, int presetId, int slot, int charId, float x, float y)

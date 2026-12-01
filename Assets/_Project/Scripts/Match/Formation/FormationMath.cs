@@ -168,13 +168,25 @@ namespace FantasyManager.Match
         /// Allocation-free. Callers exclude the moving hero from <paramref name="others"/>.
         /// </summary>
         public static bool ResolveNonOverlapping(SimVec2 drop, IReadOnlyList<SimVec2> others, float minSpacing,
-            PlayerZone zone, out SimVec2 result)
+            PlayerZone zone, out SimVec2 result) =>
+            ResolveNonOverlapping(drop, others, minSpacing, zone, null, out result);
+
+        /// <summary>
+        /// Map-aware overlap avoidance (map-terrain §6.4 ✅N8 rule 3): the same search, and every candidate — the drop
+        /// itself included — must also not be on a blocked cell (team 0, <see cref="PlacementRules.IsBlocked"/>).
+        /// Callers move a blocked drop first (<see cref="PlacementRules.RelocateIfBlocked"/>), so the drop is normally
+        /// free here. <paramref name="map"/> null (or no obstacles) = exactly the map-less overload (Lobby DeckEdit).
+        /// Not found → the drop (returns false). <paramref name="minSpacing"/> ≤ 0 → the drop unchanged (no search).
+        /// </summary>
+        public static bool ResolveNonOverlapping(SimVec2 drop, IReadOnlyList<SimVec2> others, float minSpacing,
+            PlayerZone zone, SimMap map, out SimVec2 result)
         {
             result = drop;
-            if (minSpacing <= 0f || others == null || others.Count == 0) return true;
+            if (minSpacing <= 0f) return true;
 
+            bool hasOthers = others != null && others.Count > 0;
             float minSqr = minSpacing * minSpacing;
-            if (IsClear(drop, others, minSqr)) return true;
+            if ((!hasOthers || IsClear(drop, others, minSqr)) && !PlacementRules.IsBlocked(map, drop, 0)) return true;
 
             float step = minSpacing * 0.25f;
             float width = Mathf.Abs(zone.XMax - zone.XMin);
@@ -188,7 +200,8 @@ namespace FantasyManager.Match
                 {
                     float angle = 2f * Mathf.PI * i / samples;
                     var p = new SimVec2(drop.X + Mathf.Cos(angle) * r, drop.Y + Mathf.Sin(angle) * r);
-                    if (!IsInZone(p, zone) || !IsClear(p, others, minSqr)) continue;
+                    if (!IsInZone(p, zone) || (hasOthers && !IsClear(p, others, minSqr)) ||
+                        PlacementRules.IsBlocked(map, p, 0)) continue;
                     result = p;
                     return true;
                 }

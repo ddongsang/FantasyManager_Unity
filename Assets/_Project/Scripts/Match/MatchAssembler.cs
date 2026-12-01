@@ -48,10 +48,14 @@ namespace FantasyManager.Match
         /// first assembled hero, silently; enemy = the preset's LeaderSlot hero (out of range / empty slot → Warn +
         /// first assembled hero); mirror fallback → first hero. Every hero's LeaderTrait is resolved
         /// from one per-match LeaderTraitCatalog (anyone may become the leader in a 30 s window).
+        /// Map (map-terrain §6.2 ✅N7): <paramref name="map"/> = the SimMap MatchLauncher built ONCE from the picked row
+        /// (MapLoader — the same instance the Setup screen used); null = open map (no map picked / tests). It becomes
+        /// MatchSetup.Map, drives the waypoint Normalize and moves enemies off blocked cells (§6.4). The caller builds it
+        /// from the same static data (CombatTuning.Resolve) — the round sim rejects a map whose arena differs.
         /// </summary>
         public static MatchSetup Build(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, int matchSeed, MatchConfig cfg,
-            string moveTactic = null, string opTactic = null, string leaderHeroId = null)
+            string moveTactic = null, string opTactic = null, string leaderHeroId = null, SimMap map = null)
         {
             // skills §3.4 — one catalog per match, shared by both teams (heroes share SkillDef instances).
             SkillCatalog skills = SkillCatalog.Build(data);
@@ -61,7 +65,6 @@ namespace FantasyManager.Match
             // Resolved before the teams: the waypoint Normalize needs the arena (map-terrain §4.3). Same single
             // Resolve as before, only earlier (pure data read).
             CombatTuning tuning = CombatTuning.Resolve(data);
-            SimMap map = null; // map-terrain §4.5 (✅H1) — M4 has no map; M5 picks it here (PickMap)
 
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
             List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits, map,
@@ -69,6 +72,9 @@ namespace FantasyManager.Match
             // Enemy waypoints: the current CSV preset has none → every enemy's Pending stays empty (snapshots = M6, §10.2).
             List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits,
                 out TeamTactics enemySlots, out string enemyLeaderId);
+            // map-terrain §6.4 ✅N8 — enemy placement off blocked cells (team 1, the X-mirrored PlayerZone), once here.
+            // Player positions are NOT moved here: the Setup screen already did (rule 3), the sim sees the draft values.
+            if (map != null) RelocateEnemiesOffBlockedCells(team1, map, PlayerZone.FromData(data));
 
             // team-tactics §7.1 / deck-leader §6.1 — slots + leader (filled even when not FocusFire: it drives the
             // leader effect and a between-rounds switch to FocusFire), then the view-facing FocusFire flag.
@@ -182,6 +188,97 @@ namespace FantasyManager.Match
             // masking the sign bit is a deterministic non-negative index.
             int index = (matchSeed & int.MaxValue) % sorted.Count;
             return sorted[index];
+        }
+
+        // "MAPS" — the map pick's own hash salt (map-terrain §6.1).
+        private const uint MapPickSalt = 0x4D415053u;
+
+        /// <summary>
+        /// Deterministic map pick (map-terrain §6.1): the rows sorted by MapId (ordinal), index =
+        /// <c>SplitMix32((uint)matchSeed ^ 0x4D415053) % count</c>. A separate hash — NOT <c>seed % count</c> like
+        /// <see cref="PickEnemyPreset"/> — so the map and the enemy preset are not tied together. No CombatRng (meta-side
+        /// choice). 0 maps → null (open map, silently — no map table / tests). Null rows are ignored.
+        /// </summary>
+        public static MapData PickMap(IGameDataProvider data, int matchSeed) =>
+            PickMap(data?.GetRows<MapData>(), matchSeed);
+
+        /// <summary><see cref="PickMap(IGameDataProvider, int)"/> over an explicit row list (test seam).</summary>
+        public static MapData PickMap(IReadOnlyList<MapData> maps, int matchSeed)
+        {
+            if (maps == null || maps.Count == 0) return null;
+
+            var sorted = new List<MapData>(maps.Count);
+            for (int i = 0; i < maps.Count; i++)
+            {
+                if (maps[i] != null) sorted.Add(maps[i]);
+            }
+            if (sorted.Count == 0) return null;
+            sorted.Sort((a, b) => string.CompareOrdinal(a.MapId, b.MapId)); // determinism: stable id order before the pick
+
+            uint h = MapPickHash(matchSeed);
+            return sorted[(int)(h % (uint)sorted.Count)];
+        }
+
+        /// <summary>§6.1 — SplitMix32((uint)matchSeed ^ "MAPS"). Internal = test seam.</summary>
+        internal static uint MapPickHash(int matchSeed)
+        {
+            unchecked
+            {
+                uint s = (uint)matchSeed ^ MapPickSalt;
+                return SplitMix32(ref s);
+            }
+        }
+
+        // The project's SplitMix32 step (same constants as CombatRng / MetaRng / GeneticsRng — each domain keeps its own
+        // copy; the map pick must not depend on the combat-owned CombatRng, ADR 2026-09-11).
+        private static uint SplitMix32(ref uint s)
+        {
+            unchecked
+            {
+                s += 0x9E3779B9u;
+                uint z = s;
+                z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
+                z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+                return z ^ (z >> 16);
+            }
+        }
+
+        /// <summary>
+        /// §6.4 ✅N8 for ONE enemy point (team 1, enemy zone = PlayerZone mirrored in X, Y unchanged). Shared by the
+        /// battle assembly and the Setup enemy preview (M5a-Q1: preview = actual). Null map / no obstacles / free
+        /// cell → unchanged.
+        /// </summary>
+        public static SimVec2 RelocateEnemyPoint(SimMap map, SimVec2 p, PlayerZone playerZone,
+            out PlacementRelocation outcome)
+        {
+            float xMin = -System.Math.Max(playerZone.XMin, playerZone.XMax);
+            float xMax = -System.Math.Min(playerZone.XMin, playerZone.XMax);
+            return PlacementRules.RelocateIfBlocked(map, p, 1, xMin, xMax, playerZone.YMin, playerZone.YMax, out outcome);
+        }
+
+        /// <summary>
+        /// map-terrain §6.4 ✅N8 (enemy side) — every Team1 combatant whose team-1 cell is blocked moves to the nearest
+        /// free cell centre inside the enemy zone (= the PlayerZone mirrored in X). Rule 2 only: no overlap resolution
+        /// (enemy placement never had one). No free cell in the zone → position kept + Warn (the map validator forbids
+        /// such maps, §8.1). Deterministic (no RNG, BFS order fixed). Internal = test seam.
+        /// </summary>
+        internal static void RelocateEnemiesOffBlockedCells(List<HeroCombatant> team1, SimMap map, PlayerZone playerZone)
+        {
+            if (team1 == null || map == null || !map.HasObstacles) return;
+
+            for (int i = 0; i < team1.Count; i++)
+            {
+                HeroCombatant c = team1[i];
+                if (c == null) continue;
+                SimVec2 placed = RelocateEnemyPoint(map, c.Position, playerZone, out PlacementRelocation outcome);
+                if (outcome == PlacementRelocation.NoFreeCell)
+                {
+                    Log.Warn($"[Match] MatchAssembler: enemy '{c.HeroId}' at ({c.Position.X}, {c.Position.Y}) is on a " +
+                        $"blocked cell of map '{map.MapId}' and the enemy zone has no free cell — position kept.");
+                    continue;
+                }
+                c.Position = placed;
+            }
         }
 
         /// <summary>

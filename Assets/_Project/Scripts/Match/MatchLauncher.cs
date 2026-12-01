@@ -11,7 +11,8 @@ namespace FantasyManager.Match
     /// <summary>
     /// Match Scene entry (match-flow spec §11, meta-ui spec §8.6). Consumes the
     /// Lobby → Match handoff (SceneFlow.PendingMatch; a direct Play of the Match
-    /// scene synthesizes a debug request), then enters the Formation (Setup)
+    /// scene synthesizes a debug request), loads the match map (map-terrain §6.2 — failure =
+    /// MapLoadFailed, MatchEntry's popup → Lobby), then enters the Formation (Setup)
     /// phase — MatchEntry (UI) shows FormationScreen(Setup) and calls StartBattle
     /// with the final draft. One of the few Match-asmdef call sites that touches
     /// GameServices; the sim/assembler/view types stay locator-free (spec §14.3).
@@ -49,7 +50,16 @@ namespace FantasyManager.Match
         // used — the shader could be stripped from a Player build). Empty = one Warn, no battle route display.
         [Tooltip("M_RouteLine.mat (URP Unlit transparent) — the battle route lines and markers (map-terrain §7.1). Empty = not drawn.")]
         [SerializeField] private Material _routeMaterial;
+        // map-terrain §6.2/§6.3 (M5a) — match map load. Both slots are wired by the user (§9.4).
+        [Tooltip("Debug: MapId to force (e.g. Forest). Empty = the seeded pick; an unknown id warns and uses the seeded pick.")]
+        [SerializeField] private string _debugMapId;
+        [Tooltip("The Match scene's open-map Ground. Hidden when a map prefab loads (its own floor replaces it). Empty = one Warn.")]
+        [SerializeField] private GameObject _defaultGround;
+        [Tooltip("The Match scene's Directional Light — MapLighting.Apply drives it when the map prefab has a MapLighting.")]
+        [SerializeField] private Light _mainLight;
         private BattleRouteView _routeView;     // runtime-attached in StartBattle (no scene placement)
+        private Transform _mapRoot;             // runtime-created parent of the map instance (dies with the scene)
+        private bool _mapReady;                 // the map load finished successfully (open map included)
         private MatchState _lastState = MatchState.Booting;
         private PlaceholderVfxPool _vfxPool;    // runtime-created in StartBattle (no scene placement)
 
@@ -73,6 +83,18 @@ namespace FantasyManager.Match
 
         /// <summary>The Match-map formation stage — single wiring point (MatchEntry reads it from here).</summary>
         public FormationStage Stage => _stage;
+
+        /// <summary>
+        /// map-terrain §6.2 ✅N7 — the match's SimMap, built ONCE by the map load (null = open map / not loaded yet).
+        /// The Setup screen (FormationScreenArgs.Map) and MatchAssembler.Build receive this same instance.
+        /// </summary>
+        public SimMap Map { get; private set; }
+
+        /// <summary>
+        /// map-terrain §6.2/§6.5 — true once the map load failed (stays true). MatchEntry polls it with State and shows
+        /// the one-button popup → Lobby. The match never enters Formation in that case.
+        /// </summary>
+        public bool MapLoadFailed { get; private set; }
 
         // Round-end cleanup by state pull (no event subscription): leaving RoundInProgress returns in-flight projectiles.
         private void Update()
@@ -112,15 +134,108 @@ namespace FantasyManager.Match
             DebugStarterTeam.EnsureTeam(); // first-run-only grant so an empty save can still match (match-flow §3.2)
             _cfg = LoadConfig(GameServices.Data);
 
+            // map-terrain §6.2 (M5a): pick → strict SimMap → prefab load → MapId check, then OnMapLoaded continues
+            // (synchronously when the prefab is cached, else on a later frame). Until then State stays Booting, so the
+            // Setup screen cannot open before the map is visible.
+            // Debug override only in the Editor / development builds (a release build always uses the seeded pick).
+            string debugMapId = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            debugMapId = _debugMapId;
+#endif
+
+            // §6.2 "예외도 로드 실패": an exception in the pick / TryCreate / prefab request = a map-load failure.
+            // The callback may run synchronously (cached prefab); its continuation (EnterFormation / StartBattle) must
+            // NOT run inside this try, so a synchronous result is parked and handled after the try.
+            bool inLoadCall = true;
+            MapLoadResult parked = null;
+            try
+            {
+                MapLoader.Load(GameServices.Data, GameServices.Assets, MatchSeed, debugMapId, r =>
+                {
+                    if (inLoadCall) parked = r;
+                    else OnMapLoaded(r);
+                });
+            }
+            catch (Exception e)
+            {
+                inLoadCall = false;
+                Log.Error($"MatchLauncher: map load threw — treated as a load failure. Returning to the Lobby via the popup. {e}");
+                MapLoadFailed = true;
+                return;
+            }
+            inLoadCall = false;
+            if (parked != null) OnMapLoaded(parked);
+        }
+
+        // §6.2 load callback (exactly once). The scene may already be gone (back to the Lobby during a slow load) →
+        // Unity-null check on this component and ignore. Only the map steps are guarded (TryApplyLoadedMap);
+        // EnterFormation / StartBattle exceptions are NOT swallowed here.
+        private void OnMapLoaded(MapLoadResult result)
+        {
+            if (this == null) return;
+            if (!TryApplyLoadedMap(result)) return;
+
             if (_debugAutoStart)
             {
-                // Pre-S5 debug flow preserved: no Setup screen, battle with the request's draft.
+                // Pre-S5 debug flow preserved: no Setup screen, battle with the request's draft (after the map, §6.2).
                 StartBattle(DraftFor(GameServices.Data, GameServices.Heroes, GameServices.DeckPresets, PresetIndex));
                 return;
             }
 
-            // §8.6 step 2: Formation phase. MatchEntry sees State == Formation and pushes the Setup screen
-            // (which loads the draft, spawns ally pawns and the enemy preview on this stage).
+            EnterFormationPhase();
+        }
+
+        // Map steps of the load callback (failure result, Instantiate, ground off, lighting), guarded: any exception =
+        // a load failure (§6.2 "예외도 로드 실패"). true = the map is ready (open map included).
+        internal bool TryApplyLoadedMap(MapLoadResult result)
+        {
+            try
+            {
+                if (result == null || result.Failed)
+                {
+                    // ✅QD: no open-map fallback. Nothing was consumed (rewards are applied only on the result screen).
+                    MapData row = result?.Row;
+                    Log.Error($"MatchLauncher: map load failed — map '{row?.MapId ?? "-"}' (address '{row?.PrefabAddress ?? "-"}'): " +
+                        $"{result?.Error ?? "no result"}. Returning to the Lobby via the popup.");
+                    MapLoadFailed = true; // MatchEntry shows the one-button popup (§6.5)
+                    return false;
+                }
+
+                Map = result.Map;
+                if (result.Prefab != null) PlaceMap(result);
+                else Log.Info("MatchLauncher: no map in MapTable — open map.");
+                _mapReady = true;
+                return true;
+            }
+            catch (Exception e)
+            {
+                Map = null;
+                _mapReady = false;
+                Log.Error($"MatchLauncher: map load threw — treated as a load failure. Returning to the Lobby via the popup. {e}");
+                MapLoadFailed = true;
+                return false;
+            }
+        }
+
+        // §6.2 success order after the prefab check: Instantiate under the map root → default ground off →
+        // MapLighting.Apply (when the prefab root has one; grey-box maps have none → scene lighting kept, no warning).
+        // (M5b adds the OcclusionFader here.)
+        private void PlaceMap(MapLoadResult result)
+        {
+            if (_mapRoot == null) _mapRoot = new GameObject("MapRoot").transform; // scene-scoped, dies with the scene
+            GameObject instance = Instantiate(result.Prefab, _mapRoot);
+            Log.Match($"MatchLauncher: map '{result.Row.MapId}' loaded ({result.Map.Shapes.Count} obstacles).");
+
+            if (_defaultGround != null) _defaultGround.SetActive(false); // the map prefab's floor replaces it (✅N6)
+            else Log.Warn("MatchLauncher: _defaultGround not assigned — the scene Ground stays under the map floor.");
+
+            if (instance.TryGetComponent(out MapLighting lighting)) lighting.Apply(_mainLight);
+        }
+
+        // §8.6 step 2: Formation phase. MatchEntry sees State == Formation and pushes the Setup screen
+        // (which loads the draft, spawns ally pawns and the enemy preview on this stage).
+        private void EnterFormationPhase()
+        {
             _controller.EnterFormation();
             if (_stage != null)
             {
@@ -163,6 +278,13 @@ namespace FantasyManager.Match
                 Log.Error("MatchLauncher.StartBattle: null draft.");
                 return;
             }
+            if (!_mapReady)
+            {
+                // map-terrain §6.2: the battle needs the loaded map (Setup opens only after it; auto-start runs in the
+                // load callback). Defensive — a call before / after a failed load is ignored.
+                Log.Warn($"MatchLauncher.StartBattle ignored — the match map is not loaded (failed={MapLoadFailed}).");
+                return;
+            }
             _cfg ??= LoadConfig(GameServices.Data);
 
             // 1) Assemble FIRST (pure). A failure here changes nothing: the Setup screen and its
@@ -172,8 +294,9 @@ namespace FantasyManager.Match
             {
                 // team-tactics §7.1 — the draft's two tactic NAMES are parsed inside Build (ParseTactics);
                 // deck-leader §6.1 — the draft's leader id is resolved against the assembled Team0 there too.
+                // map-terrain §6.2 ✅N7 — the SAME SimMap the Setup screen used (built once by the map load).
                 setup = MatchAssembler.Build(GameServices.Data, GameServices.Heroes, draft.Heroes, MatchSeed, _cfg,
-                    draft.MoveTactic, draft.OpTactic, draft.LeaderHeroId);
+                    draft.MoveTactic, draft.OpTactic, draft.LeaderHeroId, Map);
             }
             catch (Exception e)
             {

@@ -12,21 +12,21 @@ namespace FantasyManager.Combat
     /// Invalid obstacles (§3.1 ✅S5) — whatever <see cref="MapShape.TryCreateCircle"/> /
     /// <see cref="MapShape.TryCreatePolygon"/> reject (non-convex, point count outside 3~8, NaN/infinite coordinate,
     /// radius ≤ 0), plus a null obstacle or an unknown Shape name:
-    /// - <see cref="Create"/> (M1, lenient): drops each such shape with a <c>Log.Warn</c> and builds the map from the rest.
-    /// - <see cref="TryCreate"/> (strict): returns false with every error and no map — M5 treats this as a map-load
-    ///   failure (§6.2 popup → lobby). The M2 MapValidator uses the same MapShape checks.
+    /// - <see cref="Create"/> (M1, lenient, tools / tests): drops each such shape with a <c>Log.Warn</c> and builds the
+    ///   map from the rest.
+    /// - <see cref="TryCreate"/> (strict, the runtime path via MapLoader): returns false with every error and no map —
+    ///   a map-load failure (§6.2 popup → lobby). The M2 MapValidator uses the same MapShape checks.
     /// </summary>
     public static class MapFactory
     {
         /// <summary>
-        /// M1 lenient build. Null <paramref name="data"/> → null (open map — no map picked, §6.1). Null/empty obstacle
-        /// list → a map with no obstacles (also open for the sim). An invalid obstacle is skipped + Warn.
+        /// M1 lenient build — tools / tests only. Null <paramref name="data"/> → null (open map — no map picked, §6.1).
+        /// Null/empty obstacle list → a map with no obstacles (also open for the sim). An invalid obstacle is skipped +
+        /// Warn. The runtime match load uses <see cref="TryCreate"/> (M5a, §6.2): skipping a shape there would leave a
+        /// rock on screen that the sim (and the v2 server re-sim) lacks.
         /// </summary>
         public static SimMap Create(MapData data, CombatTuning tuning)
         {
-            // TODO(M5): MatchAssembler/MatchLauncher must call TryCreate instead and treat false as a map-load failure
-            // (§3.1 / §6.2, ✅S5) — skipping a shape leaves a rock on screen that the sim (and the v2 server re-sim)
-            // lacks. This lenient path then remains only for tools / tests (or is removed).
             if (data == null) return null;
 
             List<string> errors = null;

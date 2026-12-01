@@ -449,10 +449,12 @@ namespace FantasyManager.Match
         /// the assembled combatant ids (EnemyPreviewSlot.Collect), so preview = actual.
         /// Replaces any previous enemy preview. Returns the spawned slots.
         /// </summary>
-        public IReadOnlyList<EnemyPreviewSlot> SpawnEnemyPreviews(EnemyPresetData preset)
+        public IReadOnlyList<EnemyPreviewSlot> SpawnEnemyPreviews(EnemyPresetData preset, SimMap map,
+            PlayerZone playerZone)
         {
             DespawnTeam(PawnRoster.EnemyTeam);
-            EnemyPreviewSlot.Collect(preset, _enemySlots);
+            // map-terrain §6.4 / M5a-Q1: blocked enemy positions are relocated exactly like the battle assembly.
+            EnemyPreviewSlot.Collect(preset, _enemySlots, map, playerZone);
             if (_enemySlots.Count == 0) return _enemySlots;
             if (_pawnPrefab == null || _field == null)
             {

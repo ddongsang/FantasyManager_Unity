@@ -698,6 +698,9 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 9fbc236a1fcab2f4991960df6f355e98, type: 3}
   - {fileID: 21300000, guid: 25c4c2593835ba141bca6a1afe4007e7, type: 3}
   _routeMaterial: {fileID: 2100000, guid: dfadc0d6f1029554e8a99f0f9bf2e518, type: 2}
+  _debugMapId: 
+  _defaultGround: {fileID: 265054554}
+  _mainLight: {fileID: 203844588}
 --- !u!114 &349474613
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2279,6 +2282,7 @@ MonoBehaviour:
   _zoneIndicator: {fileID: 871453965}
   _zoneIndicatorLift: 0.01
   _routeMaterial: {fileID: 2100000, guid: dfadc0d6f1029554e8a99f0f9bf2e518, type: 2}
+  _ground: {fileID: 0}
 --- !u!4 &1358567578
 Transform:
   m_ObjectHideFlags: 0

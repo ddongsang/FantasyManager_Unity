@@ -14,7 +14,7 @@ namespace FantasyManager.Core
     /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 21 small JSON files read once at boot (19 core + 2 graceful)
+    /// load: v1 desktop only, 22 small JSON files read once at boot (19 core + 3 graceful)
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
     ///
@@ -24,11 +24,14 @@ namespace FantasyManager.Core
     /// empty key is non-fatal (first row wins + Log.Error + IsLoaded=false) —
     /// unlike the old ToDictionary, which threw out of boot.
     /// </summary>
-    public sealed class BundledJsonProvider : IGameDataProvider
+    public sealed class BundledJsonProvider : IGameDataProvider, IMapTableStatus
     {
         private readonly string _gameDataFolder;
 
         public bool IsLoaded { get; private set; }
+
+        /// <inheritdoc/>
+        public bool MapTableUnreadable { get; private set; }
 
         // ── Type-keyed registry (rebuilt by LoadAll) ─────────────────────
         private readonly Dictionary<Type, IList> _rowsByType = new();            // List<T>, file order
@@ -159,10 +162,14 @@ namespace FantasyManager.Core
             // still boot and fight with no skills (every SkillCatalog.Find → null). Same Warn-not-Error rule.
             int skillCount = LoadSkills();
 
+            // MapTable (map-terrain §2.1/§6.1) is editor-exported, not CSV — loaded GRACEFULLY: with 0 map prefabs the
+            // exporter writes no file (§5.2 R4) and 0 maps = open map, so a missing file must not fail the boot.
+            int mapCount = LoadMaps();
+
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
             if (allOk) Log.Info($"BundledJsonProvider: all 19 core tables loaded ({teamInstructionCount} team-instruction rows, " +
-                $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows; 21 tables total).");
+                $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows, {mapCount} map rows; 22 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 
@@ -200,6 +207,48 @@ namespace FantasyManager.Core
                 Log.Warn($"BundledJsonProvider: SkillTable.json unavailable ({path}) — heroes fight without skills until CSV re-import. {e.Message}");
                 return Register(new List<SkillData>(), "skill", "id").Count;
             }
+        }
+
+        // Graceful, non-gating load (map-terrain §6.1) — same shape as LoadSkills: missing/failed file -> empty list +
+        // a Warn (never an Error), IsLoaded unaffected. Registered either way (GetRows<MapData> never warns).
+        // M5a 리뷰(b)1: a file that EXISTS but cannot be read (parse failure / IO error / null table) is NOT the open map —
+        // MapTableUnreadable is set (Error log) and the map load fails. Only a missing file / empty table = open map.
+        private int LoadMaps()
+        {
+            MapTableUnreadable = false;
+            string path = Path.Combine(_gameDataFolder, "MapTable.json");
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
+            {
+                Log.Warn($"BundledJsonProvider: MapTable.json unavailable ({path}) — matches use the open map. {e.Message}");
+                return Register(new List<MapData>(), "map", "mapId").Count;
+            }
+            catch (Exception e)
+            {
+                return MarkMapTableUnreadable(path, e.Message);
+            }
+
+            try
+            {
+                var table = JsonUtility.FromJson<MapTable>(json);
+                if (table == null) return MarkMapTableUnreadable(path, "parsed to null");
+                return Register(table.rows, "map", "mapId", graceful: true).Count;
+            }
+            catch (Exception e)
+            {
+                return MarkMapTableUnreadable(path, e.Message);
+            }
+        }
+
+        private int MarkMapTableUnreadable(string path, string reason)
+        {
+            MapTableUnreadable = true;
+            Log.Error($"BundledJsonProvider: MapTable.json exists but is unreadable ({path}) — the match map load will fail. {reason}");
+            return Register(new List<MapData>(), "map", "mapId").Count;
         }
 
         /// <summary>

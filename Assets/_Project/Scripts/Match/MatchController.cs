@@ -172,7 +172,7 @@ namespace FantasyManager.Match
         /// <summary>Both teams' combatants (null before Begin) — the roster the sim's tactic sums scan (status icons, §9.2).</summary>
         public IReadOnlyList<HeroCombatant> AllCombatants => _allCombatants;
 
-        /// <summary>The match's SimMap (null = open map, always in M4 — map-terrain §4.5; also null before Begin). Read-only view input (route lines).</summary>
+        /// <summary>The match's SimMap (null = open map — map-terrain §4.5/§6.2; also null before Begin). Read-only view input (route lines).</summary>
         public SimMap Map => _setup?.Map;
 
         /// <summary>A team's combatant list (null before Begin) — read-only view input (leader / dead count, §9).</summary>
@@ -259,7 +259,7 @@ namespace FantasyManager.Match
 
         // map-terrain §4.4 — the window's waypoints → next round: each LIVING Team0 hero matched by HeroId (first entry
         // wins on a duplicate, ApplyTactics parity) gets Pending = Normalize(draft value); a dead hero gets none.
-        // _setup.Map is null in M4 (open map, §4.5).
+        // _setup.Map = the loaded match map (null = open map, §4.5/§6.2).
         private void ApplyPlayerWaypoints(DeckPresetData draft)
         {
             List<LineupEntryData> entries = draft.Heroes;
@@ -379,7 +379,7 @@ namespace FantasyManager.Match
             float hold = _setup.Tuning.EngageHoldMul;
             _sim = new CombatSimulation(_allCombatants, rng, _tickInterval, _setup.Config.RoundLengthSeconds,
                 _observer, hold, hold, _setup.Tuning, _setup.Team0Tactics, _setup.Team1Tactics, _setup.TacticTuning,
-                CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex), map: _setup.Map); // map-terrain §4.5 — null in M4
+                CombatRng.TieFirstTeam(_setup.MatchSeed, roundIndex), map: _setup.Map); // map-terrain §4.5 — the same SimMap every round (null = open map)
             // (the ctor moves each hero's PendingWaypoints into its round route and clears them, §4.1)
             // deck-leader §8.6 — the round's Team0 leader (alive at round start) gets a result-screen row.
             _statsCollector?.NoteRoundLeader(_sim.LeaderSideOf(0).Leader);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FantasyManager.Core;
 using FantasyManager.Match;
@@ -24,6 +25,7 @@ namespace FantasyManager.UI
         private FormationStage _stage;
         private UiRoot _ui;
         private MatchState _lastState = MatchState.Booting;
+        private bool _mapFailureShown;      // map-terrain §6.5: the failure popup is shown once
         private FormationScreen _formation; // Setup or TacticEdit screen (one at a time)
         private MatchResultScreen _resultScreen; // pushed once at MatchEnd, never popped (scene unload disposes)
         private readonly List<(string heroId, Transform t)> _liveTokens = new(5); // reused TacticEdit token buffer
@@ -55,6 +57,15 @@ namespace FantasyManager.UI
         private void Update()
         {
             if (_controller == null || _ui == null) return;
+
+            // map-terrain §6.5 — the map load failure is read here with the State (no event). Shown once; the match
+            // stays in Booting (no Formation), so nothing below fires.
+            if (!_mapFailureShown && _launcher != null && _launcher.MapLoadFailed)
+            {
+                _mapFailureShown = true;
+                ShowMapLoadFailure();
+                return;
+            }
 
             MatchState state = _controller.State;
             if (state == _lastState) return;
@@ -108,6 +119,31 @@ namespace FantasyManager.UI
             _ui.Stack.Push(_resultScreen);
         }
 
+        // map-terrain §6.2 — one-button popup; [로비로] and Back/Esc both return to the Lobby. If the popup cannot open
+        // (confirm tree missing / another modal open) the player would be stuck in an empty Booting scene → go now.
+        private void ShowMapLoadFailure()
+        {
+            Action toLobby = () => GameServices.SceneFlow?.LoadLobby();
+            if (ShowMapLoadFailurePopup(_ui.Modal, toLobby)) return;
+            Log.Error("MatchEntry: the map-load failure popup could not be shown — returning to the Lobby.");
+            toLobby();
+        }
+
+        // map-terrain §6.2 (M5a-Q2): shared ConfirmPopup, single-button mode.
+        internal const string MapLoadFailedTitle = "맵 로드 실패";
+        internal const string MapLoadFailedText = "맵을 불러오지 못했습니다";
+        internal const string MapLoadFailedButton = "로비로";
+
+        /// <summary>
+        /// §6.2 map-load failure popup (test seam): one button (cancelLabel null) — OK and Back/Esc run
+        /// <paramref name="toLobby"/> once. false = the modal layer refused (null / a modal already open / no tree).
+        /// </summary>
+        internal static bool ShowMapLoadFailurePopup(ModalLayer modal, Action toLobby)
+        {
+            if (modal == null) return false;
+            return modal.ShowConfirm(MapLoadFailedTitle, MapLoadFailedText, MapLoadFailedButton, null, toLobby);
+        }
+
         private static bool IsScreenState(MatchState s) => s == MatchState.Formation || s == MatchState.TacticEdit;
 
         /// <summary>
@@ -146,7 +182,7 @@ namespace FantasyManager.UI
                 OnPrimary = _ => controller.EndTacticEdit(),
                 OnDraftChanged = d => controller.ApplyPlayerTactics(d),
                 LiveTokens = _liveTokens,
-                Map = controller.Map, // map-terrain §4.5: null in M4 (open map); M5 = the picked map
+                Map = controller.Map, // map-terrain §4.5: the match's SimMap (= MatchSetup.Map; null = open map)
                 // deck-leader §8.1 / §8.2: the screen re-reads the current leader on every refresh (no event) and
                 // reads LeaderAutoReplaced once when it opens (the toast).
                 LeaderId = () => controller.LeaderIdOf(0),
@@ -185,7 +221,9 @@ namespace FantasyManager.UI
                 OnPrimary = launcher.StartBattle,
                 InitialPresetIndex = launcher.PresetIndex,
                 MatchSeed = launcher.MatchSeed,
-                Map = null, // map-terrain §4.5: Setup runs before MatchSetup exists; M5 passes the picked map from the launcher
+                // map-terrain §6.2 ✅N7: Setup runs before MatchSetup exists → the launcher's map (the same instance Build
+                // gets later). Formation is entered only after the load succeeded, so it is final here (null = open map).
+                Map = launcher.Map,
             });
             ui.Stack.Push(_formation);
         }
