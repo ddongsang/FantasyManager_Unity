@@ -553,3 +553,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-11-30)
 - **다음 세션 시작점 (2026-11-30, 맵 M2 끝)**: ➡️ M3 측정 — 회색 상자 맵 2개 × 기존 기준(진영 공정성·라운드 길이), 배치 좌표 확정(`GreyboxMapBuilder` 표 = spec §5.4 `TODO` 잠정). "3라운드까지 가는 판이 없음" ⏸도 이때 본다. 맵을 고치면 Prefab Mode 저장(자동 내보내기) 또는 `Validate Generated Data` 뒤에 커밋(훅). 잊기 쉬운 것: M5부터 잘못된 장애물 = 맵 로드 실패(`MapFactory.TryCreate`, `TODO(M5)`), `MapZoneRect` 기본값은 Meta `PlayerZone` 기본값과 손으로 맞춰 둬야 함(Editor가 Meta를 참조하지 않음).
+
+## 현재 집중 작업 (moved 2026-12-01)
+**(이전)** **맵 지형 M3 측정 완료 — 배치 확정** (2026-11-30) — spec `map-terrain.md` §16(QM1·QM2). `MapTerrainExperiment`(열린 맵·Forest·Fortress × 진영 공정·실제 판·상성·비용, 30,600판 7.8분). 진영 공정 46~54% ✅, 판도 차이 두 맵 모두 ✅, 비용 ×2.5·틱당 최대 A* 10 ✅(Q9 안 엶). 라운드 길이는 맵과 무관(2R 전멸 93~98%). Fortress × 프리셋 2(방진·보존) 플레이어 40% → 23% = ⏸QM4(M6에서). §5.4 배치 초안 그대로 확정. **다음 = M4 경유 지점.**
+
+## 최근 완료 (moved 2026-12-01)
+- 2026-11-26: **v1 종료 선언** — ADR "v1(MVP) 종료 선언", CLAUDE.md Release Stages "(current)" v1 → v2, `first-playable.md` 상태 완료, progress 이월 꼬리표 `[v1 잔여]`/`[v2]`/`[v3+]`.
+
+## 미래의 나에게 메모 (moved 2026-12-01)
+- **다음 세션 시작점 (2026-11-30, 맵 M3 끝)**: ➡️ M4 경유 지점 — 착수 전 확인: UI asmdef가 Combat을 참조하는지(§1, 없으면 `IRoutePreview`), ⏸Q10 선 모양은 M4 Play Mode에서. 측정 재실행 = `-testFilter FantasyManager.Tests.EditMode.MapTerrainExperiment`(약 8분). 잊기 쉬운 것: ⏸QM4 Fortress 수비 유리는 M6 적 덱 측정 때 다시 본다.

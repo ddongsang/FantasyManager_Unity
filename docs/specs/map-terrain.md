@@ -1,7 +1,7 @@
 # 맵 지형 · 경로 찾기 · 경유 지점 · 적 프리셋 확장 — 구현 명세 [Unity, v2]
 
 > design: `docs/design/02-systems/map-terrain.md` (확정 2026-11-27).
-> 상태: **확정 — M1·M2·M3·M4 완료(M3 = §16)** (2026-11-30). QA~QE + M1 리뷰 S1~S6 + M2 착수 G1~G6 + M4 H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b 결정 반영. 막는 항목 없음(§13).
+> 상태: **확정 — M1·M2·M3·M4 완료(M3 = §16), M5 착수 결정 N1~N8 반영** (2026-12-01). QA~QE + M1 리뷰 S1~S6 + M2 착수 G1~G6 + M4 H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b + M5 N1~N8 결정 반영. 막는 항목 없음(§13).
 > UE 대응 spec 없음(UE 시절 맵·이동 지정 결정 없음) → "Design cross-check" 대조표 해당 없음.
 
 ## §0 범위
@@ -13,7 +13,7 @@
 | **M2 저작 도구** | `MapAuthoring`·`MapObstacle` 컴포넌트, 프리팹 저장 때 `MapTable.json` 자동 생성, Scene 뷰 격자 표시, 맵 검사(§8.1), 검증 결과 파일·커밋 훅·빌드 직전 검사(§5.5), 회색 상자 맵 2개 |
 | **M3 측정** | 회색 상자 맵 2개 × 기존 기준 측정(진영 공정성·라운드 길이). 배치 확정 |
 | **M4 경유 지점** | sim 경로 상태·규칙, `LineupEntryData` 경유 지점 필드, DeckEdit·Setup·TacticEdit 편집(①·② 드래그), 경로 선(편집·전투). 맵은 받을 자리만(§4.5, ✅H1) — Play Mode는 열린 맵 |
-| **M5 꾸미기** | KayKit 장애물 프리팹, 맵 2개 꾸미기, 맵 조명 값, 가림 반투명, 로비 배경, 맵 로드·선택 |
+| **M5 꾸미기** | **M5a** 맵 고르기·로드·실패 처리·막힌 칸 배치·조명 적용(§6) → **M5b** KayKit 반입(Forest·Hexagon), 장애물 프리팹 코드 생성·회색 상자 교체, 맵 2개 손 꾸미기, 가림 반투명(디더), 로비 배경(§9). 분할 = §9.6 |
 | **M6 적 프리셋 확장** | 적 덱 스냅샷 표 `EnemyDeckTable.json`(✅QC — `EnemyPresetTable.csv` 대체·폐지), 적 팀을 플레이어 팀과 같은 길로 조립, 덱 → 스냅샷 내보내기(에디터 전용), 기존 프리셋 2개 옮기기, 성격별 초안 10개 안팎, 맵 2개 측정 |
 
 ### §0.2 범위 밖
@@ -29,10 +29,10 @@
 | **Combat** | `Map/`(신규 폴더): `SimMap` · `MapShape` · `NavGrid` · `GridPathfinder` · `PathSmoother` · `PathFollower` · `ObstaclePush` · `MapFactory`(DTO → `SimMap`) | 순수 C#, `UnityEngine` 참조 없음 |
 | **Combat** | `CombatSimulation`(전체 ctor에 `SimMap map = null` 추가) · `HeroAi`(목표점 이동 → `PathFollower`) · `HeroCombatant`(경로 상태) · `CombatTuning`(새 키) | §3·§4 |
 | **Match** | `MatchAssembler` | 맵 고르기(`PickMap`), 장애물 안 좌표 옮기기, 적 팀 = 스냅샷을 플레이어 팀과 같은 길로 조립 + X 반전(§10.2) |
-| **Match** | `Map/`(신규): `MapLoader`(Addressable 프리팹 로드·조명 적용) · `MapLighting`(프리팹 root 컴포넌트) · `OcclusionFader` · `WaypointMarkerView` · `RouteLineView` · `MapAuthoring` · `MapObstacle` | 뷰·씬. `MapAuthoring`/`MapObstacle`은 런타임 asmdef에 두되 데이터만 가짐(에디터 내보내기가 읽음) |
+| **Match** | `Map/`(신규): `MapLoader`(Addressable 프리팹 로드·조명 적용) · `MapLighting`(프리팹 root 컴포넌트) · `OcclusionFader` · `FadeOnOcclude`(M5b) · `WaypointMarkerView` · `RouteLineView` · `MapAuthoring` · `MapObstacle` | 뷰·씬. `MapAuthoring`/`MapObstacle`은 런타임 asmdef에 두되 데이터만 가짐(에디터 내보내기가 읽음) |
 | **Match** | `MatchLauncher` · `MatchController` · `FormationField` · `FormationStage` · `PawnRoster` | 맵 로드 순서·실패 처리(§6.2), 경유 지점 → 라운드 적용(§4.4), 배치 막힌 칸 처리, 적 미리보기 = `EnemyDeckData`(§10.2) |
 | **UI** | `FormationScreen` · `ConfirmPopup` | 경로 편집(§7) · 버튼 하나 모드(`cancelLabel == null` → 취소 버튼 숨김, §6.2) |
-| **Editor** | `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter` · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
+| **Editor** | `Map/ObstaclePrefabBuilder`(M5b, §9.1) · `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter` · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
 | **Hook** | `.claude/hooks/require-map-validation.ps1`(신규) + `.claude/settings.local.json` 등록(기존 데이터 검증 훅과 같은 파일, ✅G2) | §5.5 |
 | **Tests** | `Map*Tests`(§11) | EditMode |
 
@@ -333,27 +333,47 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - **실패하면 열린 맵으로 대신하지 않는다**(✅QD): 맵 파일을 일부러 망가뜨려 장애물 없는 맵에서 싸우는 어뷰징 통로가 되고, v2 서버 재시뮬(서버가 정한 맵)과 결과가 어긋난다.
 - **아무것도 남기지 않는다**: 보상·시즌 결과는 결과 화면(`MatchResultScreen`)에서만 적용되고 매치 시작에서 소모하는 것은 없다(2026-11-27 코드 확인). 실패는 전투 전이라 기록·보상·소모 0. 앞으로 매치 시작에 소모(입장권 등)가 생기면 그 spec이 이 경로의 되돌림을 정한다.
 - 실패 = 로드 결과가 실패이거나, 성공했는데 root에 `MapAuthoring`이 없거나 `MapId`가 고른 행과 다름, 또는 고른 행에 잘못된 장애물이 있어 `MapFactory`가 실패(§3.1, ✅S5). 시간 제한은 두지 않는다(로컬 로드, v2 다운로드는 타이틀에서 — §15).
-- 팝업: 기존 `ConfirmPopup`에 "취소 버튼 숨김" 모드 추가(`cancelLabel == null`). 뒤로 가기 = [로비로]와 같음. 직접 Play(로비 요청 없음, 디버그)도 같은 처리(`LoadLobby`는 로비 씬이 빌드 목록에 있어 동작).
+- 팝업: 기존 공용 `ConfirmPopup`(`ModalLayer.ShowConfirm`)에 "취소 버튼 숨김" 모드 추가(`cancelLabel == null`) — 버튼 둘/하나를 같은 팝업으로. 문구(✅M5a-Q2): 제목 "맵 로드 실패", 본문 "맵을 불러오지 못했습니다", 버튼 "로비로". 뒤로 가기 = [로비로]와 같음. 직접 Play(로비 요청 없음, 디버그)도 같은 처리(`LoadLobby`는 로비 씬이 빌드 목록에 있어 동작).
 - 맵 프리팹은 Match 씬과 함께 사라진다(씬 로드로 파괴). `IAssetService`는 캐시를 유지(지금 정책).
 - `MatchAssembler.Build`에 고른 `MapData`(맵 0개면 null)를 넘긴다 → `MatchSetup.Map`.
-- `_debugAutoStart`도 같은 순서(맵 로드 콜백 안에서 `StartBattle`, 실패면 같은 팝업).
+  - 보충(✅N7): `TryCreate`로 만든 `SimMap`은 `MatchLauncher.Map`(읽기 전용 속성, 맵 0개면 null)에 한 번 보관하고, Setup 화면(`FormationScreenArgs.Map`)·`Build`가 **같은 인스턴스**를 받는다(`Build`에는 `SimMap`을 넘김 — 두 번 만들지 않음). `SimMap`은 불변이라 공유해도 안전. 막힌 칸 배치 옮기기(§6.4)도 이 맵으로.
+- `_debugAutoStart`도 같은 순서(맵 로드 콜백 안에서 `StartBattle`, 실패면 같은 팝업). **의도된 예외**(✅M5a 리뷰): Setup 화면을 건너뛰므로 플레이어 폰의 막힌 칸 옮기기(§6.4 규칙 3)를 하지 않는다 — 바위 안의 폰은 sim의 밀어내기가 처리. 디버그 전용(적 옮기기는 `Build`라 그대로 적용).
+- **예외도 로드 실패**(✅M5a 리뷰): 로드 순서(`Start`의 고르기·`TryCreate`, 로드 콜백 안의 확인·Instantiate·`_defaultGround`·`MapLighting.Apply`) 어디서든 예외가 나면 잡아서 Error 로그 + `MapLoadFailed = true`(같은 팝업 → 로비). 잡지 않으면 Booting에 멈춘 빈 화면이 된다.
+- **기본 바닥 끄기**(✅N6): Match 씬의 기존 `Ground`는 맵 0개(열린 맵) 때의 바닥이다. 맵 로드가 성공하면 `MatchLauncher`(`[SerializeField] GameObject _defaultGround`, 사용자가 끌어놓기)가 끄고 맵 프리팹의 바닥이 대신한다(두 바닥이 겹쳐 깜빡이지 않게). 슬롯이 비면 Warn만. 편성 필드의 땅 찍기는 평면 수학(`FormationMath.TryIntersectPlane`)이라 바닥 오브젝트·콜라이더와 무관.
+- 순서 요약(성공): 고르기 → `MapFactory.TryCreate`(sim 맵, 실패면 로드도 하지 않고 바로 팝업) → 프리팹 로드 → `MapAuthoring.MapId` 확인 → Instantiate → `_defaultGround` 끄기 → `MapLighting.Apply` → (M5b) `OcclusionFader` 붙이기 → `EnterFormation`. sim 맵 검사를 로드보다 앞에 두는 이유: 실패 원인이 데이터면 프리팹을 내려받을 필요가 없다.
 
 ### §6.3 조명 `MapLighting` (✅design Q4)
 - 맵 프리팹 root 컴포넌트, 값만: 주광 색·세기·회전, 환경광(단색 또는 3색), 안개 켬/색/거리, 카메라 배경색.
-- `Apply()`: Match 씬의 주광(`MatchLauncher`에 `[SerializeField] Light _mainLight`)과 `RenderSettings`에 덮어쓴다. 굽기 없음.
-- 주광 그림자 거리: URP 에셋 값 변경은 `ProjectSettings`가 아니지만 공용 에셋이라 바꾸기 전에 물어본다(M5).
+- `Apply(Light mainLight)`: 넘겨받은 주광과 `RenderSettings`에 덮어쓴다. 굽기 없음. Match = `MatchLauncher`의 `[SerializeField] Light _mainLight`(사용자가 씬의 `Directional Light`를 끌어놓기)를 넘김. 주광이 null이면 주광만 건너뛰고 Warn.
+- 로비(§9.3)용: `[SerializeField] bool _applyOnStart` + `[SerializeField] Light _mainLight` — 켜져 있으면 자기 `Start`에서 `Apply(_mainLight)`. 맵 프리팹에서는 꺼 둔다(로드 순서는 `MatchLauncher`가 정함).
+- 값이 없는 맵(회색 상자 = `MapLighting` 없음): 씬 조명 그대로, 경고 없음(M5a는 회색 상자로 동작해야 함).
+- 주광 그림자 거리(✅Q7): **바꾸지 않는다** — `PC_RPAsset`·`Mobile_RPAsset` 모두 50m(PC 4단·모바일 1단)로 22×14m 경기장과 카메라 거리를 덮는다. 그림자가 흐리거나 끊기면 다시 본다(다시 볼 시점 = 모바일 검증).
 
 ### §6.4 배치와 막힌 칸
 - Setup·DeckEdit 배치는 지금 규칙(구역 안·`Formation_MinSpacing`) **+ 막힌 칸이면 가장 가까운 빈 자리**(겹침 처리 `FormationMath`의 "가장 가까운 빈 자리"에 막힌 칸 조건 추가). 로비 무대(열린 맵)는 변화 없음.
 - 프리셋에서 불러온 배치 좌표가 막힌 칸이면 같은 규칙으로 옮겨 보여 준다(Setup 시작 때).
 - **배치 구역 안에도 장애물을 둘 수 있다**(✅QA, design §3.1 정정 완료). 맵 검사가 구역 빈 칸 비율과 두 구역 연결을 지킨다(§8.1). 옮긴 자리도 구역 밖이면 안 된다: "가장 가까운 빈 자리" 후보는 **구역 안의 빈 칸**만(구역 안에 빈 칸이 하나도 없는 맵은 검사에서 막힘).
 - 적 배치(적 덱, X 반전 뒤)도 같은 규칙으로 옮긴다(`MatchAssembler`, 매치 시작 때 한 번).
+- **계산 규칙**(✅N8, M5a 착수 보충):
+  1. 막힌 칸 판정 = `NavGrid`의 그 진영 칸(`CellOf(p, team)`)이 막힘. 막히지 않았으면 좌표 그대로(칸 중심으로 붙이지 않음).
+  2. 막혔으면 새 `NavGrid.NearestFreeInRect(p, team, xMin, xMax, yMin, yMax)` — `NearestFree`와 같은 BFS·동률 규칙(§3.3 ✅S2)이되 **후보 = 칸 중심이 사각형 안인 빈 칸**만. 결과 = 그 칸 중심. 거리는 출발 칸에서 BFS로 잰다 — **후보가 아닌 칸(막힌 칸·사각형 밖의 빈 칸)도 지나간다**(후보 여부는 도착 칸에만 적용, ✅M5a-Q3). 그래서 결과는 "막힌 덩어리를 돌아가는 거리"가 아니라 칸 단위 곧은 거리로 가장 가까운 후보다. 후보가 없으면 원래 좌표(맵 검사가 막는 경우라 Warn). 사각형 = 그 팀 배치 구역(플레이어 = `PlayerZone`, 적 = X 반전).
+  3. 플레이어(Setup·DeckEdit 놓기): 2의 결과에 지금 겹침 처리(`ResolveNonOverlapping`)를 적용하되, 그 후보에도 "막힌 칸이 아님" 조건을 더한다. 적(`MatchAssembler`): 2만(지금도 적 배치는 겹침 처리를 하지 않음).
+  4. 결정성: 적 옮기기는 sim 입력이라 같은 맵·같은 덱이면 항상 같은 좌표(위 BFS가 할당·난수 없음). 플레이어 옮기기는 화면에서 끝나 draft에 들어가므로 sim은 옮겨진 값만 본다.
+- 로비 DeckEdit(열린 맵, `SimMap` null) = 1~3 모두 건너뜀(지금 동작).
+- M5a 구현 보충(2026-12-01 사용자):
+  - ✅M5a-Q1: Setup **적 미리보기 폰도 같은 옮기기**(`MatchAssembler.RelocateEnemyPoint` 공유) — 미리보기 = 실제 전투 위치.
+  - ✅M5a-Q5: 막힌 프리셋 좌표 옮기기는 Setup 시작뿐 아니라 **프리셋 탭을 불러올 때마다**.
+  - ✅M5a-Q6: 적 덱이 없을 때의 거울 대체 적(`BuildMirrorFallback`)도 같은 규칙으로 옮긴다.
+  - ✅M5a-Q4(§6.1 보충): `MapTable.json` 파일 자체가 없으면 Warn 후 맵 0개(열린 맵). 빈 표는 경고 없음. Player 빌드는 빌드 직전 검사가 막음.
+  - ✅M5a 리뷰(b)1: `MapTable.json`이 **있는데 읽을 수 없으면**(JSON 파싱 실패) 열린 맵으로 대신하지 않고 **맵 로드 실패**(§6.2 팝업 → 로비, Error 로그). 파일을 망가뜨려 장애물 없는 맵에서 싸우는 길을 막는다(QD와 같은 이유). 열린 맵은 "파일 없음·빈 표"일 때만.
+  - ✅M5a 리뷰(a)4: 플레이어 프리셋 좌표 옮기기 순서 = 구역 안으로 끌어오기(`ClampToZone`) → 막힌 칸 판정(규칙 1~3). 끌어온 자리가 바위일 수 있으므로 판정은 끌어온 뒤 좌표로. 끌어온 자리가 빈 칸이면 **원래 좌표를 그대로 둔다**(구역 밖 빈 좌표는 M5 전에도 옮기지 않았음 — 지금 동작 유지, 끌어오기는 판정용).
 
 ### §6.5 이벤트 · 전달 목록
 | 무엇 | 누가 → 누구 | 방식 |
 |---|---|---|
 | 맵 데이터 | `IGameDataProvider` → `MatchAssembler` → `MatchSetup.Map` → 라운드마다 sim ctor | 값 전달(불변 객체) |
 | 맵 프리팹 로드 완료·실패 | `IAssetService` 콜백 → `MatchLauncher` | 콜백 1회. 씬이 먼저 내려가면(로비 복귀) 콜백에서 `this == null` 확인 후 무시. 실패 → 팝업 → `SceneFlow.LoadLobby()` |
+| 맵 로드 실패 → 팝업 | `MatchLauncher` → `MatchEntry`(UI) | Match asmdef는 UI를 참조하지 못하므로 **상태 읽기**: `MatchLauncher.MapLoadFailed`(bool, 한 번 true가 되면 그대로)를 `MatchEntry`가 지금 State를 읽는 자리에서 함께 읽고, 처음 true를 본 프레임에 `ModalLayer.ShowConfirm`(버튼 하나, §6.2) → [로비로]·뒤로 가기 = `SceneFlow.LoadLobby()`. 새 이벤트 없음. 로드가 끝나기 전(`Map` 미정·`EnterFormation` 전)에는 State가 Formation이 아니라 Setup 화면이 뜨지 않음 |
 | 경유 지점(플레이어) | `FormationScreen` draft → `StartBattle`/`ApplyPlayerTactics` → `HeroCombatant.PendingWaypoints` | 지금 draft 경로 그대로(새 이벤트 없음) |
 | 경로 상태 → 화면 | `HeroCombatant.RouteActive/RouteIndex` → `RouteLineView` | 매 프레임 읽기(이벤트 없음 → 구독 해제 문제 없음) |
 | 지점 드래그 | `FormationField` 입력 → `FormationScreen` | 기존 드래그 콜백에 "표식" 대상 추가, 구독은 기존 `OnEnable`↔`OnDisable` 쌍 |
@@ -442,22 +462,79 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | 배치 좌표가 플레이어 배치 구역 밖 / 경유 지점 3개 이상·NaN·경기장 밖 | Error |
 - data-validator ⏸Q3(프리셋 좌표 범위)는 이 표의 "배치 구역 밖 = Error"로 닫는다.
 
-## §9 꾸미기 · 가림 · 로비 (M5)
+## §9 꾸미기 · 가림 · 로비 (M5b)
 
-### §9.1 에셋 반입
-- `D:\Download\KayKit_*.zip`의 `fbx(unity)` 중 쓰는 것만 → `Assets/_Project/Art/Environment/KayKit/{Hexagon,Forest,Dungeon,BlockBits}/`(+ 텍스처 아틀라스). LFS(`.gitattributes` 확인, 바꿀 일이 있으면 물어봄).
-- 장애물 프리팹 → `Assets/_Project/Art/Maps/Obstacles/`, 맵 프리팹 → `Assets/_Project/Art/Maps/`(Addressable, 주소 `Maps/{MapId}`).
-- 사용자 Editor 작업 → **빌드 시트**로 넘김(장애물 프리팹 묶음: 이름·메시·발자국 콜라이더 크기, 맵 프리팹 계층). 프리팹 계층 규칙은 CLAUDE.md UI 빌드 시트와 같은 형식.
+### §9.1 에셋 반입 · 장애물 프리팹 (✅N1·N2)
+- **팩 = Forest Nature + Medieval Hexagon 두 개만**(✅N1). Dungeon·BlockBits는 가져오지 않는다(스타일 섞임·아틀라스 수). `D:\Download\KayKit_*.zip`의 `fbx(unity)`에서 **쓰는 FBX만** → `Assets/_Project/Art/Environment/KayKit/Forest/`·`.../Hexagon/` + 각 팩 아틀라스(`forest_texture.png`, `hexagons_medieval.png` — Hexagon은 폴더마다 같은 파일이 있으므로 1장만). `.fbx`·`.png`는 이미 LFS(`.gitattributes` 변경 없음). 반입 목록은 M5b 착수 때 표로 보여 주고 승인 후 복사.
+- 머티리얼: KayKit FBX 가져오기 머티리얼(URP Lit 불투명, 캐릭터 모델과 같은 가져오기 설정)을 그대로 쓴다. 평소 그림은 손대지 않음.
+- 장애물 프리팹 → `Assets/_Project/Art/Maps/Obstacles/`, 맵 프리팹 → `Assets/_Project/Art/Maps/`(Addressable, 주소 `Maps/{MapId}`, 지금 그대로).
+- **장애물 프리팹 = 코드 생성**(✅N2) — 메뉴 `FantasyManager/Map/Build Obstacle Prefabs`(batchmode `-executeMethod FantasyManager.Editor.Map.ObstaclePrefabBuilder.BuildAll`). M3에서 확정한 발자국을 손으로 옮겨 적다 틀리면 측정 결과가 깨지므로 **이번 회색 상자 → 꾸민 맵 전환 1회용**이다. 앞으로의 새 맵은 디자이너가 이 프리팹들을 부품으로 끌어다 처음부터 만든다(§9.5).
+  1. `Art/Maps/Obstacles/{이름}.prefab` 생성: root = `MapObstacle` + `FadeOnOcclude`(§9.2) + 발자국 콜라이더 1개(회색 상자와 **같은 종류·같은 XZ 크기**, 높이 = 메시 높이). 자식 `Visual` = KayKit 메시 인스턴스(콜라이더 없음).
+  2. 메시 맞추기: 메시의 XZ 감싸는 상자가 발자국 안에 들어가는 **균일 축척**(작은 쪽 비율). 긴 발자국(성벽·울타리)은 같은 메시를 길이 방향으로 이어 붙여 채운다(조각 수 = 반올림(발자국 길이 / 조각 길이), 각 조각 축척 동일). 그림이 발자국보다 조금 작은 것은 허용 — 어느 축이든 90% 미만이면 Warn(영웅이 보이지 않는 벽에 멈춘 것처럼 보임 → 사용자가 자식 메시를 고침).
+  3. 맵 프리팹 교체: 회색 상자 장애물(Cube·Cylinder + `MapObstacle`)마다 같은 위치·회전의 장애물 프리팹 **중첩 인스턴스**로 바꾼다. 발자국 크기는 프리팹 안에 들어 있으므로 인스턴스 축척 = 1(회색 상자는 축척이 곧 발자국이었음).
+  4. 끝에 `Export All Maps` → **`MapTable.json`이 바뀌면 실패로 보고**(Console Error + 바뀐 행). 바뀌지 않음 = M3 측정이 그대로 유효하다는 증거.
+  5. 이미 있는 장애물 프리팹은 덮어쓰지 않는다(Log). 맵 프리팹에 회색 상자가 남아 있지 않으면 3은 건너뜀 → 다시 실행해도 사람이 고친 것을 지우지 않음.
+- 장애물 목록(그림 메시는 `TODO` 잠정 — 구현 때 실제 모양을 보고 고르고, 사용자가 나중에 자식 메시를 바꿀 수 있음):
 
-### §9.2 가림 반투명 `OcclusionFader` (✅design Q8)
-- 대상: `FadeOnOcclude` 컴포넌트가 붙은 렌더러(장애물·장식, 원경 제외).
-- 10Hz로(매 프레임 아님) 카메라 → 살아 있는 영웅 10명 머리 위치로 `Physics.RaycastNonAlloc`(할당 0) → 맞은 `FadeOnOcclude`를 반투명으로, 0.3초 동안 안 맞으면 되돌림.
-- 반투명 방식(투명 머티리얼 교체 vs 디더링 셰이더) — ⏸Q6, M5 착수 때 KayKit 머티리얼(URP Lit 여부)을 보고 정함.
-- 표시 전용(sim 무관). 편성 카메라에서도 동작.
+  | 프리팹 | 발자국(회색 상자, §5.4) | 그림(팩) |
+  |---|---|---|
+  | `Obs_BoulderLarge` | 원 r110 | 큰 바위 `Rock_1_*`(Forest) |
+  | `Obs_RockCluster` | 원 r70 | 바위 묶음 `Rock_2_*`·`Rock_3_*`(Forest) |
+  | `Obs_TreeCluster` | 원 r60 | 나무 2~3그루 `Tree_*`(Forest) |
+  | `Obs_LogPile` | 사각 160×80 | 통나무 더미 `resource_lumber`(Hexagon) |
+  | `Obs_WallSegment` | 사각 60×400 | 성벽 `wall_straight`(Hexagon) 이어 붙임 |
+  | `Obs_CrateStack` | 사각 100×100 | 상자 `crate_A_big`·`crate_B_small`(Hexagon) |
+  | `Obs_Fence` | 사각 250×40 | 울타리 `fence_wood_straight`(Hexagon) 이어 붙임 |
 
-### §9.3 로비 배경
-- Lobby 씬 `FormationStage` 주변에 KayKit 마을 프리팹(`Art/Maps/LobbyBackdrop.prefab`)을 **씬에 직접 배치**(로비에서 항상 보이는 배경 — Addressables 불필요, 씬 참조). 무대 배치 영역(평지)은 그대로.
-- 로비 조명도 `MapLighting` 같은 값 묶음으로(로비 씬 전용 인스턴스).
+  같은 발자국을 쓰는 장애물(거울 짝 등)은 같은 프리팹을 쓴다. 회전은 인스턴스가 가진다(통나무 30°, 오른쪽 짝은 반전 회전).
+- **손 꾸미기**(사용자, Prefab Mode): 맵 프리팹에 바닥(풀 재질 판 또는 Hexagon `hex_grass` 타일)·풀·덤불·자갈·경기장 바깥 나무·언덕 같은 **`MapObstacle` 없는 장식**을 자유롭게 추가 — JSON·sim에 영향 없음. 장애물을 옮기거나 크기를 바꾸면 JSON이 바뀐다(밸런스 변경 — 저장 때 자동 내보내기·검사, 커밋 훅). 장식에 콜라이더를 달아도 `MapObstacle` 계층 밖이면 내보내기와 무관(§5.1 세는 콜라이더 규칙).
+- 회색 상자 바닥 판(Plane)은 남겨 둔다 — 사용자가 꾸민 바닥으로 바꿀 때 지운다.
+
+### §9.2 가림 반투명 — 디더 (✅design Q8, ✅Q6)
+- **방식 = 가릴 때만 디더 머티리얼로 교체**(✅Q6). 평소에는 KayKit 기본 Lit(불투명), 가리는 동안만 같은 아틀라스를 쓰는 디더 머티리얼로 렌더러의 머티리얼 칸을 바꾼다. 이유: 투명 머티리얼은 나무처럼 겹친 메시의 뒷면이 비쳐 보이고, URP 투명 표면은 그림자를 드리우지 않아 가리는 순간 그림자가 사라진다. 디더는 불투명이라 깊이·그림자가 유지된다. 대가 = 점 무늬가 보임, 알파 클립 비용(가린 물체에만).
+- **셰이더 = Shader Graph `SG_DitherFade`** — `.shadergraph`는 텍스트로 안전하게 쓰기 어려워 **사용자가 빌드 시트대로 만든다**(약 10분):
+  ```
+  Assets/_Project/Art/Shaders/SG_DitherFade.shadergraph   (Create > Shader Graph > URP > Lit Shader Graph)
+  Graph Settings: Surface = Opaque, Alpha Clipping = ON, Cast Shadows = ON
+  Blackboard:
+    _BaseMap  (Texture2D, Reference "_BaseMap")
+    _Fade     (Float, Slider 0..1, Default 0.4, Reference "_Fade")   ← 1 = 완전 불투명
+  Nodes:
+    Sample Texture 2D (Texture = _BaseMap) ── RGBA ──▶ Fragment.Base Color
+    Dither (In = _Fade, Screen Position = 기본) ── Out ──▶ Fragment.Alpha
+    Fragment.Alpha Clip Threshold = 0
+    Fragment.Smoothness = 0, Metallic = 0   (KayKit 기본 Lit과 비슷하게, TODO Play Mode 비교)
+  ```
+  만든 뒤 알려 주면 디더 머티리얼 2개(`Art/Materials/M_DitherFade_Forest.mat`·`M_DitherFade_Hexagon.mat`, `_BaseMap` = 각 아틀라스, `_Fade` 0.4 `TODO` 잠정)를 Claude가 텍스트로 쓴다(그래프 `.meta`의 GUID 참조).
+- **`FadeOnOcclude`**(장애물 프리팹 root, 장식에도 붙일 수 있음): `[SerializeField] Material _fadeMaterial`(빌더가 팩에 맞춰 채움). `Awake`에서 자식 렌더러와 원래 `sharedMaterials`를 캐시. `SetFaded(bool)` = 모든 머티리얼 칸을 `_fadeMaterial`로 / 원래대로(이미 그 상태면 아무것도 안 함). `_fadeMaterial`이 비면 Warn 1회 후 아무것도 안 함. 가림 판정에는 **같은 GameObject 또는 자식의 콜라이더**가 필요(장애물 = 발자국 콜라이더, 장식 = 사용자가 단 콜라이더).
+- **`OcclusionFader`**(Match 씬, 맵 로드 성공 때 `MatchLauncher`가 붙임 — 씬 배치 없음, 맵 0개면 붙이지 않음):
+  - 시작 때 맵 인스턴스 아래 `FadeOnOcclude`를 모아 `Dictionary<Collider, FadeOnOcclude>`를 만든다(이후 `GetComponent` 없음).
+  - **10Hz**(0.1초 누적, 매 프레임 아님): 카메라 = `Camera.main`(편성·전투 카메라 모두 같은 Main Camera + Cinemachine Brain). 대상점마다 카메라 → 대상점 `Physics.RaycastNonAlloc`(버퍼 16, 길이 = 거리, 모든 레이어, `QueryTriggerInteraction.Collide`) → 사전에 있는 콜라이더면 그 `FadeOnOcclude`의 "마지막으로 가린 시각" 갱신·페이드.
+  - 되돌림: 마지막으로 가린 뒤 **0.3초**(`TODO` 잠정) 지나면 `SetFaded(false)`.
+  - **대상점**: 전투·TacticEdit = 살아 있는 영웅 `HeroView` 위치 + 위로 1.2m(`TODO` 잠정, 머리 높이); 편성(Formation) = 편성 무대 폰 위치 + 1.2m. `MatchLauncher`가 `CollectTargets(List<Vector3>)` 콜백으로 넘긴다(상태로 고름, 새 `FormationStage.CollectPawnPositions(List<Vector3>)` 사용). 버퍼 재사용, 할당 없음.
+  - 대상 0개·카메라 null = 그 틱 건너뜀(가려진 것은 0.3초 뒤 되돌아감).
+  - 표시 전용(sim 무관). 이벤트 구독 없음(상태 읽기) → 구독 해제 문제 없음. 씬과 함께 사라짐 — 공유 머티리얼 자체를 바꾸지 않고 렌더러의 칸만 바꾸므로 정리할 것 없음.
+- 로비에는 붙이지 않는다(배경이 카메라와 무대 사이에 오지 않는 배치, §9.3).
+- 서서히 사라짐·나타남 연출은 하지 않는다(즉시 교체) — ⏸Q12.
+
+### §9.3 로비 배경 (✅N3)
+- Lobby 씬 `FormationStage` 주변에 Hexagon 마을 건물·나무·언덕으로 배경을 **사용자가 손으로** 꾸민다(`Art/Maps/LobbyBackdrop.prefab`으로 묶어 씬에 직접 배치 — 로비에서 항상 보이므로 Addressables 불필요, 씬 참조). 무대 배치 영역(평지, 경기장 크기 바닥)과 카메라 → 무대 사이는 비운다.
+- 로비 조명 = `LobbyBackdrop` root의 `MapLighting`(`_applyOnStart` 켬, `_mainLight` = Lobby 씬 주광, §6.3).
+- 코드 작업 없음(`MapLighting`의 로비용 필드만, M5a).
+
+### §9.4 사용자 Editor 작업 목록 (M5)
+| 단계 | 작업 |
+|---|---|
+| M5a | Match 씬 `MatchLauncher`에 `_mainLight`(Directional Light)·`_defaultGround`(Ground) 끌어놓기 |
+| M5b | ① 반입 목록 승인 ② `SG_DitherFade` 빌드 시트대로 만들기 ③ `Build Obstacle Prefabs` 실행(또는 Claude가 batchmode로) 뒤 맵 2개 손 꾸미기 + `MapLighting` 값 조정 ④ 로비 배경 꾸미기 ⑤ Play Mode 확인 |
+
+### §9.5 앞으로 새 맵 만들기 (디자이너 흐름, ✅N5)
+- 장애물 부품(`Art/Maps/Obstacles/`)을 끌어다 새 맵 프리팹(root `MapAuthoring` + `MapLighting`)에 자유롭게 배치 → Scene 뷰 격자(§5.3)로 막힌 칸 확인 → 저장 = 자동 내보내기·검사(§5.2·§8.1). 새 부품 = KayKit 메시 + 콜라이더 1개 + `MapObstacle` + `FadeOnOcclude`.
+- 손이 많이 가는 두 곳(좌우 대칭을 손으로 맞추기, 새 맵 root·Addressable 주소 설정)은 편의 도구로 줄일 수 있다 → §15 백로그(맵 3개째 착수 전).
+
+### §9.6 구현 분할 (✅N4)
+- **M5a 맵 로드**(§6 전체 + §6.3 로비 필드): `PickMap`·`BundledJsonProvider`에 `MapTable` 등록·`MapFactory.TryCreate`(지금 `TODO(M5)`)·로드 순서·버튼 하나 팝업·`_defaultGround`·`MatchLauncher.Map` → Setup·`Build`·막힌 칸 배치(`NavGrid.NearestFreeInRect`, §6.4)·`MapLighting`·테스트. **회색 상자 맵으로 Play Mode 확인**(장애물 우회 선·스냅 — §4.5에서 미룬 화면 확인). 모델: **Opus**(적 배치 옮기기·맵 고르기가 sim 입력 = 결정성).
+- **M5b 꾸미기**(§9.1~§9.3): 반입·`ObstaclePrefabBuilder`·`FadeOnOcclude`·`OcclusionFader`·디더 머티리얼·테스트. 모델: Sonnet(잘 정해진 에디터·뷰 작업). 빌더의 "JSON 동일"은 반드시 실행 결과로 보고.
 
 ## §10 적 프리셋 확장 — 적 덱 스냅샷 (M6, ✅QC)
 
@@ -594,8 +671,18 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
   - M3: 표식 클릭 = 팝업 열기, 삭제는 팝업 지점 칩(§7.1·§7.2). K2의 "찍기 중 표식 클릭 = 삭제"를 대체. → **M3b로 대체**.
   - M3b (2026-11-30 사용자 "× 버튼안으로"): 표식 클릭 = 표식 선택 + 표식 옆 `×`(화면 UI 버튼, 표식의 화면 위치를 따라감 — 팝업 위치 잡기와 같은 방식), `×` = 그 지점 삭제. 팝업 지점 칩은 없앰(경로 줄 = `[경로 찍기] [지우기]`). 이유: 지울 대상 옆에서 한 번에, 팝업 경유가 번거로움(§7.1·§7.2).
   - M1 보충(Play Mode): 편성 카메라는 경기장을 화면 전체가 아니라 **UI 띠가 가리지 않는 영역**(`field-area`)에 맞춘다 — 아래 영웅 띠·전술 바에 경기장 앞쪽이 가렸음. 화면이 레이아웃에서 비율을 재 `FormationStage.SetViewportInsets`로 넘김, TacticEdit는 HUD 머리띠 높이도 뺀다. 각도는 그대로.
-- ⏸ **Q6 반투명 방식** — M5 착수 때 KayKit 머티리얼을 보고. 다시 볼 시점 = M5.
-- ⏸ **Q7 주광 그림자 거리(URP 에셋)** — 공용 에셋 변경이라 M5에서 물어봄.
+- ✅ **Q6 반투명 방식 = 디더링, 가릴 때만 교체** (2026-12-01 사용자) — KayKit = URP Lit 불투명·팩당 아틀라스 1장 확인. 투명 교체는 겹친 메시(나무) 뒷면 비침·그림자 사라짐 때문에 기각. Shader Graph는 사용자가 빌드 시트로(§9.2). 학습 가치(Shader Graph 입문)도 고려.
+- ✅ **Q7 주광 그림자 거리** — 바꾸지 않음(PC·모바일 50m, §6.3). 다시 볼 시점 = 모바일 검증.
+- ✅ **M5 착수 결정 N1~N8** (2026-12-01 사용자 "그대로 진행"):
+  - N1: KayKit 팩 = Forest + Hexagon만(Dungeon·BlockBits 제외, §9.1).
+  - N2: 장애물 프리팹·회색 상자 교체 = 코드 메뉴(이번 전환 1회용), 장식은 사용자 손(§9.1). 대안(빌드 시트로 전부 손)은 발자국 오기 → M3 측정 무효 위험으로 기각.
+  - N3: 로비 배경 = 사용자 손, `MapLighting._applyOnStart`(§9.3).
+  - N4: 분할 = M5a 맵 로드(Opus) → M5b 꾸미기(Sonnet)(§9.6).
+  - N5: 앞으로 새 맵 = 디자이너가 부품으로 처음부터, 편의 도구 2개는 백로그(§9.5·§15).
+  - N6: 맵 로드 성공 시 Match 씬 기본 바닥 끔(`_defaultGround`, §6.2). *(spec 보충 — 검토 대상)*
+  - N7: `SimMap` 한 번 만들어 `MatchLauncher.Map`으로 공유, `TryCreate`를 프리팹 로드보다 먼저(§6.2). *(spec 보충 — 검토 대상)*
+  - N8: 막힌 칸 배치 = `NavGrid.NearestFreeInRect`(구역 안 빈 칸, 칸 중심) → 플레이어만 겹침 처리(§6.4). *(spec 보충 — 검토 대상)*
+- ⏸ **Q12 가림 페이드 연출** — 지금은 즉시 교체. 다시 볼 시점 = M5b Play Mode에서 깜빡임이 거슬릴 때(`_Fade`를 `MaterialPropertyBlock`으로 0.15초 보간).
 - ⏸ **Q9 A\* 횟수 상한** — M3 측정(§16.7)에서 문제없음(판당 ×2.5, 틱당 최대 10). 다시 볼 시점 = 모바일 부하 측정 또는 맵 3개 이상.
 - ⏸ **Q10 경로 선 투명도·두께·색** — `TODO` 잠정값, M4 Play Mode에서.
 - ⏸ **Q11 도발 등 강제 이동 효과** — 그런 효과를 만들 때 §4.2 표에 `CancelRoute` 자리를 추가. 다시 볼 시점 = 도발 스킬 도입.
@@ -616,7 +703,8 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - **의도된 예외**: 거리 판정(사거리·유지 거리·가장 가까운 적·오라 반경)은 장애물을 무시한 직선 거리 그대로(D5).
 
 ## §15 v2·v3+ 백로그
-- `[v2]` 맵·콘텐츠 다운로드와 검증은 타이틀 화면에서(로비 진입 전 — 매치 중 다운로드 실패가 없게, ✅QD) · 서버 재시뮬은 서버가 정한 맵으로 · 방어 덱 = `EnemyDeckData` 형식으로 서버 저장(§10.2) · 장비가 싸움에 쓰이게 되면 스냅샷에 장비 남기기(§2.4) · 맵 선택 확장(시즌 순환·방어자 선택, design Q9b) · 적 AI 30초 창 경유 지점 · A\* 상한.
+- `[v2]` 맵·콘텐츠 다운로드와 검증은 타이틀 화면에서(로비 진입 전 — 매치 중 다운로드 실패가 없게, ✅QD) · 서버 재시뮬은 서버가 정한 맵으로 · 방어 덱 = `EnemyDeckData` 형식으로 서버 저장(§10.2) · 장비가 싸움에 쓰이게 되면 스냅샷에 장비 남기기(§2.4) · 맵 선택 확장(시즌 순환·방어자 선택, design Q9b) · 적 AI 30초 창 경유 지점 · A\* 상한 · 적 덱이 없을 때의 거울 대체 적(`BuildMirrorFallback`) Setup 미리보기(지금은 원래부터 미리보기 없음, 전투 위치 옮기기만 적용 — ✅M5a 리뷰(b)3).
+- `[v3+, 맵 3개째 착수 전]` 맵 저작 편의 도구(§9.5, ✅N5): **`Mirror Left → Right`** 메뉴(왼쪽 절반의 `MapObstacle`·장식을 X 반전 복제·갱신, 오른쪽 손 배치 불필요) · **`New Map`** 메뉴(이름 입력 → root `MapAuthoring`·`MapLighting` + 바닥 판 + Addressable 주소 `Maps/{MapId}` 등록).
 - `[v3+]` 높이·경사(그때 NavMesh 재평가) · 시야·사격 차단 · 동적 장애물 · 영웅끼리 충돌 · 맵 3개 이상 · 구운 조명(design Q4b).
 
 ## §16 M3 측정 (완료 2026-11-30)
