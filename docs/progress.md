@@ -4,7 +4,7 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**맵 지형 M5b 꾸미기 완료** (2026-12-04) — spec `map-terrain.md` §9(P1~P4·Q13·Q15·Q16). KayKit 장애물 프리팹 7종 + 회색 상자 교체(`MapTable.json` 그대로 = M3 유효), 디더 가림(`FadeOnOcclude`·`OcclusionFader`, 그림 바운드 판정), 로비 편성 무대 = `StageBackdrop`(hex 풀 바닥·마을·`Sun`), `VillageBackdrop` = 다른 프로젝트용 패키지. EditMode 1709 통과, Play Mode 확인. **다음 = M6 적 덱 스냅샷.**
+**맵 지형 M5b 꾸미기 완료** (2026-12-04) — spec `map-terrain.md` §9(P1~P4·Q13·Q15·Q16). KayKit 장애물 프리팹 7종 + 회색 상자 교체(`MapTable.json` 그대로 = M3 유효), 디더 가림(`FadeOnOcclude`·`OcclusionFader`, 그림 바운드 판정), 로비 편성 무대 = `StageBackdrop`(hex 풀 바닥·마을·`Sun`), 전투 맵 둘레·바닥 = 맵 프리팹 안 `Backdrop`(Q17), `VillageBackdrop` = 다른 프로젝트용 패키지. EditMode 1709 통과, Play Mode 확인. **다음 = M6 적 덱 스냅샷.**
 
 **(이전)** **맵 지형 M5a 맵 로드 완료** (2026-12-01) — spec `map-terrain.md` §6. `MapLoader`(고르기 → `TryCreate` → 프리팹 로드 → MapId 확인), 실패·예외·깨진 `MapTable.json` = 버튼 하나 팝업 → 로비, `PlacementRules`·`NavGrid.NearestFreeInRect`로 막힌 칸 배치 옮기기(적 = 전투·미리보기 같은 함수, 플레이어 = 놓기·프리셋 불러오기), `MapLighting`, `_defaultGround` 끄기. EditMode 통과, Play Mode 확인. **다음 = M5b 꾸미기(Sonnet).**
 
@@ -40,7 +40,7 @@
 - 2026-11-30: **맵 M3 측정** — spec `map-terrain.md` §16(계획·결과), `MapTerrainExperiment`, 보고서 `Logs/cli/map-m3.md`, 배치 초안 확정(`GreyboxMapBuilder` TODO 제거).
 - 2026-11-30: **맵 M4 경유 지점** — Combat `WaypointRules`·`RoutePoints`, `HeroCombatant` 경로 상태, `MatchController`·`MatchAssembler` 지점 흐름, Match/Map 뷰(`RouteOverlay`·`RouteLineView`·`WaypointMarkerView`·`BattleRouteView`·`RoutePathPreview`·`RouteTrail`), `StageFraming`, `FormationScreen` 찍기 모드·`×`, `M_RouteLine.mat`, 저장 버튼 화살표 가운데 정렬(덱 리더 때 바 높이 변경의 부작용). `MapRouteTests`·`MatchWaypointFlowTests`·`WaypointEditTests`·`StageFramingTests`.
 - 2026-12-01: **맵 M5a 맵 로드** — ADR 2건(디더 반투명·꾸민 맵 전환), `MapLoader`·`MapLighting`·`PlacementRules`·`IMapTableStatus`, `MatchAssembler.PickMap`/`RelocateEnemyPoint`, `ConfirmPopup` 버튼 하나 모드, `MatchEntry` 실패 팝업, `MapLoadTests`.
-- 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`.
+- 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`, 맵 `Backdrop`(Forest 숲 둘레·Fortress 성채 둘레 + 경기장 안팎 hex 바닥, Q17 — `BackdropBuilder`가 맵 프리팹 안 `Backdrop` 자식을 관리).
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -104,6 +104,6 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
-- **다음 세션 시작점 (2026-12-04, 맵 M5b 끝)**: ➡️ M6 적 덱 스냅샷 — spec §10(`EnemyDeckExporter`·`MatchAssembler` 조립·CSV `EnemyPresetTable` 삭제·초안 10개). 선택 작업: Forest·Fortress 손 꾸미기(바닥·장식·`MapLighting`), `Obs_Fence`·`Obs_CrateStack` 그림 좁음(27%·68%), `Obs_TreeCluster` 낮음(0.88m). 잊기 쉬운 것: `BackdropBuilder`·`ObstaclePrefabBuilder` 재실행은 손으로 고친 프리팹을 덮어씀/건너뜀(빌더마다 다름), `Art/Maps/` 프리팹을 바꾸면 커밋 전 `Validate Generated Data`.
+- **다음 세션 시작점 (2026-12-04, 맵 M5b 끝)**: ➡️ M6 적 덱 스냅샷 — spec §10(`EnemyDeckExporter`·`MatchAssembler` 조립·CSV `EnemyPresetTable` 삭제·초안 10개). 맵 배경은 `Build Backdrops`가 `Backdrop` 자식을 통째로 다시 만듦(손으로 다듬기 전 구도 확정). 선택 작업: `Obs_Fence`·`Obs_CrateStack` 그림 좁음(27%·68%), `Obs_TreeCluster` 낮음(0.88m). 잊기 쉬운 것: `BackdropBuilder`·`ObstaclePrefabBuilder` 재실행은 손으로 고친 프리팹을 덮어씀/건너뜀(빌더마다 다름), `Art/Maps/` 프리팹을 바꾸면 커밋 전 `Validate Generated Data`.
 - **다음 세션 시작점 (2026-12-01, 맵 M5a 끝)**: ➡️ M5b 꾸미기 — spec §9(에셋 가져오기 승인 목록 → 사용자가 `SG_DitherFade` 제작 → `ObstaclePrefabBuilder`로 장애물 프리팹 7종 → `FadeOnOcclude`/`OcclusionFader` → 장식 손 배치·로비 배경). 모델 = Sonnet. 잊기 쉬운 것: 탭을 다시 불러올 때 막힌 칸 옮기기는 화면 테스트가 없어 Play Mode로만 확인함, `_debugMapId`는 에디터·개발 빌드에서만 적용.
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
