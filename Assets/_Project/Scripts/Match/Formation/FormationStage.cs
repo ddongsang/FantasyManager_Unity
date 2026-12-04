@@ -39,10 +39,7 @@ namespace FantasyManager.Match
         // (waypoint editing through the popup still works, it just has no markers to grab).
         [Tooltip("M_RouteLine.mat (URP Unlit transparent) — edit-time route lines and waypoint markers (map-terrain §7.1). Empty = not drawn.")]
         [SerializeField] private Material _routeMaterial;
-        // map-terrain §7.1 (✅M1): the Lobby ground is resized to the arena in code (SetArena). Drag the 'Ground' object under
-        // Stage Visuals here. Empty = left as authored (the Match scene's ground comes from the map prefab).
-        [Tooltip("Lobby stage ground (the 'Ground' object under Stage Visuals) — resized + centred to the arena in code. Empty = left as authored.")]
-        [SerializeField] private Transform _ground;
+        // (map-terrain §7.1 ✅Q16: the Lobby stage floor is the StageBackdrop prefab — no code-resized ground any more.)
 
         // Fixed whole-arena formation camera (map-terrain §7.1 ✅M1) — StageFraming computes position / rotation from the arena.
         // TODO(Play Mode tuning): provisional pitch / margin (the battle wide view is similar); the FOV is the vcam's authored lens.
@@ -58,7 +55,6 @@ namespace FantasyManager.Match
         private float _framedAspect;            // aspect the camera was last framed for
         private PlayerZone _zone;
         private bool _hasZone;
-        private bool _warnedGround;
         private readonly Dictionary<string, EditLine> _editLines = new(); // heroId → its line slot in the current draw pass
 
         private readonly struct EditLine
@@ -155,16 +151,15 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// Arena half extents in sim units (CombatTuning.ArenaHalfX/Y). Re-frames the stage camera, resizes + centres the
-        /// Lobby ground and re-places the zone indicator (map-terrain §7.1 ✅M1). Non-positive values are ignored.
+        /// Arena half extents in sim units (CombatTuning.ArenaHalfX/Y). Re-frames the stage camera and re-places the zone
+        /// indicator (map-terrain §7.1 ✅M1). Non-positive values are ignored.
         /// </summary>
         public void SetArena(float halfX, float halfY)
         {
             if (_destroyed || !(halfX > 0f) || !(halfY > 0f)) return;
             _arenaHalfX = halfX;
             _arenaHalfY = halfY;
-            ApplyGroundSize();
-            if (_hasZone) PlaceZoneIndicator(_zone); // the ground's scale moved: derive the indicator again
+            if (_hasZone) PlaceZoneIndicator(_zone);
             if (_cameraActive) ApplyCameraFraming(CurrentAspect());
         }
 
@@ -201,41 +196,6 @@ namespace FantasyManager.Match
             StageFraming.Result r = StageFraming.Compute(_arenaHalfX * s, _arenaHalfY * s, aspect, FramingPitchDeg,
                 _stageCam.Lens.FieldOfView, FramingMargin, _insetBottom, _insetTop);
             _stageCam.transform.SetPositionAndRotation(transform.TransformPoint(r.Position), transform.rotation * r.Rotation);
-        }
-
-        // Ground = arena size, centred on the sim origin (keeps its own height). Each local axis that points along the stage's X / Z
-        // gets its scale from the mesh's own size and the parent's scale, so Cube / Plane / Quad all land on the right size.
-        private void ApplyGroundSize()
-        {
-            if (_ground == null) return;
-            MeshFilter filter = _ground.GetComponent<MeshFilter>(); // arena change only (screen open), never per frame
-            Mesh mesh = filter != null ? filter.sharedMesh : null;
-            if (mesh == null)
-            {
-                if (!_warnedGround)
-                {
-                    _warnedGround = true;
-                    Log.Warn($"{name}: Ground '{_ground.name}' has no mesh — not resized to the arena.");
-                }
-                return;
-            }
-
-            float targetX = 2f * _arenaHalfX * _simToWorldScale;
-            float targetZ = 2f * _arenaHalfY * _simToWorldScale;
-            Vector3 meshSize = mesh.bounds.size;
-            Vector3 parentScale = _ground.parent != null ? _ground.parent.lossyScale : Vector3.one;
-            Quaternion rel = Quaternion.Inverse(transform.rotation) * _ground.rotation; // ground axes in stage space
-            Vector3 scale = _ground.localScale;
-            for (int axis = 0; axis < 3; axis++)
-            {
-                Vector3 dir = rel * (axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward);
-                float target = Mathf.Abs(dir.x) > 0.5f ? targetX : Mathf.Abs(dir.z) > 0.5f ? targetZ : 0f;
-                float denom = meshSize[axis] * Mathf.Abs(parentScale[axis]);
-                if (target > 0f && denom > 1e-4f) scale[axis] = target / denom;
-            }
-            _ground.localScale = scale;
-            Vector3 center = transform.position;
-            _ground.position = new Vector3(center.x, _ground.position.y, center.z);
         }
 
         /// <summary>No-op after OnDestroy (scene teardown safety).</summary>
@@ -560,6 +520,21 @@ namespace FantasyManager.Match
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Appends the world position of every visible formation pawn (ally + enemy preview + an active drag preview) —
+        /// OcclusionFader targets (map-terrain §9.2). Does NOT clear <paramref name="into"/>; allocation-free.
+        /// </summary>
+        public void CollectPawnPositions(List<Vector3> into)
+        {
+            if (into == null || _destroyed) return;
+            foreach (KeyValuePair<string, FormationPawn> pair in _pawns)
+            {
+                FormationPawn pawn = pair.Value;
+                if (pawn != null && pawn.gameObject.activeSelf) into.Add(pawn.transform.position);
+            }
+            if (_preview != null && _preview.gameObject.activeSelf) into.Add(_preview.transform.position);
         }
 
         /// <summary>Spawns the preview pawn (hidden until the first valid MovePreview). Replaces any previous preview.</summary>

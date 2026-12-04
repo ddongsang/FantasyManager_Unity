@@ -57,6 +57,7 @@ namespace FantasyManager.Match
         [SerializeField] private GameObject _defaultGround;
         [Tooltip("The Match scene's Directional Light — MapLighting.Apply drives it when the map prefab has a MapLighting.")]
         [SerializeField] private Light _mainLight;
+        private OcclusionFader _occlusionFader; // runtime-attached on map-load success (map-terrain §9.2)
         private BattleRouteView _routeView;     // runtime-attached in StartBattle (no scene placement)
         private Transform _mapRoot;             // runtime-created parent of the map instance (dies with the scene)
         private bool _mapReady;                 // the map load finished successfully (open map included)
@@ -72,6 +73,8 @@ namespace FantasyManager.Match
         private readonly BattleStartGate _gate = new();
         // Team0 combatant ↔ its HeroView (SpawnTeam) — TacticEdit live tokens (meta-ui §8.8, S6).
         private readonly List<(HeroCombatant combatant, HeroView view)> _team0Views = new(5);
+        // Both teams (SpawnTeam) — OcclusionFader targets in combat / TacticEdit (map-terrain §9.2).
+        private readonly List<(HeroCombatant combatant, HeroView view)> _allViews = new(10);
 
         /// <summary>Seed of this match (request or debug) — the Setup enemy preview uses it too.</summary>
         public int MatchSeed { get; private set; }
@@ -219,7 +222,7 @@ namespace FantasyManager.Match
 
         // §6.2 success order after the prefab check: Instantiate under the map root → default ground off →
         // MapLighting.Apply (when the prefab root has one; grey-box maps have none → scene lighting kept, no warning).
-        // (M5b adds the OcclusionFader here.)
+        // Then (M5b, §9.2) the OcclusionFader is attached (map loaded successfully only — never for the open map).
         private void PlaceMap(MapLoadResult result)
         {
             if (_mapRoot == null) _mapRoot = new GameObject("MapRoot").transform; // scene-scoped, dies with the scene
@@ -230,6 +233,39 @@ namespace FantasyManager.Match
             else Log.Warn("MatchLauncher: _defaultGround not assigned — the scene Ground stays under the map floor.");
 
             if (instance.TryGetComponent(out MapLighting lighting)) lighting.Apply(_mainLight);
+
+            // §9.2: occlusion dither driver — builds its collider lookup once, reads state through the callback.
+            if (_occlusionFader == null) _occlusionFader = gameObject.AddComponent<OcclusionFader>();
+            _occlusionFader.Init(instance.transform, CollectOcclusionTargets);
+        }
+
+        // OcclusionFader target points (§9.2): Formation = formation-stage pawns; every other state = living HeroViews
+        // (combat / TacticEdit / round end). All lifted to head height. Fills the cleared buffer; no allocation.
+        private void CollectOcclusionTargets(List<Vector3> into)
+        {
+            into.Clear();
+            if (_controller == null) return;
+
+            if (_controller.State == MatchState.Formation)
+            {
+                if (_stage != null) _stage.CollectPawnPositions(into);
+            }
+            else
+            {
+                for (int i = 0; i < _allViews.Count; i++)
+                {
+                    (HeroCombatant combatant, HeroView view) = _allViews[i];
+                    if (combatant == null || !combatant.IsAlive || view == null) continue; // Unity null: destroyed view
+                    into.Add(view.transform.position);
+                }
+            }
+
+            for (int i = 0; i < into.Count; i++)
+            {
+                Vector3 p = into[i];
+                p.y += OcclusionFader.TargetHeightMeters;
+                into[i] = p;
+            }
         }
 
         // §8.6 step 2: Formation phase. MatchEntry sees State == Formation and pushes the Setup screen
@@ -365,6 +401,7 @@ namespace FantasyManager.Match
                 ApplyColors(combatant, view, hpBar);
 
                 viewObserver.Register(combatant, view);
+                _allViews.Add((combatant, view));
                 if (_cameraRig != null) _cameraRig.AddTarget(view.transform);
                 if (combatant.TeamId == 0)
                 {

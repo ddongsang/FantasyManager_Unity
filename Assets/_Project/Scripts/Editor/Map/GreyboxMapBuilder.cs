@@ -22,6 +22,16 @@ namespace FantasyManager.Editor.Map
     {
         private const string DefaultGroupName = "Default Local Group";
 
+        // Footprints in sim units (§5.4 table). Shared with ObstaclePrefabBuilder (§9.1) so the decorated obstacle
+        // prefabs get exactly the same numbers as the grey boxes (same footprint = same MapTable.json).
+        internal const float BoulderRadius = 110f;
+        internal const float RockClusterRadius = 70f;
+        internal const float TreeClusterRadius = 60f;
+        internal const float LogSizeX = 160f, LogSizeY = 80f;
+        internal const float WallSizeX = 60f, WallSizeY = 400f;
+        internal const float CrateSizeX = 100f, CrateSizeY = 100f;
+        internal const float FenceSizeX = 250f, FenceSizeY = 40f;
+
         private enum Kind { Circle, Box }
 
         // Sim-unit layout row. For a box SizeX × SizeY is the footprint before the yaw; for a circle Radius is used.
@@ -55,19 +65,19 @@ namespace FantasyManager.Editor.Map
         private static List<MapSpec> BuildSpecs()
         {
             var forest = new MapSpec { MapId = "Forest", DisplayName = "숲속 공터" };
-            forest.Obstacles.Add(Circle("Rock_Centre_Top", 0f, 130f, 110f, 1.2f, false));      // self-paired (X = 0)
-            forest.Obstacles.Add(Circle("Rock_Centre_Bottom", 0f, -130f, 110f, 1.2f, false));  // self-paired (X = 0)
-            forest.Obstacles.Add(Circle("Rocks_Top", -450f, 380f, 70f, 1.0f, true));
-            forest.Obstacles.Add(Circle("Rocks_Bottom", -450f, -380f, 70f, 1.0f, true));
-            forest.Obstacles.Add(Circle("Trees", -750f, 150f, 60f, 1.2f, true));
-            forest.Obstacles.Add(Box("Fallen_Log", -650f, -250f, 160f, 80f, 30f, 0.6f, true));
+            forest.Obstacles.Add(Circle("Rock_Centre_Top", 0f, 130f, BoulderRadius, 1.2f, false));      // self-paired (X = 0)
+            forest.Obstacles.Add(Circle("Rock_Centre_Bottom", 0f, -130f, BoulderRadius, 1.2f, false));  // self-paired (X = 0)
+            forest.Obstacles.Add(Circle("Rocks_Top", -450f, 380f, RockClusterRadius, 1.0f, true));
+            forest.Obstacles.Add(Circle("Rocks_Bottom", -450f, -380f, RockClusterRadius, 1.0f, true));
+            forest.Obstacles.Add(Circle("Trees", -750f, 150f, TreeClusterRadius, 1.2f, true));
+            forest.Obstacles.Add(Box("Fallen_Log", -650f, -250f, LogSizeX, LogSizeY, 30f, 0.6f, true));
 
             var fortress = new MapSpec { MapId = "Fortress", DisplayName = "성채 앞 들판" };
-            fortress.Obstacles.Add(Box("Wall_Top", 0f, 350f, 60f, 400f, 0f, 1.2f, false));     // self-paired, y 150~550
-            fortress.Obstacles.Add(Box("Wall_Bottom", 0f, -350f, 60f, 400f, 0f, 1.2f, false)); // self-paired
-            fortress.Obstacles.Add(Box("Crates", -450f, 0f, 100f, 100f, 0f, 0.8f, true));
-            fortress.Obstacles.Add(Box("Fence_Top", -700f, 350f, 250f, 40f, 0f, 0.6f, true));
-            fortress.Obstacles.Add(Box("Fence_Bottom", -700f, -350f, 250f, 40f, 0f, 0.6f, true));
+            fortress.Obstacles.Add(Box("Wall_Top", 0f, 350f, WallSizeX, WallSizeY, 0f, 1.2f, false));     // self-paired, y 150~550
+            fortress.Obstacles.Add(Box("Wall_Bottom", 0f, -350f, WallSizeX, WallSizeY, 0f, 1.2f, false)); // self-paired
+            fortress.Obstacles.Add(Box("Crates", -450f, 0f, CrateSizeX, CrateSizeY, 0f, 0.8f, true));
+            fortress.Obstacles.Add(Box("Fence_Top", -700f, 350f, FenceSizeX, FenceSizeY, 0f, 0.6f, true));
+            fortress.Obstacles.Add(Box("Fence_Bottom", -700f, -350f, FenceSizeX, FenceSizeY, 0f, 0.6f, true));
 
             return new List<MapSpec> { forest, fortress };
         }
@@ -220,7 +230,7 @@ namespace FantasyManager.Editor.Map
         }
 
         // Creates every missing folder of "Assets/A/B/C" through the AssetDatabase.
-        private static void EnsureFolder(string assetFolder)
+        internal static void EnsureFolder(string assetFolder)
         {
             string[] parts = assetFolder.Split('/');
             string current = parts[0];
