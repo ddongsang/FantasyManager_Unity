@@ -399,7 +399,7 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - 아래 바·위 띠는 바뀌지 않는다.
 - **편성 카메라 = 경기장 전체 고정 시점 하나**(✅M1, 2026-11-30 Play Mode 피드백 — 아군 구역만 보여 적 진영에 경유 지점을 찍을 수 없었음). DeckEdit·Setup의 `_stageCam` 위치·회전·시야를 **코드가 경기장 크기(`Combat_Arena_HalfX/HalfY`, 지금 22m×14m)로 계산**해 두 진영이 모두 화면에 들어오게 한다. 각도는 전투 원경과 비슷하게(`TODO` 잠정, Play Mode에서 조정). 씬에 손으로 맞춘 카메라 값은 쓰지 않는다(두 씬이 자동으로 같음, 맵이 바뀌어도 맞음).
   - TacticEdit도 진입 때 같은 고정 시점으로 바꾸고(무대 바닥·폰은 켜지 않음 — 토큰은 지금처럼 HeroView), 다음 라운드 시작 때 전투 카메라로 돌아간다.
-  - 로비 무대 바닥(`Ground`, 지금 폭 8m)도 코드가 경기장 크기로 맞춘다(적 진영 쪽에 바닥이 없었음). 배치 구역 표시는 그대로.
+  - 로비 무대 바닥 = `StageBackdrop`의 `hex_grass` 바닥(§9.3, 경기장보다 넓게 깔림). 코드로 바닥 크기를 맞추던 `FormationStage._ground`·`ApplyGroundSize`는 없앰(✅Q16 — 두 씬 모두 슬롯이 비어 실행되지 않던 코드). 배치 구역 표시는 그대로.
   - 전환 버튼·외곽선은 두지 않는다(대안 "찍기 모드 때 전체 보기 전환"은 기각 — 통일이 더 단순하고 편성 그림 = 전투 시작 그림). 폰이 작아져 배치·클릭이 불편하면 각도·거리를 먼저 조정하고, 그래도 안 되면 전환안을 다시 연다.
 
 ### §7.2 조작 (DeckEdit · Setup · TacticEdit 공통)
@@ -465,12 +465,14 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 ## §9 꾸미기 · 가림 · 로비 (M5b)
 
 ### §9.1 에셋 반입 · 장애물 프리팹 (✅N1·N2)
-- **팩 = Forest Nature + Medieval Hexagon 두 개만**(✅N1). Dungeon·BlockBits는 가져오지 않는다(스타일 섞임·아틀라스 수). `D:\Download\KayKit_*.zip`의 `fbx(unity)`에서 **쓰는 FBX만** → `Assets/_Project/Art/Environment/KayKit/Forest/`·`.../Hexagon/` + 각 팩 아틀라스(`forest_texture.png`, `hexagons_medieval.png` — Hexagon은 폴더마다 같은 파일이 있으므로 1장만). `.fbx`·`.png`는 이미 LFS(`.gitattributes` 변경 없음). 반입 목록은 M5b 착수 때 표로 보여 주고 승인 후 복사.
+- **팩 = Forest Nature + Medieval Hexagon 두 개만**(✅N1). Dungeon·BlockBits는 가져오지 않는다(스타일 섞임·아틀라스 수). `D:\Download\KayKit_*.zip`의 `fbx(unity)`에서 **쓰는 FBX만** → `Assets/_Project/Art/Environment/KayKit/Forest/`·`.../Hexagon/` + 각 팩 아틀라스(`forest_texture.png`, `hexagons_medieval.png`). Hexagon은 하위 폴더 `Props/`·`Nature/`·`Tiles/`·`Buildings/`로 나누고, FBX 가져오기 머티리얼이 **같은 폴더의 텍스처만** 찾으므로 아틀라스를 각 하위 폴더에 1장씩 + `Hexagon/` 바로 아래 기준 1장(디더 머티리얼이 참조)을 둔다(✅P4, 캐릭터 `Characters/KayKit/*`와 같은 방식, 15KB). `.fbx`·`.png`는 이미 LFS(`.gitattributes` 변경 없음). 반입 목록은 M5b 착수 때 표로 보여 주고 승인 후 복사.
 - 머티리얼: KayKit FBX 가져오기 머티리얼(URP Lit 불투명, 캐릭터 모델과 같은 가져오기 설정)을 그대로 쓴다. 평소 그림은 손대지 않음.
 - 장애물 프리팹 → `Assets/_Project/Art/Maps/Obstacles/`, 맵 프리팹 → `Assets/_Project/Art/Maps/`(Addressable, 주소 `Maps/{MapId}`, 지금 그대로).
 - **장애물 프리팹 = 코드 생성**(✅N2) — 메뉴 `FantasyManager/Map/Build Obstacle Prefabs`(batchmode `-executeMethod FantasyManager.Editor.Map.ObstaclePrefabBuilder.BuildAll`). M3에서 확정한 발자국을 손으로 옮겨 적다 틀리면 측정 결과가 깨지므로 **이번 회색 상자 → 꾸민 맵 전환 1회용**이다. 앞으로의 새 맵은 디자이너가 이 프리팹들을 부품으로 끌어다 처음부터 만든다(§9.5).
   1. `Art/Maps/Obstacles/{이름}.prefab` 생성: root = `MapObstacle` + `FadeOnOcclude`(§9.2) + 발자국 콜라이더 1개(회색 상자와 **같은 종류·같은 XZ 크기**, 높이 = 메시 높이). 자식 `Visual` = KayKit 메시 인스턴스(콜라이더 없음).
   2. 메시 맞추기: 메시의 XZ 감싸는 상자가 발자국 안에 들어가는 **균일 축척**(작은 쪽 비율). 긴 발자국(성벽·울타리)은 같은 메시를 길이 방향으로 이어 붙여 채운다(조각 수 = 반올림(발자국 길이 / 조각 길이), 각 조각 축척 동일). 그림이 발자국보다 조금 작은 것은 허용 — 어느 축이든 90% 미만이면 Warn(영웅이 보이지 않는 벽에 멈춘 것처럼 보임 → 사용자가 자식 메시를 고침).
+     - **원 발자국**(✅P1): 감싸는 상자의 긴 변을 지름(2r)에 맞춘다(상자 모서리가 원 밖으로 조금 나가는 것 허용 — sim은 콜라이더만 읽음). 90% 판정도 긴 변 / 지름.
+     - **방향**(✅P2): 메시의 XZ 긴 축이 발자국 긴 축과 다르면 `Visual`을 Y축 90° 돌린 뒤 맞추고 이어 붙인다. 메시 여러 개로 된 그림(나무 무리, 상자 더미)은 묶음 전체의 감싸는 상자를 한 덩어리로 보고 같은 규칙.
   3. 맵 프리팹 교체: 회색 상자 장애물(Cube·Cylinder + `MapObstacle`)마다 같은 위치·회전의 장애물 프리팹 **중첩 인스턴스**로 바꾼다. 발자국 크기는 프리팹 안에 들어 있으므로 인스턴스 축척 = 1(회색 상자는 축척이 곧 발자국이었음).
   4. 끝에 `Export All Maps` → **`MapTable.json`이 바뀌면 실패로 보고**(Console Error + 바뀐 행). 바뀌지 않음 = M3 측정이 그대로 유효하다는 증거.
   5. 이미 있는 장애물 프리팹은 덮어쓰지 않는다(Log). 맵 프리팹에 회색 상자가 남아 있지 않으면 3은 건너뜀 → 다시 실행해도 사람이 고친 것을 지우지 않음.
@@ -506,10 +508,10 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
     Fragment.Smoothness = 0, Metallic = 0   (KayKit 기본 Lit과 비슷하게, TODO Play Mode 비교)
   ```
   만든 뒤 알려 주면 디더 머티리얼 2개(`Art/Materials/M_DitherFade_Forest.mat`·`M_DitherFade_Hexagon.mat`, `_BaseMap` = 각 아틀라스, `_Fade` 0.4 `TODO` 잠정)를 Claude가 텍스트로 쓴다(그래프 `.meta`의 GUID 참조).
-- **`FadeOnOcclude`**(장애물 프리팹 root, 장식에도 붙일 수 있음): `[SerializeField] Material _fadeMaterial`(빌더가 팩에 맞춰 채움). `Awake`에서 자식 렌더러와 원래 `sharedMaterials`를 캐시. `SetFaded(bool)` = 모든 머티리얼 칸을 `_fadeMaterial`로 / 원래대로(이미 그 상태면 아무것도 안 함). `_fadeMaterial`이 비면 Warn 1회 후 아무것도 안 함. 가림 판정에는 **같은 GameObject 또는 자식의 콜라이더**가 필요(장애물 = 발자국 콜라이더, 장식 = 사용자가 단 콜라이더).
+- **`FadeOnOcclude`**(장애물 프리팹 root, 장식에도 붙일 수 있음): `[SerializeField] Material _fadeMaterial`(빌더가 팩에 맞춰 채움). `Awake`에서 자식 렌더러와 원래 `sharedMaterials`를 캐시. `SetFaded(bool)` = 모든 머티리얼 칸을 `_fadeMaterial`로 / 원래대로(이미 그 상태면 아무것도 안 함). `_fadeMaterial`이 비면 Warn 1회 후 아무것도 안 함. 가림 판정은 **캐시한 렌더러의 월드 바운드**(`Renderer.bounds`, 꺼진 렌더러·비활성 GameObject 제외)로 한다(✅Q13) — 콜라이더 불필요, 장식은 `FadeOnOcclude`만 달면 됨. 발자국 콜라이더는 sim용이라 그림보다 작거나(원 = 공 모양 캡슐) 낮아 가림을 놓치므로 쓰지 않는다.
 - **`OcclusionFader`**(Match 씬, 맵 로드 성공 때 `MatchLauncher`가 붙임 — 씬 배치 없음, 맵 0개면 붙이지 않음):
-  - 시작 때 맵 인스턴스 아래 `FadeOnOcclude`를 모아 `Dictionary<Collider, FadeOnOcclude>`를 만든다(이후 `GetComponent` 없음).
-  - **10Hz**(0.1초 누적, 매 프레임 아님): 카메라 = `Camera.main`(편성·전투 카메라 모두 같은 Main Camera + Cinemachine Brain). 대상점마다 카메라 → 대상점 `Physics.RaycastNonAlloc`(버퍼 16, 길이 = 거리, 모든 레이어, `QueryTriggerInteraction.Collide`) → 사전에 있는 콜라이더면 그 `FadeOnOcclude`의 "마지막으로 가린 시각" 갱신·페이드.
+  - 시작 때 맵 인스턴스 아래 `FadeOnOcclude`를 목록으로 모은다(이후 `GetComponent` 없음).
+  - **10Hz**(0.1초 누적, 매 프레임 아님): 카메라 = `Camera.main`(편성·전투 카메라 모두 같은 Main Camera + Cinemachine Brain). 대상점마다 카메라 → 대상점 직선(`Ray`, 길이 = 거리)을 각 `FadeOnOcclude`의 렌더러 바운드에 `Bounds.IntersectRay`로 검사(물리 레이캐스트 없음) → 하나라도 거리 안에서 만나면 그 `FadeOnOcclude`의 "마지막으로 가린 시각" 갱신·페이드. 바운드는 매 검사 때 렌더러에서 읽는다(할당 없음, ✅Q13).
   - 되돌림: 마지막으로 가린 뒤 **0.3초**(`TODO` 잠정) 지나면 `SetFaded(false)`.
   - **대상점**: 전투·TacticEdit = 살아 있는 영웅 `HeroView` 위치 + 위로 1.2m(`TODO` 잠정, 머리 높이); 편성(Formation) = 편성 무대 폰 위치 + 1.2m. `MatchLauncher`가 `CollectTargets(List<Vector3>)` 콜백으로 넘긴다(상태로 고름, 새 `FormationStage.CollectPawnPositions(List<Vector3>)` 사용). 버퍼 재사용, 할당 없음.
   - 대상 0개·카메라 null = 그 틱 건너뜀(가려진 것은 0.3초 뒤 되돌아감).
@@ -517,10 +519,16 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - 로비에는 붙이지 않는다(배경이 카메라와 무대 사이에 오지 않는 배치, §9.3).
 - 서서히 사라짐·나타남 연출은 하지 않는다(즉시 교체) — ⏸Q12.
 
-### §9.3 로비 배경 (✅N3)
-- Lobby 씬 `FormationStage` 주변에 Hexagon 마을 건물·나무·언덕으로 배경을 **사용자가 손으로** 꾸민다(`Art/Maps/LobbyBackdrop.prefab`으로 묶어 씬에 직접 배치 — 로비에서 항상 보이므로 Addressables 불필요, 씬 참조). 무대 배치 영역(평지, 경기장 크기 바닥)과 카메라 → 무대 사이는 비운다.
-- 로비 조명 = `LobbyBackdrop` root의 `MapLighting`(`_applyOnStart` 켬, `_mainLight` = Lobby 씬 주광, §6.3).
-- 코드 작업 없음(`MapLighting`의 로비용 필드만, M5a).
+### §9.3 로비 배경 (✅N3 → ✅Q15)
+- **코드로 초안 생성 → 사용자가 손으로 다듬기**(✅Q15, 2026-12-04). 메뉴 `FantasyManager/Map/Build Backdrops`(batchmode `-executeMethod FantasyManager.Editor.Map.BackdropBuilder.BuildAll`)이 Hexagon·Forest 에셋으로 두 프리팹을 만든다. 로비에서 항상 보이므로 Addressables 불필요, 씬 참조.
+  | 프리팹 | 놓는 곳 | 비우는 곳 | 배치 |
+  |---|---|---|---|
+  | `Art/Maps/StageBackdrop.prefab` | Lobby 씬 편성 무대 `FormationStage` 위치(로컬 원점 = 경기장 중심) | 경기장 22×14m + 1m 안은 바닥만, 카메라 쪽(−Z) 높은 것 금지 | **경기장 안까지 `hex_grass` 바닥**(사용자가 `Ground` 아래 손으로 깐 `Floor0~4`를 대신함. 씬 배치 = `FormationStage/StageVisuals` 자식, 로컬 원점·회전 0 — 무대를 따라감. `ZoneIndicator`를 `StageVisuals`로 옮긴 뒤 `Ground`는 삭제: Lobby의 `FormationStage._ground`가 이미 비어 있어 §7.1 바닥 크기 맞추기는 건너뜀), 뒤(+Z) 건물·나무, 양옆 나무·언덕, 앞(−Z)은 덤불·풀만 |
+  | `Art/Maps/VillageBackdrop.prefab` | **Lobby 씬에 놓지 않음** — 로비 메인 화면은 UI의 불투명 2D 배경(`lobby-bg`)이 3D를 가림. 다른 프로젝트용 마을 풍경(메뉴 `Export Village Backdrop Package` → `Logs/cli/VillageBackdrop.unitypackage`, `MapLighting` 등 스크립트 제외) | x ±6·z −8~12, 중앙 x ±13·z −8~16 바닥 없음 | 뒤(z 16~24) 마을 건물 줄 + 더 뒤 언덕, 양옆 나무·탑·소품, `hex_grass` 둘레 |
+  - 배치 = 코드 표(위치·회전·축척, `TODO` 잠정) + 고정 시드 흩뜨리기(에디터 전용 `System.Random`, sim 무관). 건물 축척은 영웅 키(약 1.6m)에 맞춘 잠정값.
+  - 같은 이름 프리팹이 있으면 **덮어쓴다**(초안 도구 — 사용자가 손으로 다듬은 뒤에는 다시 실행하지 않음. 실행 전 다이얼로그 없음, Log로 알림). 씬은 건드리지 않는다.
+- 로비 조명 = `StageBackdrop` root의 `MapLighting`(`_applyOnStart` 켬, §6.3). Lobby 씬에는 Directional Light가 없으므로 **빌더가 `StageBackdrop` 안에 `Sun`(Directional Light, 부드러운 그림자)을 만들어 `_mainLight`에 연결**한다(✅Q16) — 씬 작업 없음, 로비 메인 화면도 같은 빛을 받음. `VillageBackdrop`에는 `MapLighting`·빛 없음.
+- 사용자 작업: `StageBackdrop`을 `StageVisuals` 아래 로컬 (0,0,0)에 놓기 + `ZoneIndicator`를 `StageVisuals`로 옮기고 `Ground`(+`Floor0~4`) 삭제 + 손 다듬기.
 
 ### §9.4 사용자 Editor 작업 목록 (M5)
 | 단계 | 작업 |
@@ -613,6 +621,8 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | `Route_CancelledByRetreat` | 경로 중 보존 후퇴 시작 틱에 해제, 후퇴 끝난 뒤 평소 AI |
 | `EnemyDeckExport_CopiesAll` | 내보내기 변환(§10.1 표): 유전·작전 8행·경유 지점 보존, Id 바꿈, 좌표 그대로 |
 | `Route_Symmetric` | 거울 배치 + 거울 경유 지점 + 대칭 맵 → 두 팀 결과 대칭 |
+| `FadeOnOcclude_SwapAndRestore` | (M5b, ✅P3) `SetFaded(true)` = 모든 렌더러의 모든 칸이 디더 머티리얼, `false` = 원래 `sharedMaterials` 그대로, 같은 상태로 다시 불러도 변화 없음, `_fadeMaterial` 비면 Warn 1회·무변화. `IntersectsRay` = 렌더러 바운드 기준, 길이 안에서만, 꺼진 렌더러 제외(✅Q13) |
+- M5b `OcclusionFader`(레이캐스트·카메라)는 Play Mode 확인. 빌더의 "JSON 그대로"는 실행 로그로 보고하고 이후 `MapTable_UpToDate`가 지킨다(✅P3).
 
 ## §12 시뮬레이션 (사용자 시나리오)
 1. **로비 덱 편집**: 궁수 리나를 누름 → 팝업 `경로 찍기` → 무대 왼쪽 위 땅을 누름(① 생김, 직선) → 앞쪽을 누름(② 생김, 자동 종료) → 저장. 세이브 `LineupEntryData.Waypoints` 2개.
@@ -682,6 +692,11 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
   - N6: 맵 로드 성공 시 Match 씬 기본 바닥 끔(`_defaultGround`, §6.2). *(spec 보충 — 검토 대상)*
   - N7: `SimMap` 한 번 만들어 `MatchLauncher.Map`으로 공유, `TryCreate`를 프리팹 로드보다 먼저(§6.2). *(spec 보충 — 검토 대상)*
   - N8: 막힌 칸 배치 = `NavGrid.NearestFreeInRect`(구역 안 빈 칸, 칸 중심) → 플레이어만 겹침 처리(§6.4). *(spec 보충 — 검토 대상)*
+- ✅ **M5b 착수 결정 P1~P4** (2026-12-01 사용자 "추천안대로"): P1 원 발자국 = 감싸는 상자 긴 변을 지름에 · P2 긴 축 다르면 `Visual` 90° 회전, 여러 메시 = 묶음 상자 하나(§9.1) · P3 EditMode 테스트 = `FadeOnOcclude`만, `OcclusionFader`는 Play Mode(§11) · P4 Hexagon 아틀라스 = 하위 폴더마다 1장 + 기준 1장(§9.1).
+- ✅ **Q13 가림 판정 = 그림 바운드** (2026-12-01 사용자 "그림 바운드로 변경", M5b Play Mode) — 발자국 콜라이더 레이캐스트는 전투에서 거의 걸리지 않음(큰 바위 캡슐 = 반지름 1.1m 공, 밀려난 영웅 중심 ≥ 1.5m → 카메라 50°에서 1.2m 점의 직선이 공 위로 지나감). 렌더러 바운드 `IntersectRay`로 교체(§9.2). 대안(판정 높이만 낮춤)은 모양 어긋남이 남아 기각.
+- ✅ **Q15 로비 배경 = 코드 초안 + 손 다듬기** (2026-12-04 사용자 "진행해줘", "둘 다") — N3(전부 손)을 바꿈. PNG 미리보기는 하지 않음(사용자 스크린샷으로 대신). 보충(같은 날): 로비 메인 화면은 2D UI 배경이 3D를 가려 `VillageBackdrop`(처음 이름 `LobbyBackdrop`, 같은 날 이름 변경 — 빌더 `LobbyBackdropBuilder` → `BackdropBuilder`)은 씬에 두지 않고 다른 프로젝트용 패키지로만 씀, 편성 무대 바닥은 `StageBackdrop`이 경기장 안까지 깔고 조명도 맡음(§9.3).
+- ✅ **Q16 로비 주광·바닥 코드** (2026-12-04 사용자 "둘 다 진행") — Lobby 씬에 Directional Light 없음 → `StageBackdrop`이 `Sun`을 포함하고 `MapLighting._mainLight`에 자동 연결(대안 = 씬에 직접 추가, 작업이 더 많아 기각). `FormationStage._ground`·`ApplyGroundSize` 삭제(Lobby·Match 모두 슬롯 비어 있음, 무대 바닥 = `StageBackdrop`)(§7.1·§9.3).
+- ⏸ **Q14 발 근처 가림 판정** (2026-12-01 사용자 "일단 그대로, 기록만") — 지금은 머리 높이 1점(1.2m)만 검사해 **상체가 가려질 때만** 반투명. Play Mode 관찰: 성채 성벽(2.0m)은 카메라 방향으로 길게 놓여 성문 틈 영웅의 다리만 가림(성벽 끝 1.5m 거리, 50° 카메라 → 머리 직선이 높이 약 3.0m로 넘어감), 낮은 장애물(울타리 0.6m·상자 0.63m·통나무 0.49m)은 판정상 절대 안 가림. 대안 = 대상점 2개(1.2m + 발 근처 0.3m `TODO`), 하나라도 가리면 반투명 — 대가: 바위·나무가 다리만 가려도 반투명이 되어 더 자주 바뀜, 검사 2배(무시할 수준). 다시 볼 시점 = 맵 손 꾸미기 후 Play Mode에서 다리 가림이 거슬릴 때 또는 맵 3개째. 바꾸면 §9.2 대상점 문장 수정.
 - ⏸ **Q12 가림 페이드 연출** — 지금은 즉시 교체. 다시 볼 시점 = M5b Play Mode에서 깜빡임이 거슬릴 때(`_Fade`를 `MaterialPropertyBlock`으로 0.15초 보간).
 - ⏸ **Q9 A\* 횟수 상한** — M3 측정(§16.7)에서 문제없음(판당 ×2.5, 틱당 최대 10). 다시 볼 시점 = 모바일 부하 측정 또는 맵 3개 이상.
 - ⏸ **Q10 경로 선 투명도·두께·색** — `TODO` 잠정값, M4 Play Mode에서.

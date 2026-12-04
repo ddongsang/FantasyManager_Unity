@@ -4,9 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**맵 지형 M5a 맵 로드 완료** (2026-12-01) — spec `map-terrain.md` §6. `MapLoader`(고르기 → `TryCreate` → 프리팹 로드 → MapId 확인), 실패·예외·깨진 `MapTable.json` = 버튼 하나 팝업 → 로비, `PlacementRules`·`NavGrid.NearestFreeInRect`로 막힌 칸 배치 옮기기(적 = 전투·미리보기 같은 함수, 플레이어 = 놓기·프리셋 불러오기), `MapLighting`, `_defaultGround` 끄기. EditMode 통과, Play Mode 확인. **다음 = M5b 꾸미기(Sonnet).**
+**맵 지형 M5b 꾸미기 완료** (2026-12-04) — spec `map-terrain.md` §9(P1~P4·Q13·Q15·Q16). KayKit 장애물 프리팹 7종 + 회색 상자 교체(`MapTable.json` 그대로 = M3 유효), 디더 가림(`FadeOnOcclude`·`OcclusionFader`, 그림 바운드 판정), 로비 편성 무대 = `StageBackdrop`(hex 풀 바닥·마을·`Sun`), `VillageBackdrop` = 다른 프로젝트용 패키지. EditMode 1709 통과, Play Mode 확인. **다음 = M6 적 덱 스냅샷.**
 
-**(이전)** **맵 지형 M4 경유 지점 완료** (2026-11-30) — spec `map-terrain.md` §4·§7(H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b). sim: `WaypointRules`·`RoutePoints`·`HeroCombatant` 경로 상태(도착 해제·보존 후퇴 해제)·`MatchSetup.Map`(M4는 null). UI: 찍기 모드·표식 끌기·표식 옆 `×`·`field-hint` 안내·끄는 동안 선 갱신·전투 선(아군·40%). 편성 카메라 = 경기장 전체 고정 시점(`StageFraming`, UI 띠 제외, TacticEdit 포함) + 로비 바닥 경기장 크기. EditMode 1675 통과, Play Mode 확인. **다음 = M5 맵 로드·꾸미기.**
+**(이전)** **맵 지형 M5a 맵 로드 완료** (2026-12-01) — spec `map-terrain.md` §6. `MapLoader`(고르기 → `TryCreate` → 프리팹 로드 → MapId 확인), 실패·예외·깨진 `MapTable.json` = 버튼 하나 팝업 → 로비, `PlacementRules`·`NavGrid.NearestFreeInRect`로 막힌 칸 배치 옮기기(적 = 전투·미리보기 같은 함수, 플레이어 = 놓기·프리셋 불러오기), `MapLighting`, `_defaultGround` 끄기. EditMode 통과, Play Mode 확인. **다음 = M5b 꾸미기(Sonnet).**
 
 
 
@@ -34,13 +34,13 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-11-27: **데이터 검증기** — spec `data-validator.md` + ADR, `DataValidator`(참조·enum 이름·값 범위, Error 하나면 JSON 전체 미기록), 결과 파일 + CSV 해시 커밋 훅 `require-data-validation.ps1`, `DataIssue.Code`(임포트 시 Warn→Error 상향), Editor asmdef → Combat·Genetics, `DataValidatorTests`·`CsvImportAtomicTests`.
 - 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.
 - 2026-11-30: **포트폴리오 공개 전 정리** — README를 프로젝트 소개로 재작성, architecture 머리말·overview 엔진 표기(Unity 6) 갱신, overview·decisions IP 작품명 제거, UE 에이전트 2개 삭제, 폰트 OFL 라이선스 2개(Noto Sans KR·Barlow Condensed) 추가 → Google Fonts 공식 원문으로 교체. 커밋 이력 124개 작성자를 GitHub noreply 주소로 재작성(force push), 소개글을 루트 `README.md`로 이동.
 - 2026-11-30: **맵 M2 저작 도구** — `Match/Map/`(MapAuthoring·MapObstacle), `Editor/Map/`(MapExporter·MapShapeExtractor·MapMirrorSnap·MapValidator·MapSourceCollector·MapGridGizmo·GreyboxMapBuilder·GeneratedDataCheck/Result), 훅 `require-map-validation.ps1` 등록, Editor asmdef → Match·Addressables, 회색 상자 `Forest`/`Fortress` 프리팹 + `MapTable.json`, `MapExportTests`·`MapValidatorTests`·`GeneratedDataCheckTests`.
 - 2026-11-30: **맵 M3 측정** — spec `map-terrain.md` §16(계획·결과), `MapTerrainExperiment`, 보고서 `Logs/cli/map-m3.md`, 배치 초안 확정(`GreyboxMapBuilder` TODO 제거).
 - 2026-11-30: **맵 M4 경유 지점** — Combat `WaypointRules`·`RoutePoints`, `HeroCombatant` 경로 상태, `MatchController`·`MatchAssembler` 지점 흐름, Match/Map 뷰(`RouteOverlay`·`RouteLineView`·`WaypointMarkerView`·`BattleRouteView`·`RoutePathPreview`·`RouteTrail`), `StageFraming`, `FormationScreen` 찍기 모드·`×`, `M_RouteLine.mat`, 저장 버튼 화살표 가운데 정렬(덱 리더 때 바 높이 변경의 부작용). `MapRouteTests`·`MatchWaypointFlowTests`·`WaypointEditTests`·`StageFramingTests`.
 - 2026-12-01: **맵 M5a 맵 로드** — ADR 2건(디더 반투명·꾸민 맵 전환), `MapLoader`·`MapLighting`·`PlacementRules`·`IMapTableStatus`, `MatchAssembler.PickMap`/`RelocateEnemyPoint`, `ConfirmPopup` 버튼 하나 모드, `MatchEntry` 실패 팝업, `MapLoadTests`.
+- 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -56,7 +56,7 @@
 > - [x] **스킬 시스템** — spec `skills.md` §16. [x] K1 sim 코어(2026-10-29) → [x] K2 데이터·UI·신규 영웅·돌연변이(2026-11-02) → [x] K3 애니·떠다니는 글자·자리 표시 VFX(2026-11-02)
 > - [x] **팀 전술 재설계** (v1 완료 2026-11-21) — [x] 측정 도구 + 진영 편향 수정(2026-11-09) → [x] design 원칙 + 합격 기준 + 레버 후보(T1~T17) → [x] 기준선 재조정 `combat-baseline.md`(2026-11-10) → [x] Q7 레버 구조(안 B, 칸 2개) → [x] 기동 칸 측정(2026-11-11) → [x] 두 번째 칸 + 2칸 조합 측정, v1 목록 확정(2026-11-13) → [x] spec 전 결정(Q15·Q5·Q6) → [x] spec(2026-11-13) → [x] 구현(1단계 시뮬·데이터·조립 ✅ / 2단계 UI ✅, 2026-11-16) → [x] Play Mode 확인(A7) → [x] §12 재측정(K=1, 보존 대가 +10%, 2026-11-17) → [x] 상태 아이콘 줄(2026-11-18) → [⏸] 결사 보강(2026-11-18 보류) → [x] 근접 미러 원인 측정 + 진영 공정성(2026-11-20) → [x] 근접 미러 보강(강행군 상한 ×1.25, 2026-11-20) → [x] 방진 재측정(2/8, 2026-11-21) → [x] 일점사 재측정(+10, 2026-11-21) → [x] v1 수치 측정 종료(남은 약점 = Q-K ⏸ 플레이테스트)
 > - [x] **덱 리더** (v1 마지막 과제, 2026-11-26 완료) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [x] L2 sim(Opus) → [x] L3 표시 → [x] L4 측정(§10.1·§10.2·§10.3) → [x] L5·L5b Play Mode 피드백(자유 교체·드롭다운·두 줄 바)
-> - [ ] **맵 지형·이동 지정 (← 지금)** — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [x] M2 저작 도구·검증 (2026-11-30) → [x] M3 측정·배치 확정 (2026-11-30) → [x] M4 경유 지점 (2026-11-30) → [x] M5a 맵 로드 (2026-12-01) → [ ] M5b 꾸미기 → [ ] M6 적 덱 스냅샷
+> - [ ] **맵 지형·이동 지정 (← 지금)** — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [x] M2 저작 도구·검증 (2026-11-30) → [x] M3 측정·배치 확정 (2026-11-30) → [x] M4 경유 지점 (2026-11-30) → [x] M5a 맵 로드 (2026-12-01) → [x] M5b 꾸미기 (2026-12-04) → [ ] M6 적 덱 스냅샷
 
 ## 막힘 / 미해결 질문
 - `[v2]` **스킬 VFX 에셋 보류** (2026-10-29) — Buff Collection은 사용 가능, Fire Ball 02는 VFX Graph 패키지 필요, Fab 2종은 Niagara 전용이라 불가. **K3는 자리 표시 VFX로 완료**, 맞는 팩을 찾으면 카탈로그 칸만 채운다(spec ⏸Q9).
@@ -73,6 +73,7 @@
 - `[v2]` **캐릭터 풀 확장** (2026-11-25) — 덱 리더 뒤 별도 과제(v2 후보). 병목 = 3D 모델(지금 8명이 모델 5개 공유, 외형 = 전략 신호 규칙과 충돌). 리더 효과는 카탈로그(`deck-leader.md` §4.2)에서 고른다.
 - `[v2]` **기존 sim float 계산 미고정** (⏸ 2026-11-25) — 방진 반경·이동 속도·전력 투구 HP 등 기존 계산은 `(float)` 고정이 없다. 같은 런타임에서는 결정적이지만 고정하면 기존 골든 값이 바뀔 수 있다. 다시 볼 시점 = v2 서버 재시뮬 결정성 하드닝.
 - `[v2]` **데이터 검증기 보류 항목** (⏸ spec `data-validator.md` §13 Q3~Q8, 2026-11-27) — Sourcetree 직접 커밋·`commit -a`는 훅이 못 봄, ConstantTable 키 레지스트리, CSV 저장 시 자동 변환, JSON 원자적 교체, JSON만 바뀐 커밋. 다시 볼 시점은 항목마다 spec에. (프리셋 좌표 범위는 `map-terrain.md` §8.2 적 덱 검사로 넘어감, 2026-11-27)
+- `[v2]` **발 근처 가림 판정** (⏸ map-terrain Q14, 2026-12-01) — 지금은 머리 높이 1점이라 낮은 장애물·성문 틈은 반투명 안 됨. 다시 볼 시점 = 맵 손 꾸미기 뒤 다리 가림이 거슬릴 때 또는 맵 3개째.
 - `[v1 잔여]` **테스트 동률 흔적 정리** (2026-11-20) — `FakeCombatContext` 동률 기준을 §6.8로, `NearestTie_BreaksByHeroIdAscending` 이름, HeroId 주석 6곳(HitStunTests, CombatProjectileTests:235, MatchStatsCollectorTests:282, MeleeGoldenTests:18/106, SkillSimTests:668). 다음에 해당 파일 손댈 때.
 - `[v1 잔여]` **`HeroGrades.Of` 이관** (A1 리뷰 LOW, 2026-10-13 — 2026-11-19 메모에서 옮김) — 컬렉션·결과 화면이 등급 문자열을 직접 읽음(`CollectionCardBinder`, `RecruitResultScreen`, `BreedingResultScreen`의 `character?.Grade`). 다음에 해당 파일을 손댈 때 `HeroGrades.Of`로 이관.
 - `[v1 잔여]` **스펙 동기화 점검** (⏸ 2026-10-13 메모에서 옮김, 다시 볼 시점 = 다음 스펙 정리 때) — genetics-breeding / hero-data-model / meta-ui / match-flow / migration §7 반영 여부 + UE 시절 스펙의 SUPERSEDED 표기(현재 2곳뿐).
@@ -91,7 +92,7 @@
 - `[v2]` **v2 출시 전 publisher 메일 확정 필요** — SURIYUN (Mega Monsters) + Batata Studio (POLY STYLE) UE 재사용 권리 서면 확인. 답변 못 받으면 자산 교체. ADR 2026-06-18 액션 아이템
 
 ## 활성 명세
-- `docs/specs/map-terrain.md` · `docs/design/02-systems/map-terrain.md` — 맵 지형·경로 찾기·경유 지점·적 덱 스냅샷. M1(2026-11-27)·M2·M3·M4(2026-11-30)·M5a(2026-12-01) 완료
+- `docs/specs/map-terrain.md` · `docs/design/02-systems/map-terrain.md` — 맵 지형·경로 찾기·경유 지점·적 덱 스냅샷. M1(2026-11-27)·M2·M3·M4(2026-11-30)·M5a(2026-12-01)·M5b(2026-12-04) 완료
 - `docs/specs/data-validator.md` — 데이터 검증기(전체 차단·결과 파일·커밋 훅). 구현·검증 완료(2026-11-27)
 - `docs/specs/enemy-preset.md` — 데이터 드리븐 TeamB preset mini-spec (2026-07-13 완료)
 - `docs/specs/hero-visuals.md` — 영웅 3D 비주얼(모델·애니·투사체 뷰). V0·V1 완료(2026-10-23)
@@ -103,6 +104,6 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-12-04, 맵 M5b 끝)**: ➡️ M6 적 덱 스냅샷 — spec §10(`EnemyDeckExporter`·`MatchAssembler` 조립·CSV `EnemyPresetTable` 삭제·초안 10개). 선택 작업: Forest·Fortress 손 꾸미기(바닥·장식·`MapLighting`), `Obs_Fence`·`Obs_CrateStack` 그림 좁음(27%·68%), `Obs_TreeCluster` 낮음(0.88m). 잊기 쉬운 것: `BackdropBuilder`·`ObstaclePrefabBuilder` 재실행은 손으로 고친 프리팹을 덮어씀/건너뜀(빌더마다 다름), `Art/Maps/` 프리팹을 바꾸면 커밋 전 `Validate Generated Data`.
 - **다음 세션 시작점 (2026-12-01, 맵 M5a 끝)**: ➡️ M5b 꾸미기 — spec §9(에셋 가져오기 승인 목록 → 사용자가 `SG_DitherFade` 제작 → `ObstaclePrefabBuilder`로 장애물 프리팹 7종 → `FadeOnOcclude`/`OcclusionFader` → 장식 손 배치·로비 배경). 모델 = Sonnet. 잊기 쉬운 것: 탭을 다시 불러올 때 막힌 칸 옮기기는 화면 테스트가 없어 Play Mode로만 확인함, `_debugMapId`는 에디터·개발 빌드에서만 적용.
-- **다음 세션 시작점 (2026-11-30, 맵 M4 끝)**: ➡️ M5 맵 로드·꾸미기 — `MatchSetup.Map`·`FormationScreenArgs.Map`(Setup은 지금 null) 자리에 `PickMap` 결과를 넣으면 선·스냅·카메라가 장애물 맵에서 동작. 착수 전 확인: ⏸Q6 반투명 방식(KayKit 머티리얼), ⏸Q7 그림자 거리(URP 에셋 — 물어보기). 잠정값: ⏸Q10 선 모양(`RouteStyle`), 카메라 각도 50°·여백 0.08(`FormationStage`). 잊기 쉬운 것: 편성 카메라는 Body/Aim 없는 원근 CinemachineCamera여야 함(코드가 위치를 정함), Match 씬 `FormationStage._ground`는 비워 둠.
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).

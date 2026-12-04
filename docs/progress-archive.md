@@ -562,3 +562,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-01)
 - **다음 세션 시작점 (2026-11-30, 맵 M3 끝)**: ➡️ M4 경유 지점 — 착수 전 확인: UI asmdef가 Combat을 참조하는지(§1, 없으면 `IRoutePreview`), ⏸Q10 선 모양은 M4 Play Mode에서. 측정 재실행 = `-testFilter FantasyManager.Tests.EditMode.MapTerrainExperiment`(약 8분). 잊기 쉬운 것: ⏸QM4 Fortress 수비 유리는 M6 적 덱 측정 때 다시 본다.
+
+## 현재 집중 작업 (moved 2026-12-04)
+**(이전)** **맵 지형 M4 경유 지점 완료** (2026-11-30) — spec `map-terrain.md` §4·§7(H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b). sim: `WaypointRules`·`RoutePoints`·`HeroCombatant` 경로 상태(도착 해제·보존 후퇴 해제)·`MatchSetup.Map`(M4는 null). UI: 찍기 모드·표식 끌기·표식 옆 `×`·`field-hint` 안내·끄는 동안 선 갱신·전투 선(아군·40%). 편성 카메라 = 경기장 전체 고정 시점(`StageFraming`, UI 띠 제외, TacticEdit 포함) + 로비 바닥 경기장 크기. EditMode 1675 통과, Play Mode 확인. **다음 = M5 맵 로드·꾸미기.**
+
+## 최근 완료 (moved 2026-12-04)
+- 2026-11-27: **데이터 검증기** — spec `data-validator.md` + ADR, `DataValidator`(참조·enum 이름·값 범위, Error 하나면 JSON 전체 미기록), 결과 파일 + CSV 해시 커밋 훅 `require-data-validation.ps1`, `DataIssue.Code`(임포트 시 Warn→Error 상향), Editor asmdef → Combat·Genetics, `DataValidatorTests`·`CsvImportAtomicTests`.
+
+## 미래의 나에게 메모 (moved 2026-12-04)
+- **다음 세션 시작점 (2026-11-30, 맵 M4 끝)**: ➡️ M5 맵 로드·꾸미기 — `MatchSetup.Map`·`FormationScreenArgs.Map`(Setup은 지금 null) 자리에 `PickMap` 결과를 넣으면 선·스냅·카메라가 장애물 맵에서 동작. 착수 전 확인: ⏸Q6 반투명 방식(KayKit 머티리얼), ⏸Q7 그림자 거리(URP 에셋 — 물어보기). 잠정값: ⏸Q10 선 모양(`RouteStyle`), 카메라 각도 50°·여백 0.08(`FormationStage`). 잊기 쉬운 것: 편성 카메라는 Body/Aim 없는 원근 CinemachineCamera여야 함(코드가 위치를 정함), Match 씬 `FormationStage._ground`는 비워 둠.

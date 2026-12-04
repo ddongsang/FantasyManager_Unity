@@ -2832,3 +2832,17 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **Trade-offs accepted**: 메시를 발자국에 맞춰 자동 축척하므로 처음 그림이 어색할 수 있다(사용자가 자식 메시를 고침). 일회용 Editor 코드가 남는다. 지금은 좌우 대칭을 손으로 맞춰야 한다.
 
 <!-- 새 항목은 이 줄 위에 추가하세요 -->
+
+## 2026-12-04: 가림 판정 = 그림(렌더러) 바운드, 발자국 콜라이더 아님
+**Context**: M5b Play Mode — 전투 중 큰 바위 뒤 영웅에 반투명이 거의 안 걸림. 발자국 콜라이더는 sim용이라 그림보다 작거나 낮음(큰 바위 캡슐 = 반지름 1.1m 공, 밀려난 영웅 중심 ≥ 1.5m → 50° 카메라에서 머리 1.2m 직선이 공 위로 지나감).
+**Decision**: `OcclusionFader`가 카메라→대상점 직선을 `FadeOnOcclude` 렌더러 월드 바운드에 `Bounds.IntersectRay`로 검사(물리 레이캐스트·콜라이더 없음). 대상점은 머리 1점 유지(발 근처 = map-terrain ⏸Q14).
+**Alternatives considered**: 판정 높이만 낮춤(모양 어긋남 남음) / 대상점 2개(바위·나무가 너무 자주 반투명).
+**Why this**: 눈에 보이는 그림과 판정이 일치, 장식은 콜라이더 없이 `FadeOnOcclude`만 달면 됨.
+**Trade-offs accepted**: AABB라 모서리가 조금 넉넉함, 낮은 장애물(울타리·상자)은 반투명 안 됨.
+
+## 2026-12-04: 로비 편성 무대 배경 = 코드 초안(BackdropBuilder) + 손 다듬기
+**Context**: N3는 "로비 배경은 사용자가 손으로"였음. Lobby 씬엔 주광이 없고, 메인 화면은 UI의 불투명 2D 배경이 3D를 가림.
+**Decision**: `BackdropBuilder`가 `StageBackdrop`(경기장 안까지 hex 풀 바닥 + 마을·나무 + `Sun` 주광 + `MapLighting`)을 생성, `FormationStage/StageVisuals` 아래에 놓음. 코드로 바닥 크기를 맞추던 `FormationStage._ground`는 삭제. 메인 화면용으로 만든 `VillageBackdrop`은 다른 프로젝트용 패키지로만 씀.
+**Alternatives considered**: 전부 손 배치(N3) / 씬에 직접 Directional Light 추가.
+**Why this**: 초안 배치가 빠르고 다시 만들 수 있음, 프리팹 하나로 바닥·조명까지 끝남.
+**Trade-offs accepted**: 빌더 재실행 시 손으로 고친 것이 덮어써짐 → 초안 뒤엔 손으로만 다듬음.
