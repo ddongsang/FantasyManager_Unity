@@ -144,6 +144,162 @@ namespace FantasyManager.Editor.Map
         private static readonly Rect2 NoKeepOut = new Rect2(1f, -1f, 1f, -1f); // empty (min > max)
         private static readonly Rect2 StageTileArea = new Rect2(-26f, 26f, -14f, 22f);
 
+        // ---- Match map backdrops (§9.1 ✅Q17): child "Backdrop" inside each map prefab = whole floor + surroundings.
+        // Arena (x ±11 / z ±7) + 1 m stays floor-only. Behind z ≥ 9.5, sides |x| ≥ 13.5, camera side z ≤ −9 low only.
+        private const string BackdropChildName = "Backdrop";
+        private const string OldFloorChildName = "Floor"; // grey-box plane or the hand-laid tile rows (replaced by Backdrop)
+        private static readonly Rect2 ArenaClear = new Rect2(-12f, 12f, -8f, 8f);
+        private static readonly Rect2 MapTileArea = new Rect2(-30f, 30f, -16f, 30f);
+
+        private sealed class Scatter
+        {
+            public string[] Pool;
+            public Rect2 Area;
+            public int Count;
+            public float ScaleMin, ScaleMax, Spacing;
+        }
+
+        private sealed class Row
+        {
+            public string Path;
+            public float Z, XFrom, XTo, GapHalf, Scale;
+        }
+
+        private sealed class MapBackdropDef
+        {
+            public string MapId;
+            public Item[] Items;
+            public Row[] Rows;
+            public Scatter[] Scatters;
+        }
+
+        private static string[] ForestNames(params string[] names)
+        {
+            var r = new string[names.Length];
+            for (int i = 0; i < names.Length; i++) r[i] = Forest + names[i] + ".fbx";
+            return r;
+        }
+
+        private static readonly string[] ForestTrees = ForestNames("Tree_1_A_Color1", "Tree_1_B_Color1", "Tree_1_C_Color1",
+            "Tree_2_A_Color1", "Tree_2_B_Color1", "Tree_2_C_Color1", "Tree_2_D_Color1", "Tree_3_A_Color1", "Tree_3_B_Color1",
+            "Tree_3_C_Color1", "Tree_4_A_Color1", "Tree_4_B_Color1", "Tree_4_C_Color1");
+        // Rock_1 is small natively (~0.6 m), Rock_2 is a large cluster (~1.2 m) — separate pools, separate scales.
+        private static readonly string[] ForestRocksSmall = ForestNames("Rock_1_A_Color1", "Rock_1_D_Color1", "Rock_1_H_Color1");
+        private static readonly string[] ForestRocksLarge = ForestNames("Rock_2_A_Color1", "Rock_2_C_Color1", "Rock_2_F_Color1");
+        private static readonly string[] LowCover = ForestNames("Bush_1_A_Color1", "Bush_1_C_Color1", "Bush_2_A_Color1",
+            "Bush_2_D_Color1", "Bush_4_A_Color1", "Grass_1_A_Color1", "Grass_1_C_Color1", "Grass_2_B_Color1", "Grass_2_D_Color1",
+            "Rock_3_A_Color1", "Rock_3_F_Color1");
+
+        // TODO(provisional, §9.1 Q17): every value below.
+        private static readonly MapBackdropDef[] MapDefs =
+        {
+            new MapBackdropDef
+            {
+                MapId = "Forest",
+                Items = new[]
+                {
+                    N("hills_A_trees", -17f, 27f, 0f, 3f),
+                    N("hills_B_trees", 1f, 28.5f, 0f, 3.5f),
+                    N("hills_C_trees", 18f, 27f, 0f, 3f),
+                },
+                Scatters = new[]
+                {
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(-28f, 28f, 9.5f, 23f), Count = 34, ScaleMin = 0.5f, ScaleMax = 0.85f, Spacing = 2.3f },
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(-28f, -13.5f, -9f, 9.5f), Count = 12, ScaleMin = 0.45f, ScaleMax = 0.8f, Spacing = 2.3f },
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(13.5f, 28f, -9f, 9.5f), Count = 12, ScaleMin = 0.45f, ScaleMax = 0.8f, Spacing = 2.3f },
+                    // rocks: sides and behind only — never on the camera side (Play Mode 2026-12-04: a huge rock in front)
+                    new Scatter { Pool = ForestRocksSmall, Area = new Rect2(-26f, -14f, -5f, 12f), Count = 4, ScaleMin = 1.5f, ScaleMax = 2.5f, Spacing = 2f },
+                    new Scatter { Pool = ForestRocksSmall, Area = new Rect2(14f, 26f, -5f, 12f), Count = 4, ScaleMin = 1.5f, ScaleMax = 2.5f, Spacing = 2f },
+                    new Scatter { Pool = ForestRocksLarge, Area = new Rect2(-24f, 24f, 11f, 20f), Count = 4, ScaleMin = 0.8f, ScaleMax = 1.3f, Spacing = 3f },
+                    new Scatter { Pool = LowCover, Area = new Rect2(-26f, 26f, -15f, -9f), Count = 26, ScaleMin = 0.8f, ScaleMax = 1.4f, Spacing = 1.4f },
+                },
+            },
+            new MapBackdropDef
+            {
+                MapId = "Fortress",
+                Items = new[]
+                {
+                    B("building_castle_blue", 0f, 17f, 180f, 1.3f),
+                    B("building_tower_A_blue", -9f, 12.5f, 180f),
+                    B("building_tower_A_blue", 9f, 12.5f, 180f),
+                    B("building_tower_base_blue", -17.5f, 12.5f, 180f),
+                    B("building_tower_base_blue", 17.5f, 12.5f, 180f),
+                    B("building_barracks_blue", -13f, 18f, 200f),
+                    B("building_archeryrange_blue", 13f, 18f, 160f),
+                    B("building_blacksmith_blue", -6f, 19.5f, 180f),
+                    B("building_market_blue", 6f, 19.5f, 180f),
+                    B("wall_straight_gate", 0f, 10.5f, 0f),
+                    N("hills_A_trees", -20f, 28f, 0f, 3f),
+                    N("hills_C_trees", 20f, 28f, 0f, 3f),
+                    // our camp (left, blue) / enemy camp (right, red)
+                    P("tent", -15f, -4f, 70f), P("tent", -17.5f, 2f, 100f), P("flag_blue", -13.8f, 5f, 0f),
+                    P("weaponrack", -14f, -7f, 90f), P("target", -18f, -7.5f, 60f),
+                    P("barrel", -14.3f, 7.5f, 0f), P("crate_A_big", -15.4f, 8f, 20f), P("sack", -13.8f, 8.4f, 50f),
+                    P("tent", 15f, -4f, -70f), P("tent", 17.5f, 2f, -100f), P("flag_red", 13.8f, 5f, 0f),
+                    P("weaponrack", 14f, -7f, -90f), P("target", 18f, -7.5f, -60f),
+                    P("barrel", 14.3f, 7.5f, 0f), P("crate_B_big", 15.4f, 8f, -20f), P("sack", 13.8f, 8.4f, -50f),
+                },
+                Rows = new[]
+                {
+                    new Row { Path = Hex + "Buildings/wall_straight.fbx", Z = 10.5f, XFrom = -16f, XTo = 16f, GapHalf = 1.6f, Scale = BuildingScale },
+                },
+                Scatters = new[]
+                {
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(-28f, -19f, -10f, 12f), Count = 7, ScaleMin = 0.45f, ScaleMax = 0.75f, Spacing = 2.5f },
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(19f, 28f, -10f, 12f), Count = 7, ScaleMin = 0.45f, ScaleMax = 0.75f, Spacing = 2.5f },
+                    new Scatter { Pool = ForestTrees, Area = new Rect2(-28f, 28f, 22f, 28f), Count = 10, ScaleMin = 0.6f, ScaleMax = 0.9f, Spacing = 2.5f },
+                    new Scatter { Pool = LowCover, Area = new Rect2(-26f, 26f, -15f, -9f), Count = 18, ScaleMin = 0.8f, ScaleMax = 1.3f, Spacing = 1.5f },
+                },
+            },
+        };
+
+        // Rebuilds the "Backdrop" child (and removes the old "Floor") of every map prefab; nothing else in the prefab is
+        // touched. MapTable.json must come out unchanged (decor has no MapObstacle) — checked after the export.
+        private static bool BuildMapBackdrops()
+        {
+            bool ok = true;
+            string tablePath = MapExporter.AbsoluteTablePath();
+            string before = System.IO.File.Exists(tablePath) ? System.IO.File.ReadAllText(tablePath).Replace("\r\n", "\n") : null;
+
+            foreach (MapBackdropDef def in MapDefs)
+            {
+                string path = $"{MapSourceCollector.MapsFolder}/{def.MapId}.prefab";
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { Log.Error($"BackdropBuilder: map prefab not found: {path}"); ok = false; continue; }
+                GameObject contents = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    for (int i = contents.transform.childCount - 1; i >= 0; i--)
+                    {
+                        Transform c = contents.transform.GetChild(i);
+                        if (c.name == BackdropChildName || c.name == OldFloorChildName) Object.DestroyImmediate(c.gameObject);
+                    }
+                    var backdrop = new GameObject(BackdropChildName).transform;
+                    backdrop.SetParent(contents.transform, false);
+                    backdrop.SetAsFirstSibling();
+                    ok &= Populate(backdrop, def.Items, def.Scatters, def.Rows, MapTileArea, NoKeepOut, out string summary);
+                    PrefabUtility.SaveAsPrefabAsset(contents, path, out bool saved);
+                    if (!saved) { Log.Error($"BackdropBuilder: save failed for {path}"); ok = false; }
+                    else Log.Info($"BackdropBuilder: {path} Backdrop rebuilt ({summary}).");
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(contents);
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            if (!MapExporter.ExportAll()) return false;
+            string after = System.IO.File.Exists(tablePath) ? System.IO.File.ReadAllText(tablePath).Replace("\r\n", "\n") : null;
+            if (before != after)
+            {
+                Log.Error("BackdropBuilder: MapTable.json CHANGED after the map backdrop rebuild — decor must not carry MapObstacle / colliders under obstacles.");
+                return false;
+            }
+            Log.Info("BackdropBuilder: MapTable.json is identical — sim unaffected.");
+            return ok;
+        }
+
         [MenuItem("FantasyManager/Map/Build Backdrops")]
         public static void BuildAll()
         {
@@ -155,6 +311,7 @@ namespace FantasyManager.Editor.Map
                 ok &= Build("StageBackdrop", StagePrefabPath, StageItems, StageTileArea, NoKeepOut, addLighting: true);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
+                ok &= BuildMapBackdrops();
             }
             catch (Exception e)
             {
@@ -241,36 +398,106 @@ namespace FantasyManager.Editor.Map
                     so.ApplyModifiedPropertiesWithoutUndo();
                 }
 
-                float groundY = LayTiles(root.transform, tileArea, keepOut, out int tiles, out bool tilesOk);
-                bool ok = tilesOk;
-
-                Transform decor = new GameObject("Decor").transform;
-                decor.SetParent(root.transform, false);
-                var rng = new System.Random(ScatterSeed);
-                int placed = 0;
-                foreach (Item item in items)
-                {
-                    // small seeded jitter so rows do not look gridded (editor-only scatter)
-                    float jx = (float)(rng.NextDouble() - 0.5) * 0.6f;
-                    float jz = (float)(rng.NextDouble() - 0.5) * 0.6f;
-                    float jyaw = (float)(rng.NextDouble() - 0.5) * 10f;
-                    Transform t = Spawn(item.Path, decor);
-                    if (t == null) { ok = false; continue; }
-                    t.localPosition = new Vector3(item.X + jx, groundY, item.Z + jz);
-                    t.localRotation = Quaternion.Euler(0f, item.Yaw + jyaw, 0f);
-                    t.localScale = Vector3.one * item.Scale;
-                    placed++;
-                }
+                bool ok = Populate(root.transform, items, null, null, tileArea, keepOut, out string summary);
 
                 PrefabUtility.SaveAsPrefabAsset(root, assetPath, out bool saved);
                 if (!saved) { Log.Error($"BackdropBuilder: SaveAsPrefabAsset failed for {assetPath}"); return false; }
-                Log.Info($"BackdropBuilder: wrote {assetPath} ({placed} decor, {tiles} grass tiles, ground y {groundY:0.###}).");
+                Log.Info($"BackdropBuilder: wrote {assetPath} ({summary}).");
                 return ok;
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        // Floor tiles + fixed items + seeded scatter + straight rows under `parent`. Editor-only RNG (sim unrelated).
+        private static bool Populate(Transform parent, Item[] items, Scatter[] scatters, Row[] rows, Rect2 tileArea, Rect2 keepOut,
+            out string summary)
+        {
+            float groundY = LayTiles(parent, tileArea, keepOut, out int tiles, out bool ok);
+
+            Transform decor = new GameObject("Decor").transform;
+            decor.SetParent(parent, false);
+            var rng = new System.Random(ScatterSeed);
+            int placed = 0;
+            foreach (Item item in items)
+            {
+                // small seeded jitter so rows do not look gridded (editor-only scatter)
+                float jx = (float)(rng.NextDouble() - 0.5) * 0.6f;
+                float jz = (float)(rng.NextDouble() - 0.5) * 0.6f;
+                float jyaw = (float)(rng.NextDouble() - 0.5) * 10f;
+                if (Place(decor, item.Path, item.X + jx, groundY, item.Z + jz, item.Yaw + jyaw, item.Scale)) placed++;
+                else ok = false;
+            }
+
+            if (rows != null)
+            {
+                foreach (Row row in rows)
+                {
+                    int n = PlaceRow(decor, row, groundY, out bool rowOk);
+                    placed += n;
+                    ok &= rowOk;
+                }
+            }
+
+            if (scatters != null)
+            {
+                var taken = new List<Vector2>();
+                foreach (Scatter s in scatters)
+                {
+                    int got = 0;
+                    for (int attempt = 0; attempt < s.Count * 30 && got < s.Count; attempt++)
+                    {
+                        float x = Mathf.Lerp(s.Area.MinX, s.Area.MaxX, (float)rng.NextDouble());
+                        float z = Mathf.Lerp(s.Area.MinZ, s.Area.MaxZ, (float)rng.NextDouble());
+                        if (ArenaClear.Contains(x, z)) continue;
+                        var p = new Vector2(x, z);
+                        bool tooClose = false;
+                        foreach (Vector2 q in taken) if ((q - p).sqrMagnitude < s.Spacing * s.Spacing) { tooClose = true; break; }
+                        if (tooClose) continue;
+                        string path = s.Pool[rng.Next(s.Pool.Length)];
+                        float scale = Mathf.Lerp(s.ScaleMin, s.ScaleMax, (float)rng.NextDouble());
+                        if (!Place(decor, path, x, groundY, z, (float)rng.NextDouble() * 360f, scale)) { ok = false; break; }
+                        taken.Add(p);
+                        got++;
+                    }
+                    placed += got;
+                }
+            }
+
+            summary = $"{placed} decor, {tiles} grass tiles, ground y {groundY:0.###}";
+            return ok;
+        }
+
+        private static bool Place(Transform parent, string path, float x, float y, float z, float yaw, float scale)
+        {
+            Transform t = Spawn(path, parent);
+            if (t == null) return false;
+            t.localPosition = new Vector3(x, y, z);
+            t.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            t.localScale = Vector3.one * scale;
+            return true;
+        }
+
+        // Pieces end to end along X (the mesh's own X length × scale), skipping the gap |x| < GapHalf.
+        private static int PlaceRow(Transform parent, Row row, float y, out bool ok)
+        {
+            ok = true;
+            Transform probe = Spawn(row.Path, parent);
+            if (probe == null) { ok = false; return 0; }
+            float step = MeasureLocal(probe).size.x * row.Scale;
+            Object.DestroyImmediate(probe.gameObject);
+            if (step < 0.05f) { Log.Error($"BackdropBuilder: row piece {row.Path} has no X length."); ok = false; return 0; }
+
+            int n = 0;
+            for (float x = row.XFrom + step * 0.5f; x <= row.XTo - step * 0.5f + 1e-3f; x += step)
+            {
+                if (Mathf.Abs(x) < row.GapHalf) continue;
+                if (!Place(parent, row.Path, x, y, row.Z, 0f, row.Scale)) { ok = false; break; }
+                n++;
+            }
+            return n;
         }
 
         // hex_grass ring over tileArea minus keepOut, on a grid anchored at the local origin (matches the hand-laid lobby
