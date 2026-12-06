@@ -1363,8 +1363,8 @@ public:
 ```
 
 **MVP 신규 사용자 초기값** (ConstantTable lookup):
-- Gold: `Player_Initial_Gold` (잠정 10000)
-- General Essence: `Player_Initial_Essence` (잠정 30)
+- Gold: `Player_Initial_Gold` (2026-12-06 포트폴리오 체험용 1000000, 이전 10000)
+- General Essence: `Player_Initial_Essence` (2026-12-06 1000, 이전 30)
 
 > **튜토리얼 메모**: 실제 출시 버전에선 튜토리얼이 자원 지급. MVP는 튜토리얼 미구현이라 신규 사용자 진입 시 ConstantTable 초기값을 직접 부여.
 

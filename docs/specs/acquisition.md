@@ -132,8 +132,8 @@ Assets/_Project/UI/Theme/Theme.uss        += --color-currency-gold/gem/ticket/es
 
 | 키 | 값 | 상태 |
 |---|---|---|
-| `Player_Initial_Gold` / `_Gem` / `_Ticket` | 10000 / 0 / 10 | 기존 |
-| `Player_Initial_Essence` | 30 | 기존 — **`General`에만** 지급 |
+| `Player_Initial_Gold` / `_Gem` / `_Ticket` | 1000000 / 100000 / 1000 | 2026-12-06 포트폴리오 체험용으로 상향 (이전 10000 / 0 / 10) — 젬은 교배·영입 대기 가속용 |
+| `Player_Initial_Essence` | 1000 | 2026-12-06 상향 (이전 30) — **`General`에만** 지급 |
 | `Gacha_Pity_SSR_Count` / `_RateUp_Count` | 60 / 120 | 기존 |
 | `Gacha_TenPull_MinGrade` | 2 (= SR) | 기존 — `HeroGrade` 정수 |
 | `Gacha_Ticket_Cost_Single` / `_Ten` | 1 / 10 | 기존 |
@@ -650,9 +650,9 @@ MonoBehaviour + `[ContextMenu]`(DebugBreed 패턴). Lobby 씬 아무 GameObject�
 ## 15. Mental Simulation (Checklist §4)
 
 **A. 신규 유저 가챠 10연**
-1. 첫 실행 → 부트스트랩: Wallet 섹션 없음 → 초기 지급(Ticket 10, Gold 10000, Essence[General] 30) → Save. 로비 상단 칩 4개 표시.
-2. "가챠" → GachaScreen: 배너 1개, 천장 0/60, 10회 버튼 활성(티켓 10 ≥ 10).
-3. 10회 → `Pull(1,10)`: 9번째까지 R만 → 10번째 pool = SR+ 행(③) → SR 확정. 커밋: 티켓 −10(`Changed(Ticket)` → 재화 바 0, 버튼 2개 비활성) → 10명 Add → PityCount = 10. *← "SR도 천장 리셋?" → 아님, SSR만 리셋 → p=10 ✔︎*
+1. 첫 실행 → 부트스트랩: Wallet 섹션 없음 → 초기 지급(Ticket 1000, Gold 1000000, Gem 100000, Essence[General] 1000) → Save. 로비 상단 칩 4개 표시.
+2. "가챠" → GachaScreen: 배너 1개, 천장 0/60, 10회 버튼 활성(티켓 1000 ≥ 10).
+3. 10회 → `Pull(1,10)`: 9번째까지 R만 → 10번째 pool = SR+ 행(③) → SR 확정. 커밋: 티켓 −10(`Changed(Ticket)` → 재화 바 990, 버튼 유지) → 10명 Add → PityCount = 10. *← "SR도 천장 리셋?" → 아님, SSR만 리셋 → p=10 ✔︎*
 4. AcquireResultScreen: 요약 "SR ×1 · R ×9", 같은 캐릭 반복 → 첫 등장만 NEW. footer "천장 10 / 60". *← "티켓 0인데 '다시' 버튼은?" → 빈 구멍 발견 → `againEnabled`(CanAfford)로 비활성 규칙 추가(§10.4 반영 ✔︎).*
 5. 확인 → GachaScreen 복귀(`OnShow`가 천장 재조회 10/60) → ◂ 로비 → 대표 영웅 갱신(Heroes.Changed).
 

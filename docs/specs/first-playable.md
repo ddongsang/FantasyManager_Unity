@@ -32,7 +32,7 @@
 
 ### S1. 새 세이브 첫 실행 (신규 플레이어)
 1. 세이브 없는 상태로 Lobby Play.
-2. 기대: `GameBootstrap: services ready` · wallet = 초기값(Gold 10000 / Ticket 10 / Essence 30 / Gem 0) · `DebugStarterTeam` 5명 지급(Q1) · 로비 RP 칩 = 시작값.
+2. 기대: `GameBootstrap: services ready` · wallet = 초기값(Gold 1000000 / Ticket 1000 / Essence 1000 / Gem 100000 — 2026-12-06 상향) · `DebugStarterTeam` 5명 지급(Q1) · 로비 RP 칩 = 시작값.
 3. 컬렉션 열기 → 5명, NEW 배지 없음(시작 지급은 NEW 대상 아님 — `DebugStarterTeam_DoesNotGrantNew`). NEW 확인은 S5 가챠 후에.
 4. 기대: 시작 영웅 5명(클래스 1명씩) → 첫 매치부터 5인 편성 가능(Q1).
 
