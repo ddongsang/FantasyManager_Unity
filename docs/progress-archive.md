@@ -571,3 +571,6 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-04)
 - **다음 세션 시작점 (2026-11-30, 맵 M4 끝)**: ➡️ M5 맵 로드·꾸미기 — `MatchSetup.Map`·`FormationScreenArgs.Map`(Setup은 지금 null) 자리에 `PickMap` 결과를 넣으면 선·스냅·카메라가 장애물 맵에서 동작. 착수 전 확인: ⏸Q6 반투명 방식(KayKit 머티리얼), ⏸Q7 그림자 거리(URP 에셋 — 물어보기). 잠정값: ⏸Q10 선 모양(`RouteStyle`), 카메라 각도 50°·여백 0.08(`FormationStage`). 잊기 쉬운 것: 편성 카메라는 Body/Aim 없는 원근 CinemachineCamera여야 함(코드가 위치를 정함), Match 씬 `FormationStage._ground`는 비워 둠.
+
+## 최근 완료 (moved 2026-12-06)
+- 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.

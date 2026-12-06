@@ -34,13 +34,13 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.
 - 2026-11-30: **포트폴리오 공개 전 정리** — README를 프로젝트 소개로 재작성, architecture 머리말·overview 엔진 표기(Unity 6) 갱신, overview·decisions IP 작품명 제거, UE 에이전트 2개 삭제, 폰트 OFL 라이선스 2개(Noto Sans KR·Barlow Condensed) 추가 → Google Fonts 공식 원문으로 교체. 커밋 이력 124개 작성자를 GitHub noreply 주소로 재작성(force push), 소개글을 루트 `README.md`로 이동.
 - 2026-11-30: **맵 M2 저작 도구** — `Match/Map/`(MapAuthoring·MapObstacle), `Editor/Map/`(MapExporter·MapShapeExtractor·MapMirrorSnap·MapValidator·MapSourceCollector·MapGridGizmo·GreyboxMapBuilder·GeneratedDataCheck/Result), 훅 `require-map-validation.ps1` 등록, Editor asmdef → Match·Addressables, 회색 상자 `Forest`/`Fortress` 프리팹 + `MapTable.json`, `MapExportTests`·`MapValidatorTests`·`GeneratedDataCheckTests`.
 - 2026-11-30: **맵 M3 측정** — spec `map-terrain.md` §16(계획·결과), `MapTerrainExperiment`, 보고서 `Logs/cli/map-m3.md`, 배치 초안 확정(`GreyboxMapBuilder` TODO 제거).
 - 2026-11-30: **맵 M4 경유 지점** — Combat `WaypointRules`·`RoutePoints`, `HeroCombatant` 경로 상태, `MatchController`·`MatchAssembler` 지점 흐름, Match/Map 뷰(`RouteOverlay`·`RouteLineView`·`WaypointMarkerView`·`BattleRouteView`·`RoutePathPreview`·`RouteTrail`), `StageFraming`, `FormationScreen` 찍기 모드·`×`, `M_RouteLine.mat`, 저장 버튼 화살표 가운데 정렬(덱 리더 때 바 높이 변경의 부작용). `MapRouteTests`·`MatchWaypointFlowTests`·`WaypointEditTests`·`StageFramingTests`.
 - 2026-12-01: **맵 M5a 맵 로드** — ADR 2건(디더 반투명·꾸민 맵 전환), `MapLoader`·`MapLighting`·`PlacementRules`·`IMapTableStatus`, `MatchAssembler.PickMap`/`RelocateEnemyPoint`, `ConfirmPopup` 버튼 하나 모드, `MatchEntry` 실패 팝업, `MapLoadTests`.
 - 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`, 맵 `Backdrop`(Forest 숲 둘레·Fortress 성채 둘레 + 경기장 안팎 hex 바닥, Q17 — `BackdropBuilder`가 맵 프리팹 안 `Backdrop` 자식을 관리).
+- 2026-12-06: **보기 전용 LICENSE** — 루트 `LICENSE`(All rights reserved, shnam), README 외부 에셋 표에 KayKit Forest Nature·Medieval Hexagon 추가, UI 아이콘 AI 생성 표기, 라이선스 절.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:

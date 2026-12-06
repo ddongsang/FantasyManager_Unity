@@ -59,5 +59,11 @@ docs                      기획, 명세, 결정 기록, 진행 상황
 
 | 에셋 | 제작 | 라이선스 |
 |---|---|---|
-| KayKit Adventurers, Character Animations | Kay Lousberg (www.kaylousberg.com) | CC0 |
+| KayKit Adventurers, Character Animations, Forest Nature, Medieval Hexagon | Kay Lousberg (www.kaylousberg.com) | CC0 |
 | Noto Sans KR, Barlow Condensed | 각 폰트 제작자 | SIL Open Font License 1.1 |
+
+UI 아이콘(`Assets/_Project/UI/Sprites`)은 AI로 생성했습니다.
+
+## 라이선스
+
+포트폴리오 열람용으로 공개합니다. 코드와 문서의 복제·수정·재배포는 허용하지 않습니다. 자세한 내용은 [LICENSE](LICENSE)를 참고하세요. 외부 에셋은 위 표의 각 라이선스를 따릅니다.
