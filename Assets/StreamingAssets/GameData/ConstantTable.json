@@ -44,25 +44,25 @@
         },
         {
             "Key": "Player_Initial_Gold",
-            "IntValue": 10000,
+            "IntValue": 1000000,
             "FloatValue": 0.0,
             "StringValue": ""
         },
         {
             "Key": "Player_Initial_Essence",
-            "IntValue": 30,
+            "IntValue": 1000,
             "FloatValue": 0.0,
             "StringValue": ""
         },
         {
             "Key": "Player_Initial_Gem",
-            "IntValue": 0,
+            "IntValue": 100000,
             "FloatValue": 0.0,
             "StringValue": ""
         },
         {
             "Key": "Player_Initial_Ticket",
-            "IntValue": 10,
+            "IntValue": 1000,
             "FloatValue": 0.0,
             "StringValue": ""
         },
