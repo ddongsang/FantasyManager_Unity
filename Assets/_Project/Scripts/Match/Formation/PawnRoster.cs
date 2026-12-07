@@ -48,10 +48,10 @@ namespace FantasyManager.Match
         public void Clear() => _teamById.Clear();
     }
 
-    /// <summary>One enemy-preview pawn derived from an EnemyPresetData slot.</summary>
+    /// <summary>One enemy-preview pawn derived from an EnemyDeckData lineup row (map-terrain §10.2).</summary>
     public readonly struct EnemyPreviewSlot
     {
-        public readonly string Id;          // = the assembled combatant id E{presetId}_{slot} (preview = actual)
+        public readonly string Id;          // = the assembled combatant id = the snapshot HeroId E{deckId}_{k} (preview = actual)
         public readonly int CharacterId;
         public readonly float PosX;
         public readonly float PosY;
@@ -65,41 +65,25 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// Non-empty slots of a preset in slot order, using the SAME id scheme and
-        /// positions as MatchAssembler's enemy team (spec §8.7: preview = actual).
+        /// The deck's assembled lineup rows in order — the SAME selection (MatchAssembler.SelectEnemyLineup: missing /
+        /// duplicate heroes skipped, max 5), ids (the snapshot HeroId) and positions
+        /// (<see cref="MatchAssembler.EnemyStartPosition"/>: clamp → X flip → blocked cell, ✅M6-D4) as the battle
+        /// assembly (map-terrain §10.2, M5a-Q1: preview = actual). Character = HeroInfo.Genetic.CharacterId. Null map →
+        /// no relocation. Null deck → empty.
         /// </summary>
-        public static void Collect(EnemyPresetData preset, List<EnemyPreviewSlot> into)
+        public static void Collect(EnemyDeckData deck, List<EnemyPreviewSlot> into, SimMap map, PlayerZone playerZone)
         {
             into.Clear();
-            if (preset == null) return;
-            Add(into, preset.Id, 0, preset.Slot0_CharId, preset.Slot0_PosX, preset.Slot0_PosY);
-            Add(into, preset.Id, 1, preset.Slot1_CharId, preset.Slot1_PosX, preset.Slot1_PosY);
-            Add(into, preset.Id, 2, preset.Slot2_CharId, preset.Slot2_PosX, preset.Slot2_PosY);
-            Add(into, preset.Id, 3, preset.Slot3_CharId, preset.Slot3_PosX, preset.Slot3_PosY);
-            Add(into, preset.Id, 4, preset.Slot4_CharId, preset.Slot4_PosX, preset.Slot4_PosY);
-        }
+            if (deck == null) return;
 
-        /// <summary>
-        /// <see cref="Collect(EnemyPresetData, List{EnemyPreviewSlot})"/> + the battle assembly's blocked-cell
-        /// relocation (map-terrain §6.4 ✅N8, M5a-Q1: preview = actual) — the SAME
-        /// <see cref="MatchAssembler.RelocateEnemyPoint"/>. Null map → identical to the plain overload.
-        /// </summary>
-        public static void Collect(EnemyPresetData preset, List<EnemyPreviewSlot> into, SimMap map, PlayerZone playerZone)
-        {
-            Collect(preset, into);
-            if (map == null || !map.HasObstacles) return;
-            for (int i = 0; i < into.Count; i++)
+            var picks = new List<MatchAssembler.LineupPick>(LineupDefaults.MaxLineupSize);
+            MatchAssembler.SelectEnemyLineup(deck, warn: false, picks); // the assembly warns once
+            for (int i = 0; i < picks.Count; i++)
             {
-                EnemyPreviewSlot s = into[i];
-                SimVec2 placed = MatchAssembler.RelocateEnemyPoint(map, new SimVec2(s.PosX, s.PosY), playerZone, out _);
-                into[i] = new EnemyPreviewSlot(s.Id, s.CharacterId, placed.X, placed.Y);
+                MatchAssembler.LineupPick pick = picks[i];
+                SimVec2 pos = MatchAssembler.EnemyStartPosition(pick.Entry, playerZone, map, out _);
+                into.Add(new EnemyPreviewSlot(pick.Hero.HeroId, pick.Hero.Genetic?.CharacterId ?? 0, pos.X, pos.Y));
             }
-        }
-
-        private static void Add(List<EnemyPreviewSlot> into, int presetId, int slot, int charId, float x, float y)
-        {
-            if (charId == 0) return; // empty slot (MatchAssembler.AddEnemySlot skips it too)
-            into.Add(new EnemyPreviewSlot($"E{presetId}_{slot}", charId, x, y));
         }
     }
 }

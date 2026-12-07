@@ -11,25 +11,23 @@ namespace FantasyManager.Tests.EditMode
     /// <summary>
     /// meta-ui spec §8.7 / §13 — MatchAssembler.Build(lineup): order/coords,
     /// PlayerZone clamp, missing-hero skip, tactic/role override (+ fallback),
-    /// determinism, PickEnemyPreset, and regression of the collection-driven
+    /// determinism, PickEnemyDeck, and regression of the collection-driven
     /// Build (now routed through LineupDefaults.AutoFill).
     /// </summary>
     public class MatchAssemblerLineupTests
     {
         private static MatchConfig Cfg() => new MatchConfig { MaxRounds = 3, RoundLengthSeconds = 60f, TickRateHz = 30f };
 
-        private static EnemyPresetData Preset(int id, int charId) => new EnemyPresetData
-        {
-            Id = id, Slot0_CharId = charId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-            Slot0_Position = "Flank", Slot0_Target = "HighestHP", Slot0_Reaction = "Avenger",
-            EnemyMoveTactic = "Phalanx", EnemyOpTactic = "AllIn", // team-tactics §2.4
-        };
+        // One-hero enemy deck (map-terrain §10, replaces the CSV preset row); battle position (500, 0).
+        private static EnemyDeckData Preset(IGameDataProvider data, int id, int charId) =>
+            EnemyDeckTestSupport.Deck(data, id, "Phalanx", "AllIn", 0, // team-tactics §2.4
+                (charId, 500f, 0f, "Flank", "HighestHP", "Avenger"));
 
         private static FakeGameData ProviderWithPresets()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(Preset(1, MetaUiTestSupport.WarriorCharId));
-            data.Add(Preset(2, MetaUiTestSupport.ArcherCharId));
+            data.Add(Preset(data, 1, MetaUiTestSupport.WarriorCharId));
+            data.Add(Preset(data, 2, MetaUiTestSupport.ArcherCharId));
             return data;
         }
 
@@ -170,25 +168,25 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void PickEnemyPreset_MatchesAssembledEnemyTeam()
+        public void PickEnemyDeck_MatchesAssembledEnemyTeam()
         {
             FakeGameData data = ProviderWithPresets();
 
             for (int seed = 0; seed < 4; seed++)
             {
-                EnemyPresetData picked = MatchAssembler.PickEnemyPreset(data, seed);
+                EnemyDeckData picked = MatchAssembler.PickEnemyDeck(data, seed);
                 MatchSetup setup = MatchAssembler.Build(data, Heroes(), seed, Cfg());
                 Assert.AreEqual($"E{picked.Id}_0", setup.Team1[0].HeroId, $"seed {seed}");
             }
-            Assert.AreEqual(1, MatchAssembler.PickEnemyPreset(data, 0).Id);
-            Assert.AreEqual(2, MatchAssembler.PickEnemyPreset(data, 1).Id);
-            Assert.AreEqual(2, MatchAssembler.PickEnemyPreset(data, int.MinValue + 1).Id); // sign-masked, no throw
+            Assert.AreEqual(1, MatchAssembler.PickEnemyDeck(data, 0).Id);
+            Assert.AreEqual(2, MatchAssembler.PickEnemyDeck(data, 1).Id);
+            Assert.AreEqual(2, MatchAssembler.PickEnemyDeck(data, int.MinValue + 1).Id); // sign-masked, no throw
         }
 
         [Test]
-        public void PickEnemyPreset_NoPresets_Null()
+        public void PickEnemyDeck_NoDecks_Null()
         {
-            Assert.IsNull(MatchAssembler.PickEnemyPreset(MetaUiTestSupport.StandardProvider(), 3));
+            Assert.IsNull(MatchAssembler.PickEnemyDeck(MetaUiTestSupport.StandardProvider(), 3));
         }
 
         [Test]
@@ -391,29 +389,27 @@ namespace FantasyManager.Tests.EditMode
                 .Team0Tactics.LeaderHeroId);
         }
 
+        // map-terrain §10.2 — enemy leader = DeckLeaderRules.Resolve(assembled enemy ids, Deck.LeaderHeroId), like the
+        // player (replaces the CSV LeaderSlot rule: a leader not in the lineup → the first assembled hero, silently).
         [Test]
-        public void Build_EnemyLeaderSlot_NamesThatSlot_OutOfRangeWarnsFirst()
+        public void Build_EnemyDeckLeader_ResolvedLikePlayer()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            var preset = new EnemyPresetData
-            {
-                Id = 1, EnemyMoveTactic = "Skirmish", EnemyOpTactic = "FocusFire", LeaderSlot = 2,
-                Slot0_CharId = MetaUiTestSupport.ArcherCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                Slot2_CharId = MetaUiTestSupport.WarriorCharId, Slot2_PosX = 600f, Slot2_PosY = 100f,
-            };
-            data.Add(preset);
+            EnemyDeckData deck = EnemyDeckTestSupport.Deck(data, 1, "Skirmish", "FocusFire", 2,
+                (MetaUiTestSupport.ArcherCharId, 500f, 0f, "", "", ""),
+                (0, 0f, 0f, "", "", ""),
+                (MetaUiTestSupport.WarriorCharId, 600f, 100f, "", "", ""));
+            data.Add(deck);
 
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
             Assert.AreEqual("E1_2", setup.Team1Tactics.LeaderHeroId);
             Assert.IsFalse(setup.Team1[0].IsTacticLeader);
             Assert.IsTrue(setup.Team1[1].IsTacticLeader);
 
-            preset.LeaderSlot = 5;
-            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 5"));
+            deck.Deck.LeaderHeroId = "E1_9"; // not in the lineup
             Assert.AreEqual("E1_0", MatchAssembler.Build(data, Heroes(), 0, Cfg()).Team1Tactics.LeaderHeroId);
 
-            preset.LeaderSlot = 1; // empty slot
-            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 1"));
+            deck.Deck.LeaderHeroId = string.Empty; // "" = the first hero
             Assert.AreEqual("E1_0", MatchAssembler.Build(data, Heroes(), 0, Cfg()).Team1Tactics.LeaderHeroId);
         }
 
@@ -439,9 +435,10 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(mirror.Team1[1].LeaderTrait, "Archer: InitialLeaderTraitId 0 → none");
             Assert.AreEqual("Mirror_0", mirror.Team1Tactics.LeaderHeroId);
 
-            data.Add(Preset(1, MetaUiTestSupport.WarriorCharId));
+            data.Add(Preset(data, 1, MetaUiTestSupport.WarriorCharId));
             MatchSetup preset = MatchAssembler.Build(data, Heroes(), lineup, 0, Cfg());
-            Assert.AreEqual(LeaderEffectType.KillHeal, preset.Team1[0].LeaderTrait.EffectType, "enemy preset: initial trait");
+            Assert.AreEqual(LeaderEffectType.KillHeal, preset.Team1[0].LeaderTrait.EffectType,
+                "enemy deck: the gen-1 hero's expressed trait = the character's initial trait");
             Assert.AreSame(preset.Team0[0].LeaderTrait, preset.Team0[1].LeaderTrait, "one def per trait per match");
         }
 
@@ -474,21 +471,17 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(setup.Team0[1].IsTacticLeader);
         }
 
-        // deck-leader §3.3 (§11.2 update): LeaderSlot 0 (the default) on an EMPTY slot 0 → Warn + the first assembled
-        // hero (slot 1's combatant).
+        // map-terrain §10.2: an empty deck LeaderHeroId → the first assembled enemy hero (silently, Resolve), and the
+        // deck's two tactics reach Team1.
         [Test]
-        public void Build_EnemyPresetColumns_ToTeam1_EmptyLeaderSlot_WarnsFirstAssembledHero()
+        public void Build_EnemyDeckTactics_ToTeam1_EmptyLeader_FirstAssembledHero()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(new EnemyPresetData
-            {
-                Id = 1, EnemyMoveTactic = "Skirmish", EnemyOpTactic = "FocusFire",
-                // slot 0 empty → the leader is slot 1's combatant
-                Slot1_CharId = MetaUiTestSupport.ArcherCharId, Slot1_PosX = 500f, Slot1_PosY = 0f,
-                Slot2_CharId = MetaUiTestSupport.WarriorCharId, Slot2_PosX = 600f, Slot2_PosY = 100f,
-            });
+            data.Add(EnemyDeckTestSupport.Deck(data, 1, "Skirmish", "FocusFire", -1,
+                (0, 0f, 0f, "", "", ""), // no slot-0 hero → the leader is E1_1
+                (MetaUiTestSupport.ArcherCharId, 500f, 0f, "", "", ""),
+                (MetaUiTestSupport.WarriorCharId, 600f, 100f, "", "", "")));
 
-            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("LeaderSlot 0"));
             MatchSetup setup = MatchAssembler.Build(data, Heroes(), 0, Cfg());
 
             Assert.AreEqual(MoveTactic.Skirmish, setup.Team1Tactics.Move);
@@ -502,14 +495,11 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void Build_EnemyPresetEmptyOrUnknownTactic_DefaultPlusWarn()
+        public void Build_EnemyDeckEmptyOrUnknownTactic_DefaultPlusWarn()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(new EnemyPresetData
-            {
-                Id = 1, EnemyMoveTactic = null, EnemyOpTactic = "Bogus", // un-reimported cell + a typo
-                Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-            });
+            data.Add(EnemyDeckTestSupport.Single(data, 1, MetaUiTestSupport.WarriorCharId, 500f, 0f,
+                move: null, op: "Bogus")); // a data hole + a typo
 
             UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("empty tactic"));
             UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("Bogus"));

@@ -14,7 +14,7 @@ namespace FantasyManager.Core
     /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 22 small JSON files read once at boot (19 core + 3 graceful)
+    /// load: v1 desktop only, 22 small JSON files read once at boot (18 core + 4 non-gating)
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
     ///
@@ -24,7 +24,7 @@ namespace FantasyManager.Core
     /// empty key is non-fatal (first row wins + Log.Error + IsLoaded=false) —
     /// unlike the old ToDictionary, which threw out of boot.
     /// </summary>
-    public sealed class BundledJsonProvider : IGameDataProvider, IMapTableStatus
+    public sealed class BundledJsonProvider : IGameDataProvider, IMapTableStatus, IEnemyDeckTableStatus
     {
         private readonly string _gameDataFolder;
 
@@ -32,6 +32,9 @@ namespace FantasyManager.Core
 
         /// <inheritdoc/>
         public bool MapTableUnreadable { get; private set; }
+
+        /// <inheritdoc/>
+        public bool EnemyDeckTableBroken { get; private set; }
 
         // ── Type-keyed registry (rebuilt by LoadAll) ─────────────────────
         private readonly Dictionary<Type, IList> _rowsByType = new();            // List<T>, file order
@@ -108,9 +111,6 @@ namespace FantasyManager.Core
             var defaultHeroRoleTable = LoadTableOrNull<DefaultHeroRoleTable>("DefaultHeroRoleTable", ref allOk);
             Register(defaultHeroRoleTable?.rows, "default hero role", "classId");
 
-            var enemyPresetTable = LoadTableOrNull<EnemyPresetTable>("EnemyPresetTable", ref allOk);
-            Register(enemyPresetTable?.rows, "enemy preset", "id");
-
             // TeamInstructionTable is loaded GRACEFULLY (local ok, not the shared
             // allOk) — a project that hasn't re-imported the CSV yet must
             // still boot; the UI then shows raw tactic enum names (team-tactics
@@ -166,10 +166,15 @@ namespace FantasyManager.Core
             // exporter writes no file (§5.2 R4) and 0 maps = open map, so a missing file must not fail the boot.
             int mapCount = LoadMaps();
 
+            // EnemyDeckTable (map-terrain §2.4/§10, M6) replaces the CSV EnemyPresetTable. Editor-exported like MapTable;
+            // a broken table never fails the boot — EnemyDeckTableBroken makes the MATCH start fail instead (§10.2).
+            int enemyDeckCount = LoadEnemyDecks();
+
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 19 core tables loaded ({teamInstructionCount} team-instruction rows, " +
-                $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows, {mapCount} map rows; 22 tables total).");
+            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows, " +
+                $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows, {mapCount} map rows, " +
+                $"{enemyDeckCount} enemy-deck rows; 22 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 
@@ -242,6 +247,43 @@ namespace FantasyManager.Core
             {
                 return MarkMapTableUnreadable(path, e.Message);
             }
+        }
+
+        // Non-gating load (map-terrain §10.2 ✅M6-G1~G3): a missing file, an unreadable one (IO / parse failure / null
+        // table) or a duplicate Id = Error log + EnemyDeckTableBroken (the MATCH start fails: popup → Lobby, nothing is
+        // repaired) and NO rows are registered. IsLoaded is not gated (same as MapTableUnreadable). A table that parses
+        // with 0 rows is NOT broken (mirror fallback). Registered either way (GetRows<EnemyDeckData> never warns).
+        private int LoadEnemyDecks()
+        {
+            EnemyDeckTableBroken = false;
+            string path = Path.Combine(_gameDataFolder, "EnemyDeckTable.json");
+            EnemyDeckTable table;
+            try
+            {
+                table = JsonUtility.FromJson<EnemyDeckTable>(File.ReadAllText(path));
+            }
+            catch (Exception e)
+            {
+                return MarkEnemyDeckTableBroken(path, e is FileNotFoundException || e is DirectoryNotFoundException
+                    ? "the file is missing" : $"unreadable — {e.Message}");
+            }
+            if (table == null) return MarkEnemyDeckTableBroken(path, "parsed to null");
+
+            List<EnemyDeckData> rows = table.rows ?? new List<EnemyDeckData>();
+            var seen = new HashSet<int>();
+            foreach (EnemyDeckData row in rows)
+            {
+                if (row == null) continue;
+                if (!seen.Add(row.Id)) return MarkEnemyDeckTableBroken(path, $"duplicate Id {row.Id}");
+            }
+            return Register(rows, "enemy deck", "id", graceful: true).Count;
+        }
+
+        private int MarkEnemyDeckTableBroken(string path, string reason)
+        {
+            EnemyDeckTableBroken = true;
+            Log.Error($"BundledJsonProvider: EnemyDeckTable.json is broken ({path}): {reason} — matches will not start.");
+            return Register(new List<EnemyDeckData>(), "enemy deck", "id").Count;
         }
 
         private int MarkMapTableUnreadable(string path, string reason)

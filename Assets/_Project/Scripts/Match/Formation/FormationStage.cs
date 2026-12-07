@@ -403,18 +403,18 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// Setup enemy preview (meta-ui spec §8.6 step 4): one pawn per non-empty slot of the
-        /// picked preset, at the preset position, in the enemy team colour. Registered as a
+        /// Setup enemy preview (meta-ui spec §8.6 step 4, map-terrain §10.2): one pawn per assembled lineup row of the
+        /// picked enemy deck, at the battle start position, in the enemy team colour. Registered as a
         /// field token that is NEITHER selectable NOR draggable (picking ignores it). Ids =
         /// the assembled combatant ids (EnemyPreviewSlot.Collect), so preview = actual.
         /// Replaces any previous enemy preview. Returns the spawned slots.
         /// </summary>
-        public IReadOnlyList<EnemyPreviewSlot> SpawnEnemyPreviews(EnemyPresetData preset, SimMap map,
+        public IReadOnlyList<EnemyPreviewSlot> SpawnEnemyPreviews(EnemyDeckData deck, SimMap map,
             PlayerZone playerZone)
         {
             DespawnTeam(PawnRoster.EnemyTeam);
-            // map-terrain §6.4 / M5a-Q1: blocked enemy positions are relocated exactly like the battle assembly.
-            EnemyPreviewSlot.Collect(preset, _enemySlots, map, playerZone);
+            // map-terrain §10.2 ✅M6-D4 / M5a-Q1: clamp → X flip → blocked cell exactly like the battle assembly.
+            EnemyPreviewSlot.Collect(deck, _enemySlots, map, playerZone);
             if (_enemySlots.Count == 0) return _enemySlots;
             if (_pawnPrefab == null || _field == null)
             {

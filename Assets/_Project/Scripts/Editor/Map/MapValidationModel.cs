@@ -39,7 +39,8 @@ namespace FantasyManager.Editor.Map
     /// <summary>Deployment zone rectangle in sim coordinates (player side; the enemy zone is its X mirror, §8.1).</summary>
     public readonly struct MapZoneRect
     {
-        // Same fallbacks as Meta.PlayerZone.Default* (the Editor assembly has no Meta reference — keep in sync).
+        // Same fallbacks as Meta.PlayerZone.Default* — kept as literals so the map tools stay independent of the Meta
+        // zone type (the Editor assembly does reference Meta since M6b, for DeckLeaderRules). Keep in sync.
         public const float DefaultXMin = -1000f;
         public const float DefaultXMax = -200f;
         public const float DefaultYMin = -700f;
@@ -90,6 +91,9 @@ namespace FantasyManager.Editor.Map
 
         /// <summary>MapTable rows to cross-check against the prefabs (§8.1 row ↔ prefab). Null = skip that rule.</summary>
         public List<MapData> TableRows;
+
+        /// <summary>EnemyDeckTable rows for the §8.1 last row (enemy deck placement on a blocked cell = Warn). Null = skip that rule.</summary>
+        public List<EnemyDeckData> EnemyDecks;
 
         public MapTuningInfo Tuning = new MapTuningInfo();
     }

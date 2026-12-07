@@ -50,14 +50,6 @@ namespace FantasyManager.Tests.EditMode
                 {
                     new DefaultHeroRoleData { Id = 1, ClassId = "Warrior", Position = "HoldLine", Target = "Nearest", Reaction = "Independent" },
                 },
-                EnemyPreset = new List<EnemyPresetData>
-                {
-                    new EnemyPresetData
-                    {
-                        Id = 1, Slot0_CharId = 1, Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Protector",
-                        EnemyMoveTactic = "", EnemyOpTactic = "", LeaderSlot = 0,
-                    },
-                },
                 TeamInstruction = new List<TeamInstructionData>
                 {
                     new TeamInstructionData { Id = 1, Category = "Move", Value = "ForcedMarch" },
@@ -147,20 +139,8 @@ namespace FantasyManager.Tests.EditMode
 
         [Test] public void Ref_ActionIdZeroWithConditionIsError() => AssertError(t => t.DefaultTactic[0].ActionId = 0, "ActionId");
 
-        [Test] public void Ref_EnemySlotCharMissing() => AssertError(t => t.EnemyPreset[0].Slot0_CharId = 9, "Slot0_CharId");
-
-        [Test]
-        public void Ref_EnemyEmptySlotPassesWithoutEnumChecks() => AssertClean(t =>
-        {
-            // Slot1 is empty (CharId 0) — its garbage Position/Target/Reaction is not checked.
-            t.EnemyPreset[0].Slot1_Position = "garbage";
-            t.EnemyPreset[0].Slot1_Target = "";
-            t.EnemyPreset[0].Slot1_Reaction = "3";
-        });
-
-        [Test] public void Ref_EnemyLeaderSlotOnEmptySlot() => AssertError(t => t.EnemyPreset[0].LeaderSlot = 2, "LeaderSlot");
-        [Test] public void Ref_EnemyLeaderSlotOutOfRange() => AssertError(t => t.EnemyPreset[0].LeaderSlot = 5, "out of range");
-        [Test] public void Ref_EnemyLeaderSlotNegative() => AssertError(t => t.EnemyPreset[0].LeaderSlot = -1, "out of range");
+        // EnemyPresetTable rules (slot chars / LeaderSlot / enemy enums / tactics) retired with the CSV in map-terrain M6
+        // (§10.3); the enemy deck snapshot rules are §8.2 (EnemyDeckValidator_Rules, M6b).
 
         [Test]
         public void Ref_TeamInstructionValueMustMatchCategory() =>
@@ -198,16 +178,6 @@ namespace FantasyManager.Tests.EditMode
         [Test] public void Enum_RoleTargetEmpty() => AssertError(t => t.DefaultHeroRole[0].Target = "", "Target");
         [Test] public void Enum_RoleReactionComma() => AssertError(t => t.DefaultHeroRole[0].Reaction = "Independent, Protector", "Reaction");
         [Test] public void Enum_RolePositionIsCaseInsensitive() => AssertClean(t => t.DefaultHeroRole[0].Position = "holdline");
-
-        [Test] public void Enum_EnemyPositionUnknownInUsedSlot() => AssertError(t => t.EnemyPreset[0].Slot0_Position = "Hold", "Slot0_Position");
-        [Test] public void Enum_EnemyReactionEmptyInUsedSlot() => AssertError(t => t.EnemyPreset[0].Slot0_Reaction = "", "Slot0_Reaction");
-
-        [Test] public void Enum_EnemyMoveTacticTypo() => AssertError(t => t.EnemyPreset[0].EnemyMoveTactic = "ForceMarch", "EnemyMoveTactic");
-        [Test] public void Enum_EnemyMoveTacticNumeric() => AssertError(t => t.EnemyPreset[0].EnemyMoveTactic = "3", "EnemyMoveTactic");
-        [Test] public void Enum_EnemyMoveTacticComma() => AssertError(t => t.EnemyPreset[0].EnemyMoveTactic = "ForcedMarch, Skirmish", "EnemyMoveTactic");
-        [Test] public void Enum_EnemyMoveTacticNoneAndEmptyPass() => AssertClean(t => t.EnemyPreset[0].EnemyMoveTactic = "None");
-        [Test] public void Enum_EnemyMoveTacticIsCaseInsensitive() => AssertClean(t => t.EnemyPreset[0].EnemyMoveTactic = "forcedmarch");
-        [Test] public void Enum_EnemyOpTacticTypo() => AssertError(t => t.EnemyPreset[0].EnemyOpTactic = "AllInn", "EnemyOpTactic");
 
         [Test] public void Enum_TeamInstructionCategoryCaseSensitive() => AssertError(t => t.TeamInstruction[0].Category = "move", "Category");
         [Test] public void Enum_TeamInstructionCategoryEmpty() => AssertError(t => t.TeamInstruction[0].Category = "", "Category");

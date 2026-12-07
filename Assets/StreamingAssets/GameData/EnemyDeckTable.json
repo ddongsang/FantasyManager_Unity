@@ -1,0 +1,762 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "Name": "기존 프리셋 1",
+            "Heroes": [
+                {
+                    "HeroId": "E1_0",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 6,
+                        "ExpressedPersonality": 4,
+                        "ExpressedBasicSkill": 7,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 4,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 7,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 6,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 6,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E1_1",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 4,
+                        "ExpressedPersonality": 6,
+                        "ExpressedBasicSkill": 6,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 6,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 6,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 4,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 4,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E1_2",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 3,
+                        "ExpressedPersonality": 2,
+                        "ExpressedBasicSkill": 2,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 3,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E1_3",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 2,
+                        "ExpressedPersonality": 3,
+                        "ExpressedBasicSkill": 2,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 2,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E1_4",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 5,
+                        "ExpressedPersonality": 5,
+                        "ExpressedBasicSkill": 3,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 5,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 5,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 5,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                }
+            ],
+            "Deck": {
+                "InUse": true,
+                "Heroes": [
+                    {
+                        "HeroId": "E1_0",
+                        "PosX": -1000.0,
+                        "PosY": -400.0,
+                        "RolePosition": "HoldLine",
+                        "RoleTarget": "Nearest",
+                        "RoleReaction": "Protector",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E1_1",
+                        "PosX": -900.0,
+                        "PosY": -200.0,
+                        "RolePosition": "Flank",
+                        "RoleTarget": "LowestHP",
+                        "RoleReaction": "Opportunist",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E1_2",
+                        "PosX": -1000.0,
+                        "PosY": 0.0,
+                        "RolePosition": "Retreat",
+                        "RoleTarget": "HighestThreat",
+                        "RoleReaction": "Avenger",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E1_3",
+                        "PosX": -900.0,
+                        "PosY": 200.0,
+                        "RolePosition": "Retreat",
+                        "RoleTarget": "HighestThreat",
+                        "RoleReaction": "Independent",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E1_4",
+                        "PosX": -1000.0,
+                        "PosY": 400.0,
+                        "RolePosition": "Retreat",
+                        "RoleTarget": "LowestHP",
+                        "RoleReaction": "Assistant",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    }
+                ],
+                "MoveTactic": "ForcedMarch",
+                "OpTactic": "AllIn",
+                "LeaderHeroId": "E1_0"
+            }
+        },
+        {
+            "Id": 2,
+            "Name": "기존 프리셋 2",
+            "Heroes": [
+                {
+                    "HeroId": "E2_0",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 1,
+                        "ExpressedPersonality": 1,
+                        "ExpressedBasicSkill": 1,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 1,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E2_1",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 1,
+                        "ExpressedPersonality": 1,
+                        "ExpressedBasicSkill": 1,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 1,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 1,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E2_2",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 2,
+                        "ExpressedPersonality": 3,
+                        "ExpressedBasicSkill": 2,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 2,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E2_3",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 3,
+                        "ExpressedPersonality": 2,
+                        "ExpressedBasicSkill": 2,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 2,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 3,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                },
+                {
+                    "HeroId": "E2_4",
+                    "OwnerPlayerId": "enemy",
+                    "DisplayName": "",
+                    "Genetic": {
+                        "CharacterId": 5,
+                        "ExpressedPersonality": 5,
+                        "ExpressedBasicSkill": 3,
+                        "PersonalityPool": {
+                            "Entries": [
+                                {
+                                    "Id": 5,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "BasicSkillPool": {
+                            "Entries": [
+                                {
+                                    "Id": 3,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "ExpressedLeaderTrait": 5,
+                        "LeaderTraitPool": {
+                            "Entries": [
+                                {
+                                    "Id": 5,
+                                    "Count": 2
+                                }
+                            ]
+                        },
+                        "Generation": 1,
+                        "Parent1": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "Parent2": {
+                            "CharacterId": 0,
+                            "ExpressedPersonality": 0,
+                            "ExpressedBasicSkill": 0,
+                            "Generation": 0,
+                            "PersonalityPoolSize": 0,
+                            "BasicSkillPoolSize": 0,
+                            "ExpressedLeaderTrait": 0,
+                            "LeaderTraitPoolSize": 0
+                        },
+                        "BirthSeed": 0
+                    },
+                    "Level": 1,
+                    "Experience": 0,
+                    "Equipment": [],
+                    "BreedCooldownEndsAtTicks": 0,
+                    "AcquiredAtTicks": 0,
+                    "Badges": 0
+                }
+            ],
+            "Deck": {
+                "InUse": true,
+                "Heroes": [
+                    {
+                        "HeroId": "E2_0",
+                        "PosX": -800.0,
+                        "PosY": -150.0,
+                        "RolePosition": "HoldLine",
+                        "RoleTarget": "Nearest",
+                        "RoleReaction": "Protector",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E2_1",
+                        "PosX": -800.0,
+                        "PosY": 150.0,
+                        "RolePosition": "HoldLine",
+                        "RoleTarget": "Nearest",
+                        "RoleReaction": "Protector",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E2_2",
+                        "PosX": -1000.0,
+                        "PosY": 0.0,
+                        "RolePosition": "Flank",
+                        "RoleTarget": "Nearest",
+                        "RoleReaction": "Opportunist",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E2_3",
+                        "PosX": -1000.0,
+                        "PosY": -300.0,
+                        "RolePosition": "Retreat",
+                        "RoleTarget": "HighestThreat",
+                        "RoleReaction": "Avenger",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    },
+                    {
+                        "HeroId": "E2_4",
+                        "PosX": -1000.0,
+                        "PosY": 300.0,
+                        "RolePosition": "Retreat",
+                        "RoleTarget": "LowestHP",
+                        "RoleReaction": "Assistant",
+                        "TacticSlots": [],
+                        "Waypoints": []
+                    }
+                ],
+                "MoveTactic": "Phalanx",
+                "OpTactic": "Preserve",
+                "LeaderHeroId": "E2_0"
+            }
+        }
+    ]
+}

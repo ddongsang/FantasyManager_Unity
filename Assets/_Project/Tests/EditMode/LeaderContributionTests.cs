@@ -195,12 +195,10 @@ namespace FantasyManager.Tests.EditMode
                 MatchController c = go.AddComponent<MatchController>();
                 FakeGameData data = MetaUiTestSupport.StandardProvider();
                 data.Add(new LeaderTraitData { Id = 1, DisplayName = "선봉 맹세", EffectType = "MeleeDamageUp", Param1 = 0.08f });
-                data.Add(new EnemyPresetData
-                {
-                    Id = 1, EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
-                    Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                    Slot1_CharId = MetaUiTestSupport.ArcherCharId, Slot1_PosX = 700f, Slot1_PosY = 200f,
-                });
+                // Roles spelled out = the old CSV enemy's FallbackRole (empty axes now take the class default, ✅M6-D6).
+                data.Add(EnemyDeckTestSupport.Deck(data, 1, "ForcedMarch", "FocusFire", 0,
+                    (MetaUiTestSupport.WarriorCharId, 500f, 0f, "HoldLine", "Nearest", "Independent"),
+                    (MetaUiTestSupport.ArcherCharId, 700f, 200f, "HoldLine", "Nearest", "Independent")));
                 HeroCollection heroes = MetaUiTestSupport.Collection(
                     ("war", MetaUiTestSupport.WarriorCharId), ("arc", MetaUiTestSupport.ArcherCharId));
                 var lineup = new List<LineupEntryData>

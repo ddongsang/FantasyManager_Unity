@@ -22,7 +22,7 @@ namespace FantasyManager.Editor
     /// </summary>
     public static class CsvToJsonImporter
     {
-        private const int TotalTables = 21;
+        private const int TotalTables = 20; // EnemyPresetTable retired (map-terrain M6 §10.3)
 
         /// <summary>Default location of the validation result file (git-ignored, survives Unity launches).</summary>
         public static string DefaultResultPath =>
@@ -86,7 +86,6 @@ namespace FantasyManager.Editor
             bool okTacticAction = TryConvertTacticActionTable(csv, out var tacticActionRows);
             bool okDefaultTactic = TryConvertDefaultTacticTable(csv, out var defaultTacticRows);
             bool okDefaultHeroRole = TryConvertDefaultHeroRoleTable(csv, out var defaultHeroRoleRows);
-            bool okEnemyPreset = TryConvertEnemyPresetTable(csv, out var enemyPresetRows);
             bool okTeamInstruction = TryConvertTeamInstructionTable(csv, out var teamInstructionRows);
             bool okMatchReward = TryConvertMatchRewardTable(csv, out var matchRewardRows);
             bool okSeasonReward = TryConvertSeasonRewardTable(csv, out var seasonRewardRows);
@@ -105,7 +104,7 @@ namespace FantasyManager.Editor
                 Constant = constantRows, Character = characterRows, PersonalityDominance = personalityRows,
                 SkillBasicDominance = skillBasicRows, HeroClass = heroClassRows, TacticCondition = tacticConditionRows,
                 TacticAction = tacticActionRows, DefaultTactic = defaultTacticRows, DefaultHeroRole = defaultHeroRoleRows,
-                EnemyPreset = enemyPresetRows, TeamInstruction = teamInstructionRows, MatchReward = matchRewardRows,
+                TeamInstruction = teamInstructionRows, MatchReward = matchRewardRows,
                 SeasonReward = seasonRewardRows, GachaBanner = gachaBannerRows, GachaBannerChar = gachaBannerCharRows,
                 RecruitPool = recruitPoolRows, RecruitTag = recruitTagRows, RecruitTime = recruitTimeRows,
                 EssenceType = essenceTypeRows, Skill = skillRows, LeaderTrait = leaderTraitRows,
@@ -131,7 +130,7 @@ namespace FantasyManager.Editor
             bool writeFailed = false;
             bool jsonWritten = false;
             bool phase1Ok = okConstant && okCharacter && okPersonality && okSkillBasic && okHeroClass && okTacticCondition &&
-                            okTacticAction && okDefaultTactic && okDefaultHeroRole && okEnemyPreset && okTeamInstruction &&
+                            okTacticAction && okDefaultTactic && okDefaultHeroRole && okTeamInstruction &&
                             okMatchReward && okSeasonReward && okGachaBanner && okGachaBannerChar && okRecruitPool &&
                             okRecruitTag && okRecruitTime && okEssenceType && okSkill && okLeaderTrait;
             bool passed = errors.Count == 0 && phase1Ok;
@@ -149,7 +148,6 @@ namespace FantasyManager.Editor
                     WriteJson(outputFolder, "TacticActionTable", new TacticActionTable { rows = tacticActionRows });
                     WriteJson(outputFolder, "DefaultTacticTable", new DefaultTacticTable { rows = defaultTacticRows });
                     WriteJson(outputFolder, "DefaultHeroRoleTable", new DefaultHeroRoleTable { rows = defaultHeroRoleRows });
-                    WriteJson(outputFolder, "EnemyPresetTable", new EnemyPresetTable { rows = enemyPresetRows });
                     WriteJson(outputFolder, "TeamInstructionTable", new TeamInstructionTable { rows = teamInstructionRows });
                     WriteJson(outputFolder, "MatchRewardTable", new MatchRewardTable { rows = matchRewardRows });
                     WriteJson(outputFolder, "SeasonRewardTable", new SeasonRewardTable { rows = seasonRewardRows });
@@ -434,63 +432,12 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        /// <summary>
-        /// EnemyPresetTable header (Id + 5 slots × 6 fields + the two preset tactics, team-tactics §2.4 — appended
-        /// LAST, replacing EnemyStance). Public so the EditMode import test checks the shipped CSV against it.
-        /// </summary>
-        public static string[] EnemyPresetColumns()
-        {
-            var expected = new List<string> { "---" };
-            for (int s = 0; s <= 4; s++)
-            {
-                expected.Add($"Slot{s}_CharId");
-                expected.Add($"Slot{s}_PosX");
-                expected.Add($"Slot{s}_PosY");
-                expected.Add($"Slot{s}_Position");
-                expected.Add($"Slot{s}_Target");
-                expected.Add($"Slot{s}_Reaction");
-            }
-            expected.Add("EnemyMoveTactic");
-            expected.Add("EnemyOpTactic");
-            expected.Add("LeaderSlot"); // deck-leader §3.3 — appended LAST
-            return expected.ToArray();
-        }
+        // EnemyPresetTable conversion retired in map-terrain M6 (§10.3) — enemy decks are editor-exported snapshots
+        // (EnemyDeckTable.json, no CSV), like MapTable.
 
         /// <summary>TeamInstructionTable header (team-tactics §2.2 — display data only, no HoldMul).</summary>
         public static string[] TeamInstructionColumns() =>
             new[] { "---", "Category", "Value", "DisplayName", "Effect", "Cost" };
-
-        private static bool TryConvertEnemyPresetTable(CsvSnapshot csv, out List<EnemyPresetData> rows)
-        {
-            return TryConvertTable(
-                "EnemyPresetTable", csv,
-                EnemyPresetColumns(),
-                (row, idx) => new EnemyPresetData
-                {
-                    Id = Int(row, idx, "---"),
-
-                    Slot0_CharId = Int(row, idx, "Slot0_CharId"), Slot0_PosX = Float(row, idx, "Slot0_PosX"), Slot0_PosY = Float(row, idx, "Slot0_PosY"),
-                    Slot0_Position = Str(row, idx, "Slot0_Position"), Slot0_Target = Str(row, idx, "Slot0_Target"), Slot0_Reaction = Str(row, idx, "Slot0_Reaction"),
-
-                    Slot1_CharId = Int(row, idx, "Slot1_CharId"), Slot1_PosX = Float(row, idx, "Slot1_PosX"), Slot1_PosY = Float(row, idx, "Slot1_PosY"),
-                    Slot1_Position = Str(row, idx, "Slot1_Position"), Slot1_Target = Str(row, idx, "Slot1_Target"), Slot1_Reaction = Str(row, idx, "Slot1_Reaction"),
-
-                    Slot2_CharId = Int(row, idx, "Slot2_CharId"), Slot2_PosX = Float(row, idx, "Slot2_PosX"), Slot2_PosY = Float(row, idx, "Slot2_PosY"),
-                    Slot2_Position = Str(row, idx, "Slot2_Position"), Slot2_Target = Str(row, idx, "Slot2_Target"), Slot2_Reaction = Str(row, idx, "Slot2_Reaction"),
-
-                    Slot3_CharId = Int(row, idx, "Slot3_CharId"), Slot3_PosX = Float(row, idx, "Slot3_PosX"), Slot3_PosY = Float(row, idx, "Slot3_PosY"),
-                    Slot3_Position = Str(row, idx, "Slot3_Position"), Slot3_Target = Str(row, idx, "Slot3_Target"), Slot3_Reaction = Str(row, idx, "Slot3_Reaction"),
-
-                    Slot4_CharId = Int(row, idx, "Slot4_CharId"), Slot4_PosX = Float(row, idx, "Slot4_PosX"), Slot4_PosY = Float(row, idx, "Slot4_PosY"),
-                    Slot4_Position = Str(row, idx, "Slot4_Position"), Slot4_Target = Str(row, idx, "Slot4_Target"), Slot4_Reaction = Str(row, idx, "Slot4_Reaction"),
-
-                    EnemyMoveTactic = Str(row, idx, "EnemyMoveTactic"),
-                    EnemyOpTactic = Str(row, idx, "EnemyOpTactic"),
-                    LeaderSlot = LeaderSlotOrZero(row, idx),
-                },
-                r => r.Id.ToString(),
-                out rows);
-        }
 
         private static bool TryConvertTeamInstructionTable(CsvSnapshot csv, out List<TeamInstructionData> rows) =>
             TryConvertTable(
@@ -790,10 +737,6 @@ namespace FantasyManager.Editor
             if (!int.TryParse(raw, out int v)) throw new FormatException($"column '{column}' value '{raw}' is not a valid int");
             return v;
         }
-
-        // deck-leader §3.3: empty LeaderSlot cell = 0; non-empty must be a valid int.
-        private static int LeaderSlotOrZero(string[] row, Dictionary<string, int> idx) =>
-            string.IsNullOrWhiteSpace(row[idx["LeaderSlot"]]) ? 0 : Int(row, idx, "LeaderSlot");
 
         private static long Long(string[] row, Dictionary<string, int> idx, string column)
         {

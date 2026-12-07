@@ -282,8 +282,9 @@ namespace FantasyManager.Combat
 
         /// <summary>
         /// Builds a HeroCombatant directly from a CharacterId, with no
-        /// HeroInfo involved (match-flow spec §3.4) — enemy-preset combatants
-        /// have no genetic/ownership identity, unlike player heroes. Shares
+        /// HeroInfo involved (match-flow spec §3.4) — used only by the mirror
+        /// fallback enemy (MatchAssembler.BuildMirrorFallback); enemy decks are
+        /// HeroInfo snapshots and go through Create (map-terrain §10.2). Shares
         /// BuildStats and the same graceful-fallback shape as Create() above
         /// (no duplication of the data-error defense).
         /// </summary>
@@ -302,7 +303,7 @@ namespace FantasyManager.Combat
             else
             {
                 // Data-error defense, same shape as Create()'s missing-hero branch:
-                // an unresolvable CharacterId (e.g. bad EnemyPresetTable row) is a
+                // an unresolvable CharacterId (e.g. a bad mirror-fallback hero) is a
                 // data-integrity bug, so it stays an always-on Warn.
                 Log.Warn($"[Combat] CombatantFactory.CreateFromCharacter: missing CharacterData for characterId={characterId} " +
                     $"(combatantId='{combatantId}') — data integrity error; using graceful fallback stats.");
@@ -330,9 +331,9 @@ namespace FantasyManager.Combat
                 TacticSlots = slots,
                 Role = role,
             };
-            // skills §3.4 — enemy presets carry both skills too: genetic = the character's initial skill.
+            // skills §3.4 — mirror heroes carry both skills too: genetic = the character's initial skill.
             AttachSkills(combatant, skills, ch?.InitialBasicSkillId ?? 0, cls);
-            // deck-leader §6.1 — enemy / mirror heroes lead with the character's initial leader trait.
+            // deck-leader §6.1 — mirror heroes lead with the character's initial leader trait.
             combatant.LeaderTrait = leaderTraits?.Find(ch?.InitialLeaderTraitId ?? 0);
             return combatant;
         }

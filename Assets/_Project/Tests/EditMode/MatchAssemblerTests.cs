@@ -30,22 +30,18 @@ namespace FantasyManager.Tests.EditMode
         private static MatchConfig MakeConfig() =>
             new MatchConfig { MaxRounds = 3, RoundLengthSeconds = 60f, TickRateHz = 30f };
 
-        private static EnemyPresetData MakePreset(int id, int charId0, int charId1 = 0, int charId2 = 0,
-            int charId3 = 0, int charId4 = 0)
-        {
-            return new EnemyPresetData
-            {
-                Id = id,
-                Slot0_CharId = charId0, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                Slot1_CharId = charId1, Slot1_PosX = 500f, Slot1_PosY = 100f,
-                Slot2_CharId = charId2, Slot2_PosX = 500f, Slot2_PosY = 200f,
-                Slot3_CharId = charId3, Slot3_PosX = 500f, Slot3_PosY = 300f,
-                Slot4_CharId = charId4, Slot4_PosX = 500f, Slot4_PosY = 400f,
-            };
-        }
+        // Enemy deck snapshot (map-terrain §10); charId 0 = no hero in that slot. Battle positions (500, 100·slot).
+        private static EnemyDeckData MakePreset(IGameDataProvider data, int id, int charId0, int charId1 = 0,
+            int charId2 = 0, int charId3 = 0, int charId4 = 0) =>
+            EnemyDeckTestSupport.Deck(data, id, "ForcedMarch", "FocusFire", -1,
+                (charId0, 500f, 0f, "", "", ""),
+                (charId1, 500f, 100f, "", "", ""),
+                (charId2, 500f, 200f, "", "", ""),
+                (charId3, 500f, 300f, "", "", ""),
+                (charId4, 500f, 400f, "", "", ""));
 
         [Test]
-        public void Assembler_EnemyPreset_SelectedBySeed_Deterministic()
+        public void Assembler_EnemyDeck_SelectedBySeed_Deterministic()
         {
             var provider = new FakeGameData();
             provider.Add(new CharacterData
@@ -54,8 +50,8 @@ namespace FantasyManager.Tests.EditMode
                 ClassId = "Warrior", Grade = "N",
             });
             provider.SetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
-            provider.Add(MakePreset(id: 1, charId0: 1));
-            provider.Add(MakePreset(id: 2, charId0: 1));
+            provider.Add(MakePreset(provider, id: 1, charId0: 1));
+            provider.Add(MakePreset(provider, id: 2, charId0: 1));
 
             var heroes = new HeroCollection(NewSave());
             MatchConfig cfg = MakeConfig();
@@ -72,7 +68,7 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void Assembler_EnemyPreset_SkipsEmptySlots()
+        public void Assembler_EnemyDeck_AssemblesEveryLineupHero()
         {
             var provider = new FakeGameData();
             provider.Add(new CharacterData
@@ -86,14 +82,14 @@ namespace FantasyManager.Tests.EditMode
                 ClassId = "Warrior", Grade = "N",
             });
             provider.SetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
-            provider.Add(MakePreset(id: 1, charId0: 1, charId1: 0, charId2: 2, charId3: 0, charId4: 0));
+            provider.Add(MakePreset(provider, id: 1, charId0: 1, charId1: 0, charId2: 2, charId3: 0, charId4: 0));
 
             var heroes = new HeroCollection(NewSave());
             MatchConfig cfg = MakeConfig();
 
             MatchSetup setup = MatchAssembler.Build(provider, heroes, matchSeed: 0, cfg);
 
-            Assert.AreEqual(2, setup.Team1.Count); // only slot0 + slot2 are non-empty
+            Assert.AreEqual(2, setup.Team1.Count); // the deck has 2 heroes (E1_0, E1_2)
             Assert.AreEqual(500f, setup.Team1[0].Position.X);
             Assert.AreEqual(0f, setup.Team1[0].Position.Y);
             Assert.AreEqual(500f, setup.Team1[1].Position.X);
@@ -114,7 +110,7 @@ namespace FantasyManager.Tests.EditMode
             provider.SetConstant("Match_PlayerZone_XMax", -200f);
             provider.SetConstant("Match_PlayerZone_YMin", -700f);
             provider.SetConstant("Match_PlayerZone_YMax", 700f);
-            // No presets added -> GetRows<EnemyPresetData>() is empty.
+            // No decks added -> GetRows<EnemyDeckData>() is empty.
 
             var heroes = new HeroCollection(NewSave());
             heroes.Add(MakeHero("hero-1", characterId: 3));
@@ -147,7 +143,7 @@ namespace FantasyManager.Tests.EditMode
             provider.SetConstant("Match_PlayerZone_XMax", -200f);
             provider.SetConstant("Match_PlayerZone_YMin", -700f);
             provider.SetConstant("Match_PlayerZone_YMax", 700f);
-            provider.Add(MakePreset(id: 1, charId0: 4)); // keeps this test on the preset path
+            provider.Add(MakePreset(provider, id: 1, charId0: 4)); // keeps this test on the deck path
 
             var heroes = new HeroCollection(NewSave());
             for (int i = 0; i < 7; i++)

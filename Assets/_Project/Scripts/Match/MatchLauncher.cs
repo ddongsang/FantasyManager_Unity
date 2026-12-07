@@ -94,10 +94,23 @@ namespace FantasyManager.Match
         public SimMap Map { get; private set; }
 
         /// <summary>
-        /// map-terrain §6.2/§6.5 — true once the map load failed (stays true). MatchEntry polls it with State and shows
-        /// the one-button popup → Lobby. The match never enters Formation in that case.
+        /// map-terrain §6.2 ✅M6-G — why the match could not start: <see cref="MatchStartFailure.EnemyDeck"/> (checked
+        /// first, before the map pick) or <see cref="MatchStartFailure.Map"/>. Set once (the first reason wins), never
+        /// reset. MatchEntry polls it with State and shows the one-button popup → Lobby; the match never enters Formation.
         /// </summary>
-        public bool MapLoadFailed { get; private set; }
+        public MatchStartFailure StartFailure { get; private set; }
+
+        /// <summary>
+        /// map-terrain §6.2/§6.5 — true once the match start failed for any reason (= <c>StartFailure != None</c>,
+        /// kept for readers of the pre-M6 name). Stays true.
+        /// </summary>
+        public bool MapLoadFailed => StartFailure != MatchStartFailure.None;
+
+        // First reason wins (§6.2: "한 번 정해지면 그대로").
+        private void Fail(MatchStartFailure reason)
+        {
+            if (StartFailure == MatchStartFailure.None) StartFailure = reason;
+        }
 
         // Round-end cleanup by state pull (no event subscription): leaving RoundInProgress returns in-flight projectiles.
         private void Update()
@@ -146,6 +159,28 @@ namespace FantasyManager.Match
             debugMapId = _debugMapId;
 #endif
 
+            BeginLoad(GameServices.Data, GameServices.Assets, MatchSeed, debugMapId);
+        }
+
+        /// <summary>
+        /// §6.2 start sequence after the request (internal = test seam): the enemy deck check FIRST (✅M6-G — a broken
+        /// table / a picked deck with 0 heroes = StartFailure.EnemyDeck, no map pick, no load, no EnterFormation), then
+        /// the map pick → strict SimMap → prefab load → <see cref="OnMapLoaded"/>.
+        /// </summary>
+        internal void BeginLoad(IGameDataProvider data, IAssetService assets, int matchSeed, string debugMapId)
+        {
+            // §6.2 "예외도 로드 실패" applies to the deck check too (reason = EnemyDeck).
+            try
+            {
+                if (!TryCheckEnemyDeck(data, matchSeed)) return;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"MatchLauncher: enemy deck check threw — the match cannot start. Returning to the Lobby via the popup. {e}");
+                Fail(MatchStartFailure.EnemyDeck);
+                return;
+            }
+
             // §6.2 "예외도 로드 실패": an exception in the pick / TryCreate / prefab request = a map-load failure.
             // The callback may run synchronously (cached prefab); its continuation (EnterFormation / StartBattle) must
             // NOT run inside this try, so a synchronous result is parked and handled after the try.
@@ -153,7 +188,7 @@ namespace FantasyManager.Match
             MapLoadResult parked = null;
             try
             {
-                MapLoader.Load(GameServices.Data, GameServices.Assets, MatchSeed, debugMapId, r =>
+                MapLoader.Load(data, assets, matchSeed, debugMapId, r =>
                 {
                     if (inLoadCall) parked = r;
                     else OnMapLoaded(r);
@@ -163,11 +198,43 @@ namespace FantasyManager.Match
             {
                 inLoadCall = false;
                 Log.Error($"MatchLauncher: map load threw — treated as a load failure. Returning to the Lobby via the popup. {e}");
-                MapLoadFailed = true;
+                Fail(MatchStartFailure.Map);
                 return;
             }
             inLoadCall = false;
             if (parked != null) OnMapLoaded(parked);
+        }
+
+        /// <summary>
+        /// map-terrain §10.2 ✅M6-G — false (+ Error log naming the deck Id and the reason, StartFailure = EnemyDeck) when
+        /// the provider reports a broken EnemyDeckTable, or the deck <see cref="MatchAssembler.PickEnemyDeck"/> picks for
+        /// this seed selects 0 heroes with the SAME lineup selection as the assembly. No decks at all (a valid table with
+        /// 0 rows) is NOT a failure — the assembly uses the mirror fallback.
+        /// </summary>
+        internal bool TryCheckEnemyDeck(IGameDataProvider data, int matchSeed)
+        {
+            string reason = EnemyDeckStartProblem(data, matchSeed, out int deckId);
+            if (reason == null) return true;
+            Log.Error($"MatchLauncher: enemy deck {(deckId != 0 ? deckId.ToString() : "-")} — {reason}. " +
+                "The match cannot start; returning to the Lobby via the popup.");
+            Fail(MatchStartFailure.EnemyDeck);
+            return false;
+        }
+
+        /// <summary>Pure part of <see cref="TryCheckEnemyDeck"/>: null = OK, else the reason. <paramref name="deckId"/> = 0 when none.</summary>
+        internal static string EnemyDeckStartProblem(IGameDataProvider data, int matchSeed, out int deckId)
+        {
+            deckId = 0;
+            if (data is IEnemyDeckTableStatus { EnemyDeckTableBroken: true })
+                return "EnemyDeckTable.json is missing / unreadable / has a duplicate Id";
+
+            EnemyDeckData deck = MatchAssembler.PickEnemyDeck(data, matchSeed);
+            if (deck == null) return null; // valid table, 0 rows → mirror fallback (§10.2)
+
+            deckId = deck.Id;
+            var picks = new List<MatchAssembler.LineupPick>(LineupDefaults.MaxLineupSize);
+            MatchAssembler.SelectEnemyLineup(deck, warn: false, picks);
+            return picks.Count == 0 ? "its lineup selects 0 heroes (no Deck / empty lineup / no id found in Heroes)" : null;
         }
 
         // §6.2 load callback (exactly once). The scene may already be gone (back to the Lobby during a slow load) →
@@ -200,7 +267,7 @@ namespace FantasyManager.Match
                     MapData row = result?.Row;
                     Log.Error($"MatchLauncher: map load failed — map '{row?.MapId ?? "-"}' (address '{row?.PrefabAddress ?? "-"}'): " +
                         $"{result?.Error ?? "no result"}. Returning to the Lobby via the popup.");
-                    MapLoadFailed = true; // MatchEntry shows the one-button popup (§6.5)
+                    Fail(MatchStartFailure.Map); // MatchEntry shows the one-button popup (§6.5)
                     return false;
                 }
 
@@ -215,7 +282,7 @@ namespace FantasyManager.Match
                 Map = null;
                 _mapReady = false;
                 Log.Error($"MatchLauncher: map load threw — treated as a load failure. Returning to the Lobby via the popup. {e}");
-                MapLoadFailed = true;
+                Fail(MatchStartFailure.Map);
                 return false;
             }
         }

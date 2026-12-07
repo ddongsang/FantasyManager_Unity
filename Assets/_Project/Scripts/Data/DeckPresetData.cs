@@ -7,7 +7,7 @@ namespace FantasyManager.Data
     // POCOs persisted inside SaveData via JsonUtility. Combat enum columns
     // (role axes, condition target, team tactics) are kept as string — Data
     // cannot reference Combat (assembly layering, ADR 2026-09-11 /
-    // EnemyPresetData precedent); Combat parses them at assembly time
+    // MapData precedent); Combat parses them at assembly time
     // (CombatantFactory.ResolveTacticSlots/ResolveRole).
     //
     // DeepCopy(): edit drafts and the stored copy must never share references

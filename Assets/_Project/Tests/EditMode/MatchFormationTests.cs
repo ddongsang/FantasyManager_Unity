@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FantasyManager.Data;
 using FantasyManager.Match;
+using FantasyManager.Meta;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -36,31 +37,34 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void EnemyPreviewSlots_MatchAssembledEnemyIds_SkipEmpty()
+        public void EnemyPreviewSlots_MatchAssembledEnemyIds_SkipMissingHeroes()
         {
-            var preset = new EnemyPresetData
-            {
-                Id = 4,
-                Slot0_CharId = 1, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                Slot2_CharId = 2, Slot2_PosX = 600f, Slot2_PosY = 200f,
-            };
+            FakeGameData data = MetaUiTestSupport.StandardProvider();
+            EnemyDeckData preset = EnemyDeckTestSupport.Deck(data, 4, "ForcedMarch", "FocusFire", 0,
+                (1, 500f, 0f, "", "", ""),
+                (0, 0f, 0f, "", "", ""),
+                (2, 600f, 200f, "", "", ""));
+            // A lineup row whose hero is not in the snapshot is skipped like the assembly does (§10.2).
+            preset.Deck.Heroes.Insert(1, new LineupEntryData { HeroId = "E4_ghost", PosX = -700f, PosY = 0f });
             var slots = new List<EnemyPreviewSlot>();
-            EnemyPreviewSlot.Collect(preset, slots);
+            PlayerZone zone = PlayerZone.FromData(data);
+            EnemyPreviewSlot.Collect(preset, slots, null, zone);
 
             Assert.AreEqual(2, slots.Count);
             Assert.AreEqual("E4_0", slots[0].Id);
             Assert.AreEqual("E4_2", slots[1].Id);
-            Assert.AreEqual(600f, slots[1].PosX);
+            Assert.AreEqual(600f, slots[1].PosX, "stored −600 flipped back");
             Assert.AreEqual(2, slots[1].CharacterId);
 
             // Same ids as the real assembly (preview = actual, spec §8.7).
-            FakeGameData data = MetaUiTestSupport.StandardProvider().Add(preset);
+            data.Add(preset);
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("E4_ghost"));
             MatchSetup setup = MatchAssembler.Build(data, MetaUiTestSupport.Collection(("w", 1)), 0,
                 new MatchConfig { MaxRounds = 1, RoundLengthSeconds = 10f, TickRateHz = 30f });
             Assert.AreEqual("E4_0", setup.Team1[0].HeroId);
             Assert.AreEqual("E4_2", setup.Team1[1].HeroId);
 
-            EnemyPreviewSlot.Collect(null, slots);
+            EnemyPreviewSlot.Collect(null, slots, null, zone);
             Assert.AreEqual(0, slots.Count);
         }
 
@@ -108,19 +112,17 @@ namespace FantasyManager.Tests.EditMode
         public void EnemyPreview_PositionsAndIds_EqualAssembledTeam1(int seed)
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(new EnemyPresetData
-            {
-                Id = 1, Slot0_CharId = 1, Slot0_PosX = 1000f, Slot0_PosY = -400f,
-                Slot1_CharId = 2, Slot1_PosX = 900f, Slot1_PosY = -200f,
-            });
-            data.Add(new EnemyPresetData
-            {
-                Id = 2, Slot0_CharId = 2, Slot0_PosX = 800f, Slot0_PosY = -150f,
-                Slot3_CharId = 1, Slot3_PosX = 1000f, Slot3_PosY = 300f,
-            });
+            data.Add(EnemyDeckTestSupport.Deck(data, 1, "ForcedMarch", "FocusFire", 0,
+                (1, 1000f, -400f, "", "", ""),
+                (2, 900f, -200f, "", "", "")));
+            data.Add(EnemyDeckTestSupport.Deck(data, 2, "ForcedMarch", "FocusFire", 0,
+                (2, 800f, -150f, "", "", ""),
+                (0, 0f, 0f, "", "", ""),
+                (0, 0f, 0f, "", "", ""),
+                (1, 1000f, 300f, "", "", "")));
 
             var preview = new List<EnemyPreviewSlot>();
-            EnemyPreviewSlot.Collect(MatchAssembler.PickEnemyPreset(data, seed), preview);
+            EnemyPreviewSlot.Collect(MatchAssembler.PickEnemyDeck(data, seed), preview, null, PlayerZone.FromData(data));
             MatchSetup setup = MatchAssembler.Build(data, MetaUiTestSupport.Collection(("w", 1)), seed,
                 new MatchConfig { MaxRounds = 1, RoundLengthSeconds = 10f, TickRateHz = 30f });
 

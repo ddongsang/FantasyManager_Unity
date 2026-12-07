@@ -58,12 +58,12 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.IsTrue(r.passed, string.Join("\n", r.errors));
             Assert.IsTrue(r.JsonWritten);
-            Assert.AreEqual(21, Directory.GetFiles(_out, "*.json").Length);
+            Assert.AreEqual(20, Directory.GetFiles(_out, "*.json").Length); // EnemyPresetTable retired (map-terrain M6)
 
             DataValidationResult onDisk = ReadResult(_result);
             Assert.IsTrue(onDisk.passed);
             Assert.AreEqual(DataValidationResult.CurrentSchema, onDisk.schema);
-            Assert.AreEqual(21, onDisk.csv.Count);
+            Assert.AreEqual(20, onDisk.csv.Count);
             foreach (DataValidationResult.CsvHash h in onDisk.csv)
             {
                 Assert.AreEqual(DataValidationResult.Sha256Hex(File.ReadAllBytes(Path.Combine(_data, h.file))), h.sha256, h.file);
@@ -77,17 +77,18 @@ namespace FantasyManager.Tests.EditMode
             DataValidationResult r = CsvToJsonImporter.Convert(_data, _out, _result);
 
             Assert.IsTrue(r.passed);
-            Assert.AreEqual(22, r.csv.Count);
+            Assert.AreEqual(21, r.csv.Count);
             for (int i = 1; i < r.csv.Count; i++)
                 Assert.Less(string.CompareOrdinal(r.csv[i - 1].file, r.csv[i].file), 0);
-            Assert.AreEqual(21, Directory.GetFiles(_out, "*.json").Length, "unknown CSV is hashed but not converted");
+            Assert.AreEqual(20, Directory.GetFiles(_out, "*.json").Length, "unknown CSV is hashed but not converted");
         }
 
         [Test]
         public void ValidationError_WritesNoJsonAndKeepsOldFiles()
         {
             LogAssert.ignoreFailingMessages = true; // set in the test body: the SetUp value is not honored (CLI run 2026-11-27)
-            EditCsv(Path.Combine(_data, "EnemyPresetTable.csv"), "ForcedMarch", "ForceMarch");
+            // Phase-2 enum error (EnemyPresetTable retired in map-terrain M6 → the TeamInstructionTable Value rule).
+            EditCsv(Path.Combine(_data, "TeamInstructionTable.csv"), ",ForcedMarch,", ",ForceMarch,");
             Directory.CreateDirectory(_out);
             string old = Path.Combine(_out, "CharacterTable.json");
             File.WriteAllText(old, "OLD");
@@ -97,7 +98,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(r.passed);
             Assert.IsFalse(r.JsonWritten);
             Assert.GreaterOrEqual(r.errorCount, 1);
-            StringAssert.Contains("EnemyMoveTactic", string.Join("\n", r.errors));
+            StringAssert.Contains("TeamInstructionTable", string.Join("\n", r.errors));
             Assert.AreEqual("OLD", File.ReadAllText(old), "existing JSON untouched");
             Assert.AreEqual(1, Directory.GetFiles(_out, "*.json").Length, "no new JSON");
             Assert.IsFalse(ReadResult(_result).passed);
@@ -124,7 +125,7 @@ namespace FantasyManager.Tests.EditMode
             DataValidationResult r = CsvToJsonImporter.Convert(_data, _out, _result);
 
             AssertNothingWritten(r);
-            Assert.AreEqual(20, r.csv.Count);
+            Assert.AreEqual(19, r.csv.Count);
         }
 
         [Test]
@@ -135,7 +136,7 @@ namespace FantasyManager.Tests.EditMode
             CsvToJsonImporter.Convert(_data, _out, _result);
             Assert.IsTrue(ReadResult(_result).passed);
 
-            EditCsv(Path.Combine(_data, "EnemyPresetTable.csv"), "ForcedMarch", "ForceMarch");
+            EditCsv(Path.Combine(_data, "TeamInstructionTable.csv"), ",ForcedMarch,", ",ForceMarch,");
             CsvToJsonImporter.Convert(_data, _out, _result);
             Assert.IsFalse(ReadResult(_result).passed, "second run overwrites the first");
         }

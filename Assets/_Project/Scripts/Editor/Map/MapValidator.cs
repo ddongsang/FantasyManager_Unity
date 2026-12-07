@@ -46,8 +46,6 @@ namespace FantasyManager.Editor.Map
 
             if (input.TableRows != null && input.AddressablesAvailable) CheckTableRows(input, issues);
 
-            // TODO(M6): §8.1 last row — enemy deck placement (X-mirrored) on a blocked cell = Warn (the deck table
-            // does not exist before M6; the runtime moves the hero, so this is only a hint).
             return issues;
         }
 
@@ -181,6 +179,40 @@ namespace FantasyManager.Editor.Map
             }
 
             CheckZones(input, sim, label, o);
+            CheckEnemyPlacements(input, sim, label, o);
+        }
+
+        // §8.1 last row (M6) — an enemy deck hero whose placement, X-mirrored (clamp into the player zone → flip, the
+        // same two steps as MatchAssembler.EnemyStartPosition, WITHOUT the relocation), lies on a blocked team-1 cell.
+        // Warn only: the match moves the hero to the nearest free cell.
+        private static void CheckEnemyPlacements(MapValidationInput input, SimMap sim, string label, List<DataIssue> o)
+        {
+            if (input.EnemyDecks == null) return;
+
+            MapZoneRect zone = input.Tuning != null ? input.Tuning.PlayerZone : MapZoneRect.Default;
+            float xLo = Math.Min(zone.XMin, zone.XMax), xHi = Math.Max(zone.XMin, zone.XMax);
+            float yLo = Math.Min(zone.YMin, zone.YMax), yHi = Math.Max(zone.YMin, zone.YMax);
+            NavGrid grid = sim.Grid;
+
+            for (int d = 0; d < input.EnemyDecks.Count; d++)
+            {
+                EnemyDeckData deck = input.EnemyDecks[d];
+                List<LineupEntryData> lineup = deck?.Deck?.Heroes;
+                if (lineup == null) continue;
+
+                for (int k = 0; k < lineup.Count; k++)
+                {
+                    LineupEntryData e = lineup[k];
+                    if (e == null || float.IsNaN(e.PosX) || float.IsNaN(e.PosY)) continue; // NaN is an enemy-deck Error (§8.2)
+
+                    var p = new SimVec2(-Math.Clamp(e.PosX, xLo, xHi), Math.Clamp(e.PosY, yLo, yHi));
+                    if (grid.IsBlocked(grid.CellOf(p, 1)))
+                    {
+                        Warn(o, $"{label}: enemy deck {deck.Id} hero '{e.HeroId}' starts on a blocked cell at ({p.X}, {p.Y}) " +
+                                "(X-mirrored placement) — the match moves it to the nearest free cell.");
+                    }
+                }
+            }
         }
 
         private static void CheckZones(MapValidationInput input, SimMap sim, string label, List<DataIssue> o)

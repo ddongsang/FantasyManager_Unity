@@ -6,6 +6,7 @@
         "FantasyManager.Combat",
         "FantasyManager.Genetics",
         "FantasyManager.Match",
+        "FantasyManager.Meta",
         "Unity.Addressables",
         "Unity.Addressables.Editor"
     ],

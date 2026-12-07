@@ -29,7 +29,6 @@ namespace FantasyManager.Editor
             ValidateDominanceTables(t, o);
             ValidateLeaderTrait(t, o);
             ValidateTactics(t, o);
-            ValidateEnemyPreset(t, o);
             ValidateTeamInstruction(t, o);
             ValidateMatchReward(t, o);
             ValidateSeasonReward(t, o);
@@ -318,48 +317,7 @@ namespace FantasyManager.Editor
             }
         }
 
-        // ── EnemyPresetTable ──────────────────────────────────────────────
-        private static void ValidateEnemyPreset(ImportedTables t, List<DataIssue> o)
-        {
-            if (t.EnemyPreset == null) return;
-            const string T = "EnemyPresetTable";
-            HashSet<int> charIds = IdSet(t.Character, r => r.Id);
-
-            foreach (EnemyPresetData p in t.EnemyPreset)
-            {
-                if (p == null) continue;
-
-                int[] ids = { p.Slot0_CharId, p.Slot1_CharId, p.Slot2_CharId, p.Slot3_CharId, p.Slot4_CharId };
-                string[] pos = { p.Slot0_Position, p.Slot1_Position, p.Slot2_Position, p.Slot3_Position, p.Slot4_Position };
-                string[] tgt = { p.Slot0_Target, p.Slot1_Target, p.Slot2_Target, p.Slot3_Target, p.Slot4_Target };
-                string[] rea = { p.Slot0_Reaction, p.Slot1_Reaction, p.Slot2_Reaction, p.Slot3_Reaction, p.Slot4_Reaction };
-
-                for (int s = 0; s < 5; s++)
-                {
-                    if (ids[s] == 0) continue; // empty slot — nothing else is checked
-
-                    if (charIds != null && !charIds.Contains(ids[s]))
-                        Bad(o, T, p.Id, $"Slot{s}_CharId", ids[s], "not found in CharacterTable");
-                    if (!IsEnumName<PositionBehavior>(pos[s], true, false))
-                        Bad(o, T, p.Id, $"Slot{s}_Position", pos[s], "is not a PositionBehavior");
-                    if (!IsEnumName<TargetPriority>(tgt[s], true, false))
-                        Bad(o, T, p.Id, $"Slot{s}_Target", tgt[s], "is not a TargetPriority");
-                    if (!IsEnumName<ReactionPattern>(rea[s], true, false))
-                        Bad(o, T, p.Id, $"Slot{s}_Reaction", rea[s], "is not a ReactionPattern");
-                }
-
-                if (p.LeaderSlot < 0 || p.LeaderSlot > 4)
-                    Bad(o, T, p.Id, "LeaderSlot", p.LeaderSlot, "out of range 0~4");
-                else if (ids[p.LeaderSlot] == 0)
-                    Bad(o, T, p.Id, "LeaderSlot", p.LeaderSlot, "points at an empty slot");
-
-                // Empty / "None" = no tactic (pass); anything else must be a name.
-                if (!string.IsNullOrEmpty(p.EnemyMoveTactic) && !IsEnumName<MoveTactic>(p.EnemyMoveTactic, true, false))
-                    Bad(o, T, p.Id, "EnemyMoveTactic", p.EnemyMoveTactic, "is not a MoveTactic");
-                if (!string.IsNullOrEmpty(p.EnemyOpTactic) && !IsEnumName<OpTactic>(p.EnemyOpTactic, true, false))
-                    Bad(o, T, p.Id, "EnemyOpTactic", p.EnemyOpTactic, "is not an OpTactic");
-            }
-        }
+        // EnemyPresetTable rules retired in map-terrain M6 (§10.3) — the enemy deck snapshot validator is §8.2 (M6b).
 
         // ── TeamInstructionTable ──────────────────────────────────────────
         private static void ValidateTeamInstruction(ImportedTables t, List<DataIssue> o)

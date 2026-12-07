@@ -15,7 +15,7 @@ namespace FantasyManager.Tests.EditMode
     /// Exercises BundledJsonProvider against a scratch fixture folder (test-only
     /// constructor seam — mirrors SaveService's overridePath) instead of the real
     /// StreamingAssets/GameData, which only exists after the CSV→JSON converter
-    /// has been run at least once. All 19 core tables are seeded with an empty-rows
+    /// has been run at least once. All 18 core tables are seeded with an empty-rows
     /// fixture so LoadAll() reports IsLoaded=true with no spurious errors; each
     /// test then overwrites just the table(s) it needs.
     /// </summary>
@@ -38,7 +38,6 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("TacticActionTable", new TacticActionTable { rows = new List<TacticActionData>() });
             WriteTable("DefaultTacticTable", new DefaultTacticTable { rows = new List<DefaultTacticData>() });
             WriteTable("DefaultHeroRoleTable", new DefaultHeroRoleTable { rows = new List<DefaultHeroRoleData>() });
-            WriteTable("EnemyPresetTable", new EnemyPresetTable { rows = new List<EnemyPresetData>() });
             WriteTable("MatchRewardTable", new MatchRewardTable { rows = new List<MatchRewardData>() });
             WriteTable("SeasonRewardTable", new SeasonRewardTable { rows = new List<SeasonRewardData>() });
             WriteTable("GachaBannerTable", new GachaBannerTable { rows = new List<GachaBannerData>() });
@@ -49,6 +48,7 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("EssenceTypeTable", new EssenceTypeTable { rows = new List<EssenceTypeData>() });
             WriteTable("LeaderTraitTable", new LeaderTraitTable { rows = new List<LeaderTraitData>() }); // required (deck-leader §3.1)
             WriteTable("MapTable", new MapTable { rows = new List<MapData>() }); // graceful (map-terrain §6.1) — avoids the missing-file Warn
+            WriteTable("EnemyDeckTable", new EnemyDeckTable { rows = new List<EnemyDeckData>() }); // missing = Error (map-terrain §10.2 ✅M6-G)
         }
 
         [TearDown]
@@ -156,18 +156,33 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsNull(provider.GetById<CharacterData>(999));
         }
 
+        // map-terrain §2.4 (M6) — an enemy deck snapshot round-trips through JsonUtility (HeroInfo + DeckPresetData).
         [Test]
-        public void Provider_EnemyPreset_ById()
+        public void Provider_EnemyDeck_ById()
         {
-            WriteTable("EnemyPresetTable", new EnemyPresetTable
+            var hero = new HeroInfo();
+            hero.InitializeFirstGen("E2_0", "enemy", 1, 1, 1, 1);
+            WriteTable("EnemyDeckTable", new EnemyDeckTable
             {
-                rows = new List<EnemyPresetData>
+                rows = new List<EnemyDeckData>
                 {
-                    new EnemyPresetData
+                    new EnemyDeckData
                     {
-                        Id = 2,
-                        Slot0_CharId = 1, Slot0_PosX = 800f, Slot0_PosY = -150f,
-                        Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Protector",
+                        Id = 2, Name = "deck 2",
+                        Heroes = new List<HeroInfo> { hero },
+                        Deck = new DeckPresetData
+                        {
+                            InUse = true, MoveTactic = "Phalanx", OpTactic = "Preserve", LeaderHeroId = "E2_0",
+                            Heroes = new List<LineupEntryData>
+                            {
+                                new LineupEntryData
+                                {
+                                    HeroId = "E2_0", PosX = -800f, PosY = -150f, RolePosition = "HoldLine",
+                                    RoleTarget = "Nearest", RoleReaction = "Protector",
+                                    Waypoints = new List<WaypointData> { new WaypointData(-500f, 100f) },
+                                },
+                            },
+                        },
                     }
                 }
             });
@@ -175,10 +190,80 @@ namespace FantasyManager.Tests.EditMode
             var provider = new BundledJsonProvider(_fixtureFolder);
             provider.LoadAll();
 
-            var preset = provider.GetById<EnemyPresetData>(2);
-            Assert.IsNotNull(preset);
-            Assert.AreEqual(1, preset.Slot0_CharId);
-            Assert.AreEqual(1, provider.GetRows<EnemyPresetData>().Count);
+            Assert.IsTrue(provider.IsLoaded);
+            Assert.IsFalse(provider.EnemyDeckTableBroken);
+            EnemyDeckData deck = provider.GetById<EnemyDeckData>(2);
+            Assert.IsNotNull(deck);
+            Assert.AreEqual(1, provider.GetRows<EnemyDeckData>().Count);
+            Assert.AreEqual(1, deck.Heroes[0].Genetic.CharacterId);
+            Assert.AreEqual(2, deck.Heroes[0].Genetic.PersonalityPool.GetCount(1), "pools survive the round trip");
+            Assert.AreEqual(-800f, deck.Deck.Heroes[0].PosX);
+            Assert.AreEqual(-500f, deck.Deck.Heroes[0].Waypoints[0].X);
+            Assert.AreEqual("E2_0", deck.Deck.LeaderHeroId);
+        }
+
+        // map-terrain §10.2 ✅M6-G1~G3 — a missing / unreadable EnemyDeckTable.json or a duplicate Id = Error log +
+        // EnemyDeckTableBroken, no rows registered; the boot (IsLoaded) is not gated — the MATCH start fails instead.
+        [Test]
+        public void Provider_MissingEnemyDeckTable_IsBroken()
+        {
+            File.Delete(Path.Combine(_fixtureFolder, "EnemyDeckTable.json"));
+            LogAssert.Expect(LogType.Error, new Regex("EnemyDeckTable.*broken.*missing"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.EnemyDeckTableBroken);
+            Assert.IsTrue(provider.IsLoaded, "boot is not gated");
+            Assert.AreEqual(0, provider.GetRows<EnemyDeckData>().Count);
+        }
+
+        [Test]
+        public void Provider_UnreadableEnemyDeckTable_IsBroken()
+        {
+            File.WriteAllText(Path.Combine(_fixtureFolder, "EnemyDeckTable.json"), "{ this is not json");
+            LogAssert.Expect(LogType.Error, new Regex("EnemyDeckTable.*broken"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.EnemyDeckTableBroken);
+            Assert.IsTrue(provider.IsLoaded);
+            Assert.AreEqual(0, provider.GetRows<EnemyDeckData>().Count);
+        }
+
+        [Test]
+        public void Provider_DuplicateEnemyDeckId_IsBroken_NoRowsRegistered()
+        {
+            WriteTable("EnemyDeckTable", new EnemyDeckTable
+            {
+                rows = new List<EnemyDeckData>
+                {
+                    new EnemyDeckData { Id = 1, Name = "a" },
+                    new EnemyDeckData { Id = 2, Name = "b" },
+                    new EnemyDeckData { Id = 1, Name = "c" },
+                }
+            });
+            LogAssert.Expect(LogType.Error, new Regex("EnemyDeckTable.*broken.*duplicate Id 1"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsTrue(provider.EnemyDeckTableBroken);
+            Assert.IsTrue(provider.IsLoaded, "boot is not gated (no ReportBadKey Error)");
+            Assert.AreEqual(0, provider.GetRows<EnemyDeckData>().Count, "rows are not registered");
+        }
+
+        // A table that parses with 0 rows is NOT broken (mirror fallback path, §10.2).
+        [Test]
+        public void Provider_EmptyEnemyDeckTable_IsNotBroken()
+        {
+            var provider = new BundledJsonProvider(_fixtureFolder); // SetUp wrote an empty-rows EnemyDeckTable
+            provider.LoadAll();
+
+            Assert.IsFalse(provider.EnemyDeckTableBroken);
+            Assert.IsTrue(provider.IsLoaded);
+            Assert.AreEqual(0, provider.GetRows<EnemyDeckData>().Count);
         }
 
         // ── Generic lookup (meta-ui S4-0) ────────────────────────────────
@@ -204,7 +289,7 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
             Assert.AreEqual(22, registered.Count,
-                "22 tables (19 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable + MapTable)");
+                "22 tables (18 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable + MapTable + EnemyDeckTable)");
         }
 
         // map-terrain §6.1 / §1 — MapTable rows by MapId (file order kept).

@@ -8,7 +8,7 @@ namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
     /// map-terrain §11 <c>MapValidator_Rules</c> — every §8.1 rule through fake inputs (no prefabs). The
-    /// "enemy deck placement on a blocked cell = Warn" row is M6 (TODO(M6) in MapValidator).
+    /// "enemy deck placement on a blocked cell = Warn" row (M6b) is at the end of the file.
     /// </summary>
     public class MapValidatorTests
     {
@@ -348,6 +348,46 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual(1, errors.Count, string.Join(" | ", errors));
             StringAssert.Contains("Fortress", errors[0]);
+        }
+
+        // ── Enemy deck placement (§8.1 last row, M6b) ───────────────────────
+
+        private static EnemyDeckData DeckAt(int id, params (float x, float y)[] placements)
+        {
+            var d = new EnemyDeckData { Id = id, Name = "d", Deck = new DeckPresetData { InUse = true } };
+            for (int k = 0; k < placements.Length; k++)
+                d.Deck.Heroes.Add(new LineupEntryData { HeroId = $"E{id}_{k}", PosX = placements[k].x, PosY = placements[k].y });
+            return d;
+        }
+
+        [Test]
+        public void EnemyDeckPlacement_MirroredOntoBlockedCell_IsWarnNotError()
+        {
+            // The rock pair is at (±450, 380) r 70. Player-side (-450, 380) flips to (450, 380) — inside the right rock.
+            MapValidationInput input = MapToolTestSupport.InputFor(Map());
+            input.EnemyDecks = new List<EnemyDeckData> { DeckAt(3, (-450f, 380f), (-600f, 0f)) };
+
+            Assert.AreEqual(0, MapToolTestSupport.ErrorsOf(input).Count);
+            List<string> warns = MapToolTestSupport.WarningsOf(input);
+            Assert.AreEqual(1, warns.Count, string.Join(" | ", warns));
+            StringAssert.Contains("enemy deck 3", warns[0]);
+            StringAssert.Contains("E3_0", warns[0]);
+        }
+
+        [Test]
+        public void EnemyDeckPlacement_FreeCells_NullDecks_AndOutOfZoneClamp_AreClean()
+        {
+            MapValidationInput input = MapToolTestSupport.InputFor(Map());
+            input.EnemyDecks = new List<EnemyDeckData> { DeckAt(1, (-600f, 0f), (-1100f, 380f)) };   // 2nd clamps to X -1000 → (1000, 380): free
+            Assert.AreEqual(0, MapToolTestSupport.WarningsOf(input).Count, string.Join(" | ", MapToolTestSupport.WarningsOf(input)));
+
+            input.EnemyDecks = null;                                                                  // rule skipped
+            Assert.AreEqual(0, MapToolTestSupport.WarningsOf(input).Count);
+
+            // The un-mirrored position is on the LEFT rock too, but only the mirrored (enemy-side) cell counts for the enemy:
+            // (450, 380) as a stored player-side X clamps to -200 → (200, 380) → free.
+            input.EnemyDecks = new List<EnemyDeckData> { DeckAt(2, (450f, 380f)) };
+            Assert.AreEqual(0, MapToolTestSupport.WarningsOf(input).Count);
         }
     }
 }

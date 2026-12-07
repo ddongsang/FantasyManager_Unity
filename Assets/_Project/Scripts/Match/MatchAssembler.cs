@@ -42,11 +42,14 @@ namespace FantasyManager.Match
         /// 5 heroes are assembled.
         /// Team tactics (team-tactics §7.1): <paramref name="moveTactic"/> / <paramref name="opTactic"/> = the
         /// battle draft's enum NAMES (DeckPresetData.MoveTactic/OpTactic) via ParseTactics; the enemy's come from
-        /// the picked preset.
+        /// the picked enemy deck snapshot (map-terrain §10.2, an empty cell warns too).
         /// Leader (deck-leader §6.1): player = DeckLeaderRules.Resolve(the ACTUALLY assembled Team0 ids in order,
         /// <paramref name="leaderHeroId"/>) — a leader dropped by assembly (deleted / duplicate) or none given → the
-        /// first assembled hero, silently; enemy = the preset's LeaderSlot hero (out of range / empty slot → Warn +
-        /// first assembled hero); mirror fallback → first hero. Every hero's LeaderTrait is resolved
+        /// first assembled hero, silently; enemy = the same Resolve over the assembled Team1 ids and the deck's
+        /// LeaderHeroId (§10.2); mirror fallback → first hero.
+        /// Enemy team (map-terrain §10.2): the deck picked by <see cref="PickEnemyDeck"/>, each lineup hero through the
+        /// SAME per-hero path as the player (lookup = the snapshot's Heroes), position = <see cref="EnemyStartPosition"/>
+        /// (clamp → X flip → blocked cell), waypoints X-flipped then normalized for team 1. No deck / 0 heroes → mirror. Every hero's LeaderTrait is resolved
         /// from one per-match LeaderTraitCatalog (anyone may become the leader in a 30 s window).
         /// Map (map-terrain §6.2 ✅N7): <paramref name="map"/> = the SimMap MatchLauncher built ONCE from the picked row
         /// (MapLoader — the same instance the Setup screen used); null = open map (no map picked / tests). It becomes
@@ -69,12 +72,11 @@ namespace FantasyManager.Match
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
             List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits, map,
                 in tuning);
-            // Enemy waypoints: the current CSV preset has none → every enemy's Pending stays empty (snapshots = M6, §10.2).
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits,
-                out TeamTactics enemySlots, out string enemyLeaderId);
-            // map-terrain §6.4 ✅N8 — enemy placement off blocked cells (team 1, the X-mirrored PlayerZone), once here.
+            // map-terrain §10.2 — the picked enemy deck snapshot through the player's per-hero path; positions/waypoints
+            // X-flipped and moved off blocked cells (team 1, the X-mirrored PlayerZone, §6.4 ✅N8) once, inside.
             // Player positions are NOT moved here: the Setup screen already did (rule 3), the sim sees the draft values.
-            if (map != null) RelocateEnemiesOffBlockedCells(team1, map, PlayerZone.FromData(data));
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits, map, in tuning,
+                out TeamTactics enemySlots, out string enemyLeaderId);
 
             // team-tactics §7.1 / deck-leader §6.1 — slots + leader (filled even when not FocusFire: it drives the
             // leader effect and a between-rounds switch to FocusFire), then the view-facing FocusFire flag.
@@ -171,17 +173,17 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// Deterministic enemy preset pick (match-flow §3.3): matchSeed %
-        /// count over presets sorted by Id. Public so the Setup preview and the
+        /// Deterministic enemy deck pick (match-flow §3.3, map-terrain §10.2 — the old enemy-preset rule unchanged):
+        /// matchSeed % count over the decks sorted by Id. Public so the Setup preview and the
         /// real assembly use the SAME function — preview = actual (meta-ui
-        /// §8.7). Null when no presets exist (caller falls back to mirror).
+        /// §8.7). Null when no decks exist (caller falls back to mirror).
         /// </summary>
-        public static EnemyPresetData PickEnemyPreset(IGameDataProvider data, int matchSeed)
+        public static EnemyDeckData PickEnemyDeck(IGameDataProvider data, int matchSeed)
         {
-            IReadOnlyList<EnemyPresetData> presets = data.GetRows<EnemyPresetData>();
-            if (presets == null || presets.Count == 0) return null;
+            IReadOnlyList<EnemyDeckData> decks = data.GetRows<EnemyDeckData>();
+            if (decks == null || decks.Count == 0) return null;
 
-            var sorted = new List<EnemyPresetData>(presets);
+            var sorted = new List<EnemyDeckData>(decks);
             sorted.Sort((a, b) => a.Id.CompareTo(b.Id)); // determinism: stable id order before the modulo pick
 
             // (matchSeed & int.MaxValue), not Math.Abs — Abs(int.MinValue) throws;
@@ -196,7 +198,7 @@ namespace FantasyManager.Match
         /// <summary>
         /// Deterministic map pick (map-terrain §6.1): the rows sorted by MapId (ordinal), index =
         /// <c>SplitMix32((uint)matchSeed ^ 0x4D415053) % count</c>. A separate hash — NOT <c>seed % count</c> like
-        /// <see cref="PickEnemyPreset"/> — so the map and the enemy preset are not tied together. No CombatRng (meta-side
+        /// <see cref="PickEnemyDeck"/> — so the map and the enemy deck are not tied together. No CombatRng (meta-side
         /// choice). 0 maps → null (open map, silently — no map table / tests). Null rows are ignored.
         /// </summary>
         public static MapData PickMap(IGameDataProvider data, int matchSeed) =>
@@ -257,7 +259,8 @@ namespace FantasyManager.Match
         }
 
         /// <summary>
-        /// map-terrain §6.4 ✅N8 (enemy side) — every Team1 combatant whose team-1 cell is blocked moves to the nearest
+        /// map-terrain §6.4 ✅N8 (enemy side; since M6 used for the mirror-fallback team — deck enemies go through
+        /// <see cref="EnemyStartPosition"/>) — every Team1 combatant whose team-1 cell is blocked moves to the nearest
         /// free cell centre inside the enemy zone (= the PlayerZone mirrored in X). Rule 2 only: no overlap resolution
         /// (enemy placement never had one). No free cell in the zone → position kept + Warn (the map validator forbids
         /// such maps, §8.1). Deterministic (no RNG, BFS order fixed). Internal = test seam.
@@ -358,151 +361,235 @@ namespace FantasyManager.Match
             return null;
         }
 
-        private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
-            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills,
-            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+        /// <summary>One accepted lineup row and its hero (the shared selection result, map-terrain §10.2).</summary>
+        internal readonly struct LineupPick
         {
-            var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
-            if (lineup == null) return team0;
+            public readonly HeroInfo Hero;
+            public readonly LineupEntryData Entry;
 
-            PlayerZone zone = PlayerZone.FromData(data);
+            public LineupPick(HeroInfo hero, LineupEntryData entry)
+            {
+                Hero = hero;
+                Entry = entry;
+            }
+        }
+
+        /// <summary>
+        /// The ONE lineup-selection rule shared by the player team, the enemy deck team and the Setup enemy preview
+        /// (map-terrain §10.2): in lineup order, null entries are skipped, a HeroId the lookup cannot find (deleted /
+        /// unknown) or a hero already picked (duplicate) is skipped, at most 5 are kept. <paramref name="warn"/> =
+        /// false for the preview (the battle assembly warns once). Assembly-time only (allocates).
+        /// </summary>
+        internal static void SelectLineup(IReadOnlyList<LineupEntryData> lineup, System.Func<string, HeroInfo> lookup,
+            string source, bool warn, List<LineupPick> into)
+        {
+            into.Clear();
+            if (lineup == null) return;
+
             for (int i = 0; i < lineup.Count; i++)
             {
                 LineupEntryData entry = lineup[i];
                 if (entry == null) continue;
 
-                if (team0.Count >= MaxPlayerTeamSize)
+                if (into.Count >= MaxPlayerTeamSize)
                 {
-                    Log.Warn($"[Match] MatchAssembler: lineup has more than {MaxPlayerTeamSize} heroes; " +
-                        $"entry '{entry.HeroId}' and later are ignored.");
+                    if (warn)
+                    {
+                        Log.Warn($"[Match] MatchAssembler: {source} has more than {MaxPlayerTeamSize} heroes; " +
+                            $"entry '{entry.HeroId}' and later are ignored.");
+                    }
                     break;
                 }
 
-                HeroInfo hero = !string.IsNullOrEmpty(entry.HeroId) ? heroes?.Get(entry.HeroId) : null;
+                HeroInfo hero = !string.IsNullOrEmpty(entry.HeroId) && lookup != null ? lookup(entry.HeroId) : null;
                 if (hero == null)
                 {
-                    // Deleted/unknown hero referenced by a saved preset (meta-ui §3.2).
-                    Log.Warn($"[Match] MatchAssembler: lineup hero '{entry.HeroId}' not in collection — skipped.");
+                    // Deleted/unknown hero referenced by a saved preset (meta-ui §3.2) / a snapshot hole (§10.2).
+                    if (warn) Log.Warn($"[Match] MatchAssembler: {source} hero '{entry.HeroId}' not found — skipped.");
                     continue;
                 }
-                if (selected.Contains(hero))
+                if (ContainsHero(into, hero))
                 {
-                    Log.Warn($"[Match] MatchAssembler: duplicate lineup hero '{entry.HeroId}' — skipped.");
+                    if (warn) Log.Warn($"[Match] MatchAssembler: duplicate {source} hero '{entry.HeroId}' — skipped.");
                     continue;
                 }
+                into.Add(new LineupPick(hero, entry));
+            }
+        }
 
+        private static bool ContainsHero(List<LineupPick> picks, HeroInfo hero)
+        {
+            for (int i = 0; i < picks.Count; i++)
+            {
+                if (ReferenceEquals(picks[i].Hero, hero)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// One lineup hero → combatant, shared by both teams (map-terrain §10.2 "the same path as the player"):
+        /// CombatantFactory.Create (stats, both skills, leader trait), then the lineup's AI over the class default
+        /// (ApplyEntryAi — empty slot list / empty role axis = class default, ✅M6-D6), the ignored-skill-slot report
+        /// for lineup slots, and the normalized waypoints (already in the team's own coordinates).
+        /// </summary>
+        private static HeroCombatant BuildLineupHero(IGameDataProvider data, HeroInfo hero, LineupEntryData entry,
+            int teamId, SimVec2 position, IReadOnlyList<WaypointData> waypoints, SkillCatalog skills,
+            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+        {
+            HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId, position, skills, leaderTraits);
+
+            // Override the class default (already resolved by Create) with the
+            // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
+            ApplyEntryAi(data, combatant, entry, combatant.TacticSlots, combatant.Role);
+            if (entry.TacticSlots != null && entry.TacticSlots.Count > 0)
+            {
+                CombatantFactory.ReportIgnoredSkillSlots(combatant); // the lineup's own slots (once per assembly)
+            }
+
+            // map-terrain §4.4 — the lineup's waypoints → round 1 (the sim ctor moves Pending into the route).
+            combatant.PendingWaypoints = WaypointRules.Normalize(waypoints, map, teamId, in tuning, combatant.HeroId);
+            return combatant;
+        }
+
+        private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
+            IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills,
+            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+        {
+            var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
+            var picks = new List<LineupPick>(MaxPlayerTeamSize);
+            System.Func<string, HeroInfo> lookup = heroes != null ? new System.Func<string, HeroInfo>(heroes.Get) : null;
+            SelectLineup(lineup, lookup, "lineup", warn: true, picks);
+
+            PlayerZone zone = PlayerZone.FromData(data);
+            for (int i = 0; i < picks.Count; i++)
+            {
+                LineupEntryData entry = picks[i].Entry;
                 var pos = new SimVec2(zone.ClampX(entry.PosX), zone.ClampY(entry.PosY));
-                HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId: 0, position: pos, skills: skills,
-                    leaderTraits: leaderTraits);
-
-                // Override the class default (already resolved by Create) with the
-                // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
-                ApplyEntryAi(data, combatant, entry, combatant.TacticSlots, combatant.Role);
-                if (entry.TacticSlots != null && entry.TacticSlots.Count > 0)
-                {
-                    CombatantFactory.ReportIgnoredSkillSlots(combatant); // the lineup's own slots (once per assembly)
-                }
-
-                // map-terrain §4.4 — the draft's waypoints → round 1 (the sim ctor moves Pending into the route).
-                combatant.PendingWaypoints = WaypointRules.Normalize(entry.Waypoints, map, 0, in tuning, entry.HeroId);
-
-                selected.Add(hero);
-                team0.Add(combatant);
+                team0.Add(BuildLineupHero(data, picks[i].Hero, entry, 0, pos, entry.Waypoints, skills, leaderTraits,
+                    map, in tuning));
+                selected.Add(picks[i].Hero);
             }
             return team0;
         }
 
-        // §3.3 — EnemyPreset consumption via PickEnemyPreset. Empty/failed
-        // presets -> mirror fallback (safety net, enemy-preset.md §0).
-        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            SkillCatalog skills, LeaderTraitCatalog leaderTraits, out TeamTactics enemySlots, out string leaderId)
+        /// <summary>
+        /// The snapshot's hero lookup (map-terrain §10.2): the first <see cref="EnemyDeckData.Heroes"/> entry with that
+        /// HeroId, null when missing.
+        /// </summary>
+        internal static HeroInfo FindDeckHero(EnemyDeckData deck, string heroId)
         {
-            EnemyPresetData picked = PickEnemyPreset(data, matchSeed);
-            if (picked == null)
+            List<HeroInfo> heroes = deck?.Heroes;
+            if (heroes == null || string.IsNullOrEmpty(heroId)) return null;
+            for (int i = 0; i < heroes.Count; i++)
             {
-                enemySlots = TeamTactics.Default(); // mirror fallback = no preset → default tactics (team-tactics §10)
+                if (heroes[i] != null && heroes[i].HeroId == heroId) return heroes[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The enemy deck's accepted lineup rows (§10.2) — the same <see cref="SelectLineup"/> rule as the player with
+        /// the snapshot's <c>Heroes</c> as the hero lookup. Shared by the battle assembly and the Setup preview.
+        /// </summary>
+        internal static void SelectEnemyLineup(EnemyDeckData deck, bool warn, List<LineupPick> into)
+        {
+            if (deck == null)
+            {
+                into.Clear();
+                return;
+            }
+            SelectLineup(deck.Deck?.Heroes, id => FindDeckHero(deck, id), $"enemy deck {deck.Id} lineup", warn, into);
+        }
+
+        /// <summary>
+        /// map-terrain §10.2 ✅M6-D4 — an enemy lineup entry's start position: clamp into the PlayerZone (left side,
+        /// exactly like the player) → X flip (−X, Y) → blocked-cell relocation (§6.4, <see cref="RelocateEnemyPoint"/>).
+        /// Shared by the battle assembly and the Setup enemy preview (preview = actual, M5a-Q1). Null map → no relocation.
+        /// </summary>
+        public static SimVec2 EnemyStartPosition(LineupEntryData entry, PlayerZone playerZone, SimMap map,
+            out PlacementRelocation outcome)
+        {
+            var mirrored = new SimVec2(-playerZone.ClampX(entry.PosX), playerZone.ClampY(entry.PosY));
+            return RelocateEnemyPoint(map, mirrored, playerZone, out outcome);
+        }
+
+        // Waypoints stored on the left side → enemy side: each (−X, Y). Null points stay null (Normalize drops + warns).
+        private static List<WaypointData> MirrorWaypoints(List<WaypointData> points)
+        {
+            if (points == null) return null;
+            var mirrored = new List<WaypointData>(points.Count);
+            for (int k = 0; k < points.Count; k++)
+            {
+                WaypointData wp = points[k];
+                mirrored.Add(wp != null ? new WaypointData(-wp.X, wp.Y) : null);
+            }
+            return mirrored;
+        }
+
+        // map-terrain §10.2 — the picked enemy deck snapshot assembled through the player's per-hero path. No deck or
+        // 0 assembled heroes -> mirror fallback (safety net, enemy-preset.md §0).
+        private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning,
+            out TeamTactics enemySlots, out string leaderId)
+        {
+            EnemyDeckData picked = PickEnemyDeck(data, matchSeed);
+            List<HeroCombatant> team1 = picked != null
+                ? BuildEnemyDeckTeam(data, picked, skills, leaderTraits, map, in tuning)
+                : null;
+
+            if (team1 == null || team1.Count == 0)
+            {
+                if (picked != null)
+                {
+                    Log.Warn($"[Match] MatchAssembler: enemy deck {picked.Id} assembled 0 heroes -> mirror fallback.");
+                }
+                enemySlots = TeamTactics.Default(); // mirror fallback = no deck → default tactics (team-tactics §10)
                 List<HeroCombatant> mirror = BuildMirrorFallback(data, playerHeroes, skills, leaderTraits);
+                // map-terrain §6.4 ✅M5a-Q6 — the mirror enemies are moved off blocked cells by the same rule.
+                if (map != null) RelocateEnemiesOffBlockedCells(mirror, map, PlayerZone.FromData(data));
                 leaderId = FirstHeroId(mirror);     // deck-leader §6.1 — mirror: first hero
                 return mirror;
             }
 
-            // team-tactics §2.4 — unlike the player draft, an EMPTY preset cell warns too (un-reimported JSON / data hole).
-            if (string.IsNullOrEmpty(picked.EnemyMoveTactic) || string.IsNullOrEmpty(picked.EnemyOpTactic))
+            DeckPresetData deck = picked.Deck;
+            // team-tactics §2.4 — unlike the player draft, an EMPTY deck tactic cell warns too (data hole).
+            if (string.IsNullOrEmpty(deck.MoveTactic) || string.IsNullOrEmpty(deck.OpTactic))
             {
-                Log.Warn($"[Match] MatchAssembler: enemy preset {picked.Id} has an empty tactic cell " +
-                    $"(move '{picked.EnemyMoveTactic}', op '{picked.EnemyOpTactic}') -> default tactic.");
+                Log.Warn($"[Match] MatchAssembler: enemy deck {picked.Id} has an empty tactic cell " +
+                    $"(move '{deck.MoveTactic}', op '{deck.OpTactic}') -> default tactic.");
             }
-            enemySlots = ParseTactics(picked.EnemyMoveTactic, picked.EnemyOpTactic);
-
-            var team1 = new List<HeroCombatant>(5);
-            // combat-ai §4.2 — enemy role is overridden per preset slot (Position/
-            // Target/Reaction); tactic slots stay class-based (as for the player).
-            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 0, picked.Slot0_CharId, picked.Slot0_PosX, picked.Slot0_PosY,
-                picked.Slot0_Position, picked.Slot0_Target, picked.Slot0_Reaction);
-            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 1, picked.Slot1_CharId, picked.Slot1_PosX, picked.Slot1_PosY,
-                picked.Slot1_Position, picked.Slot1_Target, picked.Slot1_Reaction);
-            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 2, picked.Slot2_CharId, picked.Slot2_PosX, picked.Slot2_PosY,
-                picked.Slot2_Position, picked.Slot2_Target, picked.Slot2_Reaction);
-            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 3, picked.Slot3_CharId, picked.Slot3_PosX, picked.Slot3_PosY,
-                picked.Slot3_Position, picked.Slot3_Target, picked.Slot3_Reaction);
-            AddEnemySlot(data, skills, leaderTraits, team1, picked.Id, 4, picked.Slot4_CharId, picked.Slot4_PosX, picked.Slot4_PosY,
-                picked.Slot4_Position, picked.Slot4_Target, picked.Slot4_Reaction);
-
-            leaderId = ResolveEnemyLeader(picked, team1);
+            enemySlots = ParseTactics(deck.MoveTactic, deck.OpTactic);
+            // deck-leader §6.1 / map-terrain §10.2 — the player's rule over the ACTUALLY assembled enemy ids.
+            leaderId = DeckLeaderRules.Resolve(HeroIdsOf(team1), deck.LeaderHeroId);
             return team1;
         }
 
-        // deck-leader §3.3 / §6.1 — the preset's LeaderSlot (0~4) names the leader; out of range or an empty slot
-        // (CharId 0) → Warn + the first assembled hero. A filled slot is always assembled (AddEnemySlot skips only
-        // CharId 0), so its combatant id E{preset}_{slot} is in team1.
-        private static string ResolveEnemyLeader(EnemyPresetData picked, List<HeroCombatant> team1)
+        private static List<HeroCombatant> BuildEnemyDeckTeam(IGameDataProvider data, EnemyDeckData picked,
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
         {
-            int slot = picked.LeaderSlot;
-            if (slot >= 0 && slot <= 4 && SlotCharId(picked, slot) != 0) return EnemyCombatantId(picked.Id, slot);
+            var team1 = new List<HeroCombatant>(MaxPlayerTeamSize);
+            var picks = new List<LineupPick>(MaxPlayerTeamSize);
+            SelectEnemyLineup(picked, warn: true, picks);
 
-            string first = FirstHeroId(team1);
-            Log.Warn($"[Match] MatchAssembler: enemy preset {picked.Id} LeaderSlot {slot} is out of range or an empty slot " +
-                $"-> leader = first assembled hero '{first ?? "-"}'.");
-            return first;
-        }
-
-        private static int SlotCharId(EnemyPresetData p, int slot)
-        {
-            switch (slot)
+            PlayerZone zone = PlayerZone.FromData(data);
+            for (int i = 0; i < picks.Count; i++)
             {
-                case 0: return p.Slot0_CharId;
-                case 1: return p.Slot1_CharId;
-                case 2: return p.Slot2_CharId;
-                case 3: return p.Slot3_CharId;
-                case 4: return p.Slot4_CharId;
-                default: return 0;
+                LineupEntryData entry = picks[i].Entry;
+                // ✅M6-D4 order: clamp → X flip → blocked cell (here) → waypoint Normalize for team 1 (in BuildLineupHero,
+                // over the X-flipped points).
+                SimVec2 pos = EnemyStartPosition(entry, zone, map, out PlacementRelocation outcome);
+                if (outcome == PlacementRelocation.NoFreeCell)
+                {
+                    Log.Warn($"[Match] MatchAssembler: enemy '{entry.HeroId}' at ({pos.X}, {pos.Y}) is on a " +
+                        $"blocked cell of map '{map?.MapId}' and the enemy zone has no free cell — position kept.");
+                }
+                team1.Add(BuildLineupHero(data, picks[i].Hero, entry, 1, pos, MirrorWaypoints(entry.Waypoints), skills,
+                    leaderTraits, map, in tuning));
             }
+            return team1;
         }
 
-        private static string EnemyCombatantId(int presetId, int slotIndex) => $"E{presetId}_{slotIndex}";
-
-        private static void AddEnemySlot(IGameDataProvider data, SkillCatalog skills, LeaderTraitCatalog leaderTraits,
-            List<HeroCombatant> team1, int presetId, int slotIndex, int charId, float posX, float posY, string posBehavior,
-            string targetPriority, string reaction)
-        {
-            if (charId == 0) return; // empty slot -> skip
-
-            string combatantId = EnemyCombatantId(presetId, slotIndex);
-            // Enemy presets carry both skills too (skills §3.4); tactic slots stay class-default, so the auto
-            // flags computed by the factory stand (only the role is overridden below).
-            HeroCombatant combatant = CombatantFactory.CreateFromCharacter(data, charId, combatantId, teamId: 1,
-                new SimVec2(posX, posY), skills, leaderTraits);
-
-            // Override the class-default role with the preset slot's role (§4.2).
-            // Fallback = the fixed FallbackRole (HoldLine/Nearest/Independent),
-            // unchanged from the pre-8단계 behavior.
-            combatant.Role = CombatantFactory.ResolveRole(posBehavior, targetPriority, reaction,
-                CombatantFactory.FallbackRole);
-
-            team1.Add(combatant);
-        }
-
-        // Safety net when the EnemyPresetTable rows are empty/unloaded — mirrors Team0's
+        // Safety net when the EnemyDeckTable has no rows (or the picked deck assembles nobody) — mirrors Team0's
         // CharacterIds onto the opposite side (X sign flipped, "우측 배치")
         // so a match can still be assembled (enemy-preset.md §0).
         private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes,

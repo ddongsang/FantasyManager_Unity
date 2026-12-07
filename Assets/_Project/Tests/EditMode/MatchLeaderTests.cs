@@ -28,14 +28,9 @@ namespace FantasyManager.Tests.EditMode
         private static FakeGameData Data()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(new EnemyPresetData
-            {
-                Id = 1, EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
-                Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Independent",
-                Slot1_CharId = MetaUiTestSupport.ArcherCharId, Slot1_PosX = 700f, Slot1_PosY = 200f,
-                Slot1_Position = "HoldLine", Slot1_Target = "Nearest", Slot1_Reaction = "Independent",
-            });
+            data.Add(EnemyDeckTestSupport.Deck(data, 1, "ForcedMarch", "FocusFire", 0,
+                (MetaUiTestSupport.WarriorCharId, 500f, 0f, "HoldLine", "Nearest", "Independent"),
+                (MetaUiTestSupport.ArcherCharId, 700f, 200f, "HoldLine", "Nearest", "Independent")));
             return data;
         }
 
@@ -105,7 +100,7 @@ namespace FantasyManager.Tests.EditMode
             {
                 FakeGameData data = Data();
                 MatchSetup setup = Build(data);
-                Assert.AreEqual("E1_0", setup.Team1Tactics.LeaderHeroId, "LeaderSlot 0");
+                Assert.AreEqual("E1_0", setup.Team1Tactics.LeaderHeroId, "deck LeaderHeroId E1_0");
                 Find(setup.Team1, "E1_0").CurrentHp = 0f;
                 c.Begin(setup, null, data);
                 Assert.AreEqual("E1_0", c.LeaderIdOf(1), "unchanged during the round");

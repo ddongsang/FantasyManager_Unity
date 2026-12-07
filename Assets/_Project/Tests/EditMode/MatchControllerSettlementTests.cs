@@ -42,12 +42,7 @@ namespace FantasyManager.Tests.EditMode
         private static FakeGameData Data()
         {
             FakeGameData data = MetaUiTestSupport.StandardProvider();
-            data.Add(new EnemyPresetData
-            {
-                Id = 1, EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
-                Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                Slot0_Position = "HoldLine", Slot0_Target = "Nearest", Slot0_Reaction = "Independent",
-            });
+            data.Add(EnemyDeckTestSupport.Single(data, 1, MetaUiTestSupport.WarriorCharId, 500f, 0f));
             data.Add(new TeamInstructionData { Id = 1, Category = "Move", Value = "ForcedMarch", DisplayName = "강행군" });
             return data;
         }

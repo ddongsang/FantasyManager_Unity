@@ -58,12 +58,12 @@ namespace FantasyManager.UI
         {
             if (_controller == null || _ui == null) return;
 
-            // map-terrain §6.5 — the map load failure is read here with the State (no event). Shown once; the match
-            // stays in Booting (no Formation), so nothing below fires.
+            // map-terrain §6.5 — the match start failure (map / enemy deck, ✅M6-G) is read here with the State (no
+            // event). Shown once; the match stays in Booting (no Formation), so nothing below fires.
             if (!_mapFailureShown && _launcher != null && _launcher.MapLoadFailed)
             {
                 _mapFailureShown = true;
-                ShowMapLoadFailure();
+                ShowMapLoadFailure(_launcher.StartFailure);
                 return;
             }
 
@@ -121,11 +121,11 @@ namespace FantasyManager.UI
 
         // map-terrain §6.2 — one-button popup; [로비로] and Back/Esc both return to the Lobby. If the popup cannot open
         // (confirm tree missing / another modal open) the player would be stuck in an empty Booting scene → go now.
-        private void ShowMapLoadFailure()
+        private void ShowMapLoadFailure(MatchStartFailure reason)
         {
             Action toLobby = () => GameServices.SceneFlow?.LoadLobby();
-            if (ShowMapLoadFailurePopup(_ui.Modal, toLobby)) return;
-            Log.Error("MatchEntry: the map-load failure popup could not be shown — returning to the Lobby.");
+            if (ShowStartFailurePopup(_ui.Modal, reason, toLobby)) return;
+            Log.Error("MatchEntry: the match-start failure popup could not be shown — returning to the Lobby.");
             toLobby();
         }
 
@@ -133,15 +133,28 @@ namespace FantasyManager.UI
         internal const string MapLoadFailedTitle = "맵 로드 실패";
         internal const string MapLoadFailedText = "맵을 불러오지 못했습니다";
         internal const string MapLoadFailedButton = "로비로";
+        // map-terrain §10.2 / §6.5 (✅M6-G): enemy deck broken — same popup path, different text.
+        internal const string EnemyDeckFailedTitle = "매치 준비 실패";
+        internal const string EnemyDeckFailedText = "적 덱을 불러오지 못했습니다";
 
         /// <summary>
-        /// §6.2 map-load failure popup (test seam): one button (cancelLabel null) — OK and Back/Esc run
-        /// <paramref name="toLobby"/> once. false = the modal layer refused (null / a modal already open / no tree).
+        /// §6.2 map-load failure popup (test seam) = <see cref="ShowStartFailurePopup"/> with
+        /// <see cref="MatchStartFailure.Map"/>.
         /// </summary>
-        internal static bool ShowMapLoadFailurePopup(ModalLayer modal, Action toLobby)
+        internal static bool ShowMapLoadFailurePopup(ModalLayer modal, Action toLobby) =>
+            ShowStartFailurePopup(modal, MatchStartFailure.Map, toLobby);
+
+        /// <summary>
+        /// §6.2/§6.5 match-start failure popup (test seam): text by <paramref name="reason"/> (EnemyDeck = "매치 준비 실패",
+        /// anything else = the map text), one button (cancelLabel null) — OK and Back/Esc run <paramref name="toLobby"/>
+        /// once. false = the modal layer refused (null / a modal already open / no tree).
+        /// </summary>
+        internal static bool ShowStartFailurePopup(ModalLayer modal, MatchStartFailure reason, Action toLobby)
         {
             if (modal == null) return false;
-            return modal.ShowConfirm(MapLoadFailedTitle, MapLoadFailedText, MapLoadFailedButton, null, toLobby);
+            bool deck = reason == MatchStartFailure.EnemyDeck;
+            return modal.ShowConfirm(deck ? EnemyDeckFailedTitle : MapLoadFailedTitle,
+                deck ? EnemyDeckFailedText : MapLoadFailedText, MapLoadFailedButton, null, toLobby);
         }
 
         private static bool IsScreenState(MatchState s) => s == MatchState.Formation || s == MatchState.TacticEdit;

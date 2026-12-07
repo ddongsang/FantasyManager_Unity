@@ -36,7 +36,7 @@ namespace FantasyManager.UI
         public Action<DeckPresetData> OnPrimary; // Setup = 전투 시작 (MatchLauncher.StartBattle), TacticEdit = 준비 완료
         public DeckPresetData InitialDraft;      // TacticEdit start draft (S6); DeckEdit/Setup load from Presets
         public int InitialPresetIndex = -1;      // DeckEdit/Setup opening tab; -1 = Presets.LastUsedIndex (S5)
-        public int MatchSeed;                    // Setup: enemy preview = MatchAssembler.PickEnemyPreset(seed) (S5)
+        public int MatchSeed;                    // Setup: enemy preview = MatchAssembler.PickEnemyDeck(seed) (S5)
 
         // S6 TacticEdit only (null in the other modes).
         public IReadOnlyList<(string heroId, UnityEngine.Transform t)> LiveTokens; // living ally HeroViews (select-only tokens)
@@ -401,7 +401,7 @@ namespace FantasyManager.UI
                 }
             }
 
-            // Setup enemy preview (§8.6 step 4): the SAME PickEnemyPreset(seed) the battle assembly
+            // Setup enemy preview (§8.6 step 4): the SAME PickEnemyDeck(seed) the battle assembly
             // uses (preview = actual). Spawned once; tab reloads respawn ally pawns only.
             if (_mode == FormationMode.Setup) SpawnEnemyPreview(args.MatchSeed);
 
@@ -430,21 +430,22 @@ namespace FantasyManager.UI
         {
             _enemyPreview.Clear();
             if (_data == null) return;
-            EnemyPresetData preset = MatchAssembler.PickEnemyPreset(_data, matchSeed);
-            // No EnemyPresetTable rows → NO enemy preview here, while the battle assembly spawns the
+            EnemyDeckData deck = MatchAssembler.PickEnemyDeck(_data, matchSeed);
+            // No EnemyDeckTable rows → NO enemy preview here, while the battle assembly spawns the
             // mirror-fallback enemies (MatchAssembler.BuildMirrorFallback: the player's own characters
-            // mirrored to X = -XMax). Known gap, kept as-is (safety net only; spec note pending).
-            if (preset == null) return;
+            // mirrored to X = -XMax). Known gap, kept as-is (map-terrain §15 backlog, ✅M6-D5).
+            if (deck == null) return;
 
-            // map-terrain §6.4 (M5a-Q1): with a map, the preview shows the SAME relocated positions the battle uses.
+            // map-terrain §10.2 ✅M6-D4: the preview shows the SAME start positions the battle uses
+            // (clamp → X flip → blocked cell).
             if (_stage != null)
             {
-                IReadOnlyList<EnemyPreviewSlot> spawned = _stage.SpawnEnemyPreviews(preset, _map, _zone);
+                IReadOnlyList<EnemyPreviewSlot> spawned = _stage.SpawnEnemyPreviews(deck, _map, _zone);
                 for (int i = 0; i < spawned.Count; i++) _enemyPreview.Add(spawned[i]);
             }
             else
             {
-                EnemyPreviewSlot.Collect(preset, _enemyPreview, _map, _zone); // stage-less (tests): labels/ids only
+                EnemyPreviewSlot.Collect(deck, _enemyPreview, _map, _zone); // stage-less (tests): labels/ids only
             }
         }
 

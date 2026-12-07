@@ -84,12 +84,10 @@ namespace FantasyManager.Tests.EditMode
             FakeGameData data = MetaUiTestSupport.StandardProvider();
             if (withEnemyPreset)
             {
-                data.Add(new EnemyPresetData
-                {
-                    Id = 4,
-                    Slot0_CharId = MetaUiTestSupport.WarriorCharId, Slot0_PosX = 500f, Slot0_PosY = 0f,
-                    Slot2_CharId = MetaUiTestSupport.ArcherCharId, Slot2_PosX = 600f, Slot2_PosY = 200f,
-                });
+                data.Add(EnemyDeckTestSupport.Deck(data, 4, "ForcedMarch", "FocusFire", 0,
+                    (MetaUiTestSupport.WarriorCharId, 500f, 0f, "", "", ""),
+                    (0, 0f, 0f, "", "", ""),
+                    (MetaUiTestSupport.ArcherCharId, 600f, 200f, "", "", "")));
             }
             var ids = new (string, int)[2 + extraWarriors + extraArchers];
             ids[0] = ("w1", MetaUiTestSupport.WarriorCharId);
@@ -1063,7 +1061,7 @@ namespace FantasyManager.Tests.EditMode
         public void Setup_TabReload_KeepsEnemyPreview()
         {
             (FormationScreen s, _) = Build(mode: FormationMode.Setup, withEnemyPreset: true);
-            Assert.AreEqual(2, s.EnemyPreviewCount, "preset 4: slots 0 and 2");
+            Assert.AreEqual(2, s.EnemyPreviewCount, "deck 4: two heroes");
             Assert.AreEqual(1 + 2, s.NameLabelCount, "w1 + 2 enemy labels");
 
             s.OnTabClicked(1);

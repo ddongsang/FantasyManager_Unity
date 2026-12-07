@@ -262,6 +262,48 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual("Fortress", back.rows[1].MapId);
         }
 
+        // ── §8.2 enemy deck check (M6b: a missing EnemyDeckTable.json is an Error, §5.5) ─────────────
+
+        [Test]
+        public void EnemyDeckCheck_MissingFile_IsError()
+        {
+            var errors = new List<string>();
+            var warnings = new List<string>();
+            List<EnemyDeckData> rows = GeneratedDataCheck.CheckEnemyDecks(
+                Path.Combine(_root, "GameData", "EnemyDeckTable.json"), EnemyDeckGameData.DefaultFolder, errors, warnings);
+
+            Assert.IsNull(rows);
+            Assert.AreEqual(1, errors.Count, string.Join(" | ", errors));
+            StringAssert.Contains("not found", errors[0]);
+        }
+
+        [Test]
+        public void EnemyDeckCheck_UnparsableOrEmptyTable_IsError()
+        {
+            var errors = new List<string>();
+            string bad = Write("GameData/EnemyDeckTable.json", "not json {{");
+            Assert.IsNull(GeneratedDataCheck.CheckEnemyDecks(bad, EnemyDeckGameData.DefaultFolder, errors, new List<string>()));
+            Assert.IsTrue(errors.Count >= 1);
+
+            errors.Clear();
+            string empty = Write("GameData/Empty.json", "{\"rows\":[]}");
+            GeneratedDataCheck.CheckEnemyDecks(empty, EnemyDeckGameData.DefaultFolder, errors, new List<string>());
+            Assert.IsTrue(MapToolTestSupport.AnyContains(errors, "no rows"), string.Join(" | ", errors));
+        }
+
+        [Test]
+        public void EnemyDeckCheck_CopyOfTheCommittedTable_Passes()
+        {
+            string copy = Path.Combine(_root, "GameData", "EnemyDeckTable.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(copy));
+            File.Copy(EnemyDeckExporter.DefaultTablePath, copy);
+
+            var errors = new List<string>();
+            List<EnemyDeckData> rows = GeneratedDataCheck.CheckEnemyDecks(copy, EnemyDeckGameData.DefaultFolder, errors, new List<string>());
+            Assert.IsNotNull(rows);
+            Assert.AreEqual(0, errors.Count, string.Join(" | ", errors));
+        }
+
         // ── Real project (MapTable_UpToDate) ─────────────────────────────────
 
         [Test]

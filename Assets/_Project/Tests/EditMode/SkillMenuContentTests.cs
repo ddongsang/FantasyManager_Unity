@@ -255,9 +255,10 @@ namespace FantasyManager.Tests.EditMode
         public void Shipped_EnemyPreset1_UsesTauntWarrior()
         {
             BundledJsonProvider data = Shipped();
-            EnemyPresetData preset = data.GetById<EnemyPresetData>(1);
+            EnemyDeckData preset = data.GetById<EnemyDeckData>(1); // map-terrain M6: the converted preset 1
             Assert.IsNotNull(preset);
-            int[] slots = { preset.Slot0_CharId, preset.Slot1_CharId, preset.Slot2_CharId, preset.Slot3_CharId, preset.Slot4_CharId };
+            var slots = new List<int>();
+            foreach (HeroInfo h in preset.Heroes) slots.Add(h.Genetic.CharacterId);
             Assert.Contains(6, slots);
             Assert.IsNotNull(data.GetById<CharacterData>(6));
         }

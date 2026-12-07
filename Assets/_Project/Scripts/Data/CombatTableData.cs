@@ -5,8 +5,8 @@ namespace FantasyManager.Data
 {
     /// <summary>
     /// Combat-domain static data (static-data-pipeline spec §3.2) — class
-    /// stats, tactic conditions/actions, default tactics/roles, enemy
-    /// presets, match/season rewards. Enum-like columns (Position/Target/
+    /// stats, tactic conditions/actions, default tactics/roles,
+    /// match/season rewards. Enum-like columns (Position/Target/
     /// Reaction/Comparator/Category/...) are kept as string — Data cannot
     /// reference Combat's enums (assembly layering, ADR 2026-09-11); the
     /// consuming domain parses them.
@@ -183,43 +183,8 @@ namespace FantasyManager.Data
         public List<TeamInstructionData> rows;
     }
 
-    // Flat 5-slot x 6-field layout (Id + 30 fields) + the two preset tactics — mirrors
-    // EnemyPresetTable.csv exactly so JsonUtility can (de)serialize without a
-    // nested-array workaround. EnemyMoveTactic / EnemyOpTactic are appended LAST (team-tactics §2.4,
-    // replacing the old EnemyStance); JSON without them parses to null -> default tactics + Warn (graceful).
-    [Serializable]
-    public class EnemyPresetData : IIntKeyedRow
-    {
-        int IIntKeyedRow.RowKey => Id;
-
-        public int Id;
-
-        public int Slot0_CharId; public float Slot0_PosX; public float Slot0_PosY;
-        public string Slot0_Position; public string Slot0_Target; public string Slot0_Reaction;
-
-        public int Slot1_CharId; public float Slot1_PosX; public float Slot1_PosY;
-        public string Slot1_Position; public string Slot1_Target; public string Slot1_Reaction;
-
-        public int Slot2_CharId; public float Slot2_PosX; public float Slot2_PosY;
-        public string Slot2_Position; public string Slot2_Target; public string Slot2_Reaction;
-
-        public int Slot3_CharId; public float Slot3_PosX; public float Slot3_PosY;
-        public string Slot3_Position; public string Slot3_Target; public string Slot3_Reaction;
-
-        public int Slot4_CharId; public float Slot4_PosX; public float Slot4_PosY;
-        public string Slot4_Position; public string Slot4_Target; public string Slot4_Reaction;
-
-        public string EnemyMoveTactic; // team-tactics §2.4 — MoveTactic enum name (empty/unknown -> default + Warn)
-        public string EnemyOpTactic;   // OpTactic enum name
-
-        public int LeaderSlot;         // deck-leader §3.3 — 0~4, appended LAST (old JSON = 0)
-    }
-
-    [Serializable]
-    public class EnemyPresetTable
-    {
-        public List<EnemyPresetData> rows;
-    }
+    // EnemyPresetData (flat 5-slot CSV preset) retired in map-terrain M6 (§10.3) — enemy decks are full
+    // snapshots now: EnemyDeckData (EnemyDeckTableData.cs).
 
     [Serializable]
     public class MatchRewardData : IIntKeyedRow

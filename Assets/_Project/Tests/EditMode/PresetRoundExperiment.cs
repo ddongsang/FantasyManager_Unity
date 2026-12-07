@@ -16,10 +16,11 @@ namespace FantasyManager.Tests.EditMode
     /// <summary>
     /// Round-end distribution under REAL play conditions (2026-11-18): the starter team (CharacterTable rows 1–5,
     /// as DebugStarterTeam grants) through the real assembly path (LineupDefaults.AutoFill placement + class-default
-    /// AI → MatchAssembler.Build) against each real EnemyPresetTable row (picked by matchSeed parity, the same
-    /// PickEnemyPreset the game uses), for every player tactic combo. Rounds run like MatchController.StartRound
+    /// AI → MatchAssembler.Build) against each real EnemyDeckTable row (picked by matchSeed parity, the same
+    /// PickEnemyDeck the game uses), for every player tactic combo. Rounds run like MatchController.StartRound
     /// (CombatRng.ForRound(seed, roundIndex), shared EngageHoldMul, both teams' tactics). No between-round edits.
     /// NOT a regression test. Explicit — run by name only. Report: Logs/cli/preset-rounds.md.
+    /// Since map-terrain M6 the enemy X 1100 positions are 1000 (✅M6-D1), so re-runs differ from pre-M6 reports.
     /// </summary>
     [Explicit("design experiment — run by name only")]
     public class PresetRoundExperiment
@@ -51,27 +52,30 @@ namespace FantasyManager.Tests.EditMode
             var data = new BundledJsonProvider();
             data.LoadAll();
             Assert.IsTrue(data.IsLoaded, "bundled game data failed to load");
-            EnemyPresetData p1 = data.GetById<EnemyPresetData>(1);
+            EnemyDeckData p1 = data.GetById<EnemyDeckData>(1);
             Assert.IsNotNull(p1);
 
+            // Since map-terrain M6 the candidates are enemy deck snapshots; their X 1100 values are outside the placement
+            // zone and are clamped to 1000 at assembly (✅M6-D1) — like the shipped presets 1·2 (stored as 1000). So a
+            // re-run of this experiment (or of Run) no longer reproduces the pre-M6 reports (2026-11-18).
             var candidates = new[]
             {
                 // A: front pair (Grar + taunt Bron) + Lina + Karl + Ines — class-default roles.
-                Preset(
+                Preset(data,
                     (1, 800f, -150f, "HoldLine", "Nearest", "Protector"),
                     (6, 800f, 150f, "HoldLine", "Nearest", "Protector"),
                     (2, 1000f, -300f, "Retreat", "HighestThreat", "Independent"),
                     (3, 1000f, 300f, "Retreat", "HighestThreat", "Avenger"),
                     (8, 1100f, 0f, "Retreat", "LowestHP", "Assistant")),
                 // B: current 3 kept as-is + two healers (Ellen, Ines) — attrition.
-                Preset(
+                Preset(data,
                     (1, 800f, -150f, "HoldLine", "Nearest", "Protector"),
                     (1, 800f, 150f, "HoldLine", "Nearest", "Protector"),
                     (2, 1000f, 0f, "Flank", "Nearest", "Opportunist"),
                     (5, 1100f, -300f, "Retreat", "LowestHP", "Assistant"),
                     (8, 1100f, 300f, "Retreat", "LowestHP", "Assistant")),
                 // C: current 3 kept as-is + Karl + Ellen.
-                Preset(
+                Preset(data,
                     (1, 800f, -150f, "HoldLine", "Nearest", "Protector"),
                     (1, 800f, 150f, "HoldLine", "Nearest", "Protector"),
                     (2, 1000f, 0f, "Flank", "Nearest", "Opportunist"),
@@ -83,44 +87,37 @@ namespace FantasyManager.Tests.EditMode
             string[] names = { "A", "B", "C" };
             for (int i = 0; i < candidates.Length; i++)
             {
-                var wrapped = new PresetOverrideProvider(data, new List<EnemyPresetData> { p1, candidates[i] });
+                var wrapped = new PresetOverrideProvider(data, new List<EnemyDeckData> { p1, candidates[i] });
                 sb.Append(MeasureText(wrapped, $"# 후보 {names[i]}", onlyPresetId: 2));
                 sb.AppendLine();
             }
             WriteReport("preset2-candidates.md", sb.ToString());
         }
 
-        private static EnemyPresetData Preset(params (int c, float x, float y, string pos, string tgt, string rea)[] s)
+        // x = the battle-side (right) X, as the old CSV preset stored it (EnemyDeckTestSupport stores −x).
+        private static EnemyDeckData Preset(IGameDataProvider data,
+            params (int c, float x, float y, string pos, string tgt, string rea)[] s)
         {
-            var p = new EnemyPresetData { Id = 2, EnemyMoveTactic = "Phalanx", EnemyOpTactic = "Preserve" };
-            p.Slot0_CharId = s[0].c; p.Slot0_PosX = s[0].x; p.Slot0_PosY = s[0].y;
-            p.Slot0_Position = s[0].pos; p.Slot0_Target = s[0].tgt; p.Slot0_Reaction = s[0].rea;
-            p.Slot1_CharId = s[1].c; p.Slot1_PosX = s[1].x; p.Slot1_PosY = s[1].y;
-            p.Slot1_Position = s[1].pos; p.Slot1_Target = s[1].tgt; p.Slot1_Reaction = s[1].rea;
-            p.Slot2_CharId = s[2].c; p.Slot2_PosX = s[2].x; p.Slot2_PosY = s[2].y;
-            p.Slot2_Position = s[2].pos; p.Slot2_Target = s[2].tgt; p.Slot2_Reaction = s[2].rea;
-            p.Slot3_CharId = s[3].c; p.Slot3_PosX = s[3].x; p.Slot3_PosY = s[3].y;
-            p.Slot3_Position = s[3].pos; p.Slot3_Target = s[3].tgt; p.Slot3_Reaction = s[3].rea;
-            p.Slot4_CharId = s[4].c; p.Slot4_PosX = s[4].x; p.Slot4_PosY = s[4].y;
-            p.Slot4_Position = s[4].pos; p.Slot4_Target = s[4].tgt; p.Slot4_Reaction = s[4].rea;
-            return p;
+            var slots = new (int, float, float, string, string, string)[s.Length];
+            for (int i = 0; i < s.Length; i++) slots[i] = (s[i].c, s[i].x, s[i].y, s[i].pos, s[i].tgt, s[i].rea);
+            return EnemyDeckTestSupport.Deck(data, 2, "Phalanx", "Preserve", 0, slots);
         }
 
-        /// <summary>Delegates everything to the real provider except the EnemyPresetTable rows.</summary>
+        /// <summary>Delegates everything to the real provider except the EnemyDeckTable rows.</summary>
         private sealed class PresetOverrideProvider : IGameDataProvider
         {
             private readonly IGameDataProvider _inner;
-            private readonly List<EnemyPresetData> _presets;
-            public PresetOverrideProvider(IGameDataProvider inner, List<EnemyPresetData> presets)
+            private readonly List<EnemyDeckData> _presets;
+            public PresetOverrideProvider(IGameDataProvider inner, List<EnemyDeckData> presets)
             { _inner = inner; _presets = presets; }
             public bool IsLoaded => _inner.IsLoaded;
             public T GetConstant<T>(string key, T fallback) => _inner.GetConstant(key, fallback);
             public IReadOnlyList<T> GetRows<T>() where T : class, ITableRow =>
-                typeof(T) == typeof(EnemyPresetData) ? (IReadOnlyList<T>)(object)_presets : _inner.GetRows<T>();
+                typeof(T) == typeof(EnemyDeckData) ? (IReadOnlyList<T>)(object)_presets : _inner.GetRows<T>();
             public T GetById<T>(int id) where T : class, IIntKeyedRow
             {
-                if (typeof(T) == typeof(EnemyPresetData))
-                    foreach (EnemyPresetData p in _presets) if (p.Id == id) return (T)(object)p;
+                if (typeof(T) == typeof(EnemyDeckData))
+                    foreach (EnemyDeckData p in _presets) if (p.Id == id) return (T)(object)p;
                 return _inner.GetById<T>(id);
             }
             public T GetByKey<T>(string key) where T : class, IStringKeyedRow => _inner.GetByKey<T>(key);
@@ -162,27 +159,27 @@ namespace FantasyManager.Tests.EditMode
                 heroes.Add(h);
             }
 
-            var presets = new List<EnemyPresetData>(data.GetRows<EnemyPresetData>());
+            var presets = new List<EnemyDeckData>(data.GetRows<EnemyDeckData>());
             presets.Sort((a, b) => a.Id.CompareTo(b.Id));
-            Assert.IsTrue(presets.Count > 0, "no enemy presets");
+            Assert.IsTrue(presets.Count > 0, "no enemy decks");
 
             var sb = new StringBuilder();
             sb.AppendLine(title);
             sb.AppendLine();
             sb.AppendLine($"- 플레이어 = 시작 팀(CharacterTable 1~5: {Names(chars, 5)}), 자동 배치(구역 앞줄 세로 일렬)·클래스 기본 AI. " +
                           "실제 조립 경로(`MatchAssembler.Build`).");
-            sb.AppendLine($"- 적 = `EnemyPresetTable` 그대로(배치·역할·전술). 칸당 {SeedsPerPreset}판(시드만 다름, 진영 고정 = 실제 게임과 같음).");
+            sb.AppendLine($"- 적 = `EnemyDeckTable` 그대로(배치·역할·전술). 칸당 {SeedsPerPreset}판(시드만 다름, 진영 고정 = 실제 게임과 같음).");
             sb.AppendLine($"- {cfg.MaxRounds}라운드 × {cfg.RoundLengthSeconds:0}초, HP 이월, 전멸 종료. 라운드 사이 전술 편집 없음. " +
                           $"기본 전술 = {Name(TeamTactics.DefaultMove)}·{Name(TeamTactics.DefaultOp)}.");
             sb.AppendLine("- 승률 = 마지막 라운드 `WinningTeam`(시간 종료면 남은 HP 기준, 동률 0.5).");
             sb.AppendLine();
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            foreach (EnemyPresetData p in presets)
+            foreach (EnemyDeckData p in presets)
             {
                 if (onlyPresetId != 0 && p.Id != onlyPresetId) continue;
                 int presetIndex = presets.IndexOf(p);
-                sb.AppendLine($"## 프리셋 {p.Id} — {PresetDesc(data, p)} / 적 전술 {p.EnemyMoveTactic}·{p.EnemyOpTactic}");
+                sb.AppendLine($"## 적 덱 {p.Id} — {PresetDesc(data, p)} / 적 전술 {p.Deck?.MoveTactic}·{p.Deck?.OpTactic}");
                 sb.AppendLine();
                 sb.AppendLine("| 플레이어 전술 | 1R 전멸 | 2R 전멸 | 3R 전멸 | 3R 시간 종료 | 플레이어 전멸당함 | 플레이어 승률 | 평균 길이 |");
                 sb.AppendLine("|---|---|---|---|---|---|---|---|");
@@ -202,7 +199,7 @@ namespace FantasyManager.Tests.EditMode
                             int seed = 1000 + k * presets.Count + presetIndex;
                             List<LineupEntryData> lineup = LineupDefaults.AutoFill(data, heroes);
                             MatchSetup setup = MatchAssembler.Build(data, heroes, lineup, seed, cfg, mv.ToString(), ov.ToString());
-                            Assert.AreEqual(p.Id, MatchAssembler.PickEnemyPreset(data, seed).Id, "preset pick drifted");
+                            Assert.AreEqual(p.Id, MatchAssembler.PickEnemyDeck(data, seed).Id, "deck pick drifted");
 
                             var all = new List<HeroCombatant>(setup.Team0.Count + setup.Team1.Count);
                             all.AddRange(setup.Team0);
@@ -267,12 +264,12 @@ namespace FantasyManager.Tests.EditMode
             return string.Join(", ", parts);
         }
 
-        private static string PresetDesc(IGameDataProvider data, EnemyPresetData p)
+        private static string PresetDesc(IGameDataProvider data, EnemyDeckData p)
         {
-            var ids = new[] { p.Slot0_CharId, p.Slot1_CharId, p.Slot2_CharId, p.Slot3_CharId, p.Slot4_CharId };
             var parts = new List<string>(5);
-            foreach (int id in ids)
+            foreach (HeroInfo hero in p.Heroes)
             {
+                int id = hero?.Genetic?.CharacterId ?? 0;
                 if (id == 0) continue;
                 string name = id.ToString();
                 foreach (CharacterData c in data.GetRows<CharacterData>())

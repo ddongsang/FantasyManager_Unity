@@ -230,20 +230,20 @@ namespace FantasyManager.Tests.EditMode
                     chars[i].InitialBasicSkillId, chars[i].InitialLeaderTraitId);
                 heroes.Add(h);
             }
-            var presets = new List<EnemyPresetData>(data.GetRows<EnemyPresetData>());
+            var presets = new List<EnemyDeckData>(data.GetRows<EnemyDeckData>());
             presets.Sort((a, b) => a.Id.CompareTo(b.Id));
-            Assert.IsTrue(presets.Count > 0, "no enemy presets");
+            Assert.IsTrue(presets.Count > 0, "no enemy decks");
 
             var sb = new StringBuilder();
-            sb.AppendLine("## M3-2 실제 판 — 시작 팀(자동 배치·클래스 기본 AI) vs 적 프리셋");
+            sb.AppendLine("## M3-2 실제 판 — 시작 팀(자동 배치·클래스 기본 AI) vs 적 덱");
             sb.AppendLine();
-            sb.AppendLine($"칸당 {Seeds}판(프리셋은 실제 `PickEnemyPreset`으로 뽑히는 시드만). 승률 = 플레이어. 라운드 사이 편집 없음.");
+            sb.AppendLine($"칸당 {Seeds}판(적 덱은 실제 `PickEnemyDeck`으로 뽑히는 시드만). 승률 = 플레이어. 라운드 사이 편집 없음.");
             sb.AppendLine();
 
-            foreach (EnemyPresetData p in presets)
+            foreach (EnemyDeckData p in presets)
             {
                 int presetIndex = presets.IndexOf(p);
-                sb.AppendLine($"### 프리셋 {p.Id} — 적 전술 {p.EnemyMoveTactic}·{p.EnemyOpTactic}");
+                sb.AppendLine($"### 적 덱 {p.Id} — 적 전술 {p.Deck?.MoveTactic}·{p.Deck?.OpTactic}");
                 sb.AppendLine();
 
                 // Per map: per-combo win rate + round-end distribution.

@@ -40,13 +40,11 @@ namespace FantasyManager.Tests.EditMode
             Shape = MapObstacleData.ShapeCircle, Points = new List<float>(), CX = cx, CY = cy, Radius = r,
         };
 
-        private static EnemyPresetData Preset(int id, float x0, float y0, float x1, float y1) => new EnemyPresetData
-        {
-            Id = id,
-            Slot0_CharId = 1, Slot0_PosX = x0, Slot0_PosY = y0,
-            Slot1_CharId = 1, Slot1_PosX = x1, Slot1_PosY = y1,
-            EnemyMoveTactic = "ForcedMarch", EnemyOpTactic = "FocusFire",
-        };
+        // Two-hero enemy deck; x0/x1 = the battle-side (right) X — stored left (−X) and flipped back at assembly (§10.2).
+        private static EnemyDeckData Preset(IGameDataProvider data, int id, float x0, float y0, float x1, float y1) =>
+            EnemyDeckTestSupport.Deck(data, id, "ForcedMarch", "FocusFire", 0,
+                (1, x0, y0, "", "", ""),
+                (1, x1, y1, "", "", ""));
 
         private static FakeGameData DataWithCharacter()
         {
@@ -131,13 +129,13 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsEmpty(errors.ToString());
         }
 
-        // §11 PickMap_IndependentOfPreset — seeds 0~999: every map × enemy preset combination occurs (the preset is
-        // seed % count, so a map picked the same way would be tied to the preset).
+        // §11 PickMap_IndependentOfPreset — seeds 0~999: every map × enemy deck combination occurs (the deck is
+        // seed % count, so a map picked the same way would be tied to the deck).
         [Test]
         public void PickMap_IndependentOfPreset()
         {
             FakeGameData data = DataWithCharacter();
-            data.Add(Preset(1, 500f, 0f, 500f, 100f), Preset(2, 500f, 0f, 500f, 100f));
+            data.Add(Preset(data, 1, 500f, 0f, 500f, 100f), Preset(data, 2, 500f, 0f, 500f, 100f));
             data.Add(Row("Forest"), Row("Fortress"));
 
             var seen = new HashSet<string>();
@@ -145,7 +143,7 @@ namespace FantasyManager.Tests.EditMode
             string mapAtPreset1 = null;
             for (int seed = 0; seed < 1000; seed++)
             {
-                int preset = MatchAssembler.PickEnemyPreset(data, seed).Id;
+                int preset = MatchAssembler.PickEnemyDeck(data, seed).Id;
                 string map = MatchAssembler.PickMap(data, seed).MapId;
                 seen.Add($"{preset}/{map}");
                 if (preset == 1)
@@ -161,7 +159,7 @@ namespace FantasyManager.Tests.EditMode
             data.Add(Row("Canyon"));
             seen.Clear();
             for (int seed = 0; seed < 1000; seed++)
-                seen.Add($"{MatchAssembler.PickEnemyPreset(data, seed).Id}/{MatchAssembler.PickMap(data, seed).MapId}");
+                seen.Add($"{MatchAssembler.PickEnemyDeck(data, seed).Id}/{MatchAssembler.PickMap(data, seed).MapId}");
             Assert.AreEqual(6, seen.Count, "2 presets × 3 maps all occur");
         }
 
@@ -268,7 +266,7 @@ namespace FantasyManager.Tests.EditMode
         private static MatchSetup BuildWithEnemyPreset(SimMap map)
         {
             FakeGameData data = DataWithCharacter();
-            data.Add(Preset(1, 500f, 0f, 500f, 100f));
+            data.Add(Preset(data, 1, 500f, 0f, 500f, 100f));
             return MatchAssembler.Build(data, EmptyHeroes(), new List<LineupEntryData>(), 3, Cfg(), map: map);
         }
 
@@ -304,10 +302,10 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void EnemyPreview_WithMap_EqualsAssembledPositions()
         {
-            // M5a-Q1: the Setup enemy preview = the battle positions (same RelocateEnemyPoint).
+            // M5a-Q1 / ✅M6-D4: the Setup enemy preview = the battle positions (same EnemyStartPosition).
             SimMap map = EnemyRockMap();
             FakeGameData data = DataWithCharacter();
-            EnemyPresetData preset = Preset(1, 500f, 0f, 500f, 100f);
+            EnemyDeckData preset = Preset(data, 1, 500f, 0f, 500f, 100f);
             data.Add(preset);
             MatchSetup setup = MatchAssembler.Build(data, EmptyHeroes(), new List<LineupEntryData>(), 3, Cfg(), map: map);
 
@@ -320,7 +318,7 @@ namespace FantasyManager.Tests.EditMode
             }
 
             EnemyPreviewSlot.Collect(preset, slots, null, PlayerZone.FromData(data));
-            Assert.AreEqual(new SimVec2(500f, 0f), new SimVec2(slots[0].PosX, slots[0].PosY), "no map → raw preset");
+            Assert.AreEqual(new SimVec2(500f, 0f), new SimVec2(slots[0].PosX, slots[0].PosY), "no map → flipped deck position");
         }
 
         // ── FormationMath.ResolveNonOverlapping with a map (§6.4 rule 3) ──
@@ -547,6 +545,107 @@ namespace FantasyManager.Tests.EditMode
             }
         }
 
+        // ── §11 EnemyDeckLoadFailure_ReturnsToLobby (M6a, ✅M6-G) ──────────
+        // Seam level (like the map failure above): BeginLoad = the Start sequence after the request; the lobby request
+        // is the popup's single action (MatchEntry polls StartFailure — the Update poll itself is Play Mode).
+
+        /// <summary>FakeGameData + the optional broken-table status (FakeGameData is sealed).</summary>
+        private sealed class DeckStatusData : IGameDataProvider, IEnemyDeckTableStatus
+        {
+            public readonly FakeGameData Inner;
+            public bool EnemyDeckTableBroken { get; set; }
+            public DeckStatusData(FakeGameData inner) { Inner = inner; }
+            public bool IsLoaded => Inner.IsLoaded;
+            public T GetConstant<T>(string key, T fallback) => Inner.GetConstant(key, fallback);
+            public IReadOnlyList<T> GetRows<T>() where T : class, ITableRow => Inner.GetRows<T>();
+            public T GetById<T>(int id) where T : class, IIntKeyedRow => Inner.GetById<T>(id);
+            public T GetByKey<T>(string key) where T : class, IStringKeyedRow => Inner.GetByKey<T>(key);
+            public DefaultTacticData[] GetDefaultTactics(string classId) => Inner.GetDefaultTactics(classId);
+            public MatchRewardData GetMatchReward(string pvpMode, string outcome) => Inner.GetMatchReward(pvpMode, outcome);
+            public IReadOnlyList<GachaBannerCharData> GetGachaBannerChars(int bannerId) => Inner.GetGachaBannerChars(bannerId);
+        }
+
+        // Runs the start sequence on a fresh launcher; asserts the enemy-deck failure path: no map pick / prefab load,
+        // no map, StartFailure = EnemyDeck (= MapLoadFailed for MatchEntry), so Formation is never entered.
+        private static void AssertDeckStartFails(IGameDataProvider data, string logPattern)
+        {
+            var go = new GameObject("TestLauncher");
+            try
+            {
+                var launcher = go.AddComponent<MatchLauncher>();
+                var assets = new FakeAssets();
+                LogAssert.Expect(LogType.Error, new Regex(logPattern));
+                launcher.BeginLoad(data, assets, 5, null);
+
+                Assert.AreEqual(MatchStartFailure.EnemyDeck, launcher.StartFailure);
+                Assert.IsTrue(launcher.MapLoadFailed, "MatchEntry reads the same flag");
+                Assert.AreEqual(0, assets.LoadCalls, "no map pick / prefab load");
+                Assert.IsNull(launcher.Map);
+                Assert.IsFalse(launcher.BattleStarted);
+
+                // First reason wins: a later map failure does not overwrite it.
+                LogAssert.Expect(LogType.Error, new Regex("map load failed"));
+                launcher.TryApplyLoadedMap(MapLoadResult.Failure(null, "late"));
+                Assert.AreEqual(MatchStartFailure.EnemyDeck, launcher.StartFailure);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void EnemyDeckLoadFailure_ReturnsToLobby()
+        {
+            // 1) Broken table (missing / unreadable / duplicate Id — the provider's flag, BundledJsonProviderTests).
+            var broken = new DeckStatusData(DataWithCharacter()) { EnemyDeckTableBroken = true };
+            broken.Inner.Add(Row("Forest"));
+            AssertDeckStartFails(broken, "enemy deck - .*missing / unreadable");
+
+            // 2) The picked deck selects 0 heroes: lineup ids not in Heroes / no Deck / empty lineup.
+            FakeGameData noHeroes = DataWithCharacter();
+            noHeroes.Add(Row("Forest"));
+            EnemyDeckData deck = Preset(noHeroes, 7, 500f, 0f, 500f, 100f);
+            deck.Heroes.Clear();
+            noHeroes.Add(deck);
+            AssertDeckStartFails(noHeroes, "enemy deck 7 .*0 heroes");
+
+            deck.Deck = null;
+            AssertDeckStartFails(noHeroes, "enemy deck 7 .*0 heroes");
+
+            deck.Deck = new DeckPresetData { Heroes = new List<LineupEntryData>() };
+            AssertDeckStartFails(noHeroes, "enemy deck 7 .*0 heroes");
+
+            // 3) Not failures: a valid table with 0 rows (mirror fallback), and a normal deck.
+            Assert.IsNull(MatchLauncher.EnemyDeckStartProblem(DataWithCharacter(), 5, out int none), "0 rows → mirror");
+            Assert.AreEqual(0, none);
+            Assert.IsNull(MatchLauncher.EnemyDeckStartProblem(
+                new DeckStatusData(DataWithCharacter()) { EnemyDeckTableBroken = false }, 5, out _));
+            FakeGameData ok = DataWithCharacter();
+            ok.Add(Preset(ok, 1, 500f, 0f, 500f, 100f));
+            Assert.IsNull(MatchLauncher.EnemyDeckStartProblem(ok, 5, out int okId));
+            Assert.AreEqual(1, okId);
+
+            // 4) The popup: "매치 준비 실패" text, one button, OK → the lobby request exactly once.
+            var layer = new VisualElement();
+            var modals = new ModalLayer(layer, BuildConfirmRoot);
+            int lobby = 0;
+            Assert.IsTrue(MatchEntry.ShowStartFailurePopup(modals, MatchStartFailure.EnemyDeck, () => lobby++));
+            // Literals (spec §10.2 / §6.5 ✅M6-G), not the production constants.
+            Assert.AreEqual("매치 준비 실패", layer.Q<Label>("confirm-title").text);
+            Assert.AreEqual("적 덱을 불러오지 못했습니다", layer.Q<Label>("confirm-body").text);
+            Assert.AreEqual("로비로", layer.Q<Button>("confirm-ok").text);
+            Assert.IsTrue(modals.Current.IsSingleButton);
+            modals.Current.Confirm();
+            Assert.AreEqual(1, lobby, "lobby requested once");
+            Assert.IsFalse(modals.HasModal);
+
+            // Map reason keeps the map text.
+            Assert.IsTrue(MatchEntry.ShowStartFailurePopup(modals, MatchStartFailure.Map, () => lobby++));
+            Assert.AreEqual("맵 로드 실패", layer.Q<Label>("confirm-title").text);
+            modals.Current.Confirm();
+        }
+
         [Test]
         public void Launcher_OpenMapResult_IsReady_NotFailed()
         {
@@ -569,7 +668,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Assembler_MirrorFallbackEnemy_MovedOffBlockedCell()
         {
-            FakeGameData data = MetaUiTestSupport.StandardProvider(); // no EnemyPreset rows → BuildMirrorFallback
+            FakeGameData data = MetaUiTestSupport.StandardProvider(); // no EnemyDeck rows → BuildMirrorFallback
             HeroCollection heroes = MetaUiTestSupport.Collection(("war", MetaUiTestSupport.WarriorCharId));
             var lineup = new List<LineupEntryData> { new LineupEntryData { HeroId = "war", PosX = -500f, PosY = 0f } };
             // One hero → the mirror enemy stands at (200, 0) (−PlayerZone.XMax, zone centre). Rock right on it.

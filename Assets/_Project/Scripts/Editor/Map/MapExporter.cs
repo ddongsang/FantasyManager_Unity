@@ -68,14 +68,18 @@ namespace FantasyManager.Editor.Map
         public static bool ExportAll()
         {
             MapCollection collection = MapSourceCollector.Collect();
+            // §8.1 last row: the committed enemy decks feed the placement Warn (an unreadable table = rule skipped here;
+            // §8.2 reports it in the generated-data check).
+            collection.EnemyDecks = EnemyDeckTableFile.TryRead(EnemyDeckExporter.DefaultTablePath, out List<EnemyDeckData> decks, out _) ? decks : null;
             string tablePath = AbsoluteTablePath();
             ExportOutcome outcome = Export(collection, tablePath);
 
-            // Result file (§5.5) — always, pass or fail; the hashes include the JSON written just above.
-            string projectRoot = MapSourceCollector.ProjectRoot;
-            GeneratedDataCheck.WriteResultFile(projectRoot, outcome.Errors, outcome.Warnings);
-
             if (outcome.Written) AssetDatabase.ImportAsset(MapTableAssetPath, ImportAssetOptions.ForceUpdate);
+
+            // Result file (§5.5) — always, pass or fail, from the FULL check (§8.1 + §8.2 + MapTable up-to-date). A map-only
+            // result would record the EnemyDeckTable.json hash as "passed" without checking it (M6b review). The hashes
+            // include the MapTable.json written just above.
+            GeneratedDataCheck.RunAndWriteResult();
             if (outcome.Passed)
             {
                 Log.Info(outcome.Written

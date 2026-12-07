@@ -74,7 +74,8 @@ namespace FantasyManager.Editor
 
         /// <summary>
         /// Runs the checks and returns the result (does NOT write the file). Always: §8.1 map check over the prefabs +
-        /// the committed MapTable rows (row ↔ prefab) + "MapTable.json equals a fresh export" (§5.5 up-to-date).
+        /// the committed MapTable rows (row ↔ prefab) + "MapTable.json equals a fresh export" (§5.5 up-to-date) +
+        /// the §8.2 enemy deck check of EnemyDeckTable.json (a missing file is an Error since M6b).
         /// <paramref name="forBuild"/> adds: ≥ 1 map row, and <c>BuildAddressablesWithPlayerBuild</c> must be on (build-with-player).
         /// </summary>
         public static GeneratedDataResult Run(bool forBuild, string projectRoot)
@@ -84,7 +85,14 @@ namespace FantasyManager.Editor
 
             try
             {
+                // §8.2 enemy deck check first: the rows also feed the §8.1 enemy-placement Warn. Kept in separate lists —
+                // the "MapTable up to date" comparison below only runs when the MAP rules passed.
+                var deckErrors = new List<string>();
+                var deckWarnings = new List<string>();
+                List<EnemyDeckData> deckRows = CheckEnemyDecks(EnemyDeckTableFilePath(projectRoot), GameDataFolder(projectRoot), deckErrors, deckWarnings);
+
                 MapCollection collection = MapSourceCollector.Collect();
+                collection.EnemyDecks = deckRows;
                 string tablePath = MapExporter.AbsoluteTablePath();
 
                 // Committed rows (null when the file does not exist) — cross-checked against the prefabs.
@@ -101,8 +109,8 @@ namespace FantasyManager.Editor
                     if (!MapExporter.IsUpToDate(fresh, tablePath, out string reason)) errors.Add(reason);
                 }
 
-                // TODO(M6): §8.2 enemy deck check (EnemyDeckTable.json) — skipped while the file is absent (§5.5).
-                // When EnemyDeckTablePath exists before M6 lands, it is only hashed, not validated.
+                errors.AddRange(deckErrors);
+                warnings.AddRange(deckWarnings);
 
                 if (forBuild)
                 {
@@ -117,6 +125,34 @@ namespace FantasyManager.Editor
             }
 
             return BuildResult(projectRoot, errors, warnings);
+        }
+
+        /// <summary>
+        /// §8.2 enemy deck check of the table at <paramref name="tablePath"/> against the game data in
+        /// <paramref name="gameDataFolder"/>. A MISSING file is an Error (§5.5, M6b — the game cannot start a match
+        /// without it). Returns the parsed rows (null when the file is missing / unreadable).
+        /// </summary>
+        public static List<EnemyDeckData> CheckEnemyDecks(string tablePath, string gameDataFolder, List<string> errors, List<string> warnings)
+        {
+            EnemyDeckValidationInput input = EnemyDeckTableFile.LoadInput(tablePath, EnemyDeckGameData.Load(gameDataFolder));
+            foreach (DataIssue issue in EnemyDeckValidator.Validate(input))
+                (issue.IsError ? errors : warnings).Add(issue.Message);
+            return input.Rows;
+        }
+
+        private static string EnemyDeckTableFilePath(string projectRoot) =>
+            Path.Combine(projectRoot, EnemyDeckTablePath.Replace('/', Path.DirectorySeparatorChar));
+
+        private static string GameDataFolder(string projectRoot) =>
+            Path.Combine(projectRoot, "Assets", "StreamingAssets", "GameData");
+
+        /// <summary>Full check (<paramref name="forBuild"/> = false) + writes the default result file. Used by the enemy deck export after it writes the table.</summary>
+        public static GeneratedDataResult RunAndWriteResult()
+        {
+            string projectRoot = MapSourceCollector.ProjectRoot;
+            GeneratedDataResult result = Run(forBuild: false, projectRoot);
+            result.Write(GeneratedDataResult.DefaultResultPath(projectRoot));
+            return result;
         }
 
         private static List<MapData> ReadCommittedRows(string tablePath, List<string> errors)

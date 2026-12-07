@@ -13,8 +13,8 @@ using UnityEngine;
 namespace FantasyManager.Tests.EditMode
 {
     /// <summary>
-    /// team-tactics spec §11.1 data side — import (the shipped TeamInstructionTable / EnemyPresetTable CSVs match the
-    /// importer's new columns, EnemyPreset tactics in the last two columns), the §2.3 ConstantTable rows equal the
+    /// team-tactics spec §11.1 data side — import (the shipped TeamInstructionTable CSV matches the importer's columns;
+    /// the converted enemy presets' tactics in EnemyDeckTable.json, map-terrain M6), the §2.3 ConstantTable rows equal the
     /// coded defaults, TeamTacticTuning / EngageHoldMul resolve + fallback, and save migration (an old preset with
     /// only TeamStance reads as the default tactics; the new fields round-trip; no save-version bump, §10).
     /// </summary>
@@ -71,28 +71,22 @@ namespace FantasyManager.Tests.EditMode
             }
         }
 
+        // Since map-terrain M6 the two shipped enemy presets live in EnemyDeckTable.json (deck MoveTactic/OpTactic).
         [Test]
-        public void EnemyPresetTableCsv_TacticColumns_PresetValues()
+        public void EnemyDeckTable_ConvertedPresets_TacticValues()
         {
-            List<string[]> table = ReadCsv("EnemyPresetTable");
-            string[] header = table[0];
-            Assert.IsTrue(CsvTableValidator.HeaderMatches(header, CsvToJsonImporter.EnemyPresetColumns()),
-                "header = importer columns: " + string.Join(",", header));
-            CollectionAssert.Contains(header, "EnemyMoveTactic"); // LeaderSlot is the last column (deck-leader §3.3)
-            CollectionAssert.Contains(header, "EnemyOpTactic");
-            CollectionAssert.DoesNotContain(header, "EnemyStance");
-
-            Dictionary<string, int> idx = Index(header);
-            var byId = new Dictionary<string, string[]>();
-            for (int r = 1; r < table.Count; r++) byId[table[r][idx["---"]]] = table[r];
+            string path = Path.Combine(Application.streamingAssetsPath, "GameData", "EnemyDeckTable.json");
+            EnemyDeckTable table = JsonUtility.FromJson<EnemyDeckTable>(File.ReadAllText(path));
+            var byId = new Dictionary<int, EnemyDeckData>();
+            foreach (EnemyDeckData d in table.rows) byId[d.Id] = d;
 
             // ✅ Q-C: preset 1 = ForcedMarch + AllIn, preset 2 = Phalanx + Preserve.
-            Assert.AreEqual("ForcedMarch", byId["1"][idx["EnemyMoveTactic"]]);
-            Assert.AreEqual("AllIn", byId["1"][idx["EnemyOpTactic"]]);
-            Assert.AreEqual("Phalanx", byId["2"][idx["EnemyMoveTactic"]]);
-            Assert.AreEqual("Preserve", byId["2"][idx["EnemyOpTactic"]]);
+            Assert.AreEqual("ForcedMarch", byId[1].Deck.MoveTactic);
+            Assert.AreEqual("AllIn", byId[1].Deck.OpTactic);
+            Assert.AreEqual("Phalanx", byId[2].Deck.MoveTactic);
+            Assert.AreEqual("Preserve", byId[2].Deck.OpTactic);
 
-            TeamTactics p2 = MatchAssembler.ParseTactics(byId["2"][idx["EnemyMoveTactic"]], byId["2"][idx["EnemyOpTactic"]]);
+            TeamTactics p2 = MatchAssembler.ParseTactics(byId[2].Deck.MoveTactic, byId[2].Deck.OpTactic);
             Assert.AreEqual(MoveTactic.Phalanx, p2.Move);
             Assert.AreEqual(OpTactic.Preserve, p2.Op);
         }
@@ -232,14 +226,6 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual("ForcedMarch", fresh.MoveTactic, "new preset = default tactics (§10, Q-A)");
             Assert.AreEqual("FocusFire", fresh.OpTactic);
             Assert.AreEqual("ForcedMarch", fresh.DeepCopy().MoveTactic);
-        }
-
-        [Test]
-        public void OldEnemyPresetJson_WithStanceOnly_HasNoTactics()
-        {
-            EnemyPresetData old = JsonUtility.FromJson<EnemyPresetData>("{\"Id\":1,\"Slot0_CharId\":1,\"EnemyStance\":\"Aggressive\"}");
-            Assert.IsTrue(string.IsNullOrEmpty(old.EnemyMoveTactic), "un-reimported JSON → empty → default + Warn at assembly");
-            Assert.IsTrue(string.IsNullOrEmpty(old.EnemyOpTactic));
         }
     }
 }

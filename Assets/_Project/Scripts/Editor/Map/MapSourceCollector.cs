@@ -19,6 +19,9 @@ namespace FantasyManager.Editor.Map
         public bool AddressablesAvailable;
         public MapTuningInfo Tuning = new MapTuningInfo();
 
+        /// <summary>Committed EnemyDeckTable rows for the §8.1 enemy-placement Warn (null = not loaded → rule skipped). Set by the caller.</summary>
+        public List<EnemyDeckData> EnemyDecks;
+
         /// <summary>The validator input for these maps, with <paramref name="tableRows"/> as the table to cross-check (null = skip).</summary>
         public MapValidationInput ToInput(List<MapData> tableRows) => new MapValidationInput
         {
@@ -26,6 +29,7 @@ namespace FantasyManager.Editor.Map
             Addresses = Addresses,
             AddressablesAvailable = AddressablesAvailable,
             TableRows = tableRows,
+            EnemyDecks = EnemyDecks,
             Tuning = Tuning,
         };
     }
