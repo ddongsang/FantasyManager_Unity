@@ -1,5 +1,7 @@
 # 적 팀 preset (EnemyPreset) 구현 명세 — mini-spec
 
+> ⚠️ **SUPERSEDED (2026-12-07, M6)** — CSV `EnemyPresetTable`은 폐지되고 덱 통째 스냅샷 `EnemyDeckTable.json`으로 대체됐다. 현행 규칙 = `map-terrain.md` §2.4·§8.2·§10. 아래 내용 중 거울 대체(`BuildMirrorFallback`, §0 안전망)만 그대로 유효하다. 이 문서는 기록용.
+
 > **스테이지**: MVP (v1)
 > **작성**: 2026-07-10 (스키마/선택방식/좌표 확정 + §9 사전검증 완료 2026-07-10)
 > **파생 근거**: match-ui.md §12.13 (결정 2026-07-06) + §11 v2 백로그 + ADR 2026-07-09 "TeamB 배치". self-play TeamB의 "TeamA 로스터 복제(mirror)" 고정 라인을 **데이터 드리븐 preset**으로 대체.

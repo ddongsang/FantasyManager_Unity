@@ -1,7 +1,7 @@
 # 맵 지형 · 경로 찾기 · 경유 지점 · 적 프리셋 확장 — 구현 명세 [Unity, v2]
 
 > design: `docs/design/02-systems/map-terrain.md` (확정 2026-11-27).
-> 상태: **확정 — M1·M2·M3·M4 완료(M3 = §16), M5 착수 결정 N1~N8 반영** (2026-12-01). QA~QE + M1 리뷰 S1~S6 + M2 착수 G1~G6 + M4 H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b + M5 N1~N8 결정 반영. 막는 항목 없음(§13).
+> 상태: **확정 — M1·M2·M3·M4 완료(M3 = §16), M5 착수 결정 N1~N8 반영** (2026-12-01). QA~QE + M1 리뷰 S1~S6 + M2 착수 G1~G6 + M4 H1~H3·J1~J4·K1~K6·L1·L2·M1~M3b + M5 N1~N8 + M6 착수 대조 D1~D6·M6a 공백 G1~G7·A(2026-12-07) 결정 반영. 막는 항목 없음(§13).
 > UE 대응 spec 없음(UE 시절 맵·이동 지정 결정 없음) → "Design cross-check" 대조표 해당 없음.
 
 ## §0 범위
@@ -25,18 +25,18 @@
 |---|---|---|
 | **Data** | `MapTableData.cs`(신규) | `MapData`(행, `IStringKeyedRow` = `MapId`) · `MapObstacleData` · `MapTable`(rows). `LineupEntryData.Waypoints`(신규 필드) · `WaypointData` |
 | **Data** | `EnemyDeckTableData.cs`(신규, M6) · `CombatTableData.cs` | `EnemyDeckData`(행, `IIntKeyedRow` = `Id`) · `EnemyDeckTable`(rows). **`EnemyPresetData` 삭제**(§10) |
-| **Core** | `BundledJsonProvider` | `MapTable`·`EnemyDeckTable` 등록(다른 테이블과 같은 경로 `StreamingAssets/GameData/`), `EnemyPresetTable` 등록 삭제 |
+| **Core** | `BundledJsonProvider` | `MapTable`·`EnemyDeckTable` 등록(다른 테이블과 같은 경로 `StreamingAssets/GameData/`), `EnemyPresetTable` 등록 삭제. 적 덱 표 상태 `IEnemyDeckTableStatus`(없음·읽기 실패·`Id` 중복, `IMapTableStatus`와 같은 방식, ✅M6-G) |
 | **Combat** | `Map/`(신규 폴더): `SimMap` · `MapShape` · `NavGrid` · `GridPathfinder` · `PathSmoother` · `PathFollower` · `ObstaclePush` · `MapFactory`(DTO → `SimMap`) | 순수 C#, `UnityEngine` 참조 없음 |
 | **Combat** | `CombatSimulation`(전체 ctor에 `SimMap map = null` 추가) · `HeroAi`(목표점 이동 → `PathFollower`) · `HeroCombatant`(경로 상태) · `CombatTuning`(새 키) | §3·§4 |
 | **Match** | `MatchAssembler` | 맵 고르기(`PickMap`), 장애물 안 좌표 옮기기, 적 팀 = 스냅샷을 플레이어 팀과 같은 길로 조립 + X 반전(§10.2) |
 | **Match** | `Map/`(신규): `MapLoader`(Addressable 프리팹 로드·조명 적용) · `MapLighting`(프리팹 root 컴포넌트) · `OcclusionFader` · `FadeOnOcclude`(M5b) · `WaypointMarkerView` · `RouteLineView` · `MapAuthoring` · `MapObstacle` | 뷰·씬. `MapAuthoring`/`MapObstacle`은 런타임 asmdef에 두되 데이터만 가짐(에디터 내보내기가 읽음) |
 | **Match** | `MatchLauncher` · `MatchController` · `FormationField` · `FormationStage` · `PawnRoster` | 맵 로드 순서·실패 처리(§6.2), 경유 지점 → 라운드 적용(§4.4), 배치 막힌 칸 처리, 적 미리보기 = `EnemyDeckData`(§10.2) |
 | **UI** | `FormationScreen` · `ConfirmPopup` | 경로 편집(§7) · 버튼 하나 모드(`cancelLabel == null` → 취소 버튼 숨김, §6.2) |
-| **Editor** | `Map/ObstaclePrefabBuilder`(M5b, §9.1) · `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter` · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
+| **Editor** | `Map/ObstaclePrefabBuilder`(M5b, §9.1) · `Map/MapExporter`(프리팹 저장 훅 + 메뉴) · `Map/MapGridGizmo` · `Map/MapValidator` · `Map/GeneratedDataCheck`(검증 결과 파일 + 빌드 직전 검사) · `Map/EnemyDeckExporter`(변환·저장) · `Map/EnemyDeckExportWindow`(에디터 창, ✅M6-D2) · `CsvToJsonImporter`(`EnemyPresetTable` 변환 삭제) · `DataValidator`(`EnemyPreset` 규칙 → §8.2) | §5·§8·§10 |
 | **Hook** | `.claude/hooks/require-map-validation.ps1`(신규) + `.claude/settings.local.json` 등록(기존 데이터 검증 훅과 같은 파일, ✅G2) | §5.5 |
 | **Tests** | `Map*Tests`(§11) | EditMode |
 
-- 레이어링: Data ← Core ← Combat/Meta ← Match/UI ← App, Editor는 위 전부 참조. **새 asmdef 없음.** M2 착수 때 확인 결과 `FantasyManager.Editor`에 Match·Addressables 참조가 없어 **`FantasyManager.Match`·`Unity.Addressables`·`Unity.Addressables.Editor` 3개를 추가**한다(✅G1, 2026-11-30 사용자 승인) — `MapAuthoring`/`MapObstacle` 읽기, Addressable 등록·주소 검사, `BuildAddressablesWithPlayerBuild` 확인용.
+- 레이어링: Data ← Core ← Combat/Meta ← Match/UI ← App, Editor는 위 전부 참조. **새 asmdef 없음.** M6b에 Editor asmdef에 `FantasyManager.Meta` 참조 추가(✅M6-G 보충, `DeckLeaderRules`). M2 착수 때 확인 결과 `FantasyManager.Editor`에 Match·Addressables 참조가 없어 **`FantasyManager.Match`·`Unity.Addressables`·`Unity.Addressables.Editor` 3개를 추가**한다(✅G1, 2026-11-30 사용자 승인) — `MapAuthoring`/`MapObstacle` 읽기, Addressable 등록·주소 검사, `BuildAddressablesWithPlayerBuild` 확인용.
 - 어셈블리 경계: `FormationScreen`(UI)이 경로 미리보기를 위해 `GridPathfinder`·`PathSmoother`(Combat)를 직접 부른다 — M4 착수 때 확인 결과 UI asmdef가 이미 `FantasyManager.Combat`을 참조한다(2026-11-30). `IRoutePreview` 인터페이스는 만들지 않는다.
 
 ## §2 데이터
@@ -93,6 +93,8 @@ EnemyDeckData {
 - 영웅 `HeroId`는 내보낼 때 `E{Id}_{k}`(k = 라인업 순번)로 바꾸고 `LeaderHeroId`도 같이 바꾼다 — 플레이어가 자기 덱을 내보내면 같은 매치에 같은 `HeroId`가 두 번 나오므로. 지금 적 전투원 Id 형식(`E{preset}_{slot}`)과 같다.
 - 싸움에 쓰이지 않는 개인 필드는 내보낼 때 지운다: `OwnerPlayerId = "enemy"`, `BreedCooldownEndsAtTicks`·`AcquiredAtTicks`·`Badges`·`Experience` = 0, `Equipment` 빈 목록(v1에서 슬롯 구조만 — 장비가 싸움에 쓰이게 되면 그때 남긴다, §15).
 - 이 표도 CSV가 없다(`MapTable`과 같은 예외). Claude가 초안을 직접 쓸 수 있지만 §5.5 검증을 통과해야 커밋된다.
+- **형식은 플레이어 쪽 그대로**(✅M6-A): 싸움에 안 쓰는 칸(`DeckPresetData.InUse`, 위 개인 필드)도 형식에 남는다 — 개인 필드는 비우고, `InUse`는 내보내기가 `true`로 쓰며 적 덱에서는 아무도 읽지 않는다(검사하지 않음). 적 전용 형식(필요한 칸만)은 형식 둘·변환 코드·"플레이어에 새 싸움 칸이 생겼는데 적 형식에서 빠짐" 위험 때문에 기각. v1 크기 영향은 덱 수십 개 × 수백 바이트로 무시. v2 방어 덱의 저장·전송 크기는 §15.
+- **데이터는 검사로 미리 막는다**(✅M6-G): 올바르지 않은 적 덱은 저장(내보내기 창)·커밋(훅)·빌드(빌드 직전 검사)·EditMode(`EnemyDeckTable_Valid`)에서 §8.2로 막는다. 게임은 검사된 데이터를 믿고, 그래도 망가진 데이터를 만나면 고쳐서 진행하지 않고 매치를 시작하지 않는다(§10.2).
 
 ## §3 sim — 맵 · 격자 · 경로 (M1)
 
@@ -301,11 +303,11 @@ Setup: draft.Heroes[k].Waypoints (프리셋에서 불러온 값, 화면에서 �
 |---|---|
 | ① 맵 표에는 있는데 프리팹이 없음 / Addressable 등록 누락 / 주소·`MapId` 불일치 / 프리팹을 고쳤는데 JSON이 옛것 | 내보내기 검사(§8.1) + 커밋 훅 + 빌드 직전 검사 + EditMode `MapTable_UpToDate` |
 | ② Player 빌드에 Addressables 빌드 누락 | 이미 막혀 있음: `AddressableAssetSettings.asset`의 `BuildAddressablesWithPlayerBuild = 1`. 빌드 직전 검사가 이 값이 꺼져 있으면 빌드 중단 |
-- **검증 결과 파일** `Logs/generated-data-validation/last-result.json`(`Logs/`라 git 밖, Unity가 지우지 않음): `{ schema: 1, passed, errorCount, errors[], files: [{file, sha256}] }`. `files` = 아래 "지키는 파일" 전부의 해시. `MapExporter`·`EnemyDeckExporter`·메뉴 `FantasyManager/Map/Validate Generated Data`가 매번 덮어쓴다(통과·실패 모두).
+- **검증 결과 파일** `Logs/generated-data-validation/last-result.json`(`Logs/`라 git 밖, Unity가 지우지 않음): `{ schema: 1, passed, errorCount, errors[], files: [{file, sha256}] }`. `files` = 아래 "지키는 파일" 전부의 해시. `MapExporter`·`EnemyDeckExporter`·메뉴 `FantasyManager/Map/Validate Generated Data`가 매번 덮어쓴다(통과·실패 모두). **어느 경로든 전체 검사**(§8.1 + §8.2 + `MapTable_UpToDate` 비교)로 쓴다 — 한쪽 검사만으로 쓰면 다른 쪽 파일의 해시가 "통과"로 기록돼 훅을 지나간다(M6b 리뷰).
 - **지키는 파일**: `Assets/_Project/Art/Maps/**/*.prefab`(맵·장애물 프리팹), `Assets/AddressableAssetsData/AssetGroups/*.asset`(등록 누락), `Assets/StreamingAssets/GameData/MapTable.json`, `Assets/StreamingAssets/GameData/EnemyDeckTable.json`.
   - **없는 파일**(✅G4 — 예: M6 전의 `EnemyDeckTable.json`, 맵을 만들기 전의 `MapTable.json`): 고정 경로 두 JSON은 없어도 `files`에 넣고 `sha256: ""`로 적는다. 훅도 없는 파일을 빈 해시로 계산한다 → "없음 → 없음"은 같음, "없음 → 생김"은 다름(다시 검증해야 커밋). 글롭(`*.prefab`·`*.asset`)은 있는 파일만.
   - 경로 표기 = 프로젝트 루트 기준 `/` 구분, 정렬 = 서수(ordinal) 순 — 검증기(C#)와 훅(PowerShell)이 같은 문자열을 만든다. 해시 = 파일 바이트 SHA-256 소문자 hex.
-  - `EnemyDeckTable.json`이 없으면 §8.2 적 덱 검사는 건너뛴다(M6에서 활성화).
+  - `EnemyDeckTable.json`이 없으면 §8.2 적 덱 검사는 건너뛴다(M6 전까지). **M6b부터** 파일이 없으면 검사 실패(Error) — 실행 중에도 없으면 매치 시작 실패이므로(§10.2, ✅M6-G).
 - **커밋 훅** `require-map-validation.ps1`(PreToolUse, `require-data-validation.ps1`과 같은 판정 순서): `git commit`이고 스테이징된 변경에 지키는 파일이 있으면 → 결과 파일 없음·파싱 실패·schema ≠ 1·`passed != true`·지금 해시 집합 ≠ 결과의 해시 집합·스테이징 안 된 변경이 남은 지키는 파일 = 차단. 훅 입력·git 읽기 실패 = 통과(fail open), 결과 파일 문제 = 차단(fail closed). 안내문: "Editor에서 `FantasyManager/Map/Validate Generated Data` 실행(닫혀 있으면 CLI `-executeMethod FantasyManager.Editor.GeneratedDataCheck.ValidateAll`)".
 - **빌드 직전 검사** `GeneratedDataCheck : IPreprocessBuildWithReport`: §8.1 맵 검사 + §8.2 적 덱 검사 + `MapTable_UpToDate`와 같은 비교 + 맵 표 행 1개 이상 + `BuildAddressablesWithPlayerBuild` 확인 → 하나라도 실패면 `BuildFailedException`(빌드 중단, 이유를 Console에). `BuildAddressablesWithPlayerBuild`는 `BuildWithPlayer`만 켜짐으로 본다 — `PreferencesValue`(환경설정 따름)도 중단(✅R5, 기기마다 달라질 수 있으므로).
 - `.claude/settings.local.json`에 훅 등록(기존 `require-data-validation.ps1`이 등록된 파일, 그 옆 — ✅G2) — 적용 전에 diff를 보여 준다.
@@ -340,7 +342,8 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - `_debugAutoStart`도 같은 순서(맵 로드 콜백 안에서 `StartBattle`, 실패면 같은 팝업). **의도된 예외**(✅M5a 리뷰): Setup 화면을 건너뛰므로 플레이어 폰의 막힌 칸 옮기기(§6.4 규칙 3)를 하지 않는다 — 바위 안의 폰은 sim의 밀어내기가 처리. 디버그 전용(적 옮기기는 `Build`라 그대로 적용).
 - **예외도 로드 실패**(✅M5a 리뷰): 로드 순서(`Start`의 고르기·`TryCreate`, 로드 콜백 안의 확인·Instantiate·`_defaultGround`·`MapLighting.Apply`) 어디서든 예외가 나면 잡아서 Error 로그 + `MapLoadFailed = true`(같은 팝업 → 로비). 잡지 않으면 Booting에 멈춘 빈 화면이 된다.
 - **기본 바닥 끄기**(✅N6): Match 씬의 기존 `Ground`는 맵 0개(열린 맵) 때의 바닥이다. 맵 로드가 성공하면 `MatchLauncher`(`[SerializeField] GameObject _defaultGround`, 사용자가 끌어놓기)가 끄고 맵 프리팹의 바닥이 대신한다(두 바닥이 겹쳐 깜빡이지 않게). 슬롯이 비면 Warn만. 편성 필드의 땅 찍기는 평면 수학(`FormationMath.TryIntersectPlane`)이라 바닥 오브젝트·콜라이더와 무관.
-- 순서 요약(성공): 고르기 → `MapFactory.TryCreate`(sim 맵, 실패면 로드도 하지 않고 바로 팝업) → 프리팹 로드 → `MapAuthoring.MapId` 확인 → Instantiate → `_defaultGround` 끄기 → `MapLighting.Apply` → (M5b) `OcclusionFader` 붙이기 → `EnterFormation`. sim 맵 검사를 로드보다 앞에 두는 이유: 실패 원인이 데이터면 프리팹을 내려받을 필요가 없다.
+- **적 덱 확인이 맨 앞**(✅M6-G, §10.2): `Start`는 맵 고르기 전에 적 덱 표 상태(`IEnemyDeckTableStatus`)와 고른 덱의 영웅 수를 확인한다. 실패면 맵을 고르지도 로드하지도 않고 같은 실패 경로(팝업 → 로비). 실패 이유는 `MatchLauncher.StartFailure`(`None`·`Map`·`EnemyDeck`, 한 번 정해지면 그대로)로 남기고, 기존 `MapLoadFailed`는 `StartFailure != None`과 같은 뜻으로 유지(읽는 쪽 호환). 예외 처리(위 "예외도 로드 실패")는 적 덱 확인에도 적용(이유 = `EnemyDeck`).
+- 순서 요약(성공): 적 덱 확인 → 고르기 → `MapFactory.TryCreate`(sim 맵, 실패면 로드도 하지 않고 바로 팝업) → 프리팹 로드 → `MapAuthoring.MapId` 확인 → Instantiate → `_defaultGround` 끄기 → `MapLighting.Apply` → (M5b) `OcclusionFader` 붙이기 → `EnterFormation`. sim 맵 검사를 로드보다 앞에 두는 이유: 실패 원인이 데이터면 프리팹을 내려받을 필요가 없다.
 
 ### §6.3 조명 `MapLighting` (✅design Q4)
 - 맵 프리팹 root 컴포넌트, 값만: 주광 색·세기·회전, 환경광(단색 또는 3색), 안개 켬/색/거리, 카메라 배경색.
@@ -373,11 +376,11 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 |---|---|---|
 | 맵 데이터 | `IGameDataProvider` → `MatchAssembler` → `MatchSetup.Map` → 라운드마다 sim ctor | 값 전달(불변 객체) |
 | 맵 프리팹 로드 완료·실패 | `IAssetService` 콜백 → `MatchLauncher` | 콜백 1회. 씬이 먼저 내려가면(로비 복귀) 콜백에서 `this == null` 확인 후 무시. 실패 → 팝업 → `SceneFlow.LoadLobby()` |
-| 맵 로드 실패 → 팝업 | `MatchLauncher` → `MatchEntry`(UI) | Match asmdef는 UI를 참조하지 못하므로 **상태 읽기**: `MatchLauncher.MapLoadFailed`(bool, 한 번 true가 되면 그대로)를 `MatchEntry`가 지금 State를 읽는 자리에서 함께 읽고, 처음 true를 본 프레임에 `ModalLayer.ShowConfirm`(버튼 하나, §6.2) → [로비로]·뒤로 가기 = `SceneFlow.LoadLobby()`. 새 이벤트 없음. 로드가 끝나기 전(`Map` 미정·`EnterFormation` 전)에는 State가 Formation이 아니라 Setup 화면이 뜨지 않음 |
+| 맵 로드 실패 → 팝업 | `MatchLauncher` → `MatchEntry`(UI) | Match asmdef는 UI를 참조하지 못하므로 **상태 읽기**: `MatchLauncher.MapLoadFailed`(bool, 한 번 true가 되면 그대로)를 `MatchEntry`가 지금 State를 읽는 자리에서 함께 읽고, 처음 true를 본 프레임에 `ModalLayer.ShowConfirm`(버튼 하나, §6.2) → [로비로]·뒤로 가기 = `SceneFlow.LoadLobby()`. 문구는 `StartFailure`로 고름(`Map` = "맵 로드 실패 / 맵을 불러오지 못했습니다", `EnemyDeck` = "매치 준비 실패 / 적 덱을 불러오지 못했습니다", ✅M6-G). 새 이벤트 없음. 로드가 끝나기 전(`Map` 미정·`EnterFormation` 전)에는 State가 Formation이 아니라 Setup 화면이 뜨지 않음 |
 | 경유 지점(플레이어) | `FormationScreen` draft → `StartBattle`/`ApplyPlayerTactics` → `HeroCombatant.PendingWaypoints` | 지금 draft 경로 그대로(새 이벤트 없음) |
 | 경로 상태 → 화면 | `HeroCombatant.RouteActive/RouteIndex` → `RouteLineView` | 매 프레임 읽기(이벤트 없음 → 구독 해제 문제 없음) |
 | 지점 드래그 | `FormationField` 입력 → `FormationScreen` | 기존 드래그 콜백에 "표식" 대상 추가, 구독은 기존 `OnEnable`↔`OnDisable` 쌍 |
-| 적 덱 내보내기 | UI → `DevHooks.ExportEnemyDeck` → Editor | static 델리게이트(에디터 로드 때 1회 등록, 빌드 null) |
+| 적 덱 내보내기 | 세이브 파일 → `EnemyDeckExportWindow` → `EnemyDeckTable.json` | 파일 읽기·쓰기(에디터 창, 게임 코드와 연결 없음 — ✅M6-D2) |
 - 새 C# 이벤트·`UnityEvent` 없음. sim 관찰자(`ISimObserver`)에도 새 콜백 없음(경로 도착은 화면이 상태를 읽어서 처리).
 
 ## §7 화면 — 경유 지점 편집 · 경로 선 (M4)
@@ -458,8 +461,16 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | 영웅 0명·6명 이상, 라인업 `HeroId`가 `Heroes`에 없음·중복 | Error |
 | `HeroInfo.IsValid()` 실패, `CharacterId`·발현 성격·기본 스킬·리더 자질 Id가 해당 표에 없음 | Error |
 | 역할 3축·작전 8행·팀 전술 enum 이름이 알 수 없음 | Error(작성자가 쓴 값과 다르게 도는 경우 — data-validator 기준) |
-| `LeaderHeroId`가 라인업에 없음 | Error |
+| 작전 칸 9개 이상 / 칸의 `ConditionId`·`ActionId`가 조건·행동 표에 없음 — **둘 다 0은 통과**(0 = 항상·없음, 화면의 "없음" 칸·빈 칸 채우기, ✅M6-G9a) (✅M6-G9 — 게임은 조용히 "없음"으로 돌려 쓴 사람 의도와 다름) | Error |
+| `LeaderHeroId`가 라인업에 없음. **빈칸은 통과**(게임에서 "첫 영웅", 결과가 어긋나지 않음 — 내보내기는 항상 실제 Id를 씀, ✅M6-G8) | Error |
 | 배치 좌표가 플레이어 배치 구역 밖 / 경유 지점 3개 이상·NaN·경기장 밖 | Error |
+- "영웅 0명·6명 이상"은 `Heroes` 목록과 라인업(`Deck.Heroes`) **둘 다** 1~5명으로 검사한다(✅M6-G11).
+- `Heroes` 목록 안의 `HeroId` 중복 = Error(✅M6-G13 — 게임은 첫 번째만 써서 두 번째 영웅이 조용히 무시됨).
+- 표 밖 Error(✅M6-G14): 참조 표(캐릭터·성격·기본 스킬·리더 자질·작전 조건·작전 행동) 읽기 실패 · 빈 행·빈 영웅·빈 라인업 줄·빈 경유 지점·`Deck` 없음·`Genetic` 없음. 빈 줄은 게임이 건너뛰는 것보다 엄격하지만 손으로 쓴 실수를 잡는다. `ConstantTable` 읽기 실패는 Warn + 기본 배치 구역(§8.1 R7과 같음).
+- 작전 칸 번호(`SlotIndex`) 순서는 검사하지 않는다(게임이 번호로 정렬, 내보내기는 플레이어 데이터를 그대로 복사).
+- 내보내기 때 `EnemyDeckTable.json`이 없으면 내보내기 실패, 새 파일을 만들지 않는다(✅M6-G10 — 표가 없으면 다른 곳에서도 모두 Error).
+- `InUse`는 검사하지 않는다(✅M6-G5).
+- 조건이 있고 행동이 "없음"(`ConditionId ≠ 0`, `ActionId = 0`)인 칸은 **통과**(✅M6-G9b): 게임은 쓴 그대로 아무것도 하지 않고, 덱 편집 화면에서 정상적으로 만들 수 있다. 데이터 검증기의 클래스 기본 작전 표 규칙(같은 경우 Error — 손으로 쓰는 표의 실수 방지)과 **의도적으로 다르다**.
 - data-validator ⏸Q3(프리셋 좌표 범위)는 이 표의 "배치 구역 밖 = Error"로 닫는다.
 
 ## §9 꾸미기 · 가림 · 로비 (M5b)
@@ -552,32 +563,56 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 
 ## §10 적 프리셋 확장 — 적 덱 스냅샷 (M6, ✅QC)
 
-### §10.1 내보내기 도구 (에디터 전용)
-- DeckEdit 화면에 디버그 버튼 `적 프리셋으로 내보내기` — **에디터에서만 보임**(`#if UNITY_EDITOR`, Player 빌드에 없음).
-- 경로: UI가 `Core`의 `DevHooks.ExportEnemyDeck`(static `Action<DeckPresetData>`, 빌드에서는 null)을 부르고, Editor asmdef의 `[InitializeOnLoad] EnemyDeckExporter`가 등록 → UI가 Editor를 참조하지 않는다.
-- 변환 = **통째 복사, 버리는 것 없음**(§2.4):
+### §10.1 내보내기 도구 (에디터 전용, ✅M6-D2)
+- **에디터 창** 메뉴 `FantasyManager/Map/Export Enemy Deck`(`EnemyDeckExportWindow`, Editor asmdef) — `FantasyManager/Save Tools`(`SaveToolsWindow`)와 같은 방식. 게임 UI(DeckEdit 화면·UXML)는 바꾸지 않고, 게임 코드와의 연결 칸(`DevHooks`)도 두지 않는다.
+- 입력 = **세이브 파일**(`SaveBackupStore.ForCurrentProject().SavePath`, 게임과 같은 `JsonUtility` 읽기). 세이브에 덱 프리셋(라인업·배치·작전·경유 지점)과 영웅(`HeroInfo`, 유전 포함)이 둘 다 있으므로 창 혼자 스냅샷을 만든다. Edit 상태·Play 중 모두 동작(게임이 바뀔 때마다 저장하므로 파일이 최신). 세이브 없음·읽기 실패 = 창에 안내, 버튼 끔.
+- 창 구성: 세이브 경로(읽기 전용) · 덱 프리셋 드롭다운(`InUse` 슬롯만, "N번 — 영웅 이름들(명 수)") · 이름 입력 칸 · `[내보내기]` · 결과 줄(성공 "적 덱 N 추가" / 실패 이유).
+  ```
+  ┌ Export Enemy Deck ─────────────────────┐
+  │ 세이브: C:/…/save.json                   │
+  │ 덱 프리셋: [▼ 2번 — 리나·그라르·…(5명)]   │
+  │ 이름: [좌측 우회        ]                │
+  │                         [내보내기]       │
+  │ ✔ 적 덱 13 추가 (EnemyDeckTable.json)    │
+  └──────────────────────────────────────────┘
+  ```
+- 라인업 고르기 = **매치 조립과 같은 함수**(`MatchAssembler.SelectLineup` 규칙, ✅M6-G12): 세이브 영웅 목록에 없는 `HeroId`·같은 영웅 두 번째 줄은 빼고, 앞 5명까지만 — 적 덱 = 플레이어가 실제로 싸운 그대로. 뺀 내용은 결과 줄에 적는다. 남은 영웅이 0명이면 실패.
+- 창은 내보내기 직전 세이브를 다시 읽는다. 고른 프리셋이 그사이 없어졌거나 비었으면 다른 프리셋으로 바꾸지 않고 "다시 고르세요"로 멈춘다.
+- 변환(`EnemyDeckExporter`, 창과 분리된 정적 클래스 — 테스트 대상) = **통째 복사, 버리는 것 없음**(§2.4):
   | 덱 | 스냅샷 |
   |---|---|
   | 라인업 영웅들의 `HeroInfo` | `Heroes`에 깊은 복사(유전 발현·풀·리더 자질·이름·레벨), `HeroId` → `E{Id}_{k}`, 개인 필드 지움 |
   | 라인업(배치·역할 3축·작전 8행·경유 지점) | `Deck.Heroes`에 깊은 복사, `HeroId`만 바꿈. **좌표는 그대로**(뒤집지 않음) |
   | 기동·운영·리더 | `Deck.MoveTactic/OpTactic`, `Deck.LeaderHeroId`(바꾼 Id) |
+- **리더 정하기**(✅M6-D3): 덱의 `LeaderHeroId`가 빈칸(= 첫 영웅)이거나 라인업에 없으면, 내보낼 때 `DeckLeaderRules.Resolve(남은 라인업 Id 순서, LeaderHeroId)`로 실제 영웅을 정해 바꾼 Id로 적는다. 그래서 §8.2 "`LeaderHeroId`가 라인업에 없음 = Error"는 그대로 둔다(손으로 쓴 행만 걸림).
 - 새 `Id` = 기존 최대 + 1. `Name` = 내보낼 때 입력 칸(빈칸이면 `"Deck {Id}"`).
-- 저장 순서: 표 읽기 → 행 추가 → §8.2 검사 → 통과면 `EnemyDeckTable.json` 전체 다시 쓰기(행 = `Id` 순) + 검증 결과 파일(§5.5) → 토스트 "적 덱 N 추가". 실패면 **파일을 쓰지 않고** 토스트로 실패 + Console에 이유.
+- 저장 순서: 표 읽기 → 행 추가 → §8.2 검사 → 통과면 `EnemyDeckTable.json` 전체 다시 쓰기(행 = `Id` 순) + 검증 결과 파일(§5.5) → 창 결과 줄 "적 덱 N 추가". 실패면 **파일을 쓰지 않고** 결과 줄에 실패 이유(Console에도 같은 내용).
 - 5명 미만 덱도 그대로(빈 슬롯 없음, 라인업 길이 = 영웅 수).
 
 ### §10.2 적 팀 조립 (`MatchAssembler`)
 - `PickEnemyDeck(data, matchSeed)` = 지금 `PickEnemyPreset` 규칙 그대로(`Id` 순 정렬, `seed % count`) — 맵 고르기와 독립(§6.1).
-- 조립 = **플레이어 팀과 같은 길**: `BuildPlayerTeam`의 영웅 한 명 조립(`HeroInfo` + `LineupEntryData` → 전투원, 역할·작전 8행·리더 자질)을 공용 함수로 떼어 내고, 적은 그 함수를 스냅샷의 `Heroes`(영웅 찾기)·`Deck.Heroes`(라인업)로 부른다. 그 뒤 **X 반전**: 위치 (−X, Y), 경유 지점 각 (−X, Y) → 막힌 칸 옮기기(§6.4) → `WaypointRules.Normalize`(§4.3).
+- 조립 = **플레이어 팀과 같은 길**: `BuildPlayerTeam`의 영웅 한 명 조립(`HeroInfo` + `LineupEntryData` → 전투원, 역할·작전 8행·리더 자질)을 공용 함수로 떼어 내고, 적은 그 함수를 스냅샷의 `Heroes`(영웅 찾기)·`Deck.Heroes`(라인업)로 부른다. 위치 순서(✅M6-D4) = **구역 안으로 끌어오기**(플레이어와 같은 `PlayerZone` clamp, 왼쪽 좌표 기준) → **X 반전**: 위치 (−X, Y), 경유 지점 각 (−X, Y) → 막힌 칸 옮기기(§6.4) → `WaypointRules.Normalize(…, team 1, …)`(§4.3). 검사(§8.2)가 구역 밖 좌표를 막으므로 끌어오기는 실행 중 안전망.
+  - 역할 빈 축 = **클래스 기본 역할**(플레이어와 같음). 지금 CSV 적의 고정 대체값(`FallbackRole` = HoldLine/Nearest/Independent)은 쓰지 않는다(✅M6-D6 — 의도된 변경, 기존 프리셋 1·2는 세 축이 다 차 있어 영향 없음).
+  - 영웅 이름 = `HeroInfo.DisplayName`(빈칸이면 캐릭터 이름 — 플레이어와 같은 대체 순서).
 - 리더 = `DeckLeaderRules.Resolve(조립된 적 Id, Deck.LeaderHeroId)`(플레이어와 같은 규칙; 지금의 "LeaderSlot 범위 밖 = Warn + 첫 영웅"은 Resolve의 "없으면 첫 영웅"으로 바뀜 — 검사 §8.2가 미리 막으므로 실행 중에는 안전망).
 - 팀 전술 = `ParseTactics(Deck.MoveTactic, Deck.OpTactic)`(지금 적 프리셋과 같은 규칙: 빈칸도 Warn).
-- 스냅샷이 0개·조립 결과 0명 = 지금처럼 거울 대체(`BuildMirrorFallback`, enemy-preset §0 안전망).
-- Setup 적 미리보기(`FormationStage.SpawnEnemyPreviews`·`PawnRoster.Collect`)도 `EnemyDeckData`를 받는다(X 반전한 좌표, 캐릭터 = `HeroInfo.Genetic.CharacterId`).
+- **망가진 적 덱 = 매치 시작 실패**(✅M6-G1·G2·G3, 이유: 검사를 통과한 뒤 파일이 바뀐 것 = 변조 의심, 맵 QD와 같은 논리 — 망가진 데이터로 매치가 돌면 안 되고 v2 서버 재시뮬과도 어긋남):
+  | 경우 | 판정 위치 |
+  |---|---|
+  | `EnemyDeckTable.json` 없음 / 읽기 실패(파싱 실패·null) / `Id` 중복 | `BundledJsonProvider` 로드 때 — Error 로그 + `IEnemyDeckTableStatus.EnemyDeckTableBroken = true`(맵의 `IMapTableStatus`와 같은 방식, 게임 데이터 `IsLoaded`는 막지 않음) |
+  | 고른 덱(`PickEnemyDeck`)의 라인업에서 찾을 수 있는 영웅이 0명(`Deck` 없음·라인업 빔·Id가 모두 `Heroes`에 없음) | `MatchLauncher.Start`에서 맵 고르기 **앞**(시드로 덱이 정해지므로 미리 확인 가능, 조립과 같은 라인업 고르기 함수) |
+  - 둘 다 §6.2 맵 로드 실패와 **같은 팝업 경로**(→ 로비, 아무것도 소모 안 함, 맵 로드하지 않음), 문구만 다름: 제목 "매치 준비 실패", 본문 "적 덱을 불러오지 못했습니다", 버튼 "로비로". Error 로그에 덱 Id·이유.
+  - 거울 대체(`BuildMirrorFallback`)는 **표가 정상인데 행이 0개**일 때만(실제 데이터는 §8.2 "행 0개 = Error"가 막으므로 가짜 데이터를 쓰는 EditMode 테스트용 안전망). `Build` 안의 "조립 결과 0명 → 거울" 분기도 안전망으로 남긴다(정상 흐름에서는 위 확인이 먼저 막음).
+- **검사가 막는 세부는 실행 중 안전망만**(✅M6-G4·G6·G7): 라인업 영웅 일부만 못 찾음 = 그 영웅 건너뛰기 + Warn(플레이어와 같음) · 6명 이상 = 앞 5명 + Warn · 좌표 NaN = 플레이어와 같이 clamp에 맡김. 모두 §8.2 Error라 정상 데이터에서는 일어나지 않는다. Setup 미리보기는 못 찾은 영웅을 조용히 건너뛴다(Warn은 조립이 한 번).
+- `DeckPresetData.InUse`는 적 덱에서 무시(✅M6-G5, §2.4).
+- Setup 적 미리보기(`FormationStage.SpawnEnemyPreviews`·`PawnRoster.Collect`)도 `EnemyDeckData`를 받는다(캐릭터 = `HeroInfo.Genetic.CharacterId`, Id = 조립과 같은 `E{Id}_{k}`). 위치는 **조립과 같은 함수**로 끌어오기 → X 반전 → 막힌 칸 옮기기(✅M6-D4, 미리보기 = 실제 — M5a-Q1). 영웅 찾기에 실패한 라인업 줄은 조립처럼 건너뛴다.
 - v2 방어 덱: 서버가 이 `EnemyDeckData`와 같은 형식으로 저장하고 내려주면 같은 조립 함수로 쓴다(§15).
 
 ### §10.3 기존 CSV 표 없애기
 - `EnemyPresetTable.csv`·`EnemyPresetTable.json`·`EnemyPresetData`·`CsvToJsonImporter`의 변환·`DataValidator`의 `EnemyPreset` 규칙·`BundledJsonProvider` 등록을 지운다(M6). CSV를 지우면 데이터 검증 훅의 CSV 해시 집합이 바뀌므로 `ConvertAll`을 한 번 다시 돌린다.
 - **기존 프리셋 1·2 옮기기**: 같은 `Id`로 스냅샷 행을 만든다. 영웅 = 그 캐릭터의 1세대 기본 영웅(지금 `AddEnemySlot`이 쓰는 값과 같은 발현), 라인업 = 지금 좌표를 **X 반전해 왼쪽 좌표로** 저장(조립 때 다시 뒤집혀 지금과 같은 자리), 역할 3축 = 지금 칸, 작전 8행 = 빈 목록(= 클래스 기본, 지금과 같음), 리더 = `LeaderSlot`의 영웅.
-- 동작이 같은지 테스트로 확인: 옮기기 전 커밋의 조립 결과(전투원 능력치·스킬·역할·위치·리더·팀 전술)와 옮긴 뒤가 같다(`EnemyDeck_ConvertedMatchesOldPresets`, 기대값은 옮기기 전에 뽑아 고정).
+- **의도된 예외 — 구역 밖 좌표 3개**(✅M6-D1): 프리셋 1 슬롯 2(X 1100)·프리셋 2 슬롯 3·4(X 1100)는 배치 구역(|X| 200~1000) 밖이다. 옮길 때 **X = 1000**(왼쪽 좌표 −1000)으로 저장한다 — 플레이어 길의 끌어오기가 어차피 그렇게 하고, §8.2 "구역 밖 = Error"도 통과한다. 이 3명은 지금보다 100 앞에서 시작한다. 대안(적만 구역 검사 해제)은 "플레이어와 같은 길"·v2 방어 덱 형식과 어긋나 기각.
+- 동작이 같은지 테스트로 확인: 옮기기 전 커밋의 조립 결과(전투원 능력치·스킬·역할·위치·리더·팀 전술)와 옮긴 뒤가 같다(`EnemyDeck_ConvertedMatchesOldPresets`, 기대값은 **CSV를 지우기 전에** 지금 코드로 뽑아 고정). 단 위 3명의 X 기대값은 1000(예외를 테스트 안에 주석으로 적음).
 - 이름이 `EnemyPreset`인 다른 spec 문단(enemy-preset · data-validator · static-data-pipeline · team-tactics · deck-leader 등)은 M6에서 enemy-preset spec 맨 위에 "§10으로 대체" 안내를 달고, 나머지는 다음에 그 파일을 고칠 때 맞춘다(CLAUDE.md 규칙 이전 방침).
 
 ### §10.4 초안 10개
@@ -626,6 +661,10 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | `MapLoadFailure_ReturnsToLobby` | 로드 실패·`MapId` 불일치 → `EnterFormation` 안 부름, 로비 요청 1회(`SceneFlow` 대역) |
 | `Route_CancelledByRetreat` | 경로 중 보존 후퇴 시작 틱에 해제, 후퇴 끝난 뒤 평소 AI |
 | `EnemyDeckExport_CopiesAll` | 내보내기 변환(§10.1 표): 유전·작전 8행·경유 지점 보존, Id 바꿈, 좌표 그대로 |
+| `EnemyDeckExport_ResolvesLeader` | 리더 빈칸·라인업에 없는 리더 → `Resolve` 결과의 바꾼 Id로 저장(✅M6-D3) · 세이브에 없는 영웅은 빠지고 결과에 적힘 · 남은 영웅 0명 = 실패, 파일 안 씀 |
+| `EnemyDeckLoadFailure_ReturnsToLobby` | (M6a, ✅M6-G) 표 없음·읽기 실패·`Id` 중복·고른 덱 영웅 0명 → `StartFailure = EnemyDeck`, 맵 고르기·`EnterFormation` 안 부름, 로비 요청 1회 · 표 정상 + 행 0개 = 거울 대체(실패 아님) |
+| `EnemyDeckTable_Valid` | (M6b, ✅M6-G) 커밋된 실제 `EnemyDeckTable.json`이 §8.2 검사를 통과(맵의 `MapTable_UpToDate`와 같은 역할) |
+| `EnemyDeck_PreviewMatchesAssembly` | Setup 미리보기 위치·Id = 조립 결과(끌어오기 → X 반전 → 막힌 칸, ✅M6-D4) |
 | `Route_Symmetric` | 거울 배치 + 거울 경유 지점 + 대칭 맵 → 두 팀 결과 대칭 |
 | `FadeOnOcclude_SwapAndRestore` | (M5b, ✅P3) `SetFaded(true)` = 모든 렌더러의 모든 칸이 디더 머티리얼, `false` = 원래 `sharedMaterials` 그대로, 같은 상태로 다시 불러도 변화 없음, `_fadeMaterial` 비면 Warn 1회·무변화. `IntersectsRay` = 렌더러 바운드 기준, 길이 안에서만, 꺼진 렌더러 제외(✅Q13) |
 - M5b `OcclusionFader`(레이캐스트·카메라)는 Play Mode 확인. 빌더의 "JSON 그대로"는 실행 로그로 보고하고 이후 `MapTable_UpToDate`가 지킨다(✅P3).
@@ -708,6 +747,20 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 - ⏸ **Q9 A\* 횟수 상한** — M3 측정(§16.7)에서 문제없음(판당 ×2.5, 틱당 최대 10). 다시 볼 시점 = 모바일 부하 측정 또는 맵 3개 이상.
 - ⏸ **Q10 경로 선 투명도·두께·색** — `TODO` 잠정값, M4 Play Mode에서.
 - ⏸ **Q11 도발 등 강제 이동 효과** — 그런 효과를 만들 때 §4.2 표에 `CancelRoute` 자리를 추가. 다시 볼 시점 = 도발 스킬 도입.
+- ✅ **M6 착수 대조 D1~D6** (2026-12-07 사용자 "추천대로 반영", 코드 대조에서 나온 공백):
+  - D1: 기존 프리셋의 구역 밖 좌표 3개(X 1100) → 옮길 때 1000으로, 동작 비교 테스트의 의도된 예외(§10.3). 적만 구역 검사 해제는 기각.
+  - D2: 내보내기 = 게임 UI 버튼 + `DevHooks` 대신 **에디터 창**(세이브 파일에서 프리셋 고르기, `Save Tools`와 같은 방식, §10.1). 이유: `Action<DeckPresetData>` 연결 칸으로는 이름·영웅 정보·결과를 주고받지 못하고, 게임 코드에 디버그 버튼이 섞인다. 대가: 덱 편집 화면에서 한 번에 끝나지 않음(창을 띄워 둔 채 사용).
+  - D3: 리더 빈칸·없는 리더 = 내보낼 때 `DeckLeaderRules.Resolve`로 정해 저장, 검사 규칙은 그대로(§10.1).
+  - D4: 적 위치 순서 = 끌어오기 → X 반전 → 막힌 칸 → `Normalize`, Setup 미리보기도 같은 함수(§10.2).
+  - D5: 거울 대체 적 미리보기 없음 = §15 백로그 그대로(M6에서 안 건드림).
+  - D6: 적 역할 빈 축 = 클래스 기본(지금 CSV 적의 고정 대체값 대신) — 의도된 변경, 기존 프리셋 영향 없음(§10.2).
+- ✅ **M6a 구현·리뷰 공백 G1~G7 + A** (2026-12-07 사용자 "반영해줘"):
+  - 원칙(G): 올바르지 않은 적 덱은 저장·커밋·빌드·EditMode에서 §8.2로 미리 막는다(사용자: "기존 검증 툴처럼 항상 검증을 통해 올바른 데이터가 저장되고 커밋"). 게임은 검사된 데이터를 믿는다(§2.4).
+  - G1·G2·G3: 표 없음·읽기 실패·`Id` 중복·고른 덱 영웅 0명 = 매치 시작 실패(맵 로드 실패와 같은 팝업, 문구만 다름)(§10.2·§6.2). 구현자의 처음 안(Warn + 거울 대체)은 변조 데이터로 매치가 도는 길이라 기각(사용자: "해킹 의심이면 진행이 안 돼야").
+  - G4·G6·G7: §8.2가 막는 세부(일부 영웅 누락·6명 이상·NaN)는 실행 중 안전망만(플레이어와 같은 처리)(§10.2·§14).
+  - G5·A: `InUse` 등 싸움에 안 쓰는 칸은 형식에 남기고 무시 — 적 전용 형식은 기각(§2.4). v2 방어 덱 저장·전송 크기는 §15 백로그(사용자: 적 덱이 많아지면 낭비 아닌가 → 서버 설계 때 결정).
+  - 진행: M6a는 따로 커밋하지 않고 M6b(§8.2 검사)까지 끝낸 뒤 함께 커밋(M6a의 `EnemyDeckTable.json`이 아직 §8.2를 거치지 않았으므로).
+- ✅ **M6b 구현 공백 G8~G11 + asmdef** (2026-12-07 사용자 "추천대로 진행"): G8 리더 빈칸 = 통과 · G9 작전 칸 조건·행동 Id 누락·9개 이상 = Error(G9a: 둘 다 0은 통과 — 처음 문구 "ActionId는 표에 없으면 Error"는 빈 칸을 막아 플레이어 덱 내보내기가 실패하므로 정정 / G9b: 조건 있고 행동 없음 = 통과) · G10 표 없음 = 내보내기 실패 · G11 영웅 수 = `Heroes`·라인업 둘 다 1~5(§8.2). G9a·G9b(§8.2) · **M6b 리뷰 G12~G14**(같은 날 사용자 "추천대로 반영"): G12 내보내기 라인업 = 매치 조립과 같은 고르기(중복 빼기·5명까지, §10.1) · G13 `Heroes` 안 `HeroId` 중복 = Error · G14 참조 표 읽기 실패·빈 행/영웅/덱/유전 = Error를 §8.2에 명시 · 리뷰 수정(맵 내보내기도 전체 검사로 결과 파일을 씀 — §5.5 "모든 경로가 전체 검사", 창이 프리셋을 조용히 바꾸지 않음). Editor asmdef에 `FantasyManager.Meta` 참조 추가(내보내기가 `DeckLeaderRules.Resolve`를 씀 — 규칙 복사안은 둘로 갈라질 위험이라 기각, Meta는 Data·Core·Hero·Genetics만 참조해 순환 없음).
 - ⏸ **design Q11 적 덱 승률 범위·기준 덱** — M6 측정 전.
 - ✅ design Q1~Q10·Q7b — design 문서 그대로.
 
@@ -721,11 +774,11 @@ Setup 화면은 State == Formation이 된 뒤에 뜨므로 맵이 보이기 전�
 | 밀어내기 | — | 매 틱, 경계 clamp 직후 | — | — |
 | 경유 지점 비움 | — | — | TacticEdit 진입(draft) / sim ctor(Pending) | 다음 라운드 |
 - 값 경계: 부풀린 원 `dist² ≤ (r+R)²`, 도착 `<=`, 칸 경계 위 점 = 내림 나눗셈(팀 0 오른쪽·위 칸, 팀 1은 X만 왼쪽 칸 — §3.3), 경기장 경계 밖 점 = clamp 후 판정(장애물 맵의 이동 목표점도 clamp 후 검사·이동, §3.5). 부풀린 경계 위(`==`)의 점은 막힘으로 보고 밀어낸다 — 밀어낸 점이 float 반올림으로 경계 안쪽 ulp에 걸려 다음 틱 다시 밀리는 미세 떨림은 허용(이동량 < 1 sim 단위, 결정성 영향 없음).
-- 입력: 경유 지점 0개 = 경로 없음 / NaN = 그 점 버림 / 3개 이상 = 앞 2개 / 막힌 칸 = 옮김. 적 덱 경유 지점 3개 이상·NaN·경기장 밖 = 적 덱 검사 Error(파일 미기록, §8.2). 옛 세이브 `Waypoints` null = 빈 목록.
+- 입력: 경유 지점 0개 = 경로 없음 / NaN = 그 점 버림 / 3개 이상 = 앞 2개 / 막힌 칸 = 옮김. 적 덱 경유 지점 3개 이상·NaN·경기장 밖 = 적 덱 검사 Error(파일 미기록, §8.2). 옛 세이브 `Waypoints` null = 빈 목록. 적 덱 배치 좌표 NaN·구역 밖·영웅 6명 이상·라인업 Id 누락도 §8.2 Error — 실행 중에는 플레이어와 같은 안전망만, 표 없음·읽기 실패·`Id` 중복·영웅 0명 = 매치 시작 실패(§10.2, ✅M6-G).
 - **의도된 예외**: 거리 판정(사거리·유지 거리·가장 가까운 적·오라 반경)은 장애물을 무시한 직선 거리 그대로(D5).
 
 ## §15 v2·v3+ 백로그
-- `[v2]` 맵·콘텐츠 다운로드와 검증은 타이틀 화면에서(로비 진입 전 — 매치 중 다운로드 실패가 없게, ✅QD) · 서버 재시뮬은 서버가 정한 맵으로 · 방어 덱 = `EnemyDeckData` 형식으로 서버 저장(§10.2) · 장비가 싸움에 쓰이게 되면 스냅샷에 장비 남기기(§2.4) · 맵 선택 확장(시즌 순환·방어자 선택, design Q9b) · 적 AI 30초 창 경유 지점 · A\* 상한 · 적 덱이 없을 때의 거울 대체 적(`BuildMirrorFallback`) Setup 미리보기(지금은 원래부터 미리보기 없음, 전투 위치 옮기기만 적용 — ✅M5a 리뷰(b)3).
+- `[v2]` 맵·콘텐츠 다운로드와 검증은 타이틀 화면에서(로비 진입 전 — 매치 중 다운로드 실패가 없게, ✅QD) · 서버 재시뮬은 서버가 정한 맵으로 · 방어 덱 = `EnemyDeckData` 형식(§10.2) — **저장·전송 크기**(✅M6-A, 서버 설계 때 결정): 플레이어마다 스냅샷을 통째로 저장하면 싸움에 안 쓰는 칸(§2.4)이 플레이어 수만큼 쌓인다 → 서버는 "덱 배치 + 영웅 Id"만 저장하고 매치에 쓸 때 서버가 가진 영웅으로 스냅샷을 만들어 보내기, 전송 압축(또는 바이너리 형식), 안 쓰는 칸은 빼고 보내고 받는 쪽이 빈 값으로 채우기(같은 조립 함수 유지)를 검토. 서비스 때 쓸모가 생기는 칸(`OwnerPlayerId` = 상대 표시·리플레이, 장비)은 그때 남긴다 · 장비가 싸움에 쓰이게 되면 스냅샷에 장비 남기기(§2.4) · 맵 선택 확장(시즌 순환·방어자 선택, design Q9b) · 적 AI 30초 창 경유 지점 · A\* 상한 · 적 덱이 없을 때의 거울 대체 적(`BuildMirrorFallback`) Setup 미리보기(지금은 원래부터 미리보기 없음, 전투 위치 옮기기만 적용 — ✅M5a 리뷰(b)3).
 - `[v3+, 맵 3개째 착수 전]` 맵 저작 편의 도구(§9.5, ✅N5): **`Mirror Left → Right`** 메뉴(왼쪽 절반의 `MapObstacle`·장식을 X 반전 복제·갱신, 오른쪽 손 배치 불필요) · **`New Map`** 메뉴(이름 입력 → root `MapAuthoring`·`MapLighting` + 바닥 판 + Addressable 주소 `Maps/{MapId}` 등록).
 - `[v3+]` 높이·경사(그때 NavMesh 재평가) · 시야·사격 차단 · 동적 장애물 · 영웅끼리 충돌 · 맵 3개 이상 · 구운 조명(design Q4b).
 

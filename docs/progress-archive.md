@@ -574,3 +574,12 @@
 
 ## 최근 완료 (moved 2026-12-06)
 - 2026-11-27: **맵 지형 design·spec + M1** — design·spec `map-terrain.md`, ADR(격자 A*·맵 데이터와 로드 실패·적 덱 스냅샷), `Combat/Map/`(NavGrid·GridPathfinder·PathSmoother·PathFollower·ObstaclePush·MapShape·SimMap·MapFactory), `MapTableData`, ConstantTable 키 3개, 검증기 규칙(칸 ≤ R×4/3·경기장 칸 배수·R > 0), `MapGridTests`·`MapSimTests`.
+
+## 현재 집중 작업 (moved 2026-12-08)
+**(이전)** **맵 지형 M5a 맵 로드 완료** (2026-12-01) — spec `map-terrain.md` §6. `MapLoader`(고르기 → `TryCreate` → 프리팹 로드 → MapId 확인), 실패·예외·깨진 `MapTable.json` = 버튼 하나 팝업 → 로비, `PlacementRules`·`NavGrid.NearestFreeInRect`로 막힌 칸 배치 옮기기(적 = 전투·미리보기 같은 함수, 플레이어 = 놓기·프리셋 불러오기), `MapLighting`, `_defaultGround` 끄기. EditMode 통과, Play Mode 확인. **다음 = M5b 꾸미기(Sonnet).**
+
+## 최근 완료 (moved 2026-12-08)
+- 2026-11-30: **포트폴리오 공개 전 정리** — README를 프로젝트 소개로 재작성, architecture 머리말·overview 엔진 표기(Unity 6) 갱신, overview·decisions IP 작품명 제거, UE 에이전트 2개 삭제, 폰트 OFL 라이선스 2개(Noto Sans KR·Barlow Condensed) 추가 → Google Fonts 공식 원문으로 교체. 커밋 이력 124개 작성자를 GitHub noreply 주소로 재작성(force push), 소개글을 루트 `README.md`로 이동.
+
+## 미래의 나에게 메모 (moved 2026-12-08)
+- **다음 세션 시작점 (2026-12-01, 맵 M5a 끝)**: ➡️ M5b 꾸미기 — spec §9(에셋 가져오기 승인 목록 → 사용자가 `SG_DitherFade` 제작 → `ObstaclePrefabBuilder`로 장애물 프리팹 7종 → `FadeOnOcclude`/`OcclusionFader` → 장식 손 배치·로비 배경). 모델 = Sonnet. 잊기 쉬운 것: 탭을 다시 불러올 때 막힌 칸 옮기기는 화면 테스트가 없어 Play Mode로만 확인함, `_debugMapId`는 에디터·개발 빌드에서만 적용.

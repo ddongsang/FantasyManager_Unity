@@ -2846,3 +2846,17 @@ Unity 재구현 1단계 "프로젝트 기반"(`docs/specs/project-foundation.md`
 **Alternatives considered**: 전부 손 배치(N3) / 씬에 직접 Directional Light 추가.
 **Why this**: 초안 배치가 빠르고 다시 만들 수 있음, 프리팹 하나로 바닥·조명까지 끝남.
 **Trade-offs accepted**: 빌더 재실행 시 손으로 고친 것이 덮어써짐 → 초안 뒤엔 손으로만 다듬음.
+
+## 2026-12-08: 적 덱 내보내기 = 에디터 전용 창, 게임 UI 버튼 아님
+**Context**: spec §10.1 초안은 덱 편집 화면의 개발용 버튼(DevHooks)으로 플레이어 덱을 적 덱으로 내보내는 방식이었다. 내보내기는 개발자만 쓰고, 결과는 StreamingAssets 파일(저장소)이다.
+**Decision**: Editor asmdef의 `EnemyDeckExportWindow`(`FantasyManager/Map/Export Enemy Deck`)가 세이브 파일의 덱 프리셋을 읽어 `EnemyDeckTable.json`에 덧붙인다. 라인업은 매치와 같은 `MatchAssembler.SelectLineup`(InternalsVisibleTo Editor)으로 고르고, 리더는 내보낼 때 확정한다.
+**Alternatives considered**: 게임 UI 버튼 + 개발 빌드 전용 훅 / 콘솔 치트 명령.
+**Why this**: Player 빌드에 개발용 코드가 섞이지 않고, Editor에서만 프로젝트 파일을 쓸 수 있다. 검사기와 같은 어셈블리라 저장 직후 바로 검사할 수 있다.
+**Trade-offs accepted**: 덱을 만들려면 Play Mode에서 저장 → Editor 창을 오가야 한다. Editor asmdef가 Meta를 참조한다.
+
+## 2026-12-08: 적 덱은 "미리 검사해서 막기" + 깨지면 매치 시작 거부
+**Context**: 적 덱 스냅샷에는 영웅 전체(유전·전술)가 들어 있다. 망가지거나 조작된 데이터로 매치가 진행되면 v2 서버 재시뮬과 어긋난다.
+**Decision**: §8.2 `EnemyDeckValidator`를 내보내기·검증 메뉴·커밋 훅·빌드 전에 돌려 잘못된 데이터는 저장소에 못 들어오게 한다. 실행 중 로드가 깨졌거나 조립 가능한 덱이 없으면 `MatchStartFailure.EnemyDeck` → 팝업 → 로비. 미러 대체는 테이블이 정상인데 행이 0개일 때만 쓴다. 결과 파일은 어느 경로든 항상 전체 검사(맵+적 덱) 결과를 기록한다.
+**Alternatives considered**: 깨진 행은 건너뛰고 남은 덱으로 진행 / 미러 대체로 폴백.
+**Why this**: 조용히 다른 덱으로 싸우는 것보다 명확히 멈추는 편이 버그·조작 발견에 낫다. 맵 로드 실패(ADR 2026-11-27)와 같은 규칙이다.
+**Trade-offs accepted**: 데이터 실수 하나로 매치가 아예 시작되지 않는다(검사기가 앞단에서 막으므로 실제로는 드묾).
