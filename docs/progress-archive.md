@@ -583,3 +583,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-08)
 - **다음 세션 시작점 (2026-12-01, 맵 M5a 끝)**: ➡️ M5b 꾸미기 — spec §9(에셋 가져오기 승인 목록 → 사용자가 `SG_DitherFade` 제작 → `ObstaclePrefabBuilder`로 장애물 프리팹 7종 → `FadeOnOcclude`/`OcclusionFader` → 장식 손 배치·로비 배경). 모델 = Sonnet. 잊기 쉬운 것: 탭을 다시 불러올 때 막힌 칸 옮기기는 화면 테스트가 없어 Play Mode로만 확인함, `_debugMapId`는 에디터·개발 빌드에서만 적용.
+
+## 현재 집중 작업 (moved 2026-12-09)
+**(이전)** **맵 지형 M5b 꾸미기 완료** (2026-12-04) — spec `map-terrain.md` §9(P1~P4·Q13·Q15·Q16). KayKit 장애물 프리팹 7종 + 회색 상자 교체(`MapTable.json` 그대로 = M3 유효), 디더 가림(`FadeOnOcclude`·`OcclusionFader`, 그림 바운드 판정), 로비 편성 무대 = `StageBackdrop`(hex 풀 바닥·마을·`Sun`), 전투 맵 둘레·바닥 = 맵 프리팹 안 `Backdrop`(Q17), `VillageBackdrop` = 다른 프로젝트용 패키지. EditMode 1709 통과, Play Mode 확인. **다음 = M6 적 덱 스냅샷.**
+
+## 최근 완료 (moved 2026-12-09)
+- 2026-11-30: **맵 M2 저작 도구** — `Match/Map/`(MapAuthoring·MapObstacle), `Editor/Map/`(MapExporter·MapShapeExtractor·MapMirrorSnap·MapValidator·MapSourceCollector·MapGridGizmo·GreyboxMapBuilder·GeneratedDataCheck/Result), 훅 `require-map-validation.ps1` 등록, Editor asmdef → Match·Addressables, 회색 상자 `Forest`/`Fortress` 프리팹 + `MapTable.json`, `MapExportTests`·`MapValidatorTests`·`GeneratedDataCheckTests`.
+
+## 미래의 나에게 메모 (moved 2026-12-09)
+- **다음 세션 시작점 (2026-12-04, 맵 M5b 끝)**: ➡️ M6 적 덱 스냅샷 — spec §10(`EnemyDeckExporter`·`MatchAssembler` 조립·CSV `EnemyPresetTable` 삭제·초안 10개). 맵 배경은 `Build Backdrops`가 `Backdrop` 자식을 통째로 다시 만듦(손으로 다듬기 전 구도 확정). 선택 작업: `Obs_Fence`·`Obs_CrateStack` 그림 좁음(27%·68%), `Obs_TreeCluster` 낮음(0.88m). 잊기 쉬운 것: `BackdropBuilder`·`ObstaclePrefabBuilder` 재실행은 손으로 고친 프리팹을 덮어씀/건너뜀(빌더마다 다름), `Art/Maps/` 프리팹을 바꾸면 커밋 전 `Validate Generated Data`.
