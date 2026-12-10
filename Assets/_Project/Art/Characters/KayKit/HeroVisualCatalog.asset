@@ -261,6 +261,378 @@ MonoBehaviour:
     ModelScale: 1
     MuzzleHand: 1
     Tint: {r: 1, g: 0.75, b: 0.4, a: 1}
+  - CharacterId: 9
+    Model:
+      m_AssetGUID: e36e7c59f266a994e8893397c44f0290
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: bdae5988e4ed9d94996eb419dd0c089f
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 3ed2902b12b05124391f488d5aaf426d
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 0dfa91fa495524a4c80b7b5f5bd8d525
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+    MuzzleHand: 0
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+  - CharacterId: 10
+    Model:
+      m_AssetGUID: 2add411fa3d767a4190ab09da4141b32
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: bdae5988e4ed9d94996eb419dd0c089f
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 2ef987a4c96a3c342af08a7d367464c3
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+    MuzzleHand: 0
+    Tint: {r: 0.85, g: 0.65, b: 0.45, a: 1}
+  - CharacterId: 11
+    Model:
+      m_AssetGUID: 85dc608a47142ad489682d0462fe6bce
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 2e3deca5bcdb9dd49862d7c1ef6b1ec4
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 44fc3da60206c0d46a8b4229abacd316
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 44fc3da60206c0d46a8b4229abacd316
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+    MuzzleHand: 0
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+  - CharacterId: 12
+    Model:
+      m_AssetGUID: d6ab4e6f056b48545894a8896889e6d1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 2e3deca5bcdb9dd49862d7c1ef6b1ec4
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: d9306cc2ab64e4943a27a89c4fbeff41
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 0
+    ModelScale: 1
+    MuzzleHand: 0
+    Tint: {r: 0.7, g: 0.7, b: 0.72, a: 1}
+  - CharacterId: 13
+    Model:
+      m_AssetGUID: b6be74532fe6df54cbc1956cacd331b1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 4304e72ca7c4a1f449e0e4831558bf7e
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 641617dfb9ece5c488209ec7bc8be4ea
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 1
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+  - CharacterId: 14
+    Model:
+      m_AssetGUID: 465ec444ea6e889469ee4e3cc4bd0a17
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 4304e72ca7c4a1f449e0e4831558bf7e
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: cc779c8a42ba850489923351cbb359d7
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 180, z: 0}
+    Projectile: 1
+    ModelScale: 1
+    MuzzleHand: 2
+    Tint: {r: 0.55, g: 0.75, b: 0.5, a: 1}
+  - CharacterId: 15
+    Model:
+      m_AssetGUID: b469f602bead9b046af463b6414dbc5a
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 4304e72ca7c4a1f449e0e4831558bf7e
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: dc5c9849dd2a85244b7bc30e09af9b28
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 180, z: 0}
+    Projectile: 1
+    ModelScale: 1
+    MuzzleHand: 2
+    Tint: {r: 0.9, g: 0.75, b: 0.45, a: 1}
+  - CharacterId: 16
+    Model:
+      m_AssetGUID: 5be247cea42b40647ad58f0f40f46be3
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 1baf0b0d7b2fc2b4dbd6121d0df55ef9
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: feab43eec7c455f4ba96846ec34555d6
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 2
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 1, g: 1, b: 1, a: 1}
+  - CharacterId: 17
+    Model:
+      m_AssetGUID: ce9ca5794f9c07d46a8357c227d2efde
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 1baf0b0d7b2fc2b4dbd6121d0df55ef9
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 6e526f64cf2b4e349b8b218123d394e1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 2
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 1, g: 0.6, b: 0.55, a: 1}
+  - CharacterId: 18
+    Model:
+      m_AssetGUID: d6ab4e6f056b48545894a8896889e6d1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 1baf0b0d7b2fc2b4dbd6121d0df55ef9
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 5404b4d55b662ee4bab6dfed68b580c1
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 2
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 0.55, g: 0.85, b: 0.85, a: 1}
+  - CharacterId: 19
+    Model:
+      m_AssetGUID: f6820c0291ec8554fbc1e7b9cadfa696
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 9661a52db53845843be168d3e00991ec
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: f321e45c61060034cbfcd55f10f4407d
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: a04f32479e14dfb47a317c013ab533ed
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 3
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 1, g: 0.9, b: 0.5, a: 1}
+  - CharacterId: 20
+    Model:
+      m_AssetGUID: 465ec444ea6e889469ee4e3cc4bd0a17
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Animator:
+      m_AssetGUID: 9661a52db53845843be168d3e00991ec
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandProp:
+      m_AssetGUID: 3ce7aa9406e3d7b4186682ba6049f3c9
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    LeftHandProp:
+      m_AssetGUID: 
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    RightHandPropRotation: {x: 0, y: 0, z: 0}
+    LeftHandPropRotation: {x: 0, y: 0, z: 0}
+    Projectile: 3
+    ModelScale: 1
+    MuzzleHand: 1
+    Tint: {r: 0.8, g: 1, b: 0.55, a: 1}
   _arrowProjectile:
     m_AssetGUID: 4fefca7d4d3132e41adc5639907923c9
     m_SubObjectName: 
