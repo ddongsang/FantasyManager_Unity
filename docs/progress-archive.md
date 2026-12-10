@@ -592,3 +592,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-09)
 - **다음 세션 시작점 (2026-12-04, 맵 M5b 끝)**: ➡️ M6 적 덱 스냅샷 — spec §10(`EnemyDeckExporter`·`MatchAssembler` 조립·CSV `EnemyPresetTable` 삭제·초안 10개). 맵 배경은 `Build Backdrops`가 `Backdrop` 자식을 통째로 다시 만듦(손으로 다듬기 전 구도 확정). 선택 작업: `Obs_Fence`·`Obs_CrateStack` 그림 좁음(27%·68%), `Obs_TreeCluster` 낮음(0.88m). 잊기 쉬운 것: `BackdropBuilder`·`ObstaclePrefabBuilder` 재실행은 손으로 고친 프리팹을 덮어씀/건너뜀(빌더마다 다름), `Art/Maps/` 프리팹을 바꾸면 커밋 전 `Validate Generated Data`.
+
+## 현재 집중 작업 (moved 2026-12-10)
+**(이전)** **맵 지형 M6a·M6b·M6c 적 덱 스냅샷 완료** (2026-12-08) — spec `map-terrain.md` §2.4·§8.2·§10. `EnemyPresetTable.csv` 삭제 → `EnemyDeckTable.json`(플레이어 덱과 같은 형식, 기존 프리셋 1·2 옮김 — 골든 테스트로 동작 일치), 적 덱이 망가지면 매치 시작 대신 팝업 → 로비(`StartFailure`), `EnemyDeckValidator`(§8.2) + 에디터 창 `FantasyManager/Map/Export Enemy Deck`, 결과 파일은 항상 전체 검사. 초안 10개(돌진·방진·카이팅·좌/우 우회·협공·힐러 보존·일점사·리더 보호·혼성). EditMode 1741 통과, 내보내기 창·초안 Play Mode 확인. **다음 = §10.5 측정(design Q11 승률 범위·기준 덱부터 정함).**
+
+## 최근 완료 (moved 2026-12-10)
+- 2026-11-30: **맵 M3 측정** — spec `map-terrain.md` §16(계획·결과), `MapTerrainExperiment`, 보고서 `Logs/cli/map-m3.md`, 배치 초안 확정(`GreyboxMapBuilder` TODO 제거).
+
+## 미래의 나에게 메모 (moved 2026-12-10)
+- **다음 세션 시작점 (2026-12-08, 맵 M6c 끝)**: ➡️ §10.5 측정 — design Q11(승률 범위·기준 덱)을 먼저 정하고 적 덱 12개 × 맵 2개 측정. Fortress 수비 유리(QM4)도 이때 다시 본다. 초안은 개인 작전 칸이 비어 있음(클래스 기본), 경유 지점의 장애물 회피는 검사기가 안 봄(좌표를 손으로 맞춤). 잊기 쉬운 것: 내보내기 창은 저장 즉시 `EnemyDeckTable.json`에 행을 붙이고 검사 결과를 기록 — 시험 행을 지우면 검사를 다시 돌려야 커밋 훅 통과. 덱 1개 ≈ 380줄이라 `"Id": N` 검색은 영웅 안 Id가 먼저 걸림. Warn 1개(Forest E2_1 바위 칸 시작 → 매치가 옮김)는 정상.
