@@ -119,7 +119,7 @@ Data/ (CSV)
 - `BundledJsonProvider` — **graceful 로드**(`TeamInstructionTable`과 같은 방식): 파일이 없거나 실패하면 Warn + 빈 목록, `IsLoaded`에는 영향 없음. 이유: CSV 재임포트 전에도 게임이 뜨고, 스킬만 없는 상태로 동작해야 한다. `StubGameDataProvider`는 빈 목록.
 - **검증(임포트 시)**: 규칙 본체는 `Data/SkillDataValidator.cs`(Breeding/Gacha 검증기와 같은 패턴), `CsvTableValidator.ValidateSkills`가 감싼다. Data는 Combat enum을 못 보므로 enum 이름 목록을 복제해 두고, 실제 enum과 같은지 테스트가 확인한다.
   - Error: Id 중복, `BaseSkillId`가 존재하지 않는 행을 가리킴, 강화판(`Id != BaseSkillId`)의 `Id != BaseSkillId + 100`(유전 `ApplyMutation` 규칙과 어긋남), 강화판인데 원본이 1~99 구간이 아님(클래스 스킬엔 강화판 없음), `Cooldown <= 0`.
-  - Warn: 알 수 없는 enum 문자열, `Delivery=Projectile`인데 `Range <= 0`, `Radius < 0`, `SkillBasicDominanceTable`의 인자 Id(1~7)에 대응하는 SkillTable 행이 없음, 1~7 각각에 강화판(+100)이 없음, `BonusHpBelow > 0`인데 부품이 `Damage`가 아님, `HeroClassTable.ClassSkillId`가 0이 아닌데 SkillTable에 없음.
+  - Warn: 알 수 없는 enum 문자열, `Radius < 0`, (~~`Delivery=Projectile`인데 `Range <= 0`~~ — 2026-12-11 제거: `Range = 0`은 "시전자 기본 공격 사거리"라는 유효한 값, hero-roster S9), `SkillBasicDominanceTable`의 인자 Id(1~7)에 대응하는 SkillTable 행이 없음, 1~7 각각에 강화판(+100)이 없음, `BonusHpBelow > 0`인데 부품이 `Damage`가 아님, `HeroClassTable.ClassSkillId`가 0이 아닌데 SkillTable에 없음.
 
 ### 2.3 `ConstantTable` 신규 키
 | 키 | 값 | 용도 |
@@ -505,12 +505,12 @@ Match 씬 로드
 
 - **작전 편집**: §2.4 행 추가만으로 `FormationScreen` 행동 드롭다운에 노출. 코드 변경 없음(확인만).
 - **영웅 상세**(`HeroDetailScreen` + UXML) — 오른쪽 열 맨 위에 새 "스킬" 패널, 안에 칸 **2개**(위 = 유전, 아래 = 클래스). 기존 인자 패널의 "발현 기본 스킬" 줄은 이 패널로 옮기면서 삭제(K2 구현):
-  - 유전 칸: 기존 `expressed-skill` 라벨(이름 조회는 `SkillNameOrNull`, §10.1), 신규 `skill-desc`·`skill-cooldown`("쿨다운 6초"). 강화판이면 `.skill-enhanced` 클래스로 **이름 색만** 금색(`--color-gold`) — 강화 이름이 이미 "+"로 끝나므로 접미사는 따로 붙이지 않음. 칸 머리글 "유전 스킬".
+  - 유전 칸: 기존 `expressed-skill` 라벨(이름 조회는 `SkillNameOrNull`, §10.1), 신규 `skill-desc`·`skill-cooldown`("쿨다운 6초"). 강화판(돌연변이로 생긴 스킬)이면 `.skill-enhanced` 클래스로 이름 색을 금색(`--color-gold`)으로 하고, **이름 옆에 작은 금색 칩 "변이"**를 붙인다(2026-12-11 사용자 확정; `.skill-mutant-chip`, 브리딩 결과의 `.inherit-src--mutation` 칩과 같은 모양, 이름 `Label` 안이 아니라 바깥 줄 컨테이너에 넣는다 — Label에 자식을 넣으면 자동 크기가 꺼진다). 데이터 이름 끝의 "+"는 그대로 둔다(칩이 없는 영입·브리딩 결과 화면에서 원본과 구분하는 용도). 칩은 영웅 상세에만 붙인다. `TODO` 문구. 칸 머리글 "유전 스킬".
   - 클래스 칸: 신규 `class-skill`·`class-skill-desc`·`class-skill-cooldown`. 칸 머리글 "클래스 스킬". 스킬 Id = 영웅 클래스의 `HeroClassData.ClassSkillId`. Id가 0이거나 `SkillTable`에 행이 없으면 칸 숨김(알 수 없는 영웅도 숨김).
   - UXML 주석에 `--` 금지(CLAUDE.md 함정). USS 변경 시 `+`·`:nth-child` 등 금지 선택자 주의 + 로그 확인.
 - 영입·브리딩 결과 화면은 유전 스킬만 계속 보여 준다(유전 결과 화면이라 — 클래스 스킬은 클래스로 이미 정해짐).
 - **`HeroDetailSections.SkillNameOrNull(data, id)`** 변경: `SkillData.DisplayName` 우선 → 없으면 기존 `SkillBasicAlleleData.AlleleName` → null. 영입·브리딩 결과 화면이 이 함수를 이미 쓰므로 강화 스킬 이름(101+)도 자동으로 표시된다(지금은 "알 수 없음"이 나옴).
-- 브리딩 결과의 "출처" 표시: 강화 Id(101)가 부모 풀의 원본(1)과 다르다 → 기존 `SourceOf`(성격 경로)는 그대로 두고, 스킬 전용 **`BreedingUiRules.SkillSourceOf(data, child, p1, p2)`**를 추가해 **base Id로 비교**(`SkillData.BaseSkillId`, 행이 없으면 101~199는 Id−100). 강화면 `IsSkillMutation` → "돌연변이" 칩(`.inherit-src--mutation`, 금색, `TODO` 문구).
+- 브리딩 결과의 "출처" 표시: 강화 Id(101)가 부모 풀의 원본(1)과 다르다 → 기존 `SourceOf`(성격 경로)는 그대로 두고, 스킬 전용 **`BreedingUiRules.SkillSourceOf(data, child, p1, p2)`**를 추가해 **base Id로 비교**(`SkillData.BaseSkillId`, 행이 없으면 101~199는 Id−100). 강화면 `IsSkillMutation` → "변이" 칩(`.inherit-src--mutation`, 금색; 2026-12-11 "돌연변이" → "변이"로 통일 — 영웅 상세의 칩과 같은 단어, `TODO` 문구).
 
 ---
 
@@ -551,7 +551,7 @@ Match 씬 로드
 `Genetics_Mutation_Rate_Percent = 0.4`, `Cap = 2`, `Threshold = 8`(기존 키, 값만 변경). 유전 코드 변경 없음(`ApplyMutation = baseId + 100`이 SkillTable 101~107과 맞물림).
 
 ### 12.2 강화판 숫자 규칙 (잠정 `TODO`)
-- `Power × 1.3`(Damage/Heal/Shield/DoT), `Duration + 1`(Duration > 0인 부품), StatMod `Mul`은 1에서의 거리 × 1.3(1.4 → 1.52, 0.7 → 0.61, 1.5 → 1.65), 쿨다운·사거리·반경 동일. 행에 직접 적는다.
+- `Power × 1.3`(Damage/Heal/Shield/DoT), `Duration + 1`(Duration > 0인 부품), StatMod `Mul`은 1에서의 거리 × 1.3(1.4 → 1.52, 0.7 → 0.61, 1.5 → 1.65), 쿨다운·사거리·반경 동일. 행에 직접 적는다. (2026-12-11 추가, 잠정 `TODO`: 계산 결과는 **소수 둘째 자리 반올림(half-up)**으로 행에 적는다 — 런타임 계산이 아니라 데이터 값이라 서버 재시뮬도 같은 값. 조건부 위력(`E*_BonusPower`)도 같은 ×1.3 — 예: 저격 112 = 2.6 → 3.38.)
 - 이름 = 원본 + "+".
 
 ### 12.3 테스트 영향

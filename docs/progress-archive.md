@@ -601,3 +601,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-10)
 - **다음 세션 시작점 (2026-12-08, 맵 M6c 끝)**: ➡️ §10.5 측정 — design Q11(승률 범위·기준 덱)을 먼저 정하고 적 덱 12개 × 맵 2개 측정. Fortress 수비 유리(QM4)도 이때 다시 본다. 초안은 개인 작전 칸이 비어 있음(클래스 기본), 경유 지점의 장애물 회피는 검사기가 안 봄(좌표를 손으로 맞춤). 잊기 쉬운 것: 내보내기 창은 저장 즉시 `EnemyDeckTable.json`에 행을 붙이고 검사 결과를 기록 — 시험 행을 지우면 검사를 다시 돌려야 커밋 훅 통과. 덱 1개 ≈ 380줄이라 `"Id": N` 검색은 영웅 안 Id가 먼저 걸림. Warn 1개(Forest E2_1 바위 칸 시작 → 매치가 옮김)는 정상.
+
+## 현재 집중 작업 (moved 2026-12-11)
+**(이전)** **맵 지형 M6d 적 덱 측정 완료 → 맵 지형 트랙 끝** (2026-12-09) — spec `map-terrain.md` §10.5. 판정 기준을 "기준 덱 승률 30~70%"에서 **"카운터가 있는가"**로 바꿈(design Q11, 적 덱 = 유저도 짤 수 있는 덱이라 덱을 깎지 않음). 측정 5회(`MapTerrainExperiment`의 `M6_EnemyDecks`·`M6_Compositions`·`M6_BackLine`·`M6_RangedCorner`, 보고서 `Logs/cli/map-m6*.md`): 12개 덱 모두 카운터 있음 — 2·3·7·10은 전술만으로는 못 이기고 근접 위주 구성으로 바꿔야 이김, 12는 경계. 원거리 후열·전원 원거리 구석 배치는 오히려 손해. 덱·맵은 그대로, QM4 닫음. 밸런스 신호 3개 → 막힘 `[v2]` **적 덱 측정에서 나온 밸런스 과제**. **다음 = 다음 트랙을 사용자와 정함.**
+
+## 최근 완료 (moved 2026-12-11)
+- 2026-11-30: **맵 M4 경유 지점** — Combat `WaypointRules`·`RoutePoints`, `HeroCombatant` 경로 상태, `MatchController`·`MatchAssembler` 지점 흐름, Match/Map 뷰(`RouteOverlay`·`RouteLineView`·`WaypointMarkerView`·`BattleRouteView`·`RoutePathPreview`·`RouteTrail`), `StageFraming`, `FormationScreen` 찍기 모드·`×`, `M_RouteLine.mat`, 저장 버튼 화살표 가운데 정렬(덱 리더 때 바 높이 변경의 부작용). `MapRouteTests`·`MatchWaypointFlowTests`·`WaypointEditTests`·`StageFramingTests`.
+
+## 미래의 나에게 메모 (moved 2026-12-11)
+- **다음 세션 시작점 (2026-12-09, 맵 M6d 끝 = 맵 지형 트랙 끝)**: ➡️ 다음 트랙을 사용자와 정한다(후보: 막힘의 `[v2]` 적 덱 밸런스 과제, 전투 박진감·전술 체감, 캐릭터 풀 확장 등). 잊기 쉬운 것: 측정 테스트는 모두 `[Explicit]`이라 이름으로만 돌고 오래 걸림(12덱 × 2맵 × 15조합 × 300 = 약 25분). 적 덱 시드는 `SeedBase`(1000 이상인 덱 수의 배수)로 맞춰야 원하는 덱이 뽑힘 — 덱 수가 바뀌면 기준도 바뀜.

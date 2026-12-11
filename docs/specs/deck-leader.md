@@ -235,6 +235,7 @@
 - `SkillExecutor.ApplyEffect(Heal)`: `amount = caster.Stats.Attack × Power`, 대상이 리더 팀 + 리더 생존 + 리더 효과 = 축복이면 `amount *= (1 + P1)`, 그다음 `t.Heal(amount)`(MaxHp 상한 그대로).
 - 대상 기준이다(시전자 아님). 적 사제가 치유하는 일은 없으므로 실제로는 같은 팀.
 - 전리품 사냥꾼 회복에는 적용하지 않는다(§7.4).
+- 흡혈(`LifeSteal`, hero-roster §3.4)의 회복에는 적용한다 — 같은 경로(`ApplySkillHeal`), 대상 = 시전자 자신(2026-12-11).
 
 ### 7.6 수호 맹세 — HP 문턱
 - 판정 지점: **피해가 HP를 실제로 깎은 직후**, 3곳 모두(`ApplyHit`, 스킬 피해, DoT) — `hpLost > 0`이고 대상이 살아 있을 때.
