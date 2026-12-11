@@ -34,6 +34,51 @@
             "Id": 7,
             "AlleleName": "도발",
             "Dominance": "Recessive"
+        },
+        {
+            "Id": 9,
+            "AlleleName": "전투 함성",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 11,
+            "AlleleName": "연막",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 12,
+            "AlleleName": "저격",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 14,
+            "AlleleName": "독화살 비",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 15,
+            "AlleleName": "화염 폭풍",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 16,
+            "AlleleName": "마력 약화",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 17,
+            "AlleleName": "생명 흡수",
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 18,
+            "AlleleName": "축복의 기도",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 19,
+            "AlleleName": "성역",
+            "Dominance": "Recessive"
         }
     ]
 }

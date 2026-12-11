@@ -95,18 +95,18 @@ namespace FantasyManager.Tests.EditMode
         // ── Warnings ──
 
         [Test]
-        public void Warn_UnknownEnum_ProjectileWithoutRange_NegativeRadius_BonusOnNonDamage()
+        public void Warn_UnknownEnum_NegativeRadius_BonusOnNonDamage_AndProjectileRange0IsValid()
         {
             List<SkillData> rows = Shipped();
             rows[0].TargetSide = "Enemi";
-            rows[1].Range = 0f;               // 2 = Projectile
+            rows[1].Range = 0f;               // 2 = Projectile; Range 0 = caster AttackRange, valid (hero-roster S9)
             rows[2].Radius = -1f;
             rows[3].E1_BonusHpBelow = 50f;    // 4 = Shield
             List<DataIssue> issues = Validate(rows);
 
             Assert.AreEqual(0, GachaDataValidator.CountErrors(issues), Dump(issues));
             Assert.IsTrue(issues.Any(i => i.Message.Contains("unknown TargetSide 'Enemi'")), Dump(issues));
-            Assert.IsTrue(issues.Any(i => i.Message.Contains("Id=2 Delivery=Projectile")), Dump(issues));
+            Assert.IsFalse(issues.Any(i => i.Message.Contains("Id=2 ") && i.Message.Contains("Projectile")), Dump(issues));
             Assert.IsTrue(issues.Any(i => i.Message.Contains("Id=3 Radius=-1")), Dump(issues));
             Assert.IsTrue(issues.Any(i => i.Message.Contains("Id=4 E1_BonusHpBelow")), Dump(issues));
         }
@@ -172,7 +172,7 @@ namespace FantasyManager.Tests.EditMode
 
             // MED-3: an absent/stale SkillTable.json must FAIL here (the graceful load would otherwise hide it).
             IReadOnlyList<SkillData> rows = data.GetRows<SkillData>();
-            Assert.AreEqual(19, rows.Count, "SkillTable.json missing or stale — run the CSV→JSON import");
+            Assert.AreEqual(37, rows.Count, "SkillTable.json missing or stale — run the CSV→JSON import");
             SkillData[] expected = ShippedRows();
             for (int i = 0; i < expected.Length; i++) AssertSameRow(expected[i], rows[i]);
 

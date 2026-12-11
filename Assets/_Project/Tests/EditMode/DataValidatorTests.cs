@@ -354,14 +354,18 @@ namespace FantasyManager.Tests.EditMode
         }
 
         [Test]
-        public void KeptWarn_SkillProjectileWithoutRange()
+        public void SkillProjectileWithRange0_IsValid_NoWarn()
         {
+            // hero-roster S9: Range 0 = the caster's AttackRange — the old Warn was removed.
             ImportedTables t = Baseline();
             t.Skill = new List<SkillData>
             {
                 new SkillData { Id = 1, BaseSkillId = 1, Cooldown = 5f, Delivery = "Projectile", Range = 0f },
             };
-            Assert.IsFalse(Find(DataValidator.Validate(t), "Delivery=Projectile").IsError);
+            foreach (DataIssue i in DataValidator.Validate(t))
+            {
+                Assert.IsFalse(i.Message.Contains("Delivery=Projectile"), i.Message);
+            }
         }
 
         [Test]

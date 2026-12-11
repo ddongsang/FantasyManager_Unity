@@ -14,7 +14,7 @@ namespace FantasyManager.Combat
 
     public enum SkillAutoRule { None, TargetInRange, AllyHpBelow, AllyRecentlyAttacked, HasTarget, EnemiesInRadius }
 
-    public enum SkillEffectType { None, Damage, Heal, Shield, StatMod, DoT, Taunt }
+    public enum SkillEffectType { None, Damage, Heal, Shield, StatMod, DoT, Taunt, LifeSteal }  // LifeSteal appended last (hero-roster S5)
 
     public enum EffectScope { Target, Caster }                   // the skill's target set / the caster once
 

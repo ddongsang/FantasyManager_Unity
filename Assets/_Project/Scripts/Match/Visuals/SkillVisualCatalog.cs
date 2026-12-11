@@ -34,7 +34,7 @@ namespace FantasyManager.Match
 
         /// <summary>
         /// Entry of a skill id. Enhanced skills (101..199) use their base id's entry (§13.1/§13.3); an exact
-        /// id match wins when someone authored one. Linear search (12 entries, cast time only). Miss = null.
+        /// id match wins when someone authored one. Linear search (~21 entries, cast time only). Miss = null.
         /// </summary>
         public SkillVisualEntry Find(int skillId)
         {
@@ -111,6 +111,15 @@ namespace FantasyManager.Match
                 case 5: return new Color(1.00f, 1.00f, 0.40f); // 가속
                 case 6: return new Color(0.60f, 0.30f, 0.90f); // 독격
                 case 7: return new Color(1.00f, 0.25f, 0.25f); // 도발
+                case 9: return new Color(1.00f, 0.60f, 0.15f);  // 전투 함성
+                case 11: return new Color(0.60f, 0.60f, 0.60f); // 연막
+                case 12: return new Color(1.00f, 1.00f, 1.00f); // 저격
+                case 14: return new Color(0.65f, 0.30f, 0.85f); // 독화살 비
+                case 15: return new Color(1.00f, 0.35f, 0.10f); // 화염 폭풍
+                case 16: return new Color(0.15f, 0.20f, 0.55f); // 마력 약화
+                case 17: return new Color(0.80f, 0.10f, 0.25f); // 생명 흡수
+                case 18: return new Color(1.00f, 0.85f, 0.20f); // 축복의 기도
+                case 19: return new Color(1.00f, 0.95f, 0.65f); // 성역
                 case 201: return new Color(0.90f, 0.90f, 0.90f); // 휩쓸기
                 case 202: return new Color(0.90f, 0.80f, 0.30f); // 약점 사격
                 case 203: return new Color(0.50f, 0.85f, 1.00f); // 서리 폭발
@@ -159,7 +168,7 @@ namespace FantasyManager.Match
         }
     }
 
-    /// <summary>One skill's visuals (skills spec §13.3). Keyed by BaseSkillId: genetic 1..7 + class 201..205.</summary>
+    /// <summary>One skill's visuals (skills spec §13.3). Keyed by BaseSkillId: genetic 1..7, 9, 11, 12, 14..19 (+ R2b 8/10/13 later) + class 201..205.</summary>
     [Serializable]
     public sealed class SkillVisualEntry
     {

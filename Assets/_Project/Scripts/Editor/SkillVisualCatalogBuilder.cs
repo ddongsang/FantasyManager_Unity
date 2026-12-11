@@ -8,7 +8,7 @@ namespace FantasyManager.Editor
 {
     /// <summary>
     /// Creates / fills the SkillVisualCatalog asset (skills spec §13.1/§13.3). Menu:
-    /// FantasyManager/Art/Build Skill Visual Catalog. Writes the 12 skill entries (genetic 1..7 + class
+    /// FantasyManager/Art/Build Skill Visual Catalog. Writes the 21 skill entries (genetic 1..7, 9, 11, 12, 14..19 + class
     /// 201..205) with the spec's default cast clips and placeholder colors, plus the 7 status entries. VFX
     /// references are left empty (spec §17 Q9: assets on hold).
     ///
@@ -69,6 +69,16 @@ namespace FantasyManager.Editor
             new SkillRow(5, "가속", "Ranged_Magic_Raise", new Color(1.00f, 1.00f, 0.40f)),
             new SkillRow(6, "독격", "Melee_Dualwield_Attack_Stab", new Color(0.60f, 0.30f, 0.90f)),
             new SkillRow(7, "도발", "Melee_2H_Attack_Spin", new Color(1.00f, 0.25f, 0.25f)),
+            // hero-roster §3.5 (R2) — placeholder colors; clips reuse names already in this table (known to exist).
+            new SkillRow(9, "전투 함성", "Melee_2H_Attack_Spin", new Color(1.00f, 0.60f, 0.15f)),
+            new SkillRow(11, "연막", "Ranged_Magic_Raise", new Color(0.60f, 0.60f, 0.60f)),
+            new SkillRow(12, "저격", "Ranged_Bow_Release", new Color(1.00f, 1.00f, 1.00f)),
+            new SkillRow(14, "독화살 비", "Ranged_Bow_Release", new Color(0.65f, 0.30f, 0.85f)),
+            new SkillRow(15, "화염 폭풍", "Ranged_Magic_Spellcasting", new Color(1.00f, 0.35f, 0.10f)),
+            new SkillRow(16, "마력 약화", "Ranged_Magic_Shoot", new Color(0.15f, 0.20f, 0.55f)),
+            new SkillRow(17, "생명 흡수", "Ranged_Magic_Shoot", new Color(0.80f, 0.10f, 0.25f)),
+            new SkillRow(18, "축복의 기도", "Ranged_Magic_Spellcasting_Long", new Color(1.00f, 0.85f, 0.20f)),
+            new SkillRow(19, "성역", "Ranged_Magic_Summon", new Color(1.00f, 0.95f, 0.65f)),
             new SkillRow(201, "휩쓸기", "Melee_2H_Attack_Spinning", new Color(0.90f, 0.90f, 0.90f)),
             new SkillRow(202, "약점 사격", "Ranged_Bow_Release", new Color(0.90f, 0.80f, 0.30f)),
             new SkillRow(203, "서리 폭발", "Ranged_Magic_Shoot", new Color(0.50f, 0.85f, 1.00f)),

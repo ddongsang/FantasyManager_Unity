@@ -15,7 +15,8 @@ namespace FantasyManager.Data
     ///  Error — enhanced row whose base is not in the genetic range 1~99 (class skills have no enhanced form).
     ///  Error — Cooldown &lt;= 0.
     ///  Warn  — unknown enum string (non-empty, case-insensitive, same as AiEnums.ParseEnum).
-    ///  Warn  — Delivery=Projectile with Range &lt;= 0.
+    ///  (Projectile with Range 0 is valid: 0 = the caster's AttackRange — hero-roster S9, no Warn.)
+    ///  Error — LifeSteal with Scope != Caster, or Power &lt;= 0; Warn — LifeSteal without a Damage part (hero-roster S5).
     ///  Warn  — Radius &lt; 0.
     ///  Warn  — a SkillBasicDominanceTable allele Id has no SkillTable row.
     ///  Warn  — a genetic base skill (1~99) has no enhanced row (+100).
@@ -36,7 +37,7 @@ namespace FantasyManager.Data
         public static readonly string[] RadiusCenterNames = { "Target", "Caster" };
         public static readonly string[] AutoRuleNames =
             { "None", "TargetInRange", "AllyHpBelow", "AllyRecentlyAttacked", "HasTarget", "EnemiesInRadius" };
-        public static readonly string[] EffectTypeNames = { "None", "Damage", "Heal", "Shield", "StatMod", "DoT", "Taunt" };
+        public static readonly string[] EffectTypeNames = { "None", "Damage", "Heal", "Shield", "StatMod", "DoT", "Taunt", "LifeSteal" };
         public static readonly string[] EffectScopeNames = { "Target", "Caster" };
         public static readonly string[] StatNames = { "None", "MoveSpeed", "AttackCooldown", "Defense" };
 
@@ -89,6 +90,16 @@ namespace FantasyManager.Data
                     issues.Add(new DataIssue(true, $"{at} Cooldown={s.Cooldown} must be > 0."));
                 }
 
+                // hero-roster §3.4 LifeSteal: Scope must be Caster (empty scope = Target default → Error), Power > 0,
+                // and the skill should have a Damage part (else it never heals).
+                CheckLifeSteal(issues, at, s.E1_Type, s.E1_Scope, s.E1_Power, "E1");
+                CheckLifeSteal(issues, at, s.E2_Type, s.E2_Scope, s.E2_Power, "E2");
+                if ((Is(s.E1_Type, "LifeSteal") || Is(s.E2_Type, "LifeSteal"))
+                    && !Is(s.E1_Type, "Damage") && !Is(s.E2_Type, "Damage"))
+                {
+                    issues.Add(new DataIssue(false, $"{at} has a LifeSteal part but no Damage part — it never heals."));
+                }
+
                 // ── Warnings ──
                 WarnUnknown(issues, at, "TargetSide", s.TargetSide, TargetSideNames);
                 WarnUnknown(issues, at, "Delivery", s.Delivery, DeliveryNames);
@@ -101,10 +112,6 @@ namespace FantasyManager.Data
                 WarnUnknown(issues, at, "E2_Scope", s.E2_Scope, EffectScopeNames);
                 WarnUnknown(issues, at, "E2_Stat", s.E2_Stat, StatNames);
 
-                if (Is(s.Delivery, "Projectile") && !(s.Range > 0f))
-                {
-                    issues.Add(new DataIssue(false, $"{at} Delivery=Projectile but Range={s.Range} (<= 0)."));
-                }
                 if (s.Radius < 0f)
                 {
                     issues.Add(new DataIssue(false, $"{at} Radius={s.Radius} is negative (treated as single-target)."));
@@ -169,6 +176,19 @@ namespace FantasyManager.Data
                 if (string.Equals(names[i], value, StringComparison.OrdinalIgnoreCase)) return;
             }
             issues.Add(new DataIssue(false, $"{at} unknown {column} '{value}' (falls back to the default).", DataIssueCodes.SkillUnknownEnum));
+        }
+
+        private static void CheckLifeSteal(List<DataIssue> issues, string at, string type, string scope, float power, string slot)
+        {
+            if (!Is(type, "LifeSteal")) return;
+            if (!Is(scope, "Caster"))
+            {
+                issues.Add(new DataIssue(true, $"{at} {slot} LifeSteal must have Scope=Caster (got '{scope}')."));
+            }
+            if (!(power > 0f))
+            {
+                issues.Add(new DataIssue(true, $"{at} {slot} LifeSteal Power={power} must be > 0."));
+            }
         }
 
         private static bool Is(string value, string name) =>

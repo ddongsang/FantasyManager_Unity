@@ -25,7 +25,7 @@ namespace FantasyManager.Combat
         public readonly SkillEffectDef[] Effects; // None slots dropped, 0..2 entries, E1 → E2 order
 
         // Assembly-time precomputed flags (no per-tick scan).
-        public readonly bool HasHeal;             // §8.2 common filter: never target a full-HP hero
+        public readonly bool HasHeal;             // §8.2 common filter: never target a full-HP hero — true only when a Heal part has Scope = Target (S4)
 
         public bool IsEnhanced => Id != BaseSkillId;
 
@@ -49,7 +49,9 @@ namespace FantasyManager.Combat
 
             for (int i = 0; i < Effects.Length; i++)
             {
-                if (Effects[i].Type == SkillEffectType.Heal) HasHeal = true;
+                // hero-roster S4: only a Heal on the TARGET counts (a self-heal on an enemy-attack skill must not
+                // filter out full-HP enemies).
+                if (Effects[i].Type == SkillEffectType.Heal && Effects[i].Scope == EffectScope.Target) HasHeal = true;
             }
         }
 

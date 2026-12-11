@@ -108,14 +108,15 @@ namespace FantasyManager.Combat
 
             int n = CollectTargets(caster, primary, skill, area, center);
             _refundUsed = false; // deck-leader §7.4 — SkillKillRefund at most once per ApplyAt call
+            float stolen = 0f;   // hero-roster §3.4 — HP actually removed by this cast's Damage parts (LifeSteal basis), per cast
             for (int i = 0; i < n; i++)
             {
                 HeroCombatant t = _targets[i];
                 _targets[i] = null; // don't pin references past the call
-                ApplyEffects(caster, t, skill, EffectScope.Target, ref rng);
+                ApplyEffects(caster, t, skill, EffectScope.Target, ref rng, ref stolen);
             }
 
-            if (caster.IsAlive) ApplyEffects(caster, caster, skill, EffectScope.Caster, ref rng);
+            if (caster.IsAlive) ApplyEffects(caster, caster, skill, EffectScope.Caster, ref rng, ref stolen);
         }
 
         // §6.2 — single target: the primary (if alive). Area: every living hero of the radius side within
@@ -156,19 +157,21 @@ namespace FantasyManager.Combat
             return n;
         }
 
-        private void ApplyEffects(HeroCombatant caster, HeroCombatant t, SkillDef skill, EffectScope scope, ref CombatRng rng)
+        private void ApplyEffects(HeroCombatant caster, HeroCombatant t, SkillDef skill, EffectScope scope, ref CombatRng rng,
+            ref float stolen)
         {
             SkillEffectDef[] fx = skill.Effects;
             for (int e = 0; e < fx.Length; e++)
             {
                 if (fx[e].Scope != scope) continue;
-                if (!ApplyEffect(caster, t, skill, in fx[e], ref rng)) return; // evaded → remaining parts skipped (design §3)
+                if (!ApplyEffect(caster, t, skill, in fx[e], ref rng, ref stolen)) return; // evaded → remaining parts skipped (design §3)
                 if (!t.IsAlive) return;                                        // never apply parts to a dead target
             }
         }
 
         // One part on one target. false = the Damage roll was evaded.
-        private bool ApplyEffect(HeroCombatant caster, HeroCombatant t, SkillDef skill, in SkillEffectDef ef, ref CombatRng rng)
+        private bool ApplyEffect(HeroCombatant caster, HeroCombatant t, SkillDef skill, in SkillEffectDef ef, ref CombatRng rng,
+            ref float stolen)
         {
             switch (ef.Type)
             {
@@ -186,6 +189,7 @@ namespace FantasyManager.Combat
                         // BonusDamage is observer-only (deck-leader §8.3.2).
                         r.Damage = _sim.ScaleDamage(caster, t, TacticDamageKind.Skill, r.Damage, out r.BonusDamage);
                         float hpLost = ApplyDamageObserved(t, r.Damage, out float absorbed);
+                        stolen += hpLost; // LifeSteal basis: evade never gets here (0); shield-absorbed and overkill excluded
                         _sim.ApplyHitStunIfLanded(t, caster, hpLost, absorbed); // combat-baseline §12.1 — caster's kind
                         _sim.AfterDamageApplied(t, hpLost);                     // deck-leader §7.6 GuardOath trigger
                     }
@@ -243,6 +247,18 @@ namespace FantasyManager.Combat
                     int ticks = StatusTicks.FromSeconds(ef.Duration, _dt);
                     t.ApplyTaunt(caster, ticks);
                     _observer?.OnStatusApplied(t, StatusKind.Taunt, skill, ticks);
+                    return true;
+                }
+
+                case SkillEffectType.LifeSteal:
+                {
+                    // hero-roster §3.4/S10: Caster-scope, after the whole target loop. No RNG. Goes through the sim's
+                    // received-heal path (deck-leader §7.5 HealReceivedUp; plain caster.Heal when no leader factor).
+                    if (stolen > 0f && caster.IsAlive)
+                    {
+                        float healed = _sim.ApplySkillHeal(caster, (float)(stolen * ef.Power));
+                        _observer?.OnHealed(caster, caster, skill, healed);
+                    }
                     return true;
                 }
 

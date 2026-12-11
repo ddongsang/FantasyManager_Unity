@@ -22,7 +22,7 @@ namespace FantasyManager.Tests.EditMode
         public void Resolve_ParsesEnumsEffectsAndConditionalPower()
         {
             SkillCatalog catalog = ShippedCatalog();
-            Assert.AreEqual(19, catalog.Count);
+            Assert.AreEqual(37, catalog.Count);
 
             SkillDef haste = catalog.Find(5);
             Assert.AreEqual(SkillTargetSide.Self, haste.TargetSide);
@@ -89,7 +89,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void Find_ClassRange_HasNoFallback_UnknownAndNonPositiveAreNull()
         {
-            SkillCatalog catalog = SkillCatalog.Build(new FakeGameData().Add(ShippedRows()[0], ShippedRows()[14])); // 1, 201
+            SkillCatalog catalog = SkillCatalog.Build(new FakeGameData().Add(ShippedRows()[0], System.Array.Find(ShippedRows(), r => r.Id == 201))); // 1, 201
 
             Assert.IsNull(catalog.Find(301), "class range (>= 200): no -100 fallback");
             Assert.IsNull(catalog.Find(202));
