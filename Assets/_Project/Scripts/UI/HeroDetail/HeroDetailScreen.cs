@@ -149,7 +149,10 @@ namespace FantasyManager.UI
             SetText("skill-desc", geneticSkill?.Description ?? string.Empty);
             SetText("skill-cooldown", geneticSkill != null ? HeroDetailSections.SkillCooldownText(geneticSkill.Cooldown) : string.Empty);
             Label geneticName = Root.Q<Label>("expressed-skill");
-            geneticName?.EnableInClassList(SkillEnhancedClass, HeroDetailSections.IsEnhancedSkill(_data, geneticId));
+            bool enhanced = HeroDetailSections.IsEnhancedSkill(_data, geneticId);
+            geneticName?.EnableInClassList(SkillEnhancedClass, enhanced);
+            SetText("skill-mutant-chip", BreedingUiRules.MutationText); // skills §10.2 — same word as the breeding result chip
+            SetVisible("skill-mutant-chip", enhanced);
 
             int classId = cls != null ? cls.ClassSkillId : 0;
             SkillData classSkill = HeroDetailSections.SkillDataOrNull(_data, classId);

@@ -82,7 +82,7 @@ namespace FantasyManager.UI
             HeroDetailSections.IsEnhancedSkill(data, childSkillId);
 
         /// <summary>Mutation chip caption. TODO wording (skills §10).</summary>
-        public const string MutationText = "돌연변이";
+        public const string MutationText = "변이";
 
         /// <summary>Tag caption: "부모1" / "부모2" / "부모1·2" / "풀에서 발현".</summary>
         public static string SourceText(InheritSource source) => source switch

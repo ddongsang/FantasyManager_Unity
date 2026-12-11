@@ -133,6 +133,7 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual("아군 하나의 체력 회복", Text(s, "skill-desc"));
             Assert.AreEqual("쿨다운 5초", Text(s, "skill-cooldown"));
             Assert.IsFalse(s.Root.Q<Label>("expressed-skill").ClassListContains(HeroDetailScreen.SkillEnhancedClass));
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("skill-mutant-chip").style.display.value, "no chip on a plain skill");
 
             Assert.AreNotEqual(DisplayStyle.None, s.Root.Q("class-skill-block").style.display.value);
             Assert.AreEqual("휩쓸기", Text(s, "class-skill"));
@@ -146,6 +147,8 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual("강타+", Text(s, "expressed-skill"));
             Assert.IsTrue(s.Root.Q<Label>("expressed-skill").ClassListContains(HeroDetailScreen.SkillEnhancedClass));
+            Assert.AreNotEqual(DisplayStyle.None, s.Root.Q("skill-mutant-chip").style.display.value, "enhanced skill shows the chip");
+            Assert.AreEqual("변이", Text(s, "skill-mutant-chip"));
         }
 
         [Test]

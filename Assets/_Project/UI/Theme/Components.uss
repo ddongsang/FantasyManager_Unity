@@ -571,6 +571,9 @@
 .skill-cooldown { margin-top: 2px; font-size: 14px; color: var(--color-ink-faint); }
 /* Enhanced (mutated) skill: gold name. */
 .skill-enhanced { color: var(--color-gold); }
+/* Name + "변이" chip on one line (the chip is its own element: a Label with children loses auto-sizing). */
+.skill-name-row { flex-direction: row; align-items: center; }
+.skill-mutant-chip { margin-left: 8px; margin-right: 0; }
 .pool-row { flex-direction: row; align-items: center; min-height: 34px; margin-bottom: 4px; }
 .pool-name { width: 150px; margin: 0; padding: 0; font-size: 18px; -unity-text-align: middle-left; color: var(--color-ink); }
 /* "xN" count chip: same baseline as the name, condensed number (was small and sitting low, 2026-10-20). */
