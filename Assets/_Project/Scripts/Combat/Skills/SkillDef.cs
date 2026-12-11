@@ -24,15 +24,30 @@ namespace FantasyManager.Combat
         public readonly float AutoParam;
         public readonly SkillEffectDef[] Effects; // None slots dropped, 0..2 entries, E1 → E2 order
 
+        // hero-roster §4.1 — the skill's own movement (None = every pre-R2b skill → the cast path is unchanged).
+        public readonly SkillMoveKind MoveKind;
+        public readonly float MoveDistance;       // Vault only — distance away from the primary (sim units)
+        public readonly float MoveSeconds;        // Leap / Vault flight time (seconds); Blink ignores it
+
         // Assembly-time precomputed flags (no per-tick scan).
         public readonly bool HasHeal;             // §8.2 common filter: never target a full-HP hero — true only when a Heal part has Scope = Target (S4)
 
         public bool IsEnhanced => Id != BaseSkillId;
 
+        /// <summary>
+        /// hero-roster §4.1 — flight ticks for Leap / Vault: StatusTicks.FromSeconds(MoveSeconds, dt) (≥ 1, the same S1
+        /// conversion as an effect Duration). Resolved by SkillExecutor with the sim's dt at cast (the catalog has no dt).
+        /// </summary>
+        public int MoveTicks(float dt) => StatusTicks.FromSeconds(MoveSeconds, dt);
+
         public SkillDef(int id, int baseSkillId, string displayName, SkillTargetSide targetSide, SkillDelivery delivery,
             float range, float projectileSpeed, float radius, RadiusCenter radiusCenter, float cooldown,
-            SkillAutoRule autoRule, float autoParam, SkillEffectDef[] effects)
+            SkillAutoRule autoRule, float autoParam, SkillEffectDef[] effects,
+            SkillMoveKind moveKind = SkillMoveKind.None, float moveDistance = 0f, float moveSeconds = 0f)
         {
+            MoveKind = moveKind;
+            MoveDistance = moveDistance;
+            MoveSeconds = moveSeconds;
             Id = id;
             BaseSkillId = baseSkillId;
             DisplayName = displayName ?? string.Empty;

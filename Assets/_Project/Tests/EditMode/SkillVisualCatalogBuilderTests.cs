@@ -45,7 +45,7 @@ namespace FantasyManager.Tests.EditMode
         [Test]
         public void SkillRows_AreTheTwelveSpecSkills_Unique()
         {
-            int[] expected = { 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 14, 15, 16, 17, 18, 19, 201, 202, 203, 204, 205 }; // hero-roster R2: +9
+            int[] expected = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 201, 202, 203, 204, 205 }; // hero-roster R2: +9, R2b: +3
             CollectionAssert.AreEquivalent(expected, SkillVisualCatalogBuilder.SkillRows.Select(r => r.BaseSkillId).ToArray());
         }
 
@@ -101,7 +101,7 @@ namespace FantasyManager.Tests.EditMode
 
             SkillVisualCatalogBuilder.Fill(new SerializedObject(catalog), clips, out int addedSkills, out int addedStatuses);
 
-            Assert.AreEqual(21, addedSkills);
+            Assert.AreEqual(24, addedSkills);
             Assert.AreEqual(7, addedStatuses);
             foreach (var row in SkillVisualCatalogBuilder.SkillRows)
             {
@@ -138,7 +138,7 @@ namespace FantasyManager.Tests.EditMode
 
             Assert.AreEqual(0, addedSkills);
             Assert.AreEqual(0, addedStatuses);
-            Assert.AreEqual(21, catalog.Skills.Count, "no duplicates after a second run");
+            Assert.AreEqual(24, catalog.Skills.Count, "no duplicates after a second run");
             Assert.AreSame(custom, catalog.Find(id).SkillClip, "a user-set clip is never overwritten");
             Assert.AreEqual(new Color(0.1f, 0.2f, 0.3f, 1f), catalog.Find(id).PlaceholderColor);
         }

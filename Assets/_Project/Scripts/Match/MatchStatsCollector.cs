@@ -130,6 +130,10 @@ namespace FantasyManager.Match
         // Not used: stats keep the RAW damage (rewards-season Q3) — actual HP loss is a view concern.
         public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed) { }
 
+        // hero-roster §4.9 — movement is not a stat.
+        public void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to,
+            float seconds) { }
+
         // Raw damage (overkill included) — the single accumulation path for basic attacks, skill hits and DoT.
         private void AddDamage(HeroCombatant attacker, HeroCombatant target, float damage)
         {

@@ -120,6 +120,9 @@ namespace FantasyManager.Match
                 case 17: return new Color(0.80f, 0.10f, 0.25f); // 생명 흡수
                 case 18: return new Color(1.00f, 0.85f, 0.20f); // 축복의 기도
                 case 19: return new Color(1.00f, 0.95f, 0.65f); // 성역
+                case 8: return new Color(0.85f, 0.55f, 0.25f);  // 도약 강타 (R2b placeholder)
+                case 10: return new Color(0.35f, 0.15f, 0.45f); // 그림자 걸음 (R2b placeholder — purple/black, §4.10)
+                case 13: return new Color(0.55f, 0.85f, 0.55f); // 뒤로 도약 (R2b placeholder)
                 case 201: return new Color(0.90f, 0.90f, 0.90f); // 휩쓸기
                 case 202: return new Color(0.90f, 0.80f, 0.30f); // 약점 사격
                 case 203: return new Color(0.50f, 0.85f, 1.00f); // 서리 폭발
@@ -168,7 +171,7 @@ namespace FantasyManager.Match
         }
     }
 
-    /// <summary>One skill's visuals (skills spec §13.3). Keyed by BaseSkillId: genetic 1..7, 9, 11, 12, 14..19 (+ R2b 8/10/13 later) + class 201..205.</summary>
+    /// <summary>One skill's visuals (skills spec §13.3). Keyed by BaseSkillId: genetic 1..19 + class 201..205.</summary>
     [Serializable]
     public sealed class SkillVisualEntry
     {

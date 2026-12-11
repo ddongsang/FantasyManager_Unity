@@ -78,6 +78,11 @@ namespace FantasyManager.Combat
         private readonly float _arenaHalfX;
         private readonly float _arenaHalfY;
 
+        // hero-roster §4.4/§4.11 — movement-skill offsets, resolved once with the same defensive fallback as the arena
+        // (a non-positive / NaN value → the CombatTuning default).
+        private readonly float _leapLandOffset;
+        private readonly float _blinkBehindOffset;
+
         // map-terrain §3.1 — the round's terrain ONLY when it has obstacles; null for no map / an open map, so every
         // path / push-out branch below is skipped and the round is bit-identical to the pre-terrain sim.
         private readonly SimMap _navMap;
@@ -166,6 +171,8 @@ namespace FantasyManager.Combat
             _tuning = tuning;
             _arenaHalfX = tuning.ArenaHalfX > 0f ? tuning.ArenaHalfX : CombatTuning.DefaultArenaHalfX;
             _arenaHalfY = tuning.ArenaHalfY > 0f ? tuning.ArenaHalfY : CombatTuning.DefaultArenaHalfY;
+            _leapLandOffset = tuning.LeapLandOffset > 0f ? tuning.LeapLandOffset : CombatTuning.DefaultLeapLandOffset;
+            _blinkBehindOffset = tuning.BlinkBehindOffset > 0f ? tuning.BlinkBehindOffset : CombatTuning.DefaultBlinkBehindOffset;
             // map-terrain §4.2 — waypoint arrival radius². §2.2 (J2): a non-positive (or NaN) arrive radius falls back to
             // the default (ArenaHalfX pattern; NaN fails the > 0 test).
             float arrive = tuning.RouteArriveRadius > 0f ? tuning.RouteArriveRadius : CombatTuning.DefaultRouteArriveRadius;
@@ -368,6 +375,14 @@ namespace FantasyManager.Combat
                 c.IsBackpedaling = false;     // view-only; only a Retreat back-off this tick raises it (combat-baseline §3)
                 if (!c.IsAlive) continue;
 
+                // hero-roster §4.7 — a hero in a skill flight only flies (and lands); BEFORE the Preserve check, so the
+                // retreat threshold is judged from the tick after landing. False for every hero without a movement skill.
+                if (c.IsAirborne)
+                {
+                    AirborneTurn(c);
+                    continue;
+                }
+
                 // Preserve (team-tactics §5.1): retreat start at this hero's turn start; while retreating the whole
                 // decide / skill / attack sequence is skipped and the hero only moves away (no RNG either way).
                 if (c.TeamId == 0 ? _preserve0 : _preserve1)
@@ -462,7 +477,9 @@ namespace FantasyManager.Combat
                 // Waypoint route (map-terrain §4.2) outranks the skill approach and the role movement; a move lock / hit
                 // stun pauses it like any movement. RouteActive is false for every hero without waypoints → the
                 // branches below are exactly the pre-route code.
-                bool moveLocked = c.MoveLockRemaining > 0f || c.HitStunRemaining > 0f;
+                // hero-roster §4.7 (2026-12-11) — a Leap / Vault cast this tick skips the movement step regardless of
+                // the move lock value (clamp / push-out below still run). False for every hero without a movement skill.
+                bool moveLocked = c.MoveLockRemaining > 0f || c.HitStunRemaining > 0f || c.IsAirborne;
                 if (!moveLocked && c.RouteActive)
                 {
                     RouteStep(c);
@@ -893,6 +910,53 @@ namespace FantasyManager.Combat
                 ImpactTick = _tickCount + flightTicks, // >= launch tick + 1
                 Skill = skill,
             });
+        }
+
+        // ── Skill movement (hero-roster §4.4/§4.7) ─────────────────────────
+
+        /// <summary>§4.4 — the movement destination for this sim (arena = the tuning's, obstacle map or null, offsets).</summary>
+        internal SimVec2 SkillMoveDestination(HeroCombatant c, SkillDef def, HeroCombatant primary) =>
+            SkillMove.Destination(def.MoveKind, c.Position, primary.Position, c.TeamId, def.MoveDistance,
+                _leapLandOffset, _blinkBehindOffset, _arenaHalfX, _arenaHalfY, _navMap);
+
+        /// <summary>§4.7 Blink ③ — obstacle map only: the hero's path re-searches on its next path move.</summary>
+        internal void MarkPathDirty(HeroCombatant c)
+        {
+            if (_navMap != null) HeroAi.EnsurePath(c, _navMap).Dirty = true;
+        }
+
+        // §4.7 AirborneTurn — one flight tick: countdown, linear position (exactly To on the last tick), path Dirty on a
+        // cell change, NO arena clamp / obstacle push-out (the flight passes over walls; To is already a free in-arena
+        // point), hit stun keeps running without stopping the flight. Landing tick: a Leap applies its skill (rolls in
+        // this hero's processing-order turn), then the flight state is cleared. Nothing else this tick.
+        private void AirborneTurn(HeroCombatant c)
+        {
+            SimVec2 before = c.Position;
+            c.AirborneTicksLeft--;
+            int left = c.AirborneTicksLeft;
+            if (left > 0)
+            {
+                int total = c.AirborneTicksTotal;
+                float t = (float)((float)(total - left) / (float)total);
+                SimVec2 from = c.AirborneFrom;
+                SimVec2 to = c.AirborneTo;
+                c.Position = new SimVec2(
+                    (float)(from.X + (float)((float)(to.X - from.X) * t)),
+                    (float)(from.Y + (float)((float)(to.Y - from.Y) * t)));
+            }
+            else
+            {
+                c.Position = c.AirborneTo; // exactly the destination
+            }
+
+            if (_navMap != null) HeroAi.MarkDirtyIfCellChanged(c, before, _navMap);
+            c.TickHitStun(_tickInterval);
+
+            if (left > 0) return;
+
+            SkillDef land = c.AirborneLandSkill;
+            if (land != null) _skills.Land(c, c.AirbornePrimary, land, ref _rng);
+            c.ClearAirborne();
         }
 
         // map-terrain §4.2 — one route step: approach the current waypoint (open map = straight MoveTowards; obstacle

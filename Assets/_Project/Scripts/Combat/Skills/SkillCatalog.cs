@@ -107,7 +107,10 @@ namespace FantasyManager.Combat
                 cooldown: row.Cooldown,
                 autoRule: AiEnums.ParseEnum(row.AutoRule, SkillAutoRule.None),
                 autoParam: row.AutoParam,
-                effects: effects);
+                effects: effects,
+                moveKind: AiEnums.ParseEnum(row.MoveKind, SkillMoveKind.None), // hero-roster §4.1 — empty = None
+                moveDistance: row.MoveDistance,
+                moveSeconds: row.MoveSeconds);
         }
 
         private static bool TryEffect(string type, string scope, float power, float duration, string stat, float mul,

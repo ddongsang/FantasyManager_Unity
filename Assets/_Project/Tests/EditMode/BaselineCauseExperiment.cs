@@ -155,6 +155,8 @@ namespace FantasyManager.Tests.EditMode
 
             public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed) =>
                 Of(target).Absorbed += absorbed;
+
+            public void OnSkillMoved(HeroCombatant c, SkillDef s, SkillMoveKind k, SimVec2 from, SimVec2 to, float sec) { }
         }
 
         [Test]

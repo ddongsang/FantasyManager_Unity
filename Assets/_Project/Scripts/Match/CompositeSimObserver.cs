@@ -111,5 +111,12 @@ namespace FantasyManager.Match
             _firstSkill?.OnDamageTaken(target, hpLost, absorbed);
             _secondSkill?.OnDamageTaken(target, hpLost, absorbed);
         }
+
+        public void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to,
+            float seconds)
+        {
+            _firstSkill?.OnSkillMoved(caster, skill, kind, from, to, seconds);
+            _secondSkill?.OnSkillMoved(caster, skill, kind, from, to, seconds);
+        }
     }
 }

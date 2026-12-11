@@ -111,6 +111,11 @@ namespace FantasyManager.Data
 
         public float E1_BonusHpBelow; public float E1_BonusPower;   // % (0 = none) / power used below it
         public float E2_BonusHpBelow; public float E2_BonusPower;
+
+        // hero-roster §4.1 — skill movement, appended LAST. An old JSON without them = None / 0 (no movement).
+        public string MoveKind;          // None / Leap / Blink / Vault (empty = None)
+        public float MoveDistance;       // Vault only
+        public float MoveSeconds;        // Leap / Vault flight time (seconds); Blink = 0
     }
 
     [Serializable]

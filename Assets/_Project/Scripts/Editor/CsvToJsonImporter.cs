@@ -455,7 +455,8 @@ namespace FantasyManager.Editor
                 r => r.Id.ToString(),
                 out rows);
 
-        // Skills spec §2.1 — 25 columns + 4 trailing conditional-power columns. Enum-like columns stay string
+        // Skills spec §2.1 — 25 columns + 4 trailing conditional-power columns + 3 trailing movement columns
+        // (hero-roster §4.1; MoveDistance / MoveSeconds are 0 on rows without movement — an empty float cell fails). Enum-like columns stay string
         // (validated as Warn by SkillDataValidator, parsed by Combat's SkillCatalog at assembly).
         private static bool TryConvertSkillTable(CsvSnapshot csv, out List<SkillData> rows) =>
             TryConvertTable(
@@ -467,6 +468,7 @@ namespace FantasyManager.Editor
                     "E1_Type", "E1_Scope", "E1_Power", "E1_Duration", "E1_Stat", "E1_Mul",
                     "E2_Type", "E2_Scope", "E2_Power", "E2_Duration", "E2_Stat", "E2_Mul",
                     "E1_BonusHpBelow", "E1_BonusPower", "E2_BonusHpBelow", "E2_BonusPower",
+                    "MoveKind", "MoveDistance", "MoveSeconds", // hero-roster §4.1 — appended last
                 },
                 (row, idx) => new SkillData
                 {
@@ -494,6 +496,9 @@ namespace FantasyManager.Editor
 
                     E1_BonusHpBelow = Float(row, idx, "E1_BonusHpBelow"), E1_BonusPower = Float(row, idx, "E1_BonusPower"),
                     E2_BonusHpBelow = Float(row, idx, "E2_BonusHpBelow"), E2_BonusPower = Float(row, idx, "E2_BonusPower"),
+
+                    MoveKind = Str(row, idx, "MoveKind"),
+                    MoveDistance = Float(row, idx, "MoveDistance"), MoveSeconds = Float(row, idx, "MoveSeconds"),
                 },
                 r => r.Id.ToString(),
                 out rows);

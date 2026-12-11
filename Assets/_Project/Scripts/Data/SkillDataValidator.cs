@@ -17,6 +17,11 @@ namespace FantasyManager.Data
     ///  Warn  — unknown enum string (non-empty, case-insensitive, same as AiEnums.ParseEnum).
     ///  (Projectile with Range 0 is valid: 0 = the caster's AttackRange — hero-roster S9, no Warn.)
     ///  Error — LifeSteal with Scope != Caster, or Power &lt;= 0; Warn — LifeSteal without a Damage part (hero-roster S5).
+    ///  hero-roster §4.3 movement: Error — unknown MoveKind; MoveKind != None with Delivery != Instant or TargetSide != Enemy;
+    ///  Leap/Vault with MoveSeconds &lt;= 0; Vault with MoveDistance &lt;= 0; enhanced row whose MoveKind differs from its
+    ///  original (Id − 100); Leap with Radius &lt;= 0 or RadiusCenter != Caster; TargetBeyond with Range &lt;= 0, or
+    ///  (Range &gt; 0) AutoParam &gt;= Range; EnemyWithin with AutoParam &lt;= 0.
+    ///  Warn — Blink with MoveSeconds != 0; Leap/Blink with MoveDistance != 0 (both ignored).
     ///  Warn  — Radius &lt; 0.
     ///  Warn  — a SkillBasicDominanceTable allele Id has no SkillTable row.
     ///  Warn  — a genetic base skill (1~99) has no enhanced row (+100).
@@ -36,7 +41,11 @@ namespace FantasyManager.Data
         public static readonly string[] DeliveryNames = { "Instant", "Projectile" };
         public static readonly string[] RadiusCenterNames = { "Target", "Caster" };
         public static readonly string[] AutoRuleNames =
-            { "None", "TargetInRange", "AllyHpBelow", "AllyRecentlyAttacked", "HasTarget", "EnemiesInRadius" };
+        {
+            "None", "TargetInRange", "AllyHpBelow", "AllyRecentlyAttacked", "HasTarget", "EnemiesInRadius",
+            "TargetBeyond", "EnemyWithin",
+        };
+        public static readonly string[] MoveKindNames = { "None", "Leap", "Blink", "Vault" };
         public static readonly string[] EffectTypeNames = { "None", "Damage", "Heal", "Shield", "StatMod", "DoT", "Taunt", "LifeSteal" };
         public static readonly string[] EffectScopeNames = { "Target", "Caster" };
         public static readonly string[] StatNames = { "None", "MoveSpeed", "AttackCooldown", "Defense" };
@@ -99,6 +108,10 @@ namespace FantasyManager.Data
                 {
                     issues.Add(new DataIssue(false, $"{at} has a LifeSteal part but no Damage part — it never heals."));
                 }
+
+                // hero-roster §4.3 — movement columns + the two movement auto rules.
+                CheckMove(issues, at, s, byId);
+                CheckMoveAutoRules(issues, at, s);
 
                 // ── Warnings ──
                 WarnUnknown(issues, at, "TargetSide", s.TargetSide, TargetSideNames);
@@ -189,6 +202,109 @@ namespace FantasyManager.Data
             {
                 issues.Add(new DataIssue(true, $"{at} {slot} LifeSteal Power={power} must be > 0."));
             }
+        }
+
+        // §4.3 rows 1–8. An unknown MoveKind is an Error (unlike the other enum columns' Warn) and skips the rest.
+        private static void CheckMove(List<DataIssue> issues, string at, SkillData s, Dictionary<int, SkillData> byId)
+        {
+            if (!TryMoveKind(s.MoveKind, out string kind))
+            {
+                issues.Add(new DataIssue(true, $"{at} unknown MoveKind '{s.MoveKind}'."));
+                return;
+            }
+
+            if (kind != "None")
+            {
+                if (!string.IsNullOrEmpty(s.Delivery) && !Is(s.Delivery, "Instant")) // empty = Instant (catalog default)
+                {
+                    issues.Add(new DataIssue(true, $"{at} MoveKind={kind} requires Delivery=Instant (got '{s.Delivery}')."));
+                }
+                if (!Is(s.TargetSide, "Enemy"))
+                {
+                    issues.Add(new DataIssue(true, $"{at} MoveKind={kind} requires TargetSide=Enemy (got '{s.TargetSide}')."));
+                }
+            }
+
+            switch (kind)
+            {
+                case "Leap":
+                case "Vault":
+                    if (!(s.MoveSeconds > 0f))
+                    {
+                        issues.Add(new DataIssue(true, $"{at} MoveKind={kind} MoveSeconds={s.MoveSeconds} must be > 0."));
+                    }
+                    break;
+                case "Blink":
+                    if (s.MoveSeconds != 0f)
+                    {
+                        issues.Add(new DataIssue(false, $"{at} MoveKind=Blink MoveSeconds={s.MoveSeconds} is ignored (instant)."));
+                    }
+                    break;
+            }
+
+            // §4.3 (2026-12-11) — the landing effect is defined only as an area around the landing point.
+            if (kind == "Leap" && (!(s.Radius > 0f) || !Is(s.RadiusCenter, "Caster")))
+            {
+                issues.Add(new DataIssue(true,
+                    $"{at} MoveKind=Leap requires Radius > 0 and RadiusCenter=Caster (got Radius={s.Radius}, RadiusCenter='{s.RadiusCenter}')."));
+            }
+
+            if (kind == "Vault" && !(s.MoveDistance > 0f))
+            {
+                issues.Add(new DataIssue(true, $"{at} MoveKind=Vault MoveDistance={s.MoveDistance} must be > 0."));
+            }
+            if ((kind == "Leap" || kind == "Blink") && s.MoveDistance != 0f)
+            {
+                issues.Add(new DataIssue(false,
+                    $"{at} MoveKind={kind} MoveDistance={s.MoveDistance} is ignored (the distance comes from Range)."));
+            }
+
+            // Enhanced row (Id − 100) must move like its original. Missing original = the BaseSkillId Error above.
+            if (s.Id != s.BaseSkillId && byId.TryGetValue(s.Id - EnhancedOffset, out SkillData original)
+                && TryMoveKind(original.MoveKind, out string originalKind) && originalKind != kind)
+            {
+                issues.Add(new DataIssue(true,
+                    $"{at} MoveKind={kind} differs from its original Id={original.Id} (MoveKind={originalKind})."));
+            }
+        }
+
+        // §4.3 rows 9–10.
+        private static void CheckMoveAutoRules(List<DataIssue> issues, string at, SkillData s)
+        {
+            if (Is(s.AutoRule, "TargetBeyond") && !(s.Range > 0f))
+            {
+                issues.Add(new DataIssue(true,
+                    $"{at} TargetBeyond requires explicit Range > 0; 0 = caster attack range is unknown to the validator (Range={s.Range})."));
+            }
+            else if (Is(s.AutoRule, "TargetBeyond") && s.AutoParam >= s.Range)
+            {
+                issues.Add(new DataIssue(true,
+                    $"{at} AutoRule=TargetBeyond AutoParam={s.AutoParam} >= Range={s.Range} — it never fires."));
+            }
+            if (Is(s.AutoRule, "EnemyWithin") && !(s.AutoParam > 0f))
+            {
+                issues.Add(new DataIssue(true, $"{at} AutoRule=EnemyWithin AutoParam={s.AutoParam} must be > 0."));
+            }
+        }
+
+        // Empty = None (AiEnums.ParseEnum parity); case-insensitive; canonical name out. false = not a MoveKind name.
+        private static bool TryMoveKind(string value, out string kind)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                kind = "None";
+                return true;
+            }
+            for (int i = 0; i < MoveKindNames.Length; i++)
+            {
+                if (string.Equals(MoveKindNames[i], value, StringComparison.OrdinalIgnoreCase))
+                {
+                    kind = MoveKindNames[i];
+                    return true;
+                }
+            }
+            kind = null;
+            return false;
         }
 
         private static bool Is(string value, string name) =>

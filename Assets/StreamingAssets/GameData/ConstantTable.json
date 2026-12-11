@@ -373,6 +373,18 @@
             "StringValue": ""
         },
         {
+            "Key": "Skill_Leap_LandOffset",
+            "IntValue": 0,
+            "FloatValue": 100.0,
+            "StringValue": ""
+        },
+        {
+            "Key": "Skill_Blink_BehindOffset",
+            "IntValue": 0,
+            "FloatValue": 100.0,
+            "StringValue": ""
+        },
+        {
             "Key": "Combat_EngageHoldMul",
             "IntValue": 0,
             "FloatValue": 0.8500000238418579,

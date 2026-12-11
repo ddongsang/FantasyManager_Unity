@@ -459,7 +459,7 @@ namespace FantasyManager.Tests.EditMode
         public void EnhancedRows_FollowTheNumericRule()
         {
             SkillData[] rows = ShippedRows();
-            foreach (int id in new[] { 9, 11, 12, 14, 15, 16, 17, 18, 19 })
+            foreach (int id in new[] { 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }) // R2b: + 8 / 10 / 13
             {
                 SkillData b = rows.First(r => r.Id == id);
                 SkillData e = rows.First(r => r.Id == id + 100);
@@ -473,6 +473,9 @@ namespace FantasyManager.Tests.EditMode
                 }
                 Assert.AreEqual(b.TargetSide, e.TargetSide, at);
                 Assert.AreEqual(b.AutoRule, e.AutoRule, at);
+                Assert.AreEqual(b.MoveKind ?? "", e.MoveKind ?? "", at + " MoveKind unchanged (§4.6)");
+                Assert.AreEqual(b.MoveDistance, e.MoveDistance, at + " MoveDistance unchanged");
+                Assert.AreEqual(b.MoveSeconds, e.MoveSeconds, at + " MoveSeconds unchanged");
 
                 AssertPart(at + " E1", b.E1_Type, b.E1_Scope, b.E1_Power, b.E1_Duration, b.E1_Mul, b.E1_Stat,
                     e.E1_Type, e.E1_Scope, e.E1_Power, e.E1_Duration, e.E1_Mul, e.E1_Stat);

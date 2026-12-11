@@ -48,6 +48,11 @@ namespace FantasyManager.Combat
         public readonly float HeroRadius;                   // Combat_Hero_Radius (shared hero radius — obstacle inflation / push-out)
         public readonly float RouteArriveRadius;            // Combat_Route_ArriveRadius (waypoint arrival distance, M4)
 
+        // hero-roster §4.4/§4.11 — movement-skill destinations (trailing optional ctor params as well).
+        // Consumers apply the ArenaHalfX defensive default (<= 0 / NaN → the Default* value) — CombatSimulation ctor.
+        public readonly float LeapLandOffset;               // Skill_Leap_LandOffset (Leap lands this far short of the target)
+        public readonly float BlinkBehindOffset;            // Skill_Blink_BehindOffset (Blink lands this far beyond the target)
+
         // Spec §2.3 fallback values (shared by the ctor defaults, Default and Resolve).
         public const float DefaultSkillInitialCooldownRatio = 0.5f;
         public const float DefaultDotIntervalSeconds = 0.5f;
@@ -73,6 +78,10 @@ namespace FantasyManager.Combat
         public const float DefaultHeroRadius = 40f;         // design Q10 — one radius for every hero
         public const float DefaultRouteArriveRadius = 10f;
 
+        // hero-roster §4.11 fallback values. TODO: provisional (⏸Q5 — R6 measurement).
+        public const float DefaultLeapLandOffset = 100f;
+        public const float DefaultBlinkBehindOffset = 100f;
+
         public CombatTuning(float reactionTimeoutSeconds,
             float slotWeightBase, float slotWeightStep, float slotWeightMin, float roleWeight,
             float holdLineOffset, float flankOffset, float holdHysteresis,
@@ -88,8 +97,12 @@ namespace FantasyManager.Combat
             float engageHoldMul = DefaultEngageHoldMul,
             float navCellSize = DefaultNavCellSize,
             float heroRadius = DefaultHeroRadius,
-            float routeArriveRadius = DefaultRouteArriveRadius)
+            float routeArriveRadius = DefaultRouteArriveRadius,
+            float leapLandOffset = DefaultLeapLandOffset,
+            float blinkBehindOffset = DefaultBlinkBehindOffset)
         {
+            LeapLandOffset = leapLandOffset;
+            BlinkBehindOffset = blinkBehindOffset;
             ReactionTimeoutSeconds = reactionTimeoutSeconds;
             SlotWeightBase = slotWeightBase;
             SlotWeightStep = slotWeightStep;
@@ -136,7 +149,9 @@ namespace FantasyManager.Combat
             engageHoldMul: DefaultEngageHoldMul,
             navCellSize: DefaultNavCellSize,
             heroRadius: DefaultHeroRadius,
-            routeArriveRadius: DefaultRouteArriveRadius);
+            routeArriveRadius: DefaultRouteArriveRadius,
+            leapLandOffset: DefaultLeapLandOffset,
+            blinkBehindOffset: DefaultBlinkBehindOffset);
 
         // Assembly-time resolve from static data (spec §13). Every key falls
         // back to its Default value, so a project that hasn't re-imported the
@@ -165,7 +180,9 @@ namespace FantasyManager.Combat
                 engageHoldMul: data.GetConstant("Combat_EngageHoldMul", d.EngageHoldMul),
                 navCellSize: data.GetConstant("Combat_Nav_CellSize", d.NavCellSize),
                 heroRadius: data.GetConstant("Combat_Hero_Radius", d.HeroRadius),
-                routeArriveRadius: data.GetConstant("Combat_Route_ArriveRadius", d.RouteArriveRadius));
+                routeArriveRadius: data.GetConstant("Combat_Route_ArriveRadius", d.RouteArriveRadius),
+                leapLandOffset: data.GetConstant("Skill_Leap_LandOffset", d.LeapLandOffset),
+                blinkBehindOffset: data.GetConstant("Skill_Blink_BehindOffset", d.BlinkBehindOffset));
         }
     }
 }

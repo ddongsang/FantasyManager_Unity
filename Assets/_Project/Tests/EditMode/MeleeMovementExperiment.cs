@@ -125,6 +125,7 @@ namespace FantasyManager.Tests.EditMode
             public void OnStatusEnded(HeroCombatant t, StatusKind k) { }
             public void OnDotTick(HeroCombatant s, HeroCombatant t, float d) => DotDmg += d;
             public void OnDamageTaken(HeroCombatant t, float hp, float ab) => Absorbed += ab;
+            public void OnSkillMoved(HeroCombatant c, SkillDef s, SkillMoveKind k, SimVec2 from, SimVec2 to, float sec) { }
         }
 
         /// <summary>Per class ("Warrior"/"Rogue") accumulators for one variant × matchup.</summary>

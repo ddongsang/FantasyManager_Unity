@@ -151,11 +151,53 @@ namespace FantasyManager.Combat
         public int GuardOathTicks;                  // GuardOath: ticks left of the taken-damage reduction (> 0 = on)
         public int GuardOathStartTick = -1;         // sim tick count of the trigger — the ①b countdown skips that tick (§7.6 "from the next tick")
 
+        // ── Skill flight (hero-roster §4.7) — Leap / Vault. Round-scoped: cleared on landing, on death
+        //    (ClearStatusesOnDeath) and at round start (ResetRoundAiState). All zero/null for every hero that never
+        //    casts a movement skill → IsTargetable equals the pre-R2b predicate.
+        public int AirborneTicksLeft;               // > 0 = in flight
+        public int AirborneTicksTotal;
+        public SimVec2 AirborneFrom;
+        public SimVec2 AirborneTo;                  // destination (already clamped + free cell)
+        public SkillDef AirborneLandSkill;          // Leap = the skill applied on landing; Vault = null
+        public HeroCombatant AirbornePrimary;       // the cast's primary (landing ApplyAt / view)
+
+        public bool IsAirborne => AirborneTicksLeft > 0;
+
+        /// <summary>VIEW-ONLY: (Total − Left) / Total while in flight, else 0. Never read by the sim.</summary>
+        public float AirborneProgress =>
+            AirborneTicksLeft > 0 && AirborneTicksTotal > 0
+                ? (float)(AirborneTicksTotal - AirborneTicksLeft) / AirborneTicksTotal
+                : 0f;
+
+        /// <summary>§4.7 flight start: Total = Left = ticks (≥ 1), From = the current position.</summary>
+        public void StartAirborne(SimVec2 to, int ticks, SkillDef landSkill, HeroCombatant primary)
+        {
+            int n = ticks >= 1 ? ticks : 1;
+            AirborneTicksTotal = n;
+            AirborneTicksLeft = n;
+            AirborneFrom = Position;
+            AirborneTo = to;
+            AirborneLandSkill = landSkill;
+            AirbornePrimary = primary;
+        }
+
+        /// <summary>§4.7/§4.8 — flight state back to none (landing, death, round reset). No event.</summary>
+        public void ClearAirborne()
+        {
+            AirborneTicksLeft = 0;
+            AirborneTicksTotal = 0;
+            AirborneFrom = default;
+            AirborneTo = default;
+            AirborneLandSkill = null;
+            AirbornePrimary = null;
+        }
+
         /// <summary>
-        /// Enemy-side pick predicate (team-tactics §5.2): alive and not retreating. Every enemy-target selection uses
-        /// this instead of IsAlive; ally-side picks (heal / shield) keep IsAlive. Equals IsAlive when no Preserve.
+        /// Enemy-side pick predicate (team-tactics §5.2, hero-roster §4.7): alive, not retreating and not in a skill
+        /// flight. Every enemy-target selection uses this instead of IsAlive; ally-side picks (heal / shield) keep
+        /// IsAlive. Equals IsAlive when no Preserve and no movement skill.
         /// </summary>
-        public bool IsTargetable => IsAlive && RetreatRemaining <= 0f;
+        public bool IsTargetable => IsAlive && RetreatRemaining <= 0f && !IsAirborne;
 
         /// <summary>Move lock after an attack/cast (combat-baseline §2) — the Skirmish override or the tuning value.</summary>
         public float ResolveMoveLockSeconds(float tuningDefault) =>
@@ -320,6 +362,10 @@ namespace FantasyManager.Combat
             GuardOathUsed = false;
             GuardOathTicks = 0;
             GuardOathStartTick = -1;
+            // hero-roster §4.8 (2026-12-11) — a flight never carries into the next round: finish the move at the
+            // destination (already a free in-arena point; Position carries over between rounds), no landing effect.
+            if (IsAirborne) Position = AirborneTo;
+            ClearAirborne();
             Path?.ResetRound();             // map-terrain §3.5 ② — the round's first path move searches afresh
         }
 
@@ -386,6 +432,7 @@ namespace FantasyManager.Combat
             SkillApproachTarget = null;
             RetreatRemaining = 0f; // team-tactics §5.1 — a corpse is not "retreating" (view icon, review 2026-11-13)
             GuardOathTicks = 0;    // deck-leader §7.6 — the reduction ends with its hero
+            ClearAirborne();       // hero-roster §4.8 — falls where it is (interpolated spot), no landing effect
         }
     }
 }

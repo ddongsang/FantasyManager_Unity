@@ -8,7 +8,7 @@ namespace FantasyManager.Editor
 {
     /// <summary>
     /// Creates / fills the SkillVisualCatalog asset (skills spec §13.1/§13.3). Menu:
-    /// FantasyManager/Art/Build Skill Visual Catalog. Writes the 21 skill entries (genetic 1..7, 9, 11, 12, 14..19 + class
+    /// FantasyManager/Art/Build Skill Visual Catalog. Writes the 24 skill entries (genetic 1..19 + class
     /// 201..205) with the spec's default cast clips and placeholder colors, plus the 7 status entries. VFX
     /// references are left empty (spec §17 Q9: assets on hold).
     ///
@@ -79,6 +79,10 @@ namespace FantasyManager.Editor
             new SkillRow(17, "생명 흡수", "Ranged_Magic_Shoot", new Color(0.80f, 0.10f, 0.25f)),
             new SkillRow(18, "축복의 기도", "Ranged_Magic_Spellcasting_Long", new Color(1.00f, 0.85f, 0.20f)),
             new SkillRow(19, "성역", "Ranged_Magic_Summon", new Color(1.00f, 0.95f, 0.65f)),
+            // hero-roster §4.10 (R2b) — motions per spec (10 = placeholder attack motion); placeholder colors TODO(view pass).
+            new SkillRow(8, "도약 강타", "Melee_1H_Attack_Jump_Chop", new Color(0.85f, 0.55f, 0.25f)),
+            new SkillRow(10, "그림자 걸음", "Melee_Dualwield_Attack_Stab", new Color(0.35f, 0.15f, 0.45f)),
+            new SkillRow(13, "뒤로 도약", "Jump_Full_Short", new Color(0.55f, 0.85f, 0.55f)),
             new SkillRow(201, "휩쓸기", "Melee_2H_Attack_Spinning", new Color(0.90f, 0.90f, 0.90f)),
             new SkillRow(202, "약점 사격", "Ranged_Bow_Release", new Color(0.90f, 0.80f, 0.30f)),
             new SkillRow(203, "서리 폭발", "Ranged_Magic_Shoot", new Color(0.50f, 0.85f, 1.00f)),

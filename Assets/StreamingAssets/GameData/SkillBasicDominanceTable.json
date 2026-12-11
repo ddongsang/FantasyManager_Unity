@@ -36,8 +36,18 @@
             "Dominance": "Recessive"
         },
         {
+            "Id": 8,
+            "AlleleName": "도약 강타",
+            "Dominance": "Recessive"
+        },
+        {
             "Id": 9,
             "AlleleName": "전투 함성",
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 10,
+            "AlleleName": "그림자 걸음",
             "Dominance": "Recessive"
         },
         {
@@ -49,6 +59,11 @@
             "Id": 12,
             "AlleleName": "저격",
             "Dominance": "Dominant"
+        },
+        {
+            "Id": 13,
+            "AlleleName": "뒤로 도약",
+            "Dominance": "Recessive"
         },
         {
             "Id": 14,

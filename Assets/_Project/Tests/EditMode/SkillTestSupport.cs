@@ -22,9 +22,10 @@ namespace FantasyManager.Tests.EditMode
         public static SkillDef Skill(int id, SkillEffectDef[] effects, SkillTargetSide side = SkillTargetSide.Enemy,
             SkillDelivery delivery = SkillDelivery.Instant, float range = 0f, float projectileSpeed = 0f, float radius = 0f,
             RadiusCenter center = RadiusCenter.Target, float cooldown = 1000f, SkillAutoRule rule = SkillAutoRule.TargetInRange,
-            float autoParam = 0f, int baseId = 0) =>
+            float autoParam = 0f, int baseId = 0, SkillMoveKind move = SkillMoveKind.None, float moveDistance = 0f,
+            float moveSeconds = 0f) =>
             new SkillDef(id, baseId != 0 ? baseId : id, "S" + id, side, delivery, range, projectileSpeed, radius, center,
-                cooldown, rule, autoParam, effects);
+                cooldown, rule, autoParam, effects, move, moveDistance, moveSeconds);
 
         public static SkillEffectDef[] Fxs(params SkillEffectDef[] effects) => effects;
 
@@ -104,9 +105,11 @@ namespace FantasyManager.Tests.EditMode
             float radius, string center, float cooldown, string rule, float param,
             string e1Type, string e1Scope, float e1Power, float e1Dur, string e1Stat, float e1Mul,
             string e2Type, string e2Scope, float e2Power, float e2Dur, string e2Stat, float e2Mul,
-            float e1BonusBelow = 0f, float e1BonusPower = 0f) =>
+            float e1BonusBelow = 0f, float e1BonusPower = 0f, string moveKind = "", float moveDistance = 0f,
+            float moveSeconds = 0f) =>
             new SkillData
             {
+                MoveKind = moveKind, MoveDistance = moveDistance, MoveSeconds = moveSeconds,
                 Id = id, DisplayName = name, Description = name, BaseSkillId = baseId, TargetSide = side, Delivery = delivery,
                 Range = range, ProjectileSpeed = speed, Radius = radius, RadiusCenter = center, Cooldown = cooldown,
                 AutoRule = rule, AutoParam = param,
@@ -124,10 +127,13 @@ namespace FantasyManager.Tests.EditMode
             Row(5, "가속", 5, "Self", "Instant", 0, 0, 0, "Caster", 10, "HasTarget", 0, "StatMod", "Caster", 0, 4, "MoveSpeed", 1.4f, "StatMod", "Caster", 0, 4, "AttackCooldown", 0.7f),
             Row(6, "독격", 6, "Enemy", "Instant", 0, 0, 0, "Target", 8, "TargetInRange", 0, "Damage", "Target", 1.0f, 0, "", 1, "DoT", "Target", 0.3f, 4, "", 1),
             Row(7, "도발", 7, "Self", "Instant", 0, 0, 300, "Caster", 12, "EnemiesInRadius", 1, "Taunt", "Target", 0, 3, "", 1, "StatMod", "Caster", 0, 3, "Defense", 1.5f),
-            // hero-roster R2 base rows (CSV order: bases, then enhanced, then class)
+            // hero-roster R2 / R2b base rows (CSV order: bases by Id, then enhanced, then class)
+            Row(8, "도약 강타", 8, "Enemy", "Instant", 700, 0, 200, "Caster", 14, "TargetBeyond", 300, "Damage", "Target", 1.0f, 0, "", 1, "StatMod", "Target", 0, 3, "MoveSpeed", 0.7f, moveKind: "Leap", moveSeconds: 0.6f),
             Row(9, "전투 함성", 9, "Ally", "Instant", 0, 0, 300, "Caster", 12, "HasTarget", 0, "StatMod", "Target", 0, 4, "AttackCooldown", 0.85f, "StatMod", "Target", 0, 4, "Defense", 1.15f),
+            Row(10, "그림자 걸음", 10, "Enemy", "Instant", 600, 0, 0, "Target", 12, "TargetBeyond", 300, "Damage", "Target", 1.5f, 0, "", 1, "None", "Target", 0, 0, "", 1, moveKind: "Blink"),
             Row(11, "연막", 11, "Self", "Instant", 0, 0, 250, "Caster", 12, "EnemiesInRadius", 1, "StatMod", "Target", 0, 3, "AttackCooldown", 1.3f, "StatMod", "Caster", 0, 3, "MoveSpeed", 1.3f),
             Row(12, "저격", 12, "Enemy", "Projectile", 1100, 0, 0, "Target", 12, "TargetInRange", 0, "Damage", "Target", 2.0f, 0, "", 1, "None", "Target", 0, 0, "", 1, 50f, 2.6f),
+            Row(13, "뒤로 도약", 13, "Enemy", "Instant", 200, 0, 0, "Target", 12, "EnemyWithin", 200, "StatMod", "Target", 0, 2, "MoveSpeed", 0.7f, "None", "Target", 0, 0, "", 1, moveKind: "Vault", moveDistance: 400f, moveSeconds: 0.4f),
             Row(14, "독화살 비", 14, "Enemy", "Projectile", 0, 0, 200, "Target", 10, "TargetInRange", 0, "DoT", "Target", 0.25f, 5, "", 1, "None", "Target", 0, 0, "", 1),
             Row(15, "화염 폭풍", 15, "Enemy", "Projectile", 0, 0, 250, "Target", 12, "TargetInRange", 0, "Damage", "Target", 1.0f, 0, "", 1, "None", "Target", 0, 0, "", 1),
             Row(16, "마력 약화", 16, "Enemy", "Projectile", 0, 0, 150, "Target", 10, "TargetInRange", 0, "Damage", "Target", 0.6f, 0, "", 1, "StatMod", "Target", 0, 4, "Defense", 0.75f),
@@ -141,9 +147,12 @@ namespace FantasyManager.Tests.EditMode
             Row(105, "가속+", 5, "Self", "Instant", 0, 0, 0, "Caster", 10, "HasTarget", 0, "StatMod", "Caster", 0, 5, "MoveSpeed", 1.52f, "StatMod", "Caster", 0, 5, "AttackCooldown", 0.61f),
             Row(106, "독격+", 6, "Enemy", "Instant", 0, 0, 0, "Target", 8, "TargetInRange", 0, "Damage", "Target", 1.3f, 0, "", 1, "DoT", "Target", 0.39f, 5, "", 1),
             Row(107, "도발+", 7, "Self", "Instant", 0, 0, 300, "Caster", 12, "EnemiesInRadius", 1, "Taunt", "Target", 0, 4, "", 1, "StatMod", "Caster", 0, 4, "Defense", 1.65f),
+            Row(108, "도약 강타+", 8, "Enemy", "Instant", 700, 0, 200, "Caster", 14, "TargetBeyond", 300, "Damage", "Target", 1.3f, 0, "", 1, "StatMod", "Target", 0, 4, "MoveSpeed", 0.61f, moveKind: "Leap", moveSeconds: 0.6f),
             Row(109, "전투 함성+", 9, "Ally", "Instant", 0, 0, 300, "Caster", 12, "HasTarget", 0, "StatMod", "Target", 0, 5, "AttackCooldown", 0.81f, "StatMod", "Target", 0, 5, "Defense", 1.2f),
+            Row(110, "그림자 걸음+", 10, "Enemy", "Instant", 600, 0, 0, "Target", 12, "TargetBeyond", 300, "Damage", "Target", 1.95f, 0, "", 1, "None", "Target", 0, 0, "", 1, moveKind: "Blink"),
             Row(111, "연막+", 11, "Self", "Instant", 0, 0, 250, "Caster", 12, "EnemiesInRadius", 1, "StatMod", "Target", 0, 4, "AttackCooldown", 1.39f, "StatMod", "Caster", 0, 4, "MoveSpeed", 1.39f),
             Row(112, "저격+", 12, "Enemy", "Projectile", 1100, 0, 0, "Target", 12, "TargetInRange", 0, "Damage", "Target", 2.6f, 0, "", 1, "None", "Target", 0, 0, "", 1, 50f, 3.38f),
+            Row(113, "뒤로 도약+", 13, "Enemy", "Instant", 200, 0, 0, "Target", 12, "EnemyWithin", 200, "StatMod", "Target", 0, 3, "MoveSpeed", 0.61f, "None", "Target", 0, 0, "", 1, moveKind: "Vault", moveDistance: 400f, moveSeconds: 0.4f),
             Row(114, "독화살 비+", 14, "Enemy", "Projectile", 0, 0, 200, "Target", 10, "TargetInRange", 0, "DoT", "Target", 0.33f, 6, "", 1, "None", "Target", 0, 0, "", 1),
             Row(115, "화염 폭풍+", 15, "Enemy", "Projectile", 0, 0, 250, "Target", 12, "TargetInRange", 0, "Damage", "Target", 1.3f, 0, "", 1, "None", "Target", 0, 0, "", 1),
             Row(116, "마력 약화+", 16, "Enemy", "Projectile", 0, 0, 150, "Target", 10, "TargetInRange", 0, "Damage", "Target", 0.78f, 0, "", 1, "StatMod", "Target", 0, 5, "Defense", 0.68f),
@@ -176,6 +185,11 @@ namespace FantasyManager.Tests.EditMode
         public readonly List<(int tick, HeroCombatant target, StatusKind kind)> StatusEnded = new();
         public readonly List<(int tick, HeroCombatant source, HeroCombatant target, float damage)> Dots = new();
         public readonly List<(int tick, HeroCombatant target, float hpLost, float absorbed)> DamageTaken = new();
+        public readonly List<(int tick, HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to, float seconds)> Moves = new();
+
+        public void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to,
+            float seconds) =>
+            Moves.Add((Now, caster, skill, kind, from, to, seconds));
 
         // Ordered names of the damage-related events ("Taken", "Resolved", "Hit", "Dot", "Died") for order checks.
         public readonly List<string> Sequence = new();

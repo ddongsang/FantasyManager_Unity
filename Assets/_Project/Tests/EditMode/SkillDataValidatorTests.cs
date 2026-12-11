@@ -159,6 +159,7 @@ namespace FantasyManager.Tests.EditMode
             CollectionAssert.AreEqual(Enum.GetNames(typeof(SkillEffectType)), SkillDataValidator.EffectTypeNames);
             CollectionAssert.AreEqual(Enum.GetNames(typeof(EffectScope)), SkillDataValidator.EffectScopeNames);
             CollectionAssert.AreEqual(Enum.GetNames(typeof(StatKind)), SkillDataValidator.StatNames);
+            CollectionAssert.AreEqual(Enum.GetNames(typeof(SkillMoveKind)), SkillDataValidator.MoveKindNames);
         }
 
         // ── Shipped-data gate ("verify before service") ──────────────────
@@ -172,7 +173,7 @@ namespace FantasyManager.Tests.EditMode
 
             // MED-3: an absent/stale SkillTable.json must FAIL here (the graceful load would otherwise hide it).
             IReadOnlyList<SkillData> rows = data.GetRows<SkillData>();
-            Assert.AreEqual(37, rows.Count, "SkillTable.json missing or stale — run the CSV→JSON import");
+            Assert.AreEqual(43, rows.Count, "SkillTable.json missing or stale — run the CSV→JSON import");
             SkillData[] expected = ShippedRows();
             for (int i = 0; i < expected.Length; i++) AssertSameRow(expected[i], rows[i]);
 
@@ -234,6 +235,7 @@ namespace FantasyManager.Tests.EditMode
                 E2_Stat = S("E2_Stat"), E2_Mul = F("E2_Mul"),
                 E1_BonusHpBelow = F("E1_BonusHpBelow"), E1_BonusPower = F("E1_BonusPower"),
                 E2_BonusHpBelow = F("E2_BonusHpBelow"), E2_BonusPower = F("E2_BonusPower"),
+                MoveKind = S("MoveKind"), MoveDistance = F("MoveDistance"), MoveSeconds = F("MoveSeconds"),
             };
         }
 
@@ -269,6 +271,9 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(e.E1_BonusPower, a.E1_BonusPower, at);
             Assert.AreEqual(e.E2_BonusHpBelow, a.E2_BonusHpBelow, at);
             Assert.AreEqual(e.E2_BonusPower, a.E2_BonusPower, at);
+            Assert.AreEqual(e.MoveKind ?? "", a.MoveKind ?? "", at);
+            Assert.AreEqual(e.MoveDistance, a.MoveDistance, at);
+            Assert.AreEqual(e.MoveSeconds, a.MoveSeconds, at);
         }
     }
 }

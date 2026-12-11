@@ -87,6 +87,7 @@ namespace FantasyManager.Tests.EditMode
             public void OnStatusEnded(HeroCombatant target, StatusKind kind) { }
             public void OnDotTick(HeroCombatant source, HeroCombatant target, float damage) { }
             public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed) { }
+            public void OnSkillMoved(HeroCombatant c, SkillDef s, SkillMoveKind k, SimVec2 from, SimVec2 to, float sec) { }
         }
 
         [Test]

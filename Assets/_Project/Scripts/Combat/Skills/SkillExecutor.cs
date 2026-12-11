@@ -78,7 +78,56 @@ namespace FantasyManager.Combat
             }
 
             _observer?.OnSkillCast(c, s.Kind, def, primary, 0f);
-            ApplyAt(c, primary, def, detonation: false, ref rng);
+
+            // hero-roster §4.7 — movement skills (Instant only, validator §4.3). None → exactly the pre-R2b path.
+            switch (def.MoveKind)
+            {
+                case SkillMoveKind.Blink:
+                {
+                    // ① destination from the primary's position NOW ② teleport ③ path re-search ④ event ⑤ effects
+                    // (no range re-check after the move — the cast condition already passed).
+                    SimVec2 from = c.Position;
+                    SimVec2 to = _sim.SkillMoveDestination(c, def, primary);
+                    c.Position = to;
+                    _sim.MarkPathDirty(c);
+                    _observer?.OnSkillMoved(c, def, SkillMoveKind.Blink, from, to, 0f);
+                    ApplyAt(c, primary, def, detonation: false, ref rng);
+                    return;
+                }
+                case SkillMoveKind.Vault:
+                {
+                    // ① effects on the primary ② destination ③ flight (no landing effect) ④ event.
+                    ApplyAt(c, primary, def, detonation: false, ref rng);
+                    SimVec2 from = c.Position;
+                    SimVec2 to = _sim.SkillMoveDestination(c, def, primary);
+                    c.StartAirborne(to, def.MoveTicks(_dt), null, primary);
+                    _observer?.OnSkillMoved(c, def, SkillMoveKind.Vault, from, to, def.MoveSeconds);
+                    return;
+                }
+                case SkillMoveKind.Leap:
+                {
+                    // ① destination ② flight, effects on LANDING (CombatSimulation.AirborneTurn → Land) ③ event.
+                    SimVec2 from = c.Position;
+                    SimVec2 to = _sim.SkillMoveDestination(c, def, primary);
+                    c.StartAirborne(to, def.MoveTicks(_dt), def, primary);
+                    _observer?.OnSkillMoved(c, def, SkillMoveKind.Leap, from, to, def.MoveSeconds);
+                    return;
+                }
+                default:
+                    ApplyAt(c, primary, def, detonation: false, ref rng);
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// hero-roster §4.7 step 6 — a Leap landing: OnSkillDetonated at the caster's (landing) position, then the
+        /// skill's effects by the normal §6.2/§6.3 rules (a Caster-centred radius = the landing point; processing
+        /// order; rolls included). Called by the sim on the landing tick, BEFORE the flight state is cleared.
+        /// </summary>
+        public void Land(HeroCombatant caster, HeroCombatant primary, SkillDef skill, ref CombatRng rng)
+        {
+            _observer?.OnSkillDetonated(caster, skill, caster.Position);
+            ApplyAt(caster, primary, skill, detonation: false, ref rng);
         }
 
         // §2.1: skill speed → caster class speed → Skill_DefaultProjectileSpeed (→ spec default if bad tuning).

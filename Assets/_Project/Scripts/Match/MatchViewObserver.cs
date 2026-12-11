@@ -149,6 +149,18 @@ namespace FantasyManager.Match
             _damageGate.Record(target, hpLost, absorbed);
         }
 
+        // hero-roster §4.9/§4.10 — Blink: vanish/appear VFX + face the target (discrete). Leap / Vault: HeroView polls
+        // HeroCombatant.AirborneProgress every LateUpdate for the arc height, so nothing to do here.
+        public void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to,
+            float seconds)
+        {
+            if (kind != SkillMoveKind.Blink) return;
+            if (_views.TryGetValue(caster, out HeroView view) && view != null)
+            {
+                view.ShowMoved(kind, from, to, caster.CurrentTarget);
+            }
+        }
+
         // Pairs the source event with the pending OnDamageTaken. An evade (no OnDamageTaken) takes nothing; any
         // stale record is dropped so it can never leak into a later event.
         private bool TakeNumber(HeroCombatant target, in AttackResult result, DamageSource source,

@@ -22,7 +22,19 @@ namespace FantasyManager.Tests.EditMode
         public void Resolve_ParsesEnumsEffectsAndConditionalPower()
         {
             SkillCatalog catalog = ShippedCatalog();
-            Assert.AreEqual(37, catalog.Count);
+            Assert.AreEqual(43, catalog.Count); // hero-roster R2b: + 8/10/13 and 108/110/113
+
+            SkillDef leap = catalog.Find(8);
+            Assert.AreEqual(SkillMoveKind.Leap, leap.MoveKind);
+            Assert.AreEqual(0.6f, leap.MoveSeconds);
+            Assert.AreEqual(18, leap.MoveTicks(Dt), "0.6 s at 30 Hz");
+            Assert.AreEqual(SkillAutoRule.TargetBeyond, leap.AutoRule);
+            Assert.AreEqual(SkillMoveKind.Blink, catalog.Find(110).MoveKind);
+            SkillDef vault = catalog.Find(13);
+            Assert.AreEqual(SkillMoveKind.Vault, vault.MoveKind);
+            Assert.AreEqual(400f, vault.MoveDistance);
+            Assert.AreEqual(SkillAutoRule.EnemyWithin, vault.AutoRule);
+            Assert.AreEqual(SkillMoveKind.None, catalog.Find(1).MoveKind, "empty MoveKind = None");
 
             SkillDef haste = catalog.Find(5);
             Assert.AreEqual(SkillTargetSide.Self, haste.TargetSide);

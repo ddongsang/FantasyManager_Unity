@@ -43,5 +43,12 @@ namespace FantasyManager.Combat
         // Fires BEFORE the matching OnAttackResolved / OnSkillHit / OnDotTick and before any death event.
         // Not fired for an evade (nothing applied). View numbers use this; stats keep using the raw damage.
         void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed);
+
+        // hero-roster §4.9 — a movement skill's cast (Blink / Vault / Leap), ONCE per cast, right after OnSkillCast
+        // (auto and tactic-slot paths alike; an in-place leap with from == to fires too). seconds = the skill's MoveSeconds
+        // (data value — the sim flies MoveTicks; the view should poll HeroCombatant.AirborneProgress) for Leap / Vault,
+        // 0 for Blink. The Leap landing is reported by OnSkillDetonated
+        // (not fired when the caster dies in flight or the round ends first); damage by OnSkillHit.
+        void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimVec2 from, SimVec2 to, float seconds);
     }
 }

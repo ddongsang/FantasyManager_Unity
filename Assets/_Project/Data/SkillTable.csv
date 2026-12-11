@@ -1,38 +1,44 @@
----,DisplayName,Description,BaseSkillId,TargetSide,Delivery,Range,ProjectileSpeed,Radius,RadiusCenter,Cooldown,AutoRule,AutoParam,E1_Type,E1_Scope,E1_Power,E1_Duration,E1_Stat,E1_Mul,E2_Type,E2_Scope,E2_Power,E2_Duration,E2_Stat,E2_Mul,E1_BonusHpBelow,E1_BonusPower,E2_BonusHpBelow,E2_BonusPower
-1,강타,적 하나에게 강한 일격,1,Enemy,Instant,0,0,0,Target,6,TargetInRange,0,Damage,Target,2.2,0,,1,None,Target,0,0,,1,0,0,0,0
-2,화염구,착탄 지점 주변 적 모두에게 화염 피해,2,Enemy,Projectile,800,1000,150,Target,8,TargetInRange,0,Damage,Target,1.4,0,,1,None,Target,0,0,,1,0,0,0,0
-3,치유,아군 하나의 체력 회복,3,Ally,Instant,600,0,0,Target,5,AllyHpBelow,70,Heal,Target,2.5,0,,1,None,Target,0,0,,1,0,0,0,0
-4,방어막,아군 하나에게 피해 흡수 보호막,4,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,Shield,Target,3.0,5,,1,None,Target,0,0,,1,0,0,0,0
-5,가속,잠시 이동·공격 속도 증가,5,Self,Instant,0,0,0,Caster,10,HasTarget,0,StatMod,Caster,0,4,MoveSpeed,1.4,StatMod,Caster,0,4,AttackCooldown,0.7,0,0,0,0
-6,독격,일격 후 독으로 지속 피해,6,Enemy,Instant,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.0,0,,1,DoT,Target,0.3,4,,1,0,0,0,0
-7,도발,주변 적의 공격을 자신에게 끌어옴,7,Self,Instant,0,0,300,Caster,12,EnemiesInRadius,1,Taunt,Target,0,3,,1,StatMod,Caster,0,3,Defense,1.5,0,0,0,0
-9,전투 함성,주변 아군의 공격 속도와 방어를 높임,9,Ally,Instant,0,0,300,Caster,12,HasTarget,0,StatMod,Target,0,4,AttackCooldown,0.85,StatMod,Target,0,4,Defense,1.15,0,0,0,0
-11,연막,주변 적의 공격을 늦추고 빠르게 빠짐,11,Self,Instant,0,0,250,Caster,12,EnemiesInRadius,1,StatMod,Target,0,3,AttackCooldown,1.3,StatMod,Caster,0,3,MoveSpeed,1.3,0,0,0,0
-12,저격,먼 적을 강하게 쏨. 약해진 적에게 더 강함,12,Enemy,Projectile,1100,0,0,Target,12,TargetInRange,0,Damage,Target,2.0,0,,1,None,Target,0,0,,1,50,2.6,0,0
-14,독화살 비,착탄 지점 주변 적을 중독,14,Enemy,Projectile,0,0,200,Target,10,TargetInRange,0,DoT,Target,0.25,5,,1,None,Target,0,0,,1,0,0,0,0
-15,화염 폭풍,넓은 범위에 화염 피해,15,Enemy,Projectile,0,0,250,Target,12,TargetInRange,0,Damage,Target,1.0,0,,1,None,Target,0,0,,1,0,0,0,0
-16,마력 약화,착탄 지점 주변 적의 방어를 낮춤,16,Enemy,Projectile,0,0,150,Target,10,TargetInRange,0,Damage,Target,0.6,0,,1,StatMod,Target,0,4,Defense,0.75,0,0,0,0
-17,생명 흡수,적에게 피해를 주고 입힌 피해만큼 회복,17,Enemy,Projectile,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.2,0,,1,LifeSteal,Caster,0.7,0,,1,0,0,0,0
-18,축복의 기도,공격받는 아군의 공격 속도와 방어를 높임,18,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,StatMod,Target,0,4,AttackCooldown,0.75,StatMod,Target,0,4,Defense,1.2,0,0,0,0
-19,성역,주변 아군을 회복하고 방어를 높임,19,Ally,Instant,250,0,250,Caster,12,AllyHpBelow,80,Heal,Target,0.6,0,,1,StatMod,Target,0,4,Defense,1.25,0,0,0,0
-101,강타+,적 하나에게 강한 일격 (강화),1,Enemy,Instant,0,0,0,Target,6,TargetInRange,0,Damage,Target,2.86,0,,1,None,Target,0,0,,1,0,0,0,0
-102,화염구+,착탄 지점 주변 적 모두에게 화염 피해 (강화),2,Enemy,Projectile,800,1000,150,Target,8,TargetInRange,0,Damage,Target,1.82,0,,1,None,Target,0,0,,1,0,0,0,0
-103,치유+,아군 하나의 체력 회복 (강화),3,Ally,Instant,600,0,0,Target,5,AllyHpBelow,70,Heal,Target,3.25,0,,1,None,Target,0,0,,1,0,0,0,0
-104,방어막+,아군 하나에게 피해 흡수 보호막 (강화),4,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,Shield,Target,3.9,6,,1,None,Target,0,0,,1,0,0,0,0
-105,가속+,잠시 이동·공격 속도 증가 (강화),5,Self,Instant,0,0,0,Caster,10,HasTarget,0,StatMod,Caster,0,5,MoveSpeed,1.52,StatMod,Caster,0,5,AttackCooldown,0.61,0,0,0,0
-106,독격+,일격 후 독으로 지속 피해 (강화),6,Enemy,Instant,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.3,0,,1,DoT,Target,0.39,5,,1,0,0,0,0
-107,도발+,주변 적의 공격을 자신에게 끌어옴 (강화),7,Self,Instant,0,0,300,Caster,12,EnemiesInRadius,1,Taunt,Target,0,4,,1,StatMod,Caster,0,4,Defense,1.65,0,0,0,0
-109,전투 함성+,주변 아군의 공격 속도와 방어를 높임 (강화),9,Ally,Instant,0,0,300,Caster,12,HasTarget,0,StatMod,Target,0,5,AttackCooldown,0.81,StatMod,Target,0,5,Defense,1.2,0,0,0,0
-111,연막+,주변 적의 공격을 늦추고 빠르게 빠짐 (강화),11,Self,Instant,0,0,250,Caster,12,EnemiesInRadius,1,StatMod,Target,0,4,AttackCooldown,1.39,StatMod,Caster,0,4,MoveSpeed,1.39,0,0,0,0
-112,저격+,먼 적을 강하게 쏨. 약해진 적에게 더 강함 (강화),12,Enemy,Projectile,1100,0,0,Target,12,TargetInRange,0,Damage,Target,2.6,0,,1,None,Target,0,0,,1,50,3.38,0,0
-114,독화살 비+,착탄 지점 주변 적을 중독 (강화),14,Enemy,Projectile,0,0,200,Target,10,TargetInRange,0,DoT,Target,0.33,6,,1,None,Target,0,0,,1,0,0,0,0
-115,화염 폭풍+,넓은 범위에 화염 피해 (강화),15,Enemy,Projectile,0,0,250,Target,12,TargetInRange,0,Damage,Target,1.3,0,,1,None,Target,0,0,,1,0,0,0,0
-116,마력 약화+,착탄 지점 주변 적의 방어를 낮춤 (강화),16,Enemy,Projectile,0,0,150,Target,10,TargetInRange,0,Damage,Target,0.78,0,,1,StatMod,Target,0,5,Defense,0.68,0,0,0,0
-117,생명 흡수+,적에게 피해를 주고 입힌 피해만큼 회복 (강화),17,Enemy,Projectile,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.56,0,,1,LifeSteal,Caster,0.91,0,,1,0,0,0,0
-118,축복의 기도+,공격받는 아군의 공격 속도와 방어를 높임 (강화),18,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,StatMod,Target,0,5,AttackCooldown,0.68,StatMod,Target,0,5,Defense,1.26,0,0,0,0
-119,성역+,주변 아군을 회복하고 방어를 높임 (강화),19,Ally,Instant,250,0,250,Caster,12,AllyHpBelow,80,Heal,Target,0.78,0,,1,StatMod,Target,0,5,Defense,1.33,0,0,0,0
-201,휩쓸기,주변 적을 크게 베어 넘김,201,Self,Instant,0,0,200,Caster,9,EnemiesInRadius,2,Damage,Target,1.2,0,,1,None,Target,0,0,,1,0,0,0,0
-202,약점 사격,적의 약점을 쏘아 방어를 낮춤,202,Enemy,Projectile,900,0,0,Target,9,TargetInRange,0,Damage,Target,1.6,0,,1,StatMod,Target,0,4,Defense,0.7,0,0,0,0
-203,서리 폭발,착탄 지점 주변 적에게 냉기 피해와 감속,203,Enemy,Projectile,800,0,200,Target,10,TargetInRange,0,Damage,Target,0.8,0,,1,StatMod,Target,0,3,MoveSpeed,0.6,0,0,0,0
-204,급소 찌르기,빈틈을 찌름. 약해진 적에게 치명적,204,Enemy,Instant,0,0,0,Target,10,TargetInRange,0,Damage,Target,1.5,0,,1,None,Target,0,0,,1,50,2.5,0,0
-205,치유의 빛,주변 아군 모두를 회복,205,Ally,Instant,300,0,300,Caster,12,AllyHpBelow,80,Heal,Target,1.2,0,,1,None,Target,0,0,,1,0,0,0,0
+---,DisplayName,Description,BaseSkillId,TargetSide,Delivery,Range,ProjectileSpeed,Radius,RadiusCenter,Cooldown,AutoRule,AutoParam,E1_Type,E1_Scope,E1_Power,E1_Duration,E1_Stat,E1_Mul,E2_Type,E2_Scope,E2_Power,E2_Duration,E2_Stat,E2_Mul,E1_BonusHpBelow,E1_BonusPower,E2_BonusHpBelow,E2_BonusPower,MoveKind,MoveDistance,MoveSeconds
+1,강타,적 하나에게 강한 일격,1,Enemy,Instant,0,0,0,Target,6,TargetInRange,0,Damage,Target,2.2,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+2,화염구,착탄 지점 주변 적 모두에게 화염 피해,2,Enemy,Projectile,800,1000,150,Target,8,TargetInRange,0,Damage,Target,1.4,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+3,치유,아군 하나의 체력 회복,3,Ally,Instant,600,0,0,Target,5,AllyHpBelow,70,Heal,Target,2.5,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+4,방어막,아군 하나에게 피해 흡수 보호막,4,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,Shield,Target,3.0,5,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+5,가속,잠시 이동·공격 속도 증가,5,Self,Instant,0,0,0,Caster,10,HasTarget,0,StatMod,Caster,0,4,MoveSpeed,1.4,StatMod,Caster,0,4,AttackCooldown,0.7,0,0,0,0,,0,0
+6,독격,일격 후 독으로 지속 피해,6,Enemy,Instant,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.0,0,,1,DoT,Target,0.3,4,,1,0,0,0,0,,0,0
+7,도발,주변 적의 공격을 자신에게 끌어옴,7,Self,Instant,0,0,300,Caster,12,EnemiesInRadius,1,Taunt,Target,0,3,,1,StatMod,Caster,0,3,Defense,1.5,0,0,0,0,,0,0
+8,도약 강타,멀리 있는 적에게 뛰어들어 주변을 내려찍음,8,Enemy,Instant,700,0,200,Caster,14,TargetBeyond,300,Damage,Target,1.0,0,,1,StatMod,Target,0,3,MoveSpeed,0.7,0,0,0,0,Leap,0,0.6
+9,전투 함성,주변 아군의 공격 속도와 방어를 높임,9,Ally,Instant,0,0,300,Caster,12,HasTarget,0,StatMod,Target,0,4,AttackCooldown,0.85,StatMod,Target,0,4,Defense,1.15,0,0,0,0,,0,0
+10,그림자 걸음,그림자를 타고 적의 등 뒤로 이동해 찌름,10,Enemy,Instant,600,0,0,Target,12,TargetBeyond,300,Damage,Target,1.5,0,,1,None,Target,0,0,,1,0,0,0,0,Blink,0,0
+11,연막,주변 적의 공격을 늦추고 빠르게 빠짐,11,Self,Instant,0,0,250,Caster,12,EnemiesInRadius,1,StatMod,Target,0,3,AttackCooldown,1.3,StatMod,Caster,0,3,MoveSpeed,1.3,0,0,0,0,,0,0
+12,저격,먼 적을 강하게 쏨. 약해진 적에게 더 강함,12,Enemy,Projectile,1100,0,0,Target,12,TargetInRange,0,Damage,Target,2.0,0,,1,None,Target,0,0,,1,50,2.6,0,0,,0,0
+13,뒤로 도약,붙은 적을 늦추고 뒤로 뛰어 거리를 벌림,13,Enemy,Instant,200,0,0,Target,12,EnemyWithin,200,StatMod,Target,0,2,MoveSpeed,0.7,None,Target,0,0,,1,0,0,0,0,Vault,400,0.4
+14,독화살 비,착탄 지점 주변 적을 중독,14,Enemy,Projectile,0,0,200,Target,10,TargetInRange,0,DoT,Target,0.25,5,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+15,화염 폭풍,넓은 범위에 화염 피해,15,Enemy,Projectile,0,0,250,Target,12,TargetInRange,0,Damage,Target,1.0,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+16,마력 약화,착탄 지점 주변 적의 방어를 낮춤,16,Enemy,Projectile,0,0,150,Target,10,TargetInRange,0,Damage,Target,0.6,0,,1,StatMod,Target,0,4,Defense,0.75,0,0,0,0,,0,0
+17,생명 흡수,적에게 피해를 주고 입힌 피해만큼 회복,17,Enemy,Projectile,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.2,0,,1,LifeSteal,Caster,0.7,0,,1,0,0,0,0,,0,0
+18,축복의 기도,공격받는 아군의 공격 속도와 방어를 높임,18,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,StatMod,Target,0,4,AttackCooldown,0.75,StatMod,Target,0,4,Defense,1.2,0,0,0,0,,0,0
+19,성역,주변 아군을 회복하고 방어를 높임,19,Ally,Instant,250,0,250,Caster,12,AllyHpBelow,80,Heal,Target,0.6,0,,1,StatMod,Target,0,4,Defense,1.25,0,0,0,0,,0,0
+101,강타+,적 하나에게 강한 일격 (강화),1,Enemy,Instant,0,0,0,Target,6,TargetInRange,0,Damage,Target,2.86,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+102,화염구+,착탄 지점 주변 적 모두에게 화염 피해 (강화),2,Enemy,Projectile,800,1000,150,Target,8,TargetInRange,0,Damage,Target,1.82,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+103,치유+,아군 하나의 체력 회복 (강화),3,Ally,Instant,600,0,0,Target,5,AllyHpBelow,70,Heal,Target,3.25,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+104,방어막+,아군 하나에게 피해 흡수 보호막 (강화),4,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,Shield,Target,3.9,6,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+105,가속+,잠시 이동·공격 속도 증가 (강화),5,Self,Instant,0,0,0,Caster,10,HasTarget,0,StatMod,Caster,0,5,MoveSpeed,1.52,StatMod,Caster,0,5,AttackCooldown,0.61,0,0,0,0,,0,0
+106,독격+,일격 후 독으로 지속 피해 (강화),6,Enemy,Instant,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.3,0,,1,DoT,Target,0.39,5,,1,0,0,0,0,,0,0
+107,도발+,주변 적의 공격을 자신에게 끌어옴 (강화),7,Self,Instant,0,0,300,Caster,12,EnemiesInRadius,1,Taunt,Target,0,4,,1,StatMod,Caster,0,4,Defense,1.65,0,0,0,0,,0,0
+108,도약 강타+,멀리 있는 적에게 뛰어들어 주변을 내려찍음 (강화),8,Enemy,Instant,700,0,200,Caster,14,TargetBeyond,300,Damage,Target,1.3,0,,1,StatMod,Target,0,4,MoveSpeed,0.61,0,0,0,0,Leap,0,0.6
+109,전투 함성+,주변 아군의 공격 속도와 방어를 높임 (강화),9,Ally,Instant,0,0,300,Caster,12,HasTarget,0,StatMod,Target,0,5,AttackCooldown,0.81,StatMod,Target,0,5,Defense,1.2,0,0,0,0,,0,0
+110,그림자 걸음+,그림자를 타고 적의 등 뒤로 이동해 찌름 (강화),10,Enemy,Instant,600,0,0,Target,12,TargetBeyond,300,Damage,Target,1.95,0,,1,None,Target,0,0,,1,0,0,0,0,Blink,0,0
+111,연막+,주변 적의 공격을 늦추고 빠르게 빠짐 (강화),11,Self,Instant,0,0,250,Caster,12,EnemiesInRadius,1,StatMod,Target,0,4,AttackCooldown,1.39,StatMod,Caster,0,4,MoveSpeed,1.39,0,0,0,0,,0,0
+112,저격+,먼 적을 강하게 쏨. 약해진 적에게 더 강함 (강화),12,Enemy,Projectile,1100,0,0,Target,12,TargetInRange,0,Damage,Target,2.6,0,,1,None,Target,0,0,,1,50,3.38,0,0,,0,0
+113,뒤로 도약+,붙은 적을 늦추고 뒤로 뛰어 거리를 벌림 (강화),13,Enemy,Instant,200,0,0,Target,12,EnemyWithin,200,StatMod,Target,0,3,MoveSpeed,0.61,None,Target,0,0,,1,0,0,0,0,Vault,400,0.4
+114,독화살 비+,착탄 지점 주변 적을 중독 (강화),14,Enemy,Projectile,0,0,200,Target,10,TargetInRange,0,DoT,Target,0.33,6,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+115,화염 폭풍+,넓은 범위에 화염 피해 (강화),15,Enemy,Projectile,0,0,250,Target,12,TargetInRange,0,Damage,Target,1.3,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+116,마력 약화+,착탄 지점 주변 적의 방어를 낮춤 (강화),16,Enemy,Projectile,0,0,150,Target,10,TargetInRange,0,Damage,Target,0.78,0,,1,StatMod,Target,0,5,Defense,0.68,0,0,0,0,,0,0
+117,생명 흡수+,적에게 피해를 주고 입힌 피해만큼 회복 (강화),17,Enemy,Projectile,0,0,0,Target,8,TargetInRange,0,Damage,Target,1.56,0,,1,LifeSteal,Caster,0.91,0,,1,0,0,0,0,,0,0
+118,축복의 기도+,공격받는 아군의 공격 속도와 방어를 높임 (강화),18,Ally,Instant,600,0,0,Target,10,AllyRecentlyAttacked,0,StatMod,Target,0,5,AttackCooldown,0.68,StatMod,Target,0,5,Defense,1.26,0,0,0,0,,0,0
+119,성역+,주변 아군을 회복하고 방어를 높임 (강화),19,Ally,Instant,250,0,250,Caster,12,AllyHpBelow,80,Heal,Target,0.78,0,,1,StatMod,Target,0,5,Defense,1.33,0,0,0,0,,0,0
+201,휩쓸기,주변 적을 크게 베어 넘김,201,Self,Instant,0,0,200,Caster,9,EnemiesInRadius,2,Damage,Target,1.2,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0
+202,약점 사격,적의 약점을 쏘아 방어를 낮춤,202,Enemy,Projectile,900,0,0,Target,9,TargetInRange,0,Damage,Target,1.6,0,,1,StatMod,Target,0,4,Defense,0.7,0,0,0,0,,0,0
+203,서리 폭발,착탄 지점 주변 적에게 냉기 피해와 감속,203,Enemy,Projectile,800,0,200,Target,10,TargetInRange,0,Damage,Target,0.8,0,,1,StatMod,Target,0,3,MoveSpeed,0.6,0,0,0,0,,0,0
+204,급소 찌르기,빈틈을 찌름. 약해진 적에게 치명적,204,Enemy,Instant,0,0,0,Target,10,TargetInRange,0,Damage,Target,1.5,0,,1,None,Target,0,0,,1,50,2.5,0,0,,0,0
+205,치유의 빛,주변 아군 모두를 회복,205,Ally,Instant,300,0,300,Caster,12,AllyHpBelow,80,Heal,Target,1.2,0,,1,None,Target,0,0,,1,0,0,0,0,,0,0

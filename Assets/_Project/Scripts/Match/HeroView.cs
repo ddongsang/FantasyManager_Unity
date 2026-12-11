@@ -38,6 +38,8 @@ namespace FantasyManager.Match
         [SerializeField] private float _skillNameExtraHeight = 0.5f;
         [Tooltip("Height of the looping status aura above the feet (skills §13.5).")]
         [SerializeField] private float _statusVfxHeight = 0.9f;
+        [Tooltip("Peak height of a Leap / Vault arc above the ground (hero-roster §4.10, spec Q4).")]
+        [SerializeField] private float _airborneArcHeight = 1.5f; // TODO tune (R2b Play Mode)
 
         private HeroCombatant _combatant;
         private FloatingTextPool _floatingText;
@@ -192,6 +194,13 @@ namespace FantasyManager.Match
 
             SimVec2 pos = _combatant.Position;
             Vector3 worldPos = SimWorld.ToWorld(pos, _simToWorldScale);
+            // hero-roster §4.10: a Leap / Vault arc is view-only height, y += 4·H·p·(1−p) (sim has no height).
+            // The HP bar follows worldPos below, so it rises with the hero.
+            if (_combatant.IsAirborne)
+            {
+                float p = _combatant.AirborneProgress;
+                worldPos.y += 4f * _airborneArcHeight * p * (1f - p);
+            }
             transform.position = worldPos;
 
             SimVec2 delta = pos - _facingFrom;
@@ -199,7 +208,9 @@ namespace FantasyManager.Match
             HeroCombatant facingTarget = _combatant.CurrentTarget;
             // combat-baseline §3.3: a backpedaling Retreat hero keeps facing its target (walks backward, Move clip
             // kept) instead of turning to the movement direction. Read-only sim flag (hero-visuals §2 P2).
-            bool backpedalFacing = _combatant.IsBackpedaling && facingTarget != null && facingTarget.IsAlive;
+            // A Vault in flight (no landing skill) also keeps facing the target it jumps away from (hero-roster §4.10).
+            bool vaultFlight = _combatant.IsAirborne && _combatant.AirborneLandSkill == null;
+            bool backpedalFacing = (_combatant.IsBackpedaling || vaultFlight) && facingTarget != null && facingTarget.IsAlive;
             if (movedThisFrame && backpedalFacing)
             {
                 RotateTowardTarget(facingTarget, pos);
@@ -508,6 +519,29 @@ namespace FantasyManager.Match
         {
             if (_floatingText == null) return;
             _floatingText.Show(kind, text, transform.position + Vector3.up * (_floatingTextHeight + extraHeight));
+        }
+
+        /// <summary>
+        /// OnSkillMoved (hero-roster §4.10), the mover side. Only Blink needs a discrete moment: the sim position
+        /// already jumped, so draw a vanish burst at the old spot and an appear burst at the new one (placeholder
+        /// purple-black), and snap-face the target — the delta-based turn would face the blink direction instead.
+        /// Leap / Vault are drawn by the per-frame arc in LateUpdate.
+        /// </summary>
+        public void ShowMoved(SkillMoveKind kind, SimVec2 from, SimVec2 to, HeroCombatant faceTarget)
+        {
+            if (_isDead || kind != SkillMoveKind.Blink) return;
+
+            Color color = new Color(0.35f, 0.1f, 0.5f); // TODO(real VFX, skills Q11)
+            PlayVfx(PlaceholderVfxKind.Burst, SimWorld.ToWorld(from, _simToWorldScale) + Vector3.up * _impactHeight, color, 1f);
+            PlayVfx(PlaceholderVfxKind.Burst, SimWorld.ToWorld(to, _simToWorldScale) + Vector3.up * _impactHeight, color, 1f);
+
+            _facingFrom = _combatant.Position; // swallow the teleport delta (no turn toward the jump direction)
+            if (faceTarget != null && faceTarget != _combatant)
+            {
+                Vector3 dir = SimWorld.ToWorld(faceTarget.Position - to, 1f);
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+            }
         }
 
         private void PlayVfx(PlaceholderVfxKind kind, Vector3 position, Color color, float scale)

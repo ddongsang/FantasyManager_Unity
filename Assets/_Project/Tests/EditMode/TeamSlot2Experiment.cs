@@ -102,6 +102,8 @@ namespace FantasyManager.Tests.EditMode
             public void OnStatusApplied(HeroCombatant t, StatusKind k, SkillDef s, int ticks) { }
             public void OnStatusEnded(HeroCombatant t, StatusKind k) { }
             public void OnDotTick(HeroCombatant s, HeroCombatant t, float d) { }
+            public void OnSkillMoved(HeroCombatant c, SkillDef s, SkillMoveKind k, SimVec2 from, SimVec2 to, float sec) { }
+
             public void OnDamageTaken(HeroCombatant t, float hpLost, float absorbed)
             {
                 if (hpLost <= 0f) return;

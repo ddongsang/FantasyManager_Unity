@@ -54,6 +54,26 @@ namespace FantasyManager.Combat
                     return c.CurrentTarget != null && c.CurrentTarget.IsTargetable ? c : null; // §5.2
                 case SkillAutoRule.EnemiesInRadius:
                     return CountEnemiesInRadius(c, def.Radius, ctx) >= def.AutoParam ? c : null;
+                case SkillAutoRule.TargetBeyond:
+                {
+                    // hero-roster §4.5 — the engaged target, STRICTLY farther than AutoParam and in skill range
+                    // (squared comparison; exactly AutoParam does not fire).
+                    HeroCombatant t = c.CurrentTarget;
+                    if (t == null || !t.IsTargetable || !InSkillRange(c, def, t)) return null;
+                    if (def.AutoParam >= 0f && !(SimVec2.SqrDistance(c.Position, t.Position) > def.AutoParam * def.AutoParam))
+                        return null; // a negative AutoParam is always exceeded (bad data; squaring would flip it)
+                    return PassesHealFilter(def, t) ? t : null;
+                }
+                case SkillAutoRule.EnemyWithin:
+                {
+                    // hero-roster §4.5 — the nearest targetable enemy (existing tie rule), STRICTLY closer than AutoParam
+                    // and in skill range (exactly AutoParam does not fire).
+                    HeroCombatant t = ctx.NearestEnemy(c);
+                    if (t == null || !InSkillRange(c, def, t)) return null;
+                    if (!(def.AutoParam > 0f) || !(SimVec2.SqrDistance(c.Position, t.Position) < def.AutoParam * def.AutoParam))
+                        return null; // AutoParam <= 0 never fires (validator Error)
+                    return PassesHealFilter(def, t) ? t : null;
+                }
                 default:
                     return null; // None — never auto-cast
             }

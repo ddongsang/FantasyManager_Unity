@@ -6,9 +6,12 @@
 5,가속,Recessive
 6,독격,Recessive
 7,도발,Recessive
+8,도약 강타,Recessive
 9,전투 함성,Recessive
+10,그림자 걸음,Recessive
 11,연막,Recessive
 12,저격,Dominant
+13,뒤로 도약,Recessive
 14,독화살 비,Recessive
 15,화염 폭풍,Dominant
 16,마력 약화,Recessive

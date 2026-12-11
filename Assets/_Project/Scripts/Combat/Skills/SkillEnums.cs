@@ -12,7 +12,17 @@ namespace FantasyManager.Combat
 
     public enum RadiusCenter { Target, Caster }                  // area centre: primary target / caster position
 
-    public enum SkillAutoRule { None, TargetInRange, AllyHpBelow, AllyRecentlyAttacked, HasTarget, EnemiesInRadius }
+    // TargetBeyond / EnemyWithin appended last (hero-roster §4.2/§4.5 — movement skills).
+    public enum SkillAutoRule
+    {
+        None, TargetInRange, AllyHpBelow, AllyRecentlyAttacked, HasTarget, EnemiesInRadius,
+        TargetBeyond, EnemyWithin,
+    }
+
+    // hero-roster §4.1/§4.2 — a skill's own movement (a property of the skill, not an effect part, S1).
+    // None = no movement (every pre-R2b skill). Leap = fly to the target (effects on landing), Blink = instant
+    // teleport behind the target (effects at once), Vault = effects at once, then fly away from the target.
+    public enum SkillMoveKind { None, Leap, Blink, Vault }
 
     public enum SkillEffectType { None, Damage, Heal, Shield, StatMod, DoT, Taunt, LifeSteal }  // LifeSteal appended last (hero-roster S5)
 
