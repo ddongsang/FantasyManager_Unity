@@ -2,7 +2,7 @@
 
 > design: `docs/design/02-systems/hero-roster.md` (확정 2026-12-09). 이 문서는 단계별로 채운다.
 > **이번 판(2026-12-09) = R1 에셋 · R2 스킬 · R2b 이동.** R3 리더 · R4 영웅 · R5 성격 · R6 측정은 §9 자리만 잡아 두고, 앞 단계가 끝난 뒤 이어서 쓴다.
-> 상태: **R1·R2·R2b 확정 (사용자 2026-12-09)** — 수치는 전부 `TODO` 잠정. R1 구현 완료(2026-12-10), R2 구현 완료(2026-12-11). 다음 = R2b.
+> 상태: **R1·R2·R2b 확정 (사용자 2026-12-09)** — 수치는 전부 `TODO` 잠정. R1 구현 완료(2026-12-10), R2 구현 완료(2026-12-11), R2b 구현 완료(2026-12-11). 다음 = R3.
 
 ## 0. 범위
 
@@ -220,8 +220,8 @@
 | `MoveDistance` | float | `Vault`만 — 이동 거리. 나머지는 0 |
 | `MoveSeconds` | float | `Leap`·`Vault` — 비행 시간(초). `Blink` = 0 |
 
-- 기존 행은 열이 비어 있음 → `None` → 지금과 완전히 같다(옛 JSON에 필드가 없어도 기본값 = None/0).
-- `SkillData`에 같은 이름 필드 3개(맨 끝). `SkillDef`에 `SkillMoveKind MoveKind`, `float MoveDistance`, `int MoveTicks`(조립 시 §4.4 S1 변환과 같은 식 — `StatusTicks.FromSeconds`).
+- 기존 행은 `MoveKind` 빈 값(= None), `MoveDistance`·`MoveSeconds` = 0 → 지금과 완전히 같다(임포터의 float 파서가 빈 칸을 거부해 0으로 채움. 옛 JSON에 필드가 없어도 기본값 = None/0).
+- `SkillData`에 같은 이름 필드 3개(맨 끝). `SkillDef`에 `SkillMoveKind MoveKind`, `float MoveDistance`, `float MoveSeconds` + 메서드 `MoveTicks(dt)`(= `StatusTicks.FromSeconds`, 조립 때는 dt가 없어 시전 때 계산).
 
 ### 4.2 enum (`SkillEnums.cs`)
 ```
@@ -241,7 +241,9 @@ enum SkillAutoRule { None, TargetInRange, AllyHpBelow, AllyRecentlyAttacked, Has
 | `Vault`인데 `MoveDistance <= 0` | Error |
 | `Leap`·`Blink`인데 `MoveDistance != 0` | Warn (무시 — 거리는 `Range`가 정함) |
 | 강화판(Id−100)의 `MoveKind`가 원본과 다름 | Error |
-| `AutoRule = TargetBeyond`인데 `AutoParam >= Range` | Error (절대 발동 안 함) |
+| `AutoRule = TargetBeyond`인데 `Range <= 0` | Error ("TargetBeyond은 Range를 명시해야 함" — 0은 시전자 기본 사거리라 검증기가 알 수 없다) (2026-12-11) |
+| `AutoRule = TargetBeyond`인데 `AutoParam >= Range` (Range > 0) | Error (절대 발동 안 함) |
+| `Leap`인데 `Radius <= 0` 또는 `RadiusCenter != Caster` | Error (착지 효과는 착지 지점 둘레 범위로만 정의한다) (2026-12-11) |
 | `AutoRule = EnemyWithin`인데 `AutoParam <= 0` | Error |
 
 ### 4.4 도착 지점 (`SkillMove.cs`, 순수 함수)
@@ -322,13 +324,15 @@ if c.IsAirborne: AirborneTurn(c); continue    — 신규. 보존 후퇴 판정�
 5. `c.TickHitStun(dt)` — 경직 시간은 흐르지만 비행을 멈추지 않는다.
 6. `Left == 0`이면 **착지**: `AirborneLandSkill != null`이면 `OnSkillDetonated(c, skill, c.Position)` → `SkillExecutor.ApplyAt`(중심 = 착지 지점, 대상 = 반경 안 살아 있는 적, `_processOrder` 순, 굴림 포함 — skills §6.2·§6.3). 그 뒤 `ClearAirborne()`.
 - 착지 틱에는 다른 행동(결정·공격·이동)을 하지 않는다. **다음 틱부터 평소대로**(보존 판정 포함).
+- **시전 틱의 이동 단계 (2026-12-11)**: Leap·Vault를 시전한 그 틱에는 이동 단계를 건너뛴다(`IsAirborne` 조건). 규칙이 이동 잠금 값(0.6초/Skirmish 0.4초)에 기대지 않게 하려는 것이며, 잠금이 있는 지금 데이터의 결과는 같다. 경기장 고정·장애물 밀어내기 단계는 그대로 둔다. 게임 규칙(경직·CC·피해)은 바뀌지 않는다.
 
 ### 4.8 경계와 상호작용 (체크리스트 6)
 | 상황 | 규칙 |
 |---|---|
 | 비행 중 피해(투사체·DoT·범위 스킬) | 받는다(S3). 투사체는 그 순간의 영웅 위치로 날아온다(기존 추적). 범위 스킬은 "살아 있는 영웅" 기준이라 비행 중이어도 반경 안이면 맞는다 |
 | 비행 중 사망 | `ClearAirborne()`을 **`ClearStatusesOnDeath()` 안에서** 부른다 — 사망 경로(기본 공격·투사체·스킬 피해·DoT)가 모두 이 함수를 지나므로 한 곳으로 충분하다. 그 자리(보간 위치)에 쓰러진다. 착지 효과 없음 |
-| 비행 중 라운드 종료 | 라운드 리셋(`ResetRoundAiState`)에서 `ClearAirborne()`. 다음 라운드는 시작 위치에서 |
+| 비행 중 라운드 종료 | 라운드 리셋(`ResetRoundAiState`)에서 비행 중이면 **`Position = AirborneTo`로 이동을 마친 뒤** `ClearAirborne()`(착지 효과·`OnSkillDetonated` 없음). 위치는 라운드 사이에 이월되므로 보간 위치(벽 위일 수 있음)에서 시작하지 않게 한다. `To`는 이미 빈 칸 (사용자 2026-12-11) |
+| 아군 스킬(치유·방어막) 대상 | 비행 중인 아군도 대상이 된다(아군 선택은 `IsAlive`, 후퇴 중 아군과 같음. 보간 위치로 사거리 판정) (2026-12-11) |
 | 비행 중 새 공격·스킬의 표적 | 안 됨(`IsTargetable` false). 그 영웅을 노리던 적은 다음 행동 박자에 다시 고른다(보존 후퇴와 같은 경로) |
 | 역할 반응 고정 표적이 비행 중 | `GetReactionTarget`이 그 동안 null(기존 `locked.IsTargetable` 검사). 고정은 풀리지 않는다 |
 | 비행 중인 영웅이 건 도발 | 기존 `IsTaunted`가 `TauntedBy.IsTargetable`을 보므로 **비행 동안 멈춤**, 착지 뒤 남은 시간만큼 다시 유효 |

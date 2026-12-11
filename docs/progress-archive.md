@@ -610,3 +610,12 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-11)
 - **다음 세션 시작점 (2026-12-09, 맵 M6d 끝 = 맵 지형 트랙 끝)**: ➡️ 다음 트랙을 사용자와 정한다(후보: 막힘의 `[v2]` 적 덱 밸런스 과제, 전투 박진감·전술 체감, 캐릭터 풀 확장 등). 잊기 쉬운 것: 측정 테스트는 모두 `[Explicit]`이라 이름으로만 돌고 오래 걸림(12덱 × 2맵 × 15조합 × 300 = 약 25분). 적 덱 시드는 `SeedBase`(1000 이상인 덱 수의 배수)로 맞춰야 원하는 덱이 뽑힘 — 덱 수가 바뀌면 기준도 바뀜.
+
+## 현재 집중 작업 (moved 2026-12-11)
+**(이전)** **영웅 풀 확장 R1 에셋 반입 완료** (2026-12-10) — spec `hero-roster.md` §2. 스켈레톤 모델 4·소품 15 반입, `HeroVisualCatalogBuilder`(메뉴 `FantasyManager/Visuals/Update Hero Visual Catalog (Roster)`)로 카탈로그 9~20번 칸 채움, 스켈레톤 리그 Play Mode 정상(⏸Q3 해소). 석궁·방패 손 배치·틴트는 잠정(R4 Play Mode에서 확인). **다음 = R2 스킬(새 유전 스킬 9종, §3).**
+
+## 최근 완료 (moved 2026-12-11)
+- 2026-12-01: **맵 M5a 맵 로드** — ADR 2건(디더 반투명·꾸민 맵 전환), `MapLoader`·`MapLighting`·`PlacementRules`·`IMapTableStatus`, `MatchAssembler.PickMap`/`RelocateEnemyPoint`, `ConfirmPopup` 버튼 하나 모드, `MatchEntry` 실패 팝업, `MapLoadTests`.
+
+## 미래의 나에게 메모 (moved 2026-12-11)
+- **다음 세션 시작점 (2026-12-10, 영웅 풀 R1 끝)**: ➡️ R2 스킬(spec `hero-roster.md` §3, 새 유전 스킬 9종 + `LifeSteal`, S4 필터 수정). 잊기 쉬운 것: 카탈로그 빌더는 다시 돌려도 안전(같은 Id는 덮어쓰기, 1~8번은 안 건드림). 석궁(13)·힐러 방패(19) 손 배치와 틴트는 TODO(smoke) — R4 Play Mode에서. 빌더가 새 에셋을 Addressable로 올리면 `Default Local Group.asset`이 바뀌니 같은 커밋에 넣을 것.
