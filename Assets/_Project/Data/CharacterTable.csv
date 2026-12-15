@@ -7,3 +7,15 @@
 6,강철 수호자 브론,/Game/Blueprints/Characters/BP_HeroPawn_Dragon.BP_HeroPawn_Dragon_C,6600,105,70,100,4,7,Warrior,SR,6
 7,바람 추적자 세라,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,3900,128,30,160,6,5,Rogue,SR,7
 8,서약의 수호사제 이네스,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,4800,55,45,85,5,4,Healer,SR,8
+9,해골 기사단장 모르그,/Game/Blueprints/Characters/BP_HeroPawn_Dragon.BP_HeroPawn_Dragon_C,6300,115,60,105,3,9,Warrior,SR,9
+10,망치 투사 두르크,/Game/Blueprints/Characters/BP_HeroPawn_Dragon.BP_HeroPawn_Dragon_C,5700,135,45,115,1,8,Warrior,SR,10
+11,뼈칼 암살자 크릭,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,3500,150,30,150,7,10,Rogue,R,11
+12,연막술사 피오,/Game/Blueprints/Characters/BP_HeroPawn_Snake.BP_HeroPawn_Snake_C,3800,135,35,150,2,11,Rogue,SR,12
+13,해골 석궁병 랫치,/Game/Blueprints/Characters/BP_HeroPawn_Vegibi.BP_HeroPawn_Vegibi_C,4400,95,35,105,7,13,Archer,R,13
+14,엘프 저격수 실바,/Game/Blueprints/Characters/BP_HeroPawn_Vegibi.BP_HeroPawn_Vegibi_C,4500,105,35,105,3,12,Archer,SSR,14
+15,독화살 사냥꾼 하겐,/Game/Blueprints/Characters/BP_HeroPawn_Vegibi.BP_HeroPawn_Vegibi_C,4900,85,45,115,4,14,Archer,SR,15
+16,해골 강령술사 네크라,/Game/Blueprints/Characters/BP_HeroPawn_MagicTree.BP_HeroPawn_MagicTree_C,4000,110,25,85,1,17,Mage,SR,16
+17,화염 마도사 이그니스,/Game/Blueprints/Characters/BP_HeroPawn_MagicTree.BP_HeroPawn_MagicTree_C,4100,115,28,85,2,15,Mage,SSR,17
+18,룬 학자 오린,/Game/Blueprints/Characters/BP_HeroPawn_MagicTree.BP_HeroPawn_MagicTree_C,4300,95,32,90,7,16,Mage,R,18
+19,전투 사제 볼크,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,5000,70,50,90,4,19,Healer,R,19
+20,엘프 약초사 미라,/Game/Blueprints/Characters/BP_HeroPawn_MoMo.BP_HeroPawn_MoMo_C,4300,50,38,95,5,18,Healer,SR,20

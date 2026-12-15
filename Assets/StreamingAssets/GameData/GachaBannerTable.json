@@ -5,6 +5,12 @@
             "BannerId": 1,
             "DisplayName": "TODO 기본 배너",
             "RateUpCharacterId": 1
+        },
+        {
+            "Id": 2,
+            "BannerId": 2,
+            "DisplayName": "TODO 신규 영웅 배너",
+            "RateUpCharacterId": 14
         }
     ]
 }

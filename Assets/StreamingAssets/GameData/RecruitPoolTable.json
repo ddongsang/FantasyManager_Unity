@@ -3,7 +3,7 @@
         {
             "Id": 1,
             "CharacterId": 1,
-            "Weight": 5,
+            "Weight": 2,
             "Tags": [
                 "Class_Warrior",
                 "Pers_Aggressive"
@@ -12,7 +12,7 @@
         {
             "Id": 2,
             "CharacterId": 2,
-            "Weight": 15,
+            "Weight": 6,
             "Tags": [
                 "Class_Archer",
                 "Pers_Calm"
@@ -21,7 +21,7 @@
         {
             "Id": 3,
             "CharacterId": 3,
-            "Weight": 15,
+            "Weight": 6,
             "Tags": [
                 "Class_Mage",
                 "Pers_Curious"
@@ -30,7 +30,7 @@
         {
             "Id": 4,
             "CharacterId": 4,
-            "Weight": 30,
+            "Weight": 11,
             "Tags": [
                 "Class_Rogue",
                 "Pers_Sly"
@@ -39,7 +39,7 @@
         {
             "Id": 5,
             "CharacterId": 5,
-            "Weight": 30,
+            "Weight": 11,
             "Tags": [
                 "Class_Healer",
                 "Pers_Kind"
@@ -48,7 +48,7 @@
         {
             "Id": 6,
             "CharacterId": 6,
-            "Weight": 10,
+            "Weight": 6,
             "Tags": [
                 "Class_Warrior",
                 "Pers_Calm"
@@ -57,7 +57,7 @@
         {
             "Id": 7,
             "CharacterId": 7,
-            "Weight": 10,
+            "Weight": 6,
             "Tags": [
                 "Class_Rogue",
                 "Pers_Aggressive"
@@ -66,10 +66,118 @@
         {
             "Id": 8,
             "CharacterId": 8,
-            "Weight": 10,
+            "Weight": 6,
             "Tags": [
                 "Class_Healer",
                 "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 9,
+            "CharacterId": 9,
+            "Weight": 6,
+            "Tags": [
+                "Class_Warrior",
+                "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 10,
+            "CharacterId": 10,
+            "Weight": 6,
+            "Tags": [
+                "Class_Warrior",
+                "Pers_Aggressive"
+            ]
+        },
+        {
+            "Id": 11,
+            "CharacterId": 11,
+            "Weight": 11,
+            "Tags": [
+                "Class_Rogue",
+                "Pers_Sly"
+            ]
+        },
+        {
+            "Id": 12,
+            "CharacterId": 12,
+            "Weight": 6,
+            "Tags": [
+                "Class_Rogue",
+                "Pers_Curious"
+            ]
+        },
+        {
+            "Id": 13,
+            "CharacterId": 13,
+            "Weight": 11,
+            "Tags": [
+                "Class_Archer",
+                "Pers_Sly"
+            ]
+        },
+        {
+            "Id": 14,
+            "CharacterId": 14,
+            "Weight": 2,
+            "Tags": [
+                "Class_Archer",
+                "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 15,
+            "CharacterId": 15,
+            "Weight": 6,
+            "Tags": [
+                "Class_Archer",
+                "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 16,
+            "CharacterId": 16,
+            "Weight": 6,
+            "Tags": [
+                "Class_Mage",
+                "Pers_Aggressive"
+            ]
+        },
+        {
+            "Id": 17,
+            "CharacterId": 17,
+            "Weight": 2,
+            "Tags": [
+                "Class_Mage",
+                "Pers_Curious"
+            ]
+        },
+        {
+            "Id": 18,
+            "CharacterId": 18,
+            "Weight": 11,
+            "Tags": [
+                "Class_Mage",
+                "Pers_Sly"
+            ]
+        },
+        {
+            "Id": 19,
+            "CharacterId": 19,
+            "Weight": 11,
+            "Tags": [
+                "Class_Healer",
+                "Pers_Calm"
+            ]
+        },
+        {
+            "Id": 20,
+            "CharacterId": 20,
+            "Weight": 6,
+            "Tags": [
+                "Class_Healer",
+                "Pers_Kind"
             ]
         }
     ]

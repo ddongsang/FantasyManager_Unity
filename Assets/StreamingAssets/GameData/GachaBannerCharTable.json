@@ -4,49 +4,193 @@
             "Id": 1,
             "BannerId": 1,
             "CharacterId": 1,
-            "Probability": 2.0
+            "Probability": 1.0
         },
         {
             "Id": 2,
             "BannerId": 1,
             "CharacterId": 2,
-            "Probability": 7.0
+            "Probability": 3.799999952316284
         },
         {
             "Id": 3,
             "BannerId": 1,
             "CharacterId": 3,
-            "Probability": 7.0
+            "Probability": 3.799999952316284
         },
         {
             "Id": 4,
             "BannerId": 1,
             "CharacterId": 4,
-            "Probability": 28.0
+            "Probability": 9.300000190734864
         },
         {
             "Id": 5,
             "BannerId": 1,
             "CharacterId": 5,
-            "Probability": 28.0
+            "Probability": 9.300000190734864
         },
         {
             "Id": 6,
             "BannerId": 1,
             "CharacterId": 6,
-            "Probability": 10.0
+            "Probability": 3.799999952316284
         },
         {
             "Id": 7,
             "BannerId": 1,
             "CharacterId": 7,
-            "Probability": 9.0
+            "Probability": 3.799999952316284
         },
         {
             "Id": 8,
             "BannerId": 1,
             "CharacterId": 8,
-            "Probability": 9.0
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 9,
+            "BannerId": 1,
+            "CharacterId": 9,
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 10,
+            "BannerId": 1,
+            "CharacterId": 10,
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 11,
+            "BannerId": 1,
+            "CharacterId": 11,
+            "Probability": 9.300000190734864
+        },
+        {
+            "Id": 12,
+            "BannerId": 1,
+            "CharacterId": 12,
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 13,
+            "BannerId": 1,
+            "CharacterId": 13,
+            "Probability": 9.300000190734864
+        },
+        {
+            "Id": 14,
+            "BannerId": 1,
+            "CharacterId": 14,
+            "Probability": 0.5
+        },
+        {
+            "Id": 15,
+            "BannerId": 1,
+            "CharacterId": 15,
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 16,
+            "BannerId": 1,
+            "CharacterId": 16,
+            "Probability": 3.799999952316284
+        },
+        {
+            "Id": 17,
+            "BannerId": 1,
+            "CharacterId": 17,
+            "Probability": 0.5
+        },
+        {
+            "Id": 18,
+            "BannerId": 1,
+            "CharacterId": 18,
+            "Probability": 9.399999618530274
+        },
+        {
+            "Id": 19,
+            "BannerId": 1,
+            "CharacterId": 19,
+            "Probability": 9.399999618530274
+        },
+        {
+            "Id": 20,
+            "BannerId": 1,
+            "CharacterId": 20,
+            "Probability": 4.0
+        },
+        {
+            "Id": 21,
+            "BannerId": 2,
+            "CharacterId": 9,
+            "Probability": 7.0
+        },
+        {
+            "Id": 22,
+            "BannerId": 2,
+            "CharacterId": 10,
+            "Probability": 7.0
+        },
+        {
+            "Id": 23,
+            "BannerId": 2,
+            "CharacterId": 11,
+            "Probability": 14.0
+        },
+        {
+            "Id": 24,
+            "BannerId": 2,
+            "CharacterId": 12,
+            "Probability": 7.0
+        },
+        {
+            "Id": 25,
+            "BannerId": 2,
+            "CharacterId": 13,
+            "Probability": 14.0
+        },
+        {
+            "Id": 26,
+            "BannerId": 2,
+            "CharacterId": 14,
+            "Probability": 1.0
+        },
+        {
+            "Id": 27,
+            "BannerId": 2,
+            "CharacterId": 15,
+            "Probability": 7.0
+        },
+        {
+            "Id": 28,
+            "BannerId": 2,
+            "CharacterId": 16,
+            "Probability": 7.0
+        },
+        {
+            "Id": 29,
+            "BannerId": 2,
+            "CharacterId": 17,
+            "Probability": 1.0
+        },
+        {
+            "Id": 30,
+            "BannerId": 2,
+            "CharacterId": 18,
+            "Probability": 14.0
+        },
+        {
+            "Id": 31,
+            "BannerId": 2,
+            "CharacterId": 19,
+            "Probability": 14.0
+        },
+        {
+            "Id": 32,
+            "BannerId": 2,
+            "CharacterId": 20,
+            "Probability": 7.0
         }
     ]
 }
