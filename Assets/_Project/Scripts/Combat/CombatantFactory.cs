@@ -240,6 +240,7 @@ namespace FantasyManager.Combat
                 ClassId = classId,
                 DisplayName = displayName,
                 CharacterId = hero.Genetic.CharacterId, // kept on the fallback path too (hero-visuals §5.1)
+                PersonalityId = hero.Genetic.ExpressedPersonality, // hero-roster §10.4 — player + enemy-deck snapshot
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = position,
@@ -324,6 +325,7 @@ namespace FantasyManager.Combat
                 ClassId = classId,
                 DisplayName = displayName,
                 CharacterId = characterId, // kept on the fallback path too (hero-visuals §5.1)
+                PersonalityId = ch?.InitialPersonalityId ?? 0, // hero-roster §10.4 — mirror = the character's initial personality
                 Stats = stats,
                 CurrentHp = stats.MaxHp,
                 Position = pos,

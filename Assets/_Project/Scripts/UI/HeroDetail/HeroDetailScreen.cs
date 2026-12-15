@@ -131,7 +131,8 @@ namespace FantasyManager.UI
             // deck-leader §8.4: third gene line + description, and the third pool in the same chip style.
             LeaderTraitData leaderTrait = HeroDetailSections.LeaderTraitOrNull(_data, genetic.ExpressedLeaderTrait);
             SetText("expressed-leader-trait", HeroDetailSections.LeaderTraitLine(leaderTrait?.DisplayName));
-            SetText("leader-trait-desc", leaderTrait?.Description ?? string.Empty);
+            SetText("leader-trait-desc",
+                HeroDetailSections.LeaderDescriptionText(_data, genetic.ExpressedBasicSkill, leaderTrait?.Description) ?? string.Empty);
             HeroDetailSections.BuildPool(Root.Q("pool-leader"), genetic.LeaderTraitPool, LeaderTraitName);
 
             // No dominant/recessive tag (user decision 2026-10-02): dominance only matters when two pools
@@ -146,6 +147,7 @@ namespace FantasyManager.UI
             int geneticId = genetic.ExpressedBasicSkill;
             SkillData geneticSkill = HeroDetailSections.SkillDataOrNull(_data, geneticId);
             SetText("expressed-skill", SkillName(geneticId));
+            SetSkillTags("expressed-skill-tags", geneticSkill);
             SetText("skill-desc", geneticSkill?.Description ?? string.Empty);
             SetText("skill-cooldown", geneticSkill != null ? HeroDetailSections.SkillCooldownText(geneticSkill.Cooldown) : string.Empty);
             Label geneticName = Root.Q<Label>("expressed-skill");
@@ -160,8 +162,17 @@ namespace FantasyManager.UI
             if (classSkill == null) return;
 
             SetText("class-skill", HeroDetailSections.SkillNameOrNull(_data, classId) ?? Unknown);
+            SetSkillTags("class-skill-tags", classSkill);
             SetText("class-skill-desc", classSkill.Description ?? string.Empty);
             SetText("class-skill-cooldown", HeroDetailSections.SkillCooldownText(classSkill.Cooldown));
+        }
+
+        // hero-roster §10.13 Q23 — "[타격·이동]" beside the skill name; hidden when the skill has no tag.
+        private void SetSkillTags(string elementName, SkillData skill)
+        {
+            string tags = HeroDetailSections.SkillTagText(skill);
+            SetText(elementName, tags);
+            SetVisible(elementName, tags.Length > 0);
         }
 
         private void SetVisible(string elementName, bool visible)

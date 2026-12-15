@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FantasyManager.Combat;
 using FantasyManager.Data;
 using UnityEngine.UIElements;
 
@@ -211,6 +212,59 @@ namespace FantasyManager.UI
         }
 
         public static bool IsEnhancedSkill(IGameDataProvider data, int id) => id != 0 && BaseSkillIdOf(data, id) != id;
+
+        // ── Skill tags (hero-roster §10.2.1 / §10.13 Q23) ──
+
+        /// <summary>Korean tag name (code constant table); null for None / an unknown value.</summary>
+        public static string SkillTagName(SkillTag tag)
+        {
+            switch (tag)
+            {
+                case SkillTag.Strike: return "타격";
+                case SkillTag.Shot: return "사격";
+                case SkillTag.Fire: return "화염";
+                case SkillTag.Dark: return "암흑";
+                case SkillTag.Poison: return "독";
+                case SkillTag.Heal: return "회복";
+                case SkillTag.Protect: return "보호";
+                case SkillTag.Buff: return "강화";
+                case SkillTag.Debuff: return "약화";
+                case SkillTag.Movement: return "이동";
+                default: return null;
+            }
+        }
+
+        /// <summary>"[타격·이동]" from the row's Tag1 / Tag2 (that order); empty = no skill or no tag (show nothing).</summary>
+        public static string SkillTagText(SkillData skill)
+        {
+            if (skill == null) return string.Empty;
+            string first = TagNameOf(skill.Tag1);
+            string second = TagNameOf(skill.Tag2);
+            if (first == null) return second == null ? string.Empty : "[" + second + "]";
+            return second == null ? "[" + first + "]" : "[" + first + "·" + second + "]";
+        }
+
+        public const string NoTagText = "[없음]";
+
+        /// <summary>
+        /// hero-roster §10.13 Q23 — replaces "{0}" in a leader-trait description with the hero's genetic skill tag text
+        /// ("[타격·이동]"; no tags or no skill = "[없음]"). <paramref name="expressedSkillId"/> = the hero's ExpressedBasicSkill,
+        /// resolved like the hero detail (a mutation id reads its own row). Plain Replace, never string.Format: other braces
+        /// stay. A null / empty description or one without "{0}" is returned unchanged.
+        /// </summary>
+        public static string LeaderDescriptionText(IGameDataProvider data, int expressedSkillId, string description)
+        {
+            if (string.IsNullOrEmpty(description) || description.IndexOf("{0}", StringComparison.Ordinal) < 0) return description;
+            string tags = SkillTagText(SkillDataOrNull(data, expressedSkillId));
+            return description.Replace("{0}", tags.Length > 0 ? tags : NoTagText);
+        }
+
+        // Same name rule as SkillCatalog.ParseTag (case-sensitive tag NAME only); anything else = no tag.
+        private static string TagNameOf(string name)
+        {
+            if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || name.IndexOf(',') >= 0) return null;
+            return Enum.TryParse(name, ignoreCase: false, out SkillTag tag) ? SkillTagName(tag) : null;
+        }
 
         /// <summary>"쿨다운 6초" / "쿨다운 2.5초" (invariant, no trailing zeros).</summary>
         public static string SkillCooldownText(float seconds) =>

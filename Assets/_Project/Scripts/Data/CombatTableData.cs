@@ -116,6 +116,11 @@ namespace FantasyManager.Data
         public string MoveKind;          // None / Leap / Blink / Vault (empty = None)
         public float MoveDistance;       // Vault only
         public float MoveSeconds;        // Leap / Vault flight time (seconds); Blink = 0
+
+        // hero-roster §10.2.1 — skill tags (leader effect M2), appended LAST. Empty = no tag; an old JSON without
+        // them = no tags.
+        public string Tag1;              // SkillTag name (never "None")
+        public string Tag2;              // only together with Tag1
     }
 
     [Serializable]

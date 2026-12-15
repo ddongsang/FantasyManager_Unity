@@ -168,6 +168,95 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(DisplayStyle.None, s.Root.Q("class-skill-block").style.display.value);
         }
 
+        // ── hero-roster Q23 skill tags ───────────────────────────────────
+
+        [Test]
+        public void SkillTagText_KoreanNames_TagOrder_EmptyWithoutTags()
+        {
+            Assert.AreEqual("[타격·이동]", HeroDetailSections.SkillTagText(new SkillData { Tag1 = "Strike", Tag2 = "Movement" }));
+            Assert.AreEqual("[화염]", HeroDetailSections.SkillTagText(new SkillData { Tag1 = "Fire", Tag2 = "" }));
+            Assert.AreEqual(string.Empty, HeroDetailSections.SkillTagText(new SkillData()), "no tag fields (old JSON)");
+            Assert.AreEqual(string.Empty, HeroDetailSections.SkillTagText(new SkillData { Tag1 = "Unknown", Tag2 = "1" }));
+            Assert.AreEqual(string.Empty, HeroDetailSections.SkillTagText(null));
+        }
+
+        [Test]
+        public void SkillTagName_EveryTagHasAName_NoneHasNot()
+        {
+            var expected = new[] { "타격", "사격", "화염", "암흑", "독", "회복", "보호", "강화", "약화", "이동" };
+            string[] actual = System.Enum.GetValues(typeof(FantasyManager.Combat.SkillTag))
+                .Cast<FantasyManager.Combat.SkillTag>()
+                .Where(t => t != FantasyManager.Combat.SkillTag.None)
+                .Select(HeroDetailSections.SkillTagName)
+                .ToArray();
+            CollectionAssert.AreEqual(expected, actual);
+            Assert.IsNull(HeroDetailSections.SkillTagName(FantasyManager.Combat.SkillTag.None));
+        }
+
+        // ── Q23: "{0}" in a leader description = the hero's genetic skill tags ──
+
+        private static FakeGameData TagData()
+        {
+            var data = new FakeGameData();
+            data.Add(new SkillData { Id = 8, DisplayName = "도약 강타", BaseSkillId = 8, Tag1 = "Strike", Tag2 = "Movement" });
+            data.Add(new SkillData { Id = 108, DisplayName = "도약 강타+", BaseSkillId = 8, Tag1 = "Strike", Tag2 = "Movement" });
+            data.Add(new SkillData { Id = 5, DisplayName = "가속", BaseSkillId = 5, Tag1 = "Buff" });
+            data.Add(new SkillData { Id = 9, DisplayName = "무태그", BaseSkillId = 9 });
+            return data;
+        }
+
+        [Test]
+        public void LeaderDescriptionText_ReplacesPlaceholder_WithTags_NoTags_OrNoSkill()
+        {
+            FakeGameData data = TagData();
+            const string d = "스킬 태그 {0}를 공유";
+            Assert.AreEqual("스킬 태그 [타격·이동]를 공유", HeroDetailSections.LeaderDescriptionText(data, 8, d));
+            Assert.AreEqual("스킬 태그 [타격·이동]를 공유", HeroDetailSections.LeaderDescriptionText(data, 108, d), "mutation row");
+            Assert.AreEqual("스킬 태그 [강화]를 공유", HeroDetailSections.LeaderDescriptionText(data, 5, d));
+            Assert.AreEqual("스킬 태그 [없음]를 공유", HeroDetailSections.LeaderDescriptionText(data, 9, d), "skill without tags");
+            Assert.AreEqual("스킬 태그 [없음]를 공유", HeroDetailSections.LeaderDescriptionText(data, 0, d), "no genetic skill");
+            Assert.AreEqual("스킬 태그 [없음]를 공유", HeroDetailSections.LeaderDescriptionText(null, 8, d), "no provider");
+            Assert.AreEqual("[타격·이동] 그리고 [타격·이동]", HeroDetailSections.LeaderDescriptionText(data, 8, "{0} 그리고 {0}"));
+        }
+
+        [Test]
+        public void LeaderDescriptionText_WithoutPlaceholder_Untouched_OtherBracesStay()
+        {
+            FakeGameData data = TagData();
+            Assert.AreEqual("피해 10% 증가", HeroDetailSections.LeaderDescriptionText(data, 8, "피해 10% 증가"));
+            Assert.AreEqual("a {1} {name} b", HeroDetailSections.LeaderDescriptionText(data, 8, "a {1} {name} b"));
+            Assert.AreEqual("[타격·이동] {1}", HeroDetailSections.LeaderDescriptionText(data, 8, "{0} {1}"));
+            Assert.IsNull(HeroDetailSections.LeaderDescriptionText(data, 8, null));
+            Assert.AreEqual(string.Empty, HeroDetailSections.LeaderDescriptionText(data, 8, string.Empty));
+        }
+
+        [Test]
+        public void HeroDetail_LeaderDescription_ReplacesPlaceholder()
+        {
+            FakeGameData data = ScreenData(201);
+            data.Add(new SkillData { Id = 3, DisplayName = "치유", BaseSkillId = 3, Cooldown = 5f, Tag1 = "Heal" });
+            data.Add(new LeaderTraitData { Id = 18, DisplayName = "같은 가르침", Description = "태그 {0} 공유" });
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UxmlPath);
+            var heroes = MetaUiTestSupport.Collection((HeroId, MetaUiTestSupport.WarriorCharId));
+            heroes.Get(HeroId).Genetic.ExpressedBasicSkill = 3;
+            heroes.Get(HeroId).Genetic.ExpressedLeaderTrait = 18;
+            using var s = new HeroDetailScreen(tree, data, heroes, HeroId, null);
+
+            Assert.AreEqual("태그 [회복] 공유", Text(s, "leader-trait-desc"));
+        }
+
+        [Test]
+        public void HeroDetail_SkillTags_ShownBesideTheName_HiddenWithoutTags()
+        {
+            FakeGameData data = ScreenData(201);
+            data.Add(new SkillData { Id = 3, DisplayName = "치유", BaseSkillId = 3, Cooldown = 5f, Tag1 = "Heal" });
+            using var s = Screen(data, 3);
+
+            Assert.AreEqual("[회복]", Text(s, "expressed-skill-tags"));
+            Assert.AreNotEqual(DisplayStyle.None, s.Root.Q("expressed-skill-tags").style.display.value);
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("class-skill-tags").style.display.value, "class skills have no tags");
+        }
+
         // ── §12.2 enhanced rows follow the numeric rule ──────────────────
 
         [Test]

@@ -29,6 +29,10 @@ namespace FantasyManager.Combat
         public readonly float MoveDistance;       // Vault only — distance away from the primary (sim units)
         public readonly float MoveSeconds;        // Leap / Vault flight time (seconds); Blink ignores it
 
+        // hero-roster §10.2.1 — family tags (None = no tag).
+        public readonly SkillTag Tag1;
+        public readonly SkillTag Tag2;
+
         // Assembly-time precomputed flags (no per-tick scan).
         public readonly bool HasHeal;             // §8.2 common filter: never target a full-HP hero — true only when a Heal part has Scope = Target (S4)
 
@@ -43,8 +47,11 @@ namespace FantasyManager.Combat
         public SkillDef(int id, int baseSkillId, string displayName, SkillTargetSide targetSide, SkillDelivery delivery,
             float range, float projectileSpeed, float radius, RadiusCenter radiusCenter, float cooldown,
             SkillAutoRule autoRule, float autoParam, SkillEffectDef[] effects,
-            SkillMoveKind moveKind = SkillMoveKind.None, float moveDistance = 0f, float moveSeconds = 0f)
+            SkillMoveKind moveKind = SkillMoveKind.None, float moveDistance = 0f, float moveSeconds = 0f,
+            SkillTag tag1 = SkillTag.None, SkillTag tag2 = SkillTag.None)
         {
+            Tag1 = tag1;
+            Tag2 = tag2;
             MoveKind = moveKind;
             MoveDistance = moveDistance;
             MoveSeconds = moveSeconds;
@@ -68,6 +75,17 @@ namespace FantasyManager.Combat
                 // filter out full-HP enemies).
                 if (Effects[i].Type == SkillEffectType.Heal && Effects[i].Scope == EffectScope.Target) HasHeal = true;
             }
+        }
+
+        /// <summary>
+        /// hero-roster §10.2.1 — true when the two skills have at least one non-None tag in common (None never
+        /// matches None). A null <paramref name="other"/> shares nothing.
+        /// </summary>
+        public bool SharesTagWith(SkillDef other)
+        {
+            if (other == null) return false;
+            return (Tag1 != SkillTag.None && (Tag1 == other.Tag1 || Tag1 == other.Tag2))
+                || (Tag2 != SkillTag.None && (Tag2 == other.Tag1 || Tag2 == other.Tag2));
         }
 
         public override string ToString() => $"{DisplayName}#{Id}";

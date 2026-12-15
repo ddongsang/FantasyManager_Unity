@@ -33,7 +33,11 @@ namespace FantasyManager.Combat
     /// the given sum; LeaderExecute = the part of LeaderGiven that is ExecuteDamageUp (target-dependent — the orange
     /// "+N", deck-leader §8.3.2); LeaderTaken = the leader taken term (its factor = max(0, 1 + LeaderTaken));
     /// GivenFactor = max(0, 1 + given sum); TakenProduct = Π max(0, 1 + taken term) over every applied taken term
-    /// (1 when none); TakenProductExceptLeader = the same product without the leader factor.
+    /// (1 when none); TakenProductExceptLeader = the same product without the TARGET's OWN leader factor (the opposing
+    /// leader's mark factor stays in — hero-roster §10.4).
+    /// hero-roster §10.4: LeaderFocus = the OpTacticAmplify share of a FocusFire bonus (target-dependent — joins the
+    /// orange "+N" with FocusBonus / LeaderExecute); LeaderMark = the MarkHighestHp taken term (last factor);
+    /// TakenProductExceptMark = the taken product without the mark factor (the mark contribution's basis).
     /// </summary>
     public struct DamageTerms
     {
@@ -44,6 +48,9 @@ namespace FantasyManager.Combat
         public float GivenFactor;
         public float TakenProduct;
         public float TakenProductExceptLeader;
+        public float LeaderFocus;
+        public float LeaderMark;
+        public float TakenProductExceptMark;
     }
 
     /// <summary>
@@ -87,38 +94,65 @@ namespace FantasyManager.Combat
             in TacticSide attackerSide, in TacticSide targetSide, in LeaderSide attackerLead, in LeaderSide targetLead,
             float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t, out DamageTerms terms)
         {
+            LeaderSide none = default;
+            return DamageMul(attacker, target, kind, false, in attackerSide, in targetSide, in attackerLead, in targetLead,
+                in none, null, tickStartElapsed, combatants, in t, out terms);
+        }
+
+        /// <summary>
+        /// hero-roster §10.4 — the full multiplier with the R3 leader terms. On top of the overload above:
+        /// <paramref name="projectile"/> = this damage is a projectile impact (ProjectileDamageUp — a basic-attack
+        /// projectile arrival or a skill Damage part applied at a detonation; never melee / Instant / DoT);
+        /// <paramref name="markLead"/> + <paramref name="mark"/> = the TARGET's opposing team side and its current mark
+        /// (MarkHighestHp), multiplied as the LAST taken factor (after the target team's own leader term). The leader given
+        /// term receives the 운영 slot's applied given term (OpTacticAmplify). Every new branch is skipped when its side
+        /// has no such effect → identical to the overload above.
+        /// </summary>
+        public static float DamageMul(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind, bool projectile,
+            in TacticSide attackerSide, in TacticSide targetSide, in LeaderSide attackerLead, in LeaderSide targetLead,
+            in LeaderSide markLead, HeroCombatant mark, float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants,
+            in TeamTacticTuning t, out DamageTerms terms)
+        {
             terms = default;
             terms.GivenFactor = 1f;
             terms.TakenProduct = 1f;
             terms.TakenProductExceptLeader = 1f;
+            terms.TakenProductExceptMark = 1f;
             if (target == null) return 1f;
             float given = 0f;
 
             // ① Given terms (attacker's team). The Op switch is exclusive, so FocusFire never mixes with the team terms.
             if (attacker != null)
             {
+                float opTerm = 0f; // hero-roster §10.5.1 — the 운영 given term that applied (OpTacticAmplify only)
                 if (attackerSide.Op == OpTactic.FocusFire)
                 {
                     if (kind != TacticDamageKind.DoT && IsFocusFireHit(attacker, target, attackerSide.Leader))
                     {
                         given += t.FocusFireBonus;
                         terms.FocusBonus = t.FocusFireBonus;
+                        opTerm = t.FocusFireBonus;
                     }
                 }
                 else
                 {
                     AddGivenTeamTerms(ref given, attacker, in attackerSide, combatants, in t);
+                    if (attackerLead.Effect == LeaderEffectType.OpTacticAmplify)
+                        opTerm = OpGivenTeamTerm(attacker, in attackerSide, combatants, in t);
                 }
 
                 // Leader given term (deck-leader §7.2) — after the tactic given terms, into the same sum.
                 if (attackerLead.Trait != null)
                 {
-                    float lg = LeaderRules.GivenTerm(attacker, target, in attackerLead, tickStartElapsed);
+                    float lg = LeaderRules.GivenTerm(attacker, target, in attackerLead, tickStartElapsed, kind, projectile,
+                        opTerm);
                     if (lg != 0f)
                     {
                         given = (float)(given + lg);
                         terms.LeaderGiven = lg;
                         if (attackerLead.Effect == LeaderEffectType.ExecuteDamageUp) terms.LeaderExecute = lg;
+                        else if (attackerLead.Effect == LeaderEffectType.OpTacticAmplify &&
+                                 attackerSide.Op == OpTactic.FocusFire) terms.LeaderFocus = lg;
                     }
                 }
             }
@@ -137,6 +171,8 @@ namespace FantasyManager.Combat
             MulTakenTerms(ref m, ref product, ref anyTaken, target, in targetSide, combatants, in t);
             terms.TakenProductExceptLeader = product;
 
+            float tacticProduct = product;
+
             if (targetLead.Trait != null)
             {
                 float lt = LeaderRules.TakenTerm(target, in targetLead);
@@ -146,10 +182,43 @@ namespace FantasyManager.Combat
                     terms.LeaderTaken = lt;
                 }
             }
+            terms.TakenProductExceptMark = product;
+
+            // hero-roster §10.4 — the opposing leader's mark (MarkHighestHp), the LAST taken factor.
+            if (markLead.Trait != null)
+            {
+                float mk = LeaderRules.MarkTerm(target, in markLead, mark);
+                if (mk != 0f)
+                {
+                    MulFactor(ref m, ref product, ref anyTaken, mk);
+                    terms.LeaderMark = mk;
+                    terms.TakenProductExceptLeader = (float)(tacticProduct * TakenFactor(mk)); // own leader factor only removed
+                }
+            }
             terms.TakenProduct = product;
 
             if (given == 0f && !anyTaken) return 1f; // no term at all → exactly 1 (callers skip the multiply)
             return m;
+        }
+
+        // hero-roster §10.5.1 — the 운영 slot's given term on its own (AllIn bonus / LastStand perDeath × stacks, pinned),
+        // the base of the OpTacticAmplify share. FocusFire is handled at its own (target-dependent) site.
+        private static float OpGivenTeamTerm(HeroCombatant attacker, in TacticSide attackerSide,
+            IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            switch (attackerSide.Op)
+            {
+                case OpTactic.AllIn:
+                    return t.AllInDamageBonus;
+                case OpTactic.LastStand:
+                {
+                    int dead = CountDead(combatants, attacker.TeamId);
+                    int stacks = Math.Min(Math.Max(0, t.LastStandMaxStacks), dead);
+                    return stacks > 0 ? (float)(t.LastStandPerDeath * stacks) : 0f;
+                }
+                default:
+                    return 0f;
+            }
         }
 
         /// <summary>
@@ -167,12 +236,17 @@ namespace FantasyManager.Combat
         /// <summary>
         /// The tactic-only GivenTeamSum plus the target-independent leader given term (MeleeDamageUp / OpeningRush — deck-leader §8.3.1), in the
         /// DamageMul order. The target-dependent terms (FocusFire bonus, ExecuteDamageUp) are never here.
+        /// hero-roster §10.6: OpTacticAmplify's share of AllIn / LastStand is included (target-independent); its FocusFire
+        /// share is not (target-dependent — orange "+N"). ProjectileDamageUp / SkillDamageUp depend on the damage kind and
+        /// are not here either (their icons are a display rule, §10.6).
         /// </summary>
         public static float GivenTeamSum(HeroCombatant attacker, in TacticSide attackerSide, in LeaderSide attackerLead,
             float tickStartElapsed, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
             float sum = GivenTeamSum(attacker, in attackerSide, combatants, in t);
             float lg = LeaderRules.GivenTeamTerm(attacker, in attackerLead, tickStartElapsed);
+            if (attacker != null && attackerLead.Effect == LeaderEffectType.OpTacticAmplify && attackerLead.IsActive)
+                lg = LeaderRules.OpAmplifyTerm(OpGivenTeamTerm(attacker, in attackerSide, combatants, in t), attackerLead.Trait.P1);
             if (lg != 0f) sum = (float)(sum + lg);
             return sum;
         }
@@ -206,6 +280,29 @@ namespace FantasyManager.Combat
             if (lt != 0f) MulFactor(ref m, ref product, ref any, lt);
             return product;
         }
+
+        /// <summary>
+        /// hero-roster §10.6 — the leader TakenProduct × the opposing leader's mark factor (MarkHighestHp; the LAST factor,
+        /// DamageMul order). <paramref name="markLead"/> = the target's OPPOSING team side, <paramref name="mark"/> = its mark
+        /// (CombatSimulation.LeaderMarkOf). Without a mark it equals the overload above.
+        /// </summary>
+        public static float TakenProduct(HeroCombatant target, in TacticSide targetSide, in LeaderSide targetLead,
+            in LeaderSide markLead, HeroCombatant mark, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
+        {
+            float product = TakenProduct(target, in targetSide, in targetLead, combatants, in t);
+            if (target == null) return product;
+            float mk = LeaderRules.MarkTerm(target, in markLead, mark);
+            if (mk != 0f) product = (float)(product * TakenFactor(mk));
+            return product;
+        }
+
+        /// <summary>
+        /// Preserve retreat start with an explicit HP threshold (hero-roster §10.5.1 OpTacticAmplify): not yet used, not
+        /// retreating, CurrentHp ≤ (float)(MaxHp × <paramref name="hpFrac"/>) (inclusive, pinned). The tuning overload
+        /// below keeps its original expression (bit-identical).
+        /// </summary>
+        public static bool ShouldStartRetreat(HeroCombatant c, float hpFrac) =>
+            !c.RetreatUsed && c.RetreatRemaining <= 0f && c.CurrentHp <= (float)(c.Stats.MaxHp * hpFrac);
 
         /// <summary>One taken factor (§4): max(0, 1 + term), pinned to single precision (= round32(1 + t), the old
         /// single-taken-term value).</summary>

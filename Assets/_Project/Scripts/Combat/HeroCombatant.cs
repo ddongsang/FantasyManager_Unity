@@ -33,6 +33,13 @@ namespace FantasyManager.Combat
         public int CharacterId; // view only — never read by the sim (hero-visuals §2/§5.1: model catalog lookup)
         public CombatStats Stats;
 
+        /// <summary>
+        /// hero-roster §10.4 — the hero's expressed personality id (assembly, match-scoped): player / enemy deck =
+        /// HeroInfo.Genetic.ExpressedPersonality, mirror = CharacterData.InitialPersonalityId. 0 = unknown (never matches).
+        /// Read by SamePersonalityHaste (§10.5.8); R5 personality effects use it too.
+        /// </summary>
+        public int PersonalityId;
+
         // ── AI assembly data (combat-ai spec §3.1) — set at assembly, immutable
         //    across rounds. TacticSlots is SlotIndex-ascending (may be empty).
         //    Replacing it (TacticEdit) must be followed by RecomputeSkillAuto (skills §8.3).
@@ -147,7 +154,10 @@ namespace FantasyManager.Combat
         //    no such effect → the pre-leader arithmetic is untouched (bit-identical, §7.0).
         public LeaderTraitDef LeaderTrait;
         public float LeaderMoveMul = 1f;            // OpeningRush move factor, refreshed at each tick start (§7.3)
-        public bool GuardOathUsed;                  // GuardOath: this round's one trigger is spent (§7.6)
+        // hero-roster §10.4 — refreshed at each tick start (CombatSimulation.RefreshLeaderTickState), 1 = neutral.
+        public float LeaderAttackCdMul = 1f;        // BloodScent / SamePersonalityHaste — own team's leader (one effect per team)
+        public float LeaderEnemyMoveMul = 1f;       // SlowEnemyRanged — the OPPOSING team's leader (separate from LeaderMoveMul)
+        public bool GuardOathUsed;                 // GuardOath: this round's one trigger is spent (§7.6)
         public int GuardOathTicks;                  // GuardOath: ticks left of the taken-damage reduction (> 0 = on)
         public int GuardOathStartTick = -1;         // sim tick count of the trigger — the ①b countdown skips that tick (§7.6 "from the next tick")
 
@@ -274,6 +284,7 @@ namespace FantasyManager.Combat
                 if (TacticMoveMul != 1f) v *= TacticMoveMul;
                 if (TacticPhaseMoveMul != 1f) v *= TacticPhaseMoveMul;
                 if (LeaderMoveMul != 1f) v *= LeaderMoveMul; // deck-leader §7.1 — after the tactic factors
+                if (LeaderEnemyMoveMul != 1f) v *= LeaderEnemyMoveMul; // hero-roster §10.4 — SlowEnemyRanged
                 return v;
             }
         }
@@ -285,6 +296,7 @@ namespace FantasyManager.Combat
                 float v = ApplyStatMods(StatKind.AttackCooldown, Stats.AttackCooldown);
                 if (TacticAttackCdMul != 1f) v *= TacticAttackCdMul;
                 if (TacticPhaseAttackCdMul != 1f) v *= TacticPhaseAttackCdMul;
+                if (LeaderAttackCdMul != 1f) v *= LeaderAttackCdMul; // hero-roster §10.4 — BloodScent / SamePersonalityHaste
                 return v;
             }
         }
@@ -359,6 +371,8 @@ namespace FantasyManager.Combat
             RetreatUsed = false;
             RetreatReturned = false;        // the return cost never carries into the next round
             LeaderMoveMul = 1f;             // deck-leader §7.1 — round-scoped leader state
+            LeaderAttackCdMul = 1f;         // hero-roster §10.4
+            LeaderEnemyMoveMul = 1f;
             GuardOathUsed = false;
             GuardOathTicks = 0;
             GuardOathStartTick = -1;

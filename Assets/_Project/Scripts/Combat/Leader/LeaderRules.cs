@@ -38,6 +38,13 @@ namespace FantasyManager.Combat
                     case LeaderEffectType.LeaderAuraTakenDown:
                     case LeaderEffectType.ExecuteDamageUp:
                     case LeaderEffectType.GuardOath:
+                    // hero-roster §10.4 — new given / taken / mark terms (each term is 0 → DamageMul still returns exactly 1).
+                    case LeaderEffectType.OpTacticAmplify:
+                    case LeaderEffectType.LeaderTakenDown:
+                    case LeaderEffectType.MarkHighestHp:
+                    case LeaderEffectType.ProjectileDamageUp:
+                    case LeaderEffectType.RangedTakenDown:
+                    case LeaderEffectType.SkillDamageUp:
                         return true;
                     default:
                         return false;
@@ -93,7 +100,18 @@ namespace FantasyManager.Combat
         /// ExecuteDamageUp +P2 when the target's HP right before this damage &lt; its MaxHp × P1. All three damage
         /// kinds. 0 otherwise.
         /// </summary>
-        public static float GivenTerm(HeroCombatant attacker, HeroCombatant target, in LeaderSide side, float tickStartElapsed)
+        public static float GivenTerm(HeroCombatant attacker, HeroCombatant target, in LeaderSide side, float tickStartElapsed) =>
+            GivenTerm(attacker, target, in side, tickStartElapsed, TacticDamageKind.BasicAttack, false, 0f);
+
+        /// <summary>
+        /// The full leader GIVEN term (deck-leader §7.2 + hero-roster §10.5), judged now. On top of the 4-argument form:
+        /// OpTacticAmplify = (float)(<paramref name="opTerm"/> × (P1 − 1)) where opTerm = the 운영 slot's given term that
+        /// actually applied to this damage (FocusFire bonus — never DoT —, AllIn bonus, LastStand perDeath × stacks; 0
+        /// otherwise); ProjectileDamageUp +P1 when <paramref name="projectile"/>; SkillDamageUp +P1 for
+        /// <see cref="TacticDamageKind.Skill"/> only (DoT and basic attacks excluded).
+        /// </summary>
+        public static float GivenTerm(HeroCombatant attacker, HeroCombatant target, in LeaderSide side, float tickStartElapsed,
+            TacticDamageKind kind, bool projectile, float opTerm)
         {
             if (attacker == null || !side.IsActive) return 0f;
             LeaderTraitDef d = side.Trait;
@@ -104,9 +122,26 @@ namespace FantasyManager.Combat
                     return GivenTeamTerm(attacker, in side, tickStartElapsed);
                 case LeaderEffectType.ExecuteDamageUp:
                     return target != null && IsExecuteHp(target, d.P1) ? d.P2 : 0f;
+                case LeaderEffectType.OpTacticAmplify:
+                    return OpAmplifyTerm(opTerm, d.P1);
+                case LeaderEffectType.ProjectileDamageUp:
+                    return projectile ? d.P1 : 0f;
+                case LeaderEffectType.SkillDamageUp:
+                    return kind == TacticDamageKind.Skill ? d.P1 : 0f;
                 default:
                     return 0f;
             }
+        }
+
+        /// <summary>
+        /// hero-roster §10.5.1 — the OpTacticAmplify share of a 운영 given term: (float)(opTerm × (float)(P1 − 1)); 0 when
+        /// the term is 0. Added to the given sum as the leader given term → sum = term + term × (P1 − 1) (fixed shape).
+        /// </summary>
+        public static float OpAmplifyTerm(float opTerm, float p1)
+        {
+            if (opTerm == 0f) return 0f;
+            float k = (float)(p1 - 1f);
+            return (float)(opTerm * k);
         }
 
         /// <summary>
@@ -143,9 +178,164 @@ namespace FantasyManager.Combat
                     return IsInAura(target, side.Leader, d.P1) ? -d.P2 : 0f;
                 case LeaderEffectType.GuardOath:
                     return target.GuardOathTicks > 0 ? -d.P3 : 0f;
+                case LeaderEffectType.LeaderTakenDown:      // hero-roster §10.5.2 — the leader itself only
+                    return ReferenceEquals(target, side.Leader) ? -d.P1 : 0f;
+                case LeaderEffectType.RangedTakenDown:      // hero-roster §10.5.7 — ranged allies (✅Q16)
+                    return TeamTacticRules.IsRanged(target) ? -d.P1 : 0f;
                 default:
                     return 0f;
             }
+        }
+
+        // ── hero-roster §10.5.3 MarkHighestHp ───────────────────────────
+        /// <summary>
+        /// The mark TAKEN term: +P1 when <paramref name="markSide"/> (the target's OPPOSING team side) is MarkHighestHp,
+        /// its leader is alive now and <paramref name="target"/> is that side's current mark. 0 otherwise.
+        /// </summary>
+        public static float MarkTerm(HeroCombatant target, in LeaderSide markSide, HeroCombatant mark)
+        {
+            if (target == null || mark == null || markSide.Effect != LeaderEffectType.MarkHighestHp || !markSide.IsActive)
+                return 0f;
+            return ReferenceEquals(target, mark) ? markSide.Trait.P1 : 0f;
+        }
+
+        /// <summary>
+        /// The mark pick: the LIVING hero of <paramref name="enemyTeam"/> with the highest Stats.MaxHp (float &gt;); equal →
+        /// CombatSimulation.IsTieBreakLess (same team → lower TeamSlot). null when nobody of that team is alive.
+        /// </summary>
+        public static HeroCombatant PickMark(IReadOnlyList<HeroCombatant> combatants, int enemyTeam)
+        {
+            if (combatants == null) return null;
+            HeroCombatant best = null;
+            float bestHp = 0f;
+            for (int i = 0; i < combatants.Count; i++)
+            {
+                HeroCombatant c = combatants[i];
+                if (c == null || c.TeamId != enemyTeam || !c.IsAlive) continue;
+                float hp = c.Stats.MaxHp;
+                if (best == null || hp > bestHp || (hp == bestHp && CombatSimulation.IsTieBreakLess(c, best, enemyTeam)))
+                {
+                    best = c;
+                    bestHp = hp;
+                }
+            }
+            return best;
+        }
+
+        // ── hero-roster §10.5.4 BloodScent ──────────────────────────────
+        /// <summary>
+        /// BloodScent judgement at a tick start: the side is BloodScent, its leader lives, and some LIVING hero of
+        /// <paramref name="enemyTeam"/> (retreating / airborne included) has CurrentHp ≤ (float)(MaxHp × P2) (inclusive).
+        /// </summary>
+        public static bool IsBloodScentOn(IReadOnlyList<HeroCombatant> combatants, int enemyTeam, in LeaderSide side)
+        {
+            if (combatants == null || side.Effect != LeaderEffectType.BloodScent || !side.IsActive) return false;
+            float frac = side.Trait.P2;
+            for (int i = 0; i < combatants.Count; i++)
+            {
+                HeroCombatant c = combatants[i];
+                if (c == null || c.TeamId != enemyTeam || !c.IsAlive) continue;
+                float threshold = (float)(c.Stats.MaxHp * frac); // pinned (see IsExecuteHp)
+                if (c.CurrentHp <= threshold) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The side's heroes' attack-interval factor from BloodScent: (float)(1 − P1) while on, else 1.</summary>
+        public static float BloodScentCdMul(IReadOnlyList<HeroCombatant> combatants, int enemyTeam, in LeaderSide side) =>
+            IsBloodScentOn(combatants, enemyTeam, in side) ? (float)(1f - side.Trait.P1) : 1f;
+
+        // ── hero-roster §10.5.8 SamePersonalityHaste ───────────────────
+        /// <summary>Personality match: both ids equal and non-zero (the leader matches itself unless its id is 0).</summary>
+        public static bool SharesPersonality(HeroCombatant a, HeroCombatant leader) =>
+            a != null && leader != null && a.PersonalityId != 0 && a.PersonalityId == leader.PersonalityId;
+
+        /// <summary>An ally's attack-interval factor from SamePersonalityHaste: (float)(1 − P1) when matching and the leader lives, else 1.</summary>
+        public static float SamePersonalityCdMul(HeroCombatant a, in LeaderSide side)
+        {
+            if (side.Effect != LeaderEffectType.SamePersonalityHaste || !side.IsActive) return 1f;
+            return SharesPersonality(a, side.Leader) ? (float)(1f - side.Trait.P1) : 1f;
+        }
+
+        // ── hero-roster §10.5.5 SlowEnemyRanged ────────────────────────
+        /// <summary>
+        /// A hero's move factor from the OPPOSING team's SlowEnemyRanged (<paramref name="enemySide"/>): (float)(1 − P1)
+        /// for a ranged hero (IsRanged, ✅Q16) while that leader lives, else 1.
+        /// </summary>
+        public static float SlowEnemyMoveMul(HeroCombatant c, in LeaderSide enemySide)
+        {
+            if (c == null || enemySide.Effect != LeaderEffectType.SlowEnemyRanged || !enemySide.IsActive) return 1f;
+            return TeamTacticRules.IsRanged(c) ? (float)(1f - enemySide.Trait.P1) : 1f;
+        }
+
+        // ── hero-roster §10.5.10 SharedSkillCooldownDown ───────────────
+        /// <summary>
+        /// Tag match: both heroes have a genetic skill and they share at least one non-None tag (SkillDef.SharesTagWith).
+        /// The leader matches itself when its genetic skill has a tag; a tagless leader skill matches nobody.
+        /// </summary>
+        public static bool SharesGeneticSkillTag(HeroCombatant a, HeroCombatant leader)
+        {
+            if (a == null || leader == null) return false;
+            SkillDef mine = a.Skills[HeroCombatant.GeneticSkillIndex].Def;
+            SkillDef theirs = leader.Skills[HeroCombatant.GeneticSkillIndex].Def;
+            return mine != null && theirs != null && mine.SharesTagWith(theirs);
+        }
+
+        // ── hero-roster §10.5.11 HealShare ─────────────────────────────
+        /// <summary>
+        /// The HealShare recipient: the LIVING ally of <paramref name="target"/> (same team, not the target; retreating /
+        /// airborne included) with the lowest (float)(CurrentHp / MaxHp); MaxHp ≤ 0 skipped; equal →
+        /// CombatSimulation.IsTieBreakLess (lower TeamSlot). null when there is none.
+        /// </summary>
+        public static HeroCombatant PickHealShareRecipient(IReadOnlyList<HeroCombatant> combatants, HeroCombatant target)
+        {
+            if (combatants == null || target == null) return null;
+            HeroCombatant best = null;
+            float bestRatio = 0f;
+            for (int i = 0; i < combatants.Count; i++)
+            {
+                HeroCombatant c = combatants[i];
+                if (c == null || ReferenceEquals(c, target) || c.TeamId != target.TeamId || !c.IsAlive) continue;
+                if (!(c.Stats.MaxHp > 0f)) continue;
+                float ratio = (float)(c.CurrentHp / c.Stats.MaxHp);
+                if (best == null || ratio < bestRatio ||
+                    (ratio == bestRatio && CombatSimulation.IsTieBreakLess(c, best, target.TeamId)))
+                {
+                    best = c;
+                    bestRatio = ratio;
+                }
+            }
+            return best;
+        }
+
+        // ── hero-roster §10.5.1 OpTacticAmplify (non-damage parts) ─────
+        /// <summary>Lower bound of an amplified OpeningBurst phase factor (data-mistake guard).</summary>
+        public const float AmplifiedPhaseMulFloor = 0.1f; // TODO(tuning): provisional (§10.5.1)
+
+        /// <summary>
+        /// An OpeningBurst burst-phase factor amplified by P1: (float)(1 + (float)((m − 1) × P1)), floored at
+        /// <see cref="AmplifiedPhaseMulFloor"/> (0.8 → 0.7, 1.2 → 1.3 at P1 1.5).
+        /// </summary>
+        public static float AmplifiedPhaseMul(float m, float p1)
+        {
+            float delta = (float)((float)(m - 1f) * p1);
+            float result = (float)(1f + delta);
+            return result >= AmplifiedPhaseMulFloor ? result : AmplifiedPhaseMulFloor;
+        }
+
+        /// <summary>
+        /// The Preserve retreat threshold under OpTacticAmplify: true + P2 when the side is OpTacticAmplify and its leader
+        /// is alive now; false otherwise (the caller keeps the tactic threshold).
+        /// </summary>
+        public static bool TryAmplifiedPreserveFrac(in LeaderSide side, out float hpFrac)
+        {
+            if (side.Effect == LeaderEffectType.OpTacticAmplify && side.IsActive)
+            {
+                hpFrac = side.Trait.P2;
+                return true;
+            }
+            hpFrac = 0f;
+            return false;
         }
 
         // Threshold / range products are pinned to single precision with (float) before comparing (ComputeFlightTicks

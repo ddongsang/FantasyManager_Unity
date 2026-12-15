@@ -104,7 +104,8 @@ namespace FantasyManager.Match
 
         /// <summary>
         /// OnLeaderProc → the floating text kind: GuardOath / SkillCastRefund / SkillKillRefund = LeaderProc; everything
-        /// else = None (KillHeal shows through OnLeaderEffect as a heal number; the damage-multiplier effects have no proc).
+        /// else = None (heal effects show through OnLeaderEffect as a heal number; the damage-multiplier effects have no
+        /// proc; the OpTacticAmplify retreat proc is tally-only — no text).
         /// </summary>
         public static FloatingTextKind DecideLeaderProc(LeaderEffectType type) =>
             type == LeaderEffectType.GuardOath || type == LeaderEffectType.SkillCastRefund ||
@@ -124,8 +125,13 @@ namespace FantasyManager.Match
             }
         }
 
-        /// <summary>OnLeaderEffect → a heal number on the subject: only KillHeal (the amount then follows <see cref="ShouldShowHeal"/>).</summary>
-        public static bool LeaderEffectShowsHeal(LeaderEffectType type) => type == LeaderEffectType.KillHeal;
+        /// <summary>
+        /// OnLeaderEffect → a heal number on the subject: KillHeal, HealShare and SacrificeHeal (hero-roster §10.6); the
+        /// amount then follows <see cref="ShouldShowHeal"/>.
+        /// </summary>
+        public static bool LeaderEffectShowsHeal(LeaderEffectType type) =>
+            type == LeaderEffectType.KillHeal || type == LeaderEffectType.HealShare ||
+            type == LeaderEffectType.SacrificeHeal;
 
         /// <summary>Only basic / skill damage numbers split off a bonus (DoT never does — §8.3.2).</summary>
         public static bool SplitsBonus(FloatingTextKind kind) =>

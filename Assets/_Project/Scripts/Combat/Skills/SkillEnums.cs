@@ -30,6 +30,9 @@ namespace FantasyManager.Combat
 
     public enum StatKind { None, MoveSpeed, AttackCooldown, Defense }
 
+    // hero-roster §10.2.1 — skill family tags (leader effect M2). None = no tag (an empty table cell).
+    public enum SkillTag { None, Strike, Shot, Fire, Dark, Poison, Heal, Protect, Buff, Debuff, Movement }
+
     // Which of the two fixed skill slots (spec §4.1, S6). Index order = priority (Genetic first).
     public enum SkillSlotKind { Genetic, Class }
 

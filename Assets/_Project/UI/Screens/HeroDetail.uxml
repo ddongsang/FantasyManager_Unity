@@ -49,6 +49,7 @@
                                 <ui:Label class="text-soft skill-heading" text="유전 스킬" />
                                 <ui:VisualElement class="skill-name-row">
                                     <ui:Label name="expressed-skill" class="skill-name" text="?" />
+                                    <ui:Label name="expressed-skill-tags" class="skill-tags" text="" />
                                     <ui:Label name="skill-mutant-chip" class="inherit-src inherit-src--mutation skill-mutant-chip" text="변이" />
                                 </ui:VisualElement>
                                 <ui:Label name="skill-desc" class="skill-desc" text="" />
@@ -56,7 +57,10 @@
                             </ui:VisualElement>
                             <ui:VisualElement name="class-skill-block" class="skill-block">
                                 <ui:Label class="text-soft skill-heading" text="클래스 스킬" />
-                                <ui:Label name="class-skill" class="skill-name" text="?" />
+                                <ui:VisualElement class="skill-name-row">
+                                    <ui:Label name="class-skill" class="skill-name" text="?" />
+                                    <ui:Label name="class-skill-tags" class="skill-tags" text="" />
+                                </ui:VisualElement>
                                 <ui:Label name="class-skill-desc" class="skill-desc" text="" />
                                 <ui:Label name="class-skill-cooldown" class="skill-cooldown" text="" />
                             </ui:VisualElement>

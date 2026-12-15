@@ -432,6 +432,118 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0f, low.P2, "NaN → 0");
         }
 
+        // ── hero-roster §10.2 / §10.3 (R3a) ──────────────────────────────
+
+        private static LeaderTraitDef Resolved(string effect, float p1, float p2 = 0f) =>
+            LeaderTraitDef.Resolve(new LeaderTraitData { Id = 9, EffectType = effect, Param1 = p1, Param2 = p2 });
+
+        [TestCase("OpTacticAmplify", 1, 0.5f, 1f)]
+        [TestCase("OpTacticAmplify", 1, float.NaN, 1f)]
+        [TestCase("OpTacticAmplify", 2, 1.5f, 1f)]
+        [TestCase("OpTacticAmplify", 2, -0.1f, 0f)]
+        [TestCase("MarkHighestHp", 1, -0.1f, 0f)]
+        [TestCase("ProjectileDamageUp", 1, -0.1f, 0f)]
+        [TestCase("SkillDamageUp", 1, -0.1f, 0f)]
+        [TestCase("LeaderTakenDown", 1, 1.5f, 1f)]
+        [TestCase("RangedTakenDown", 1, -0.1f, 0f)]
+        [TestCase("BloodScent", 1, 1f, 0.95f)]
+        [TestCase("BloodScent", 2, 1.5f, 1f)]
+        [TestCase("SamePersonalityHaste", 1, 0.99f, 0.95f)]
+        [TestCase("SharedSkillCooldownDown", 1, -0.1f, 0f)]
+        [TestCase("SlowEnemyRanged", 1, 1.5f, 1f)]
+        [TestCase("HealShare", 1, -0.1f, 0f)]
+        [TestCase("SacrificeHeal", 1, 1.5f, 1f)]
+        [TestCase("SacrificeHeal", 2, 0f, 1f)]
+        [TestCase("SacrificeHeal", 2, 0.5f, 1f)]
+        [TestCase("SacrificeHeal", 2, 2.5f, 2f)]
+        public void TraitDef_R3_OutOfRange_ClampedWithWarn(string effect, int param, float value, float expected)
+        {
+            // The other param stays in range: 1 is valid everywhere except BloodScent P1 (max 0.95).
+            float p1 = param == 1 ? value : effect == "BloodScent" ? 0.5f : 1f;
+            float p2 = param == 2 ? value : 1f;
+
+            LogAssert.Expect(LogType.Warning, new Regex($"{effect} Param{param} .* outside"));
+            LeaderTraitDef def = Resolved(effect, p1, p2);
+
+            Assert.AreEqual(expected, param == 1 ? def.P1 : def.P2);
+        }
+
+        [Test]
+        public void TraitDef_R3_InRangeValues_KeptAsIs()
+        {
+            Assert.AreEqual(1f, Resolved("OpTacticAmplify", 1f, 0f).P1, "1 is allowed");
+            Assert.AreEqual(2f, Resolved("MarkHighestHp", 2f).P1, "no upper bound");
+            Assert.AreEqual(0.95f, Resolved("BloodScent", 0.95f, 1f).P1);
+            Assert.AreEqual(3f, Resolved("SacrificeHeal", 0.05f, 3f).P2);
+            Assert.AreEqual(400f, Resolved("LeaderAuraTakenDown", 400f, 0.1f).P1, "effects 1·2·4~8 stay unchecked");
+        }
+
+        [Test]
+        public void ShippedLeaderTable_Row18_DescriptionHasTheTagPlaceholder()
+        {
+            string path = System.IO.Path.Combine(Application.dataPath, "_Project", "Data", "LeaderTraitTable.csv");
+            List<string[]> table = FantasyManager.Editor.CsvParser.Parse(System.IO.File.ReadAllText(path));
+            int desc = System.Array.IndexOf(table[0], "Description");
+            Assert.GreaterOrEqual(desc, 0);
+            Assert.AreEqual("리더의 유전 스킬과 스킬 태그 {0}를 하나 이상 공유하는 아군의 유전 스킬 쿨 −15%", table[18][desc]);
+            for (int r = 1; r < table.Count; r++)
+            {
+                if (r == 18) continue;
+                Assert.IsFalse(table[r][desc].Contains("{0}"), $"row {r}: only 18 uses the placeholder");
+            }
+        }
+
+        [Test]
+        public void ShippedLeaderTable_TwentyRows_AllResolveToTheSpecValues()
+        {
+            string path = System.IO.Path.Combine(Application.dataPath, "_Project", "Data", "LeaderTraitTable.csv");
+            List<string[]> table = FantasyManager.Editor.CsvParser.Parse(System.IO.File.ReadAllText(path));
+            Assert.AreEqual(21, table.Count, "header + 20 rows");
+
+            var expected = new (LeaderEffectType type, float p1, float p2, string dominance)[]
+            {
+                (LeaderEffectType.OpTacticAmplify, 1.5f, 0.5f, "Recessive"),
+                (LeaderEffectType.LeaderTakenDown, 0.15f, 0f, "Dominant"),
+                (LeaderEffectType.MarkHighestHp, 0.1f, 0f, "Recessive"),
+                (LeaderEffectType.BloodScent, 0.08f, 0.5f, "Recessive"),
+                (LeaderEffectType.SlowEnemyRanged, 0.1f, 0f, "Recessive"),
+                (LeaderEffectType.ProjectileDamageUp, 0.08f, 0f, "Dominant"),
+                (LeaderEffectType.RangedTakenDown, 0.1f, 0f, "Dominant"),
+                (LeaderEffectType.SamePersonalityHaste, 0.1f, 0f, "Recessive"),
+                (LeaderEffectType.SkillDamageUp, 0.1f, 0f, "Dominant"),
+                (LeaderEffectType.SharedSkillCooldownDown, 0.15f, 0f, "Recessive"),
+                (LeaderEffectType.HealShare, 0.2f, 0f, "Recessive"),
+                (LeaderEffectType.SacrificeHeal, 0.05f, 3f, "Recessive"),
+            };
+
+            var col = new Dictionary<string, int>();
+            for (int i = 0; i < table[0].Length; i++) col[table[0][i]] = i;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            for (int r = 9; r <= 20; r++)
+            {
+                string[] row = table[r];
+                var e = expected[r - 9];
+                Assert.AreEqual(r.ToString(), row[col["---"]]);
+                Assert.AreEqual(e.dominance, row[col["Dominance"]], $"Id={r}");
+
+                LeaderTraitDef def = LeaderTraitDef.Resolve(new LeaderTraitData
+                {
+                    Id = r,
+                    EffectType = row[col["EffectType"]],
+                    Param1 = float.Parse(row[col["Param1"]], culture),
+                    Param2 = float.Parse(row[col["Param2"]], culture),
+                    Param3 = float.Parse(row[col["Param3"]], culture),
+                });
+
+                Assert.IsNotNull(def, $"Id={r}");
+                Assert.AreEqual(e.type, def.EffectType, $"Id={r}");
+                Assert.AreEqual(e.p1, def.P1, $"Id={r} P1");
+                Assert.AreEqual(e.p2, def.P2, $"Id={r} P2");
+                Assert.AreEqual(0f, def.P3, $"Id={r} P3");
+            }
+        }
+
         [Test]
         public void Catalog_SharedDefs_ZeroSilent_UnknownRowNull()
         {

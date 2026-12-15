@@ -18,5 +18,19 @@ namespace FantasyManager.Combat
         ExecuteDamageUp,      // 7 사냥 본능 — target HP < MaxHp × P1: given damage +P2
         GuardOath,            // 8 수호 맹세 — first drop below MaxHp × P1 this round: taken −P3 for P2 s
         SkillCastRefund,      // 3 마력 순환 — ally skill cast: chance P1 → that slot's just-set cooldown ×(1−P2) (§7.4.1)
+
+        // hero-roster §10.2 (R3) — parsed and range-checked (R3a); sim rules §10.4/§10.5 (R3b).
+        OpTacticAmplify,          // 9  명령 전달
+        LeaderTakenDown,          // 10 불굴의 기수
+        MarkHighestHp,            // 11 사냥감 지목
+        BloodScent,               // 12 피 냄새
+        SlowEnemyRanged,          // 13 발묶기
+        ProjectileDamageUp,       // 14 바람 가르기
+        RangedTakenDown,          // 15 후열 엄호
+        SamePersonalityHaste,     // 16 한마음
+        SkillDamageUp,            // 17 주문 증폭
+        SharedSkillCooldownDown,  // 18 같은 가르침
+        HealShare,                // 19 생명 순환
+        SacrificeHeal,            // 20 희생의 깃발
     }
 }

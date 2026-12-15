@@ -162,10 +162,10 @@ namespace FantasyManager.Combat
             {
                 HeroCombatant t = _targets[i];
                 _targets[i] = null; // don't pin references past the call
-                ApplyEffects(caster, t, skill, EffectScope.Target, ref rng, ref stolen);
+                ApplyEffects(caster, t, skill, EffectScope.Target, detonation, ref rng, ref stolen);
             }
 
-            if (caster.IsAlive) ApplyEffects(caster, caster, skill, EffectScope.Caster, ref rng, ref stolen);
+            if (caster.IsAlive) ApplyEffects(caster, caster, skill, EffectScope.Caster, detonation, ref rng, ref stolen);
         }
 
         // §6.2 — single target: the primary (if alive). Area: every living hero of the radius side within
@@ -206,21 +206,22 @@ namespace FantasyManager.Combat
             return n;
         }
 
-        private void ApplyEffects(HeroCombatant caster, HeroCombatant t, SkillDef skill, EffectScope scope, ref CombatRng rng,
-            ref float stolen)
+        private void ApplyEffects(HeroCombatant caster, HeroCombatant t, SkillDef skill, EffectScope scope, bool detonation,
+            ref CombatRng rng, ref float stolen)
         {
             SkillEffectDef[] fx = skill.Effects;
             for (int e = 0; e < fx.Length; e++)
             {
                 if (fx[e].Scope != scope) continue;
-                if (!ApplyEffect(caster, t, skill, in fx[e], ref rng, ref stolen)) return; // evaded → remaining parts skipped (design §3)
+                if (!ApplyEffect(caster, t, skill, in fx[e], detonation, ref rng, ref stolen)) return; // evaded → remaining parts skipped (design §3)
                 if (!t.IsAlive) return;                                        // never apply parts to a dead target
             }
         }
 
-        // One part on one target. false = the Damage roll was evaded.
-        private bool ApplyEffect(HeroCombatant caster, HeroCombatant t, SkillDef skill, in SkillEffectDef ef, ref CombatRng rng,
-            ref float stolen)
+        // One part on one target. false = the Damage roll was evaded. detonation = applied at a skill projectile's impact
+        // (hero-roster §10.5.6 ProjectileDamageUp: the Damage part counts as a projectile hit only then).
+        private bool ApplyEffect(HeroCombatant caster, HeroCombatant t, SkillDef skill, in SkillEffectDef ef, bool detonation,
+            ref CombatRng rng, ref float stolen)
         {
             switch (ef.Type)
             {
@@ -236,7 +237,8 @@ namespace FantasyManager.Combat
                         // before ApplyDamage (given add, taken multiply); the final value goes to OnSkillHit too.
                         // No term → untouched (bit-identical).
                         // BonusDamage is observer-only (deck-leader §8.3.2).
-                        r.Damage = _sim.ScaleDamage(caster, t, TacticDamageKind.Skill, r.Damage, out r.BonusDamage);
+                        r.Damage = _sim.ScaleDamage(caster, t, TacticDamageKind.Skill, r.Damage, detonation,
+                            out r.BonusDamage);
                         float hpLost = ApplyDamageObserved(t, r.Damage, out float absorbed);
                         stolen += hpLost; // LifeSteal basis: evade never gets here (0); shield-absorbed and overkill excluded
                         _sim.ApplyHitStunIfLanded(t, caster, hpLost, absorbed); // combat-baseline §12.1 — caster's kind
@@ -389,7 +391,7 @@ namespace FantasyManager.Combat
                 {
                     // Per-hit value fixed at application; the team-tactic + leader multiplier (team-tactics §4 site 3 —
                     // no FocusFire bonus for DoT; deck-leader §7.2) is applied per hit, judged now. No term → untouched.
-                    float damage = _sim.ScaleDamage(s.Source, c, TacticDamageKind.DoT, s.Value, out _);
+                    float damage = _sim.ScaleDamage(s.Source, c, TacticDamageKind.DoT, s.Value, false, out _); // DoT never a projectile (§10.5.6)
                     float hpLost = ApplyDamageObserved(c, damage);
                     _sim.AfterDamageApplied(c, hpLost); // deck-leader §7.6 GuardOath trigger
                     _observer?.OnDotTick(s.Source, c, damage);

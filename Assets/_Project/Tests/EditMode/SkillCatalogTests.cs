@@ -119,6 +119,63 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(0, SkillCatalog.Build(null).Count);
         }
 
+        // ── Tags (hero-roster §10.2.1) ───────────────────────────────────
+
+        [Test]
+        public void Resolve_Tags_ParsedByName_EnhancedSameAsBase_ClassHasNone()
+        {
+            SkillCatalog catalog = ShippedCatalog();
+
+            Assert.AreEqual(SkillTag.Strike, catalog.Find(6).Tag1);
+            Assert.AreEqual(SkillTag.Poison, catalog.Find(6).Tag2);
+            Assert.AreEqual(SkillTag.Strike, catalog.Find(106).Tag1);
+            Assert.AreEqual(SkillTag.Poison, catalog.Find(106).Tag2);
+            Assert.AreEqual(SkillTag.None, catalog.Find(1).Tag2, "empty cell = no tag");
+            Assert.AreEqual(SkillTag.None, catalog.Find(201).Tag1);
+            Assert.AreEqual(SkillTag.None, catalog.Find(201).Tag2);
+        }
+
+        [Test]
+        public void Resolve_Tags_OldJsonWithoutFields_NoTags()
+        {
+            SkillData row = JsonUtility.FromJson<SkillData>("{\"Id\":1,\"BaseSkillId\":1,\"Cooldown\":5}");
+
+            SkillDef def = SkillCatalog.Resolve(row);
+
+            Assert.AreEqual(SkillTag.None, def.Tag1);
+            Assert.AreEqual(SkillTag.None, def.Tag2);
+        }
+
+        [Test]
+        public void Resolve_Tags_UnknownName_WarnsAndNone()
+        {
+            SkillData row = ShippedRows()[0];
+            row.Tag1 = "strike"; // case-sensitive
+            row.Tag2 = "3";
+
+            LogAssert.Expect(LogType.Warning, new Regex("unknown Tag1 'strike'"));
+            LogAssert.Expect(LogType.Warning, new Regex("unknown Tag2 '3'"));
+            SkillDef def = SkillCatalog.Resolve(row);
+
+            Assert.AreEqual(SkillTag.None, def.Tag1);
+            Assert.AreEqual(SkillTag.None, def.Tag2);
+        }
+
+        [Test]
+        public void SharesTagWith_AnyCommonTag_NoneNeverMatches()
+        {
+            SkillCatalog c = ShippedCatalog();
+
+            Assert.IsTrue(c.Find(16).SharesTagWith(c.Find(17)), "one shared (Dark)");
+            Assert.IsTrue(c.Find(13).SharesTagWith(c.Find(16)), "first tag against second (Debuff)");
+            Assert.IsTrue(c.Find(16).SharesTagWith(c.Find(13)), "second tag against first (Debuff)");
+            Assert.IsTrue(c.Find(6).SharesTagWith(c.Find(14)), "second tag against second (Poison)");
+            Assert.IsTrue(c.Find(8).SharesTagWith(c.Find(10)), "two shared");
+            Assert.IsFalse(c.Find(1).SharesTagWith(c.Find(2)), "nothing shared (both have an empty Tag2)");
+            Assert.IsFalse(c.Find(201).SharesTagWith(c.Find(202)), "no tags at all: None does not match None");
+            Assert.IsFalse(c.Find(1).SharesTagWith(null));
+        }
+
         // ── Two-slot assembly (§3.4) ─────────────────────────────────────
 
         private static FakeGameData FactoryData(int warriorClassSkill = 201)

@@ -22,6 +22,9 @@ namespace FantasyManager.Data
     ///  original (Id − 100); Leap with Radius &lt;= 0 or RadiusCenter != Caster; TargetBeyond with Range &lt;= 0, or
     ///  (Range &gt; 0) AutoParam &gt;= Range; EnemyWithin with AutoParam &lt;= 0.
     ///  Warn — Blink with MoveSeconds != 0; Leap/Blink with MoveDistance != 0 (both ignored).
+    ///  hero-roster §10.2.1 tags: Error — Tag1/Tag2 not one of the 10 tag names (case-sensitive; "None" included —
+    ///  no tag = empty cell); Tag2 without Tag1; Tag1 == Tag2; enhanced row whose tag set differs from its original
+    ///  (Id − 100); genetic base skill (1~99) without any tag.
     ///  Warn  — Radius &lt; 0.
     ///  Warn  — a SkillBasicDominanceTable allele Id has no SkillTable row.
     ///  Warn  — a genetic base skill (1~99) has no enhanced row (+100).
@@ -49,6 +52,10 @@ namespace FantasyManager.Data
         public static readonly string[] EffectTypeNames = { "None", "Damage", "Heal", "Shield", "StatMod", "DoT", "Taunt", "LifeSteal" };
         public static readonly string[] EffectScopeNames = { "Target", "Caster" };
         public static readonly string[] StatNames = { "None", "MoveSpeed", "AttackCooldown", "Defense" };
+        public static readonly string[] SkillTagNames =
+        {
+            "None", "Strike", "Shot", "Fire", "Dark", "Poison", "Heal", "Protect", "Buff", "Debuff", "Movement",
+        };
 
         public static List<DataIssue> Validate(
             IReadOnlyList<SkillData> skills,
@@ -112,6 +119,9 @@ namespace FantasyManager.Data
                 // hero-roster §4.3 — movement columns + the two movement auto rules.
                 CheckMove(issues, at, s, byId);
                 CheckMoveAutoRules(issues, at, s);
+
+                // hero-roster §10.2.1 — skill tags.
+                CheckTags(issues, at, s, byId);
 
                 // ── Warnings ──
                 WarnUnknown(issues, at, "TargetSide", s.TargetSide, TargetSideNames);
@@ -286,6 +296,56 @@ namespace FantasyManager.Data
                 issues.Add(new DataIssue(true, $"{at} AutoRule=EnemyWithin AutoParam={s.AutoParam} must be > 0."));
             }
         }
+
+        // §10.2.1 — every tag rule is an Error. Names are case-sensitive (SkillCatalog parity).
+        private static void CheckTags(List<DataIssue> issues, string at, SkillData s, Dictionary<int, SkillData> byId)
+        {
+            CheckTagName(issues, at, "Tag1", s.Tag1);
+            CheckTagName(issues, at, "Tag2", s.Tag2);
+
+            bool has1 = !string.IsNullOrEmpty(s.Tag1);
+            bool has2 = !string.IsNullOrEmpty(s.Tag2);
+            if (!has1 && has2)
+            {
+                issues.Add(new DataIssue(true, $"{at} Tag2='{s.Tag2}' without Tag1."));
+            }
+            if (has1 && string.Equals(s.Tag1, s.Tag2, StringComparison.Ordinal))
+            {
+                issues.Add(new DataIssue(true, $"{at} Tag1 and Tag2 are the same ('{s.Tag1}')."));
+            }
+
+            // Enhanced row (Id − 100) carries the same tag set as its original (order does not matter).
+            if (s.Id != s.BaseSkillId && byId.TryGetValue(s.Id - EnhancedOffset, out SkillData original)
+                && !SameTagSet(s, original))
+            {
+                issues.Add(new DataIssue(true,
+                    $"{at} tags [{s.Tag1},{s.Tag2}] differ from its original Id={original.Id} [{original.Tag1},{original.Tag2}]."));
+            }
+
+            if (s.Id == s.BaseSkillId && s.Id >= 1 && s.Id <= GeneticMaxId && !has1 && !has2)
+            {
+                issues.Add(new DataIssue(true, $"{at} genetic skill has no tag (Tag1/Tag2 are both empty)."));
+            }
+        }
+
+        private static void CheckTagName(List<DataIssue> issues, string at, string column, string value)
+        {
+            if (string.IsNullOrEmpty(value)) return; // empty = no tag
+            for (int i = 1; i < SkillTagNames.Length; i++) // 0 = "None" is not a valid cell value
+            {
+                if (string.Equals(SkillTagNames[i], value, StringComparison.Ordinal)) return;
+            }
+            issues.Add(new DataIssue(true, $"{at} unknown {column} '{value}'."));
+        }
+
+        private static bool SameTagSet(SkillData a, SkillData b) =>
+            HasTag(b, a.Tag1) && HasTag(b, a.Tag2) && HasTag(a, b.Tag1) && HasTag(a, b.Tag2);
+
+        // An empty tag is "no tag" (null and "" alike) — always contained.
+        private static bool HasTag(SkillData s, string tag) =>
+            string.IsNullOrEmpty(tag)
+            || string.Equals(s.Tag1, tag, StringComparison.Ordinal)
+            || string.Equals(s.Tag2, tag, StringComparison.Ordinal);
 
         // Empty = None (AiEnums.ParseEnum parity); case-insensitive; canonical name out. false = not a MoveKind name.
         private static bool TryMoveKind(string value, out string kind)

@@ -486,7 +486,10 @@ namespace FantasyManager.Match
             TeamTacticTuning tuning = _clock.TacticTuning;
             // deck-leader §8.3.1: the leader terms use the sim's round LeaderSide + tick-start clock (same inputs as the sim).
             LeaderSide lead = _clock.RoundLeaderSide(team);
-            _statusIcons.Reconcile(StatusIconRules.ComputeMask(true, _combatant, in side, in lead,
+            // hero-roster §10.6 — the opposing leader's mark raises the marked hero's taken product.
+            LeaderSide foeLead = _clock.RoundLeaderSide(1 - team);
+            HeroCombatant foeMark = _clock.RoundLeaderMark(1 - team);
+            _statusIcons.Reconcile(StatusIconRules.ComputeMask(true, _combatant, in side, in lead, in foeLead, foeMark,
                 _clock.RoundTickStartElapsed, _clock.AllCombatants, in tuning));
         }
 

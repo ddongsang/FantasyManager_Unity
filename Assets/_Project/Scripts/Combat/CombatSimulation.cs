@@ -24,6 +24,10 @@ namespace FantasyManager.Combat
     /// the cast hook (SkillCastRefund), the received-heal factor and GuardOath — every branch skipped for a team with no
     /// leader effect (no leader, null trait, the legacy ctors). The only leader RNG draw is SkillCastRefund's one roll
     /// per cast by a team whose living leader has it (§7.4.1); every other team / path draws nothing extra.
+    /// R3 leader effects (hero-roster §10.4/§10.5): ctor steps 8–11 (mark, amplified burst, tick-0 factors, shared
+    /// cooldown), the tick-start refresh (BloodScent / SamePersonalityHaste / SlowEnemyRanged), projectile / mark terms in
+    /// the damage multiplier, the amplified Preserve threshold, the dead-side hook (mark re-pick, SacrificeHeal), the cast
+    /// hook (SharedSkillCooldownDown) and HealShare — none draws RNG, every branch gated off without the effect.
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
@@ -70,6 +74,22 @@ namespace FantasyManager.Combat
         private readonly bool _anyGuardOath;      // GuardOath trigger check after damage (§7.6)
         private readonly bool _anyKillHook;       // KillHeal / SkillKillRefund after a kill (§7.4)
         private readonly bool _anyCastRefund;     // SkillCastRefund roll at a skill cast (§7.4.1 — the ONLY leader RNG draw)
+
+        // hero-roster §10.4 — R3 leader effects (none draws RNG). Gates false → every new branch skipped (bit-identical).
+        private readonly bool _anyAmplify;        // OpTacticAmplify: amplified OpeningBurst phase / Preserve threshold
+        private readonly bool _anyMark;           // MarkHighestHp: mark pick + re-pick on the mark's death
+        private readonly bool _anyBloodScent;     // BloodScent: tick-start attack-interval factor
+        private readonly bool _anySamePersonality; // SamePersonalityHaste: tick-start attack-interval factor
+        private readonly bool _anySlowRanged;     // SlowEnemyRanged: tick-start enemy move factor
+        private readonly bool _anySharedCd;       // SharedSkillCooldownDown: genetic-slot cooldown at cast + round start
+        private readonly bool _anyHealShare;      // HealShare: share at the end of ApplySkillHeal
+        private readonly bool _anySacrifice;      // SacrificeHeal: heal on an ally's death
+        private readonly bool _anyLeaderTick;     // any of BloodScent / SamePersonalityHaste / SlowEnemyRanged
+        private HeroCombatant _mark0;             // MarkHighestHp — team 0 leader's mark (a team-1 hero), round-scoped
+        private HeroCombatant _mark1;             // team 1 leader's mark (a team-0 hero)
+        private int _sacrificeCount0;             // SacrificeHeal — this round's triggers per team
+        private int _sacrificeCount1;
+
         private float _tickStartElapsed;         // Elapsed before this tick's advance — OpeningRush judgement (§7.2/§7.3)
 
         // Arena half extents (combat-baseline §4), resolved once from the tuning. A non-positive value
@@ -239,10 +259,102 @@ namespace FantasyManager.Combat
 
             // §7.7 step 7 — OpeningRush first-tick value (round time 0); the tick-start refresh keeps it from tick 1 on.
             if (_anyRush) RefreshRushMove(0f);
+
+            // hero-roster §10.4 — R3 gates (no RNG anywhere below).
+            _anyAmplify = AnyLead(LeaderEffectType.OpTacticAmplify);
+            _anyMark = AnyLead(LeaderEffectType.MarkHighestHp);
+            _anyBloodScent = AnyLead(LeaderEffectType.BloodScent);
+            _anySamePersonality = AnyLead(LeaderEffectType.SamePersonalityHaste);
+            _anySlowRanged = AnyLead(LeaderEffectType.SlowEnemyRanged);
+            _anySharedCd = AnyLead(LeaderEffectType.SharedSkillCooldownDown);
+            _anyHealShare = AnyLead(LeaderEffectType.HealShare);
+            _anySacrifice = AnyLead(LeaderEffectType.SacrificeHeal);
+            _anyLeaderTick = _anyBloodScent || _anySamePersonality || _anySlowRanged;
+            // _mark0/1 = null, _sacrificeCount0/1 = 0 (a new sim per round — field defaults).
+
+            // step 8 — MarkHighestHp first mark (a side exists only when its leader was alive at round start).
+            if (_anyMark)
+            {
+                if (_lead0.Effect == LeaderEffectType.MarkHighestHp) _mark0 = LeaderRules.PickMark(_processOrder, 1);
+                if (_lead1.Effect == LeaderEffectType.MarkHighestHp) _mark1 = LeaderRules.PickMark(_processOrder, 0);
+            }
+
+            // step 9 — OpTacticAmplify on OpeningBurst: the first burst phase rewritten (over team-tactics §7.3 step 2).
+            // Non-amplified OpeningBurst teams are rewritten with the same BurstPhase(0) values (unchanged).
+            if (_anyAmplify && _anyBurst) RefreshBurstPhase(0f);
+
+            // step 10 — the tick-0 values of BloodScent / SamePersonalityHaste / SlowEnemyRanged.
+            if (_anyLeaderTick) RefreshLeaderTickState();
+
+            // step 11 — SharedSkillCooldownDown on the round-start genetic cooldown (after ForcedMarch, step 3).
+            if (_anySharedCd) ApplySharedCooldownRoundStart();
         }
+
+        private bool AnyLead(LeaderEffectType e) => _lead0.Effect == e || _lead1.Effect == e;
 
         private static bool IsKillHookEffect(LeaderEffectType e) =>
             e == LeaderEffectType.KillHeal || e == LeaderEffectType.SkillKillRefund;
+
+        // hero-roster §10.5.10 point 2 — a matching hero's genetic slot round-start cooldown × (1 − P1) (pinned). Living
+        // heroes only (a fallen hero never casts). OnLeaderEffect(seconds removed) per hero.
+        private void ApplySharedCooldownRoundStart()
+        {
+            for (int i = 0; i < _processOrder.Count; i++)
+            {
+                HeroCombatant c = _processOrder[i];
+                if (!c.IsAlive) continue;
+                LeaderSide lead = LeadOf(c.TeamId);
+                if (lead.Effect != LeaderEffectType.SharedSkillCooldownDown || !lead.IsActive) continue;
+                if (!LeaderRules.SharesGeneticSkillTag(c, lead.Leader)) continue;
+                ReduceSharedCooldown(c, c.Skills[HeroCombatant.GeneticSkillIndex], in lead);
+            }
+        }
+
+        // The SharedSkillCooldownDown cut on one genetic slot: cd = (float)(cd × (float)(1 − P1)), then the tally event.
+        private void ReduceSharedCooldown(HeroCombatant c, SkillState slot, in LeaderSide lead)
+        {
+            float before = slot.CooldownRemaining;
+            float keep = (float)(1f - lead.Trait.P1); // pinned single precision
+            slot.CooldownRemaining = (float)(before * keep);
+            if (_leaderObserver != null)
+            {
+                float reduced = (float)(before - slot.CooldownRemaining);
+                _leaderObserver.OnLeaderEffect(lead.Leader, c, LeaderEffectType.SharedSkillCooldownDown, reduced);
+            }
+        }
+
+        // hero-roster §10.4 tick-start refresh (after RefreshBurstPhase → RefreshRushMove) and ctor step 10:
+        // BloodScent (§10.5.4) / SamePersonalityHaste (§10.5.8) → LeaderAttackCdMul of the leader's team,
+        // SlowEnemyRanged (§10.5.5) → LeaderEnemyMoveMul of the OPPOSING team. Leader life and enemy HP are judged here, at
+        // the tick start — a change during the tick shows from the next tick. Heroes of a team without such an effect are
+        // never written (they stay at the ResetRoundAiState 1).
+        private void RefreshLeaderTickState()
+        {
+            float blood0 = _lead0.Effect == LeaderEffectType.BloodScent ? LeaderRules.BloodScentCdMul(_processOrder, 1, in _lead0) : 1f;
+            float blood1 = _lead1.Effect == LeaderEffectType.BloodScent ? LeaderRules.BloodScentCdMul(_processOrder, 0, in _lead1) : 1f;
+
+            for (int i = 0; i < _processOrder.Count; i++)
+            {
+                HeroCombatant c = _processOrder[i];
+                LeaderSide own = LeadOf(c.TeamId);
+                switch (own.Effect)
+                {
+                    case LeaderEffectType.BloodScent:
+                        c.LeaderAttackCdMul = c.TeamId == 0 ? blood0 : blood1;
+                        break;
+                    case LeaderEffectType.SamePersonalityHaste:
+                        c.LeaderAttackCdMul = LeaderRules.SamePersonalityCdMul(c, in own);
+                        break;
+                }
+
+                if (_anySlowRanged)
+                {
+                    LeaderSide enemy = LeadOf(c.TeamId == 0 ? 1 : 0);
+                    if (enemy.Effect == LeaderEffectType.SlowEnemyRanged)
+                        c.LeaderEnemyMoveMul = LeaderRules.SlowEnemyMoveMul(c, in enemy);
+                }
+            }
+        }
 
         // team-tactics §7.3 steps 2–4. 2) every hero back to neutral, then the 기동 slot's fixed factors (ForcedMarch
         // target = this round's living fastest teammate) and the OpeningBurst first phase; 3) ForcedMarch skill
@@ -286,16 +398,32 @@ namespace FantasyManager.Combat
 
         // §3.5 — phase boundaries judged at TICK START (round time before this tick's advance), so every hero of
         // the tick shares one phase. Only called when some team is on OpeningBurst.
+        // hero-roster §10.5.1 — a team whose OpTacticAmplify leader is alive at this tick start gets the amplified factors
+        // during the BURST phase only (the tired phase and after stay as is); everyone else gets the plain phase values.
         private void RefreshBurstPhase(float elapsed)
         {
             TeamTacticRules.BurstPhase(elapsed, in _tacticTuning, out float moveMul, out float cdMul);
+            float move0 = moveMul, cd0 = cdMul, move1 = moveMul, cd1 = cdMul;
+            if (_anyAmplify && elapsed < _tacticTuning.BurstSeconds)
+            {
+                AmplifyBurst(in _lead0, ref move0, ref cd0);
+                AmplifyBurst(in _lead1, ref move1, ref cd1);
+            }
+
             for (int i = 0; i < _processOrder.Count; i++)
             {
                 HeroCombatant c = _processOrder[i];
                 if (TacticsOf(c.TeamId).Op != OpTactic.OpeningBurst) continue;
-                c.TacticPhaseMoveMul = moveMul;
-                c.TacticPhaseAttackCdMul = cdMul;
+                c.TacticPhaseMoveMul = c.TeamId == 0 ? move0 : move1;
+                c.TacticPhaseAttackCdMul = c.TeamId == 0 ? cd0 : cd1;
             }
+        }
+
+        private static void AmplifyBurst(in LeaderSide lead, ref float moveMul, ref float cdMul)
+        {
+            if (lead.Effect != LeaderEffectType.OpTacticAmplify || !lead.IsActive) return;
+            moveMul = LeaderRules.AmplifiedPhaseMul(moveMul, lead.Trait.P1);
+            cdMul = LeaderRules.AmplifiedPhaseMul(cdMul, lead.Trait.P1);
         }
 
         // deck-leader §7.3 — OpeningRush move factor of the rush team(s) for a tick starting at tickStartElapsed: 1 + P2
@@ -352,6 +480,7 @@ namespace FantasyManager.Combat
             _tickStartElapsed = Elapsed;                // deck-leader §7.2/§7.3 — this tick's start time
             if (_anyBurst) RefreshBurstPhase(Elapsed); // team-tactics §3.5 — by the round time at tick start
             if (_anyRush) RefreshRushMove(Elapsed);    // deck-leader §7.3 — same point, after the burst phase
+            if (_anyLeaderTick) RefreshLeaderTickState(); // hero-roster §10.4 — B4 / M1 / G4, same point
             Elapsed += _tickInterval;
             _tickCount++;
 
@@ -387,12 +516,29 @@ namespace FantasyManager.Combat
                 // decide / skill / attack sequence is skipped and the hero only moves away (no RNG either way).
                 if (c.TeamId == 0 ? _preserve0 : _preserve1)
                 {
-                    if (TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning) &&
+                    // hero-roster §10.5.1 — OpTacticAmplify (leader alive now): threshold P2 instead of the tuning value.
+                    bool startRetreat;
+                    bool amplifiedOnly = false; // started only because of the amplified threshold (observer tally)
+                    LeaderSide amplifyLead = default;
+                    if (_anyAmplify && LeaderRules.TryAmplifiedPreserveFrac(LeadOf(c.TeamId), out float ampFrac))
+                    {
+                        amplifyLead = LeadOf(c.TeamId);
+                        startRetreat = TeamTacticRules.ShouldStartRetreat(c, ampFrac);
+                        amplifiedOnly = startRetreat && !TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
+                    }
+                    else
+                    {
+                        startRetreat = TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
+                    }
+
+                    if (startRetreat &&
                         TeamTacticRules.RetreatCapAllows(c, _processOrder, _tacticTuning.PreserveMinEngaged))
                     {
                         c.RetreatRemaining = _tacticTuning.PreserveSeconds;
                         c.CancelRoute(); // map-terrain §4.2 ✅QB — forced action ends the route for this round
                         c.RetreatUsed = true;
+                        if (amplifiedOnly)
+                            _leaderObserver?.OnLeaderProc(amplifyLead.Leader, c, LeaderEffectType.OpTacticAmplify); // count only, never an amount
                     }
                     if (c.RetreatRemaining > 0f)
                     {
@@ -592,7 +738,7 @@ namespace FantasyManager.Combat
             if (!(speed > 0f)) // <= 0 (or NaN) = melee: zero flight, damage now
             {
                 _observer?.OnAttackStarted(c, target, 0f);
-                ApplyHit(c, target, in result);
+                ApplyHit(c, target, in result, projectile: false);
                 return;
             }
 
@@ -637,7 +783,7 @@ namespace FantasyManager.Combat
                     }
                     else
                     {
-                        ApplyHit(p.Attacker, p.Target, in p.Result);
+                        ApplyHit(p.Attacker, p.Target, in p.Result, projectile: true); // hero-roster §10.5.6
                     }
                     continue; // consumed (applied, detonated or fizzled)
                 }
@@ -655,7 +801,8 @@ namespace FantasyManager.Combat
         // react to a dodging ally too. The attacker may already be dead (ranged): the hit
         // still lands and LastKilledBy may point at a dead hero (Avenger skips dead
         // killers via its IsAlive check, combat-ai §8).
-        private void ApplyHit(HeroCombatant attacker, HeroCombatant target, in AttackResult result)
+        // projectile (hero-roster §10.4): true only for a ranged attack's impact (ResolveImpacts) — ProjectileDamageUp.
+        private void ApplyHit(HeroCombatant attacker, HeroCombatant target, in AttackResult result, bool projectile)
         {
             // Fizzle: target died while the projectile was in flight → no damage, no AI
             // state, no events (§3.4/§7). Melee never takes this branch — its target is
@@ -670,7 +817,8 @@ namespace FantasyManager.Combat
             AttackResult r = result;
             if (!r.Evaded)
             {
-                r.Damage = ScaleDamage(attacker, target, TacticDamageKind.BasicAttack, r.Damage, out r.BonusDamage);
+                r.Damage = ScaleDamage(attacker, target, TacticDamageKind.BasicAttack, r.Damage, projectile,
+                    out r.BonusDamage);
 
                 // ApplyDamage arithmetic unchanged; the shield read + event are observer-only (skills §9 MED-1).
                 float shieldBefore = target.ShieldHp;
@@ -748,6 +896,47 @@ namespace FantasyManager.Combat
             _observer?.OnHeroDied(target);
 
             if (_anyKillHook) LeaderOnKill(killer, kind, skill, ref refundUsed); // deck-leader §7.4 — after the kill handling
+            if (_anyMark || _anySacrifice) LeaderOnDeath(target);                 // hero-roster §10.4 — the dead side's hook
+        }
+
+        // hero-roster §10.4 dead-side hook — ① MarkHighestHp re-pick (the OPPOSING team's effect) → ② SacrificeHeal (the
+        // dead hero's team's effect). Independent of each other; no RNG.
+        private void LeaderOnDeath(HeroCombatant dead)
+        {
+            if (_anyMark)
+            {
+                // §10.5.3 — the dead hero was the opposing leader's mark and that leader is alive now → re-pick at once.
+                // A dead marking leader keeps the stale mark (its term is 0 anyway; no re-pick).
+                int markTeam = dead.TeamId == 0 ? 1 : 0;
+                LeaderSide markLead = LeadOf(markTeam);
+                if (markLead.Effect == LeaderEffectType.MarkHighestHp && markLead.IsActive &&
+                    ReferenceEquals(dead, MarkOf(markTeam)))
+                {
+                    HeroCombatant next = LeaderRules.PickMark(_processOrder, dead.TeamId);
+                    if (markTeam == 0) _mark0 = next;
+                    else _mark1 = next;
+                }
+            }
+
+            if (_anySacrifice)
+            {
+                // §10.5.12 — a non-leader ally fell while the leader lives, under this round's cap.
+                LeaderSide lead = LeadOf(dead.TeamId);
+                if (lead.Effect != LeaderEffectType.SacrificeHeal || !lead.IsActive) return;
+                if (ReferenceEquals(dead, lead.Leader)) return;
+                int used = dead.TeamId == 0 ? _sacrificeCount0 : _sacrificeCount1;
+                if (!(used < lead.Trait.P2)) return;
+                if (dead.TeamId == 0) _sacrificeCount0 = used + 1;
+                else _sacrificeCount1 = used + 1;
+
+                for (int i = 0; i < _processOrder.Count; i++)
+                {
+                    HeroCombatant a = _processOrder[i];
+                    if (a.TeamId != dead.TeamId || !a.IsAlive) continue; // the living team (leader / retreating / airborne incl.)
+                    float healed = a.Heal((float)(a.Stats.MaxHp * lead.Trait.P1)); // pinned single precision
+                    _leaderObserver?.OnLeaderEffect(lead.Leader, a, LeaderEffectType.SacrificeHeal, healed);
+                }
+            }
         }
 
         // deck-leader §7.4 — KillHeal (any damage kind) / SkillKillRefund (skill Damage part only, once per ApplyAt).
@@ -808,6 +997,17 @@ namespace FantasyManager.Combat
         /// </summary>
         internal void LeaderOnCast(HeroCombatant caster, SkillState slot, ref CombatRng rng)
         {
+            // hero-roster §10.5.10 point 1 — SharedSkillCooldownDown: the GENETIC slot's just-set cooldown × (1 − P1) when
+            // the caster's genetic skill shares a tag with the living leader's. No RNG. A team has one leader effect, so
+            // this never combines with the SkillCastRefund roll below.
+            if (_anySharedCd && slot.Kind == SkillSlotKind.Genetic)
+            {
+                LeaderSide shared = LeadOf(caster.TeamId);
+                if (shared.Effect == LeaderEffectType.SharedSkillCooldownDown && shared.IsActive &&
+                    LeaderRules.SharesGeneticSkillTag(caster, shared.Leader))
+                    ReduceSharedCooldown(caster, slot, in shared);
+            }
+
             if (!_anyCastRefund) return;
             LeaderSide lead = LeadOf(caster.TeamId);
             if (lead.Effect != LeaderEffectType.SkillCastRefund || !lead.IsActive) return;
@@ -849,15 +1049,35 @@ namespace FantasyManager.Combat
         {
             LeaderSide lead = LeadOf(target.TeamId);
             float mul = LeaderRules.HealReceivedMul(in lead);
-            if (mul == 1f) return target.Heal(amount);
+            float healed;
+            if (mul == 1f)
+            {
+                healed = target.Heal(amount);
+            }
+            else
+            {
+                // Leader path only — every intermediate pinned to single precision (the plain path above stays exactly the
+                // pre-leader expression shape; SkillGolden covers it).
+                float before = target.CurrentHp;
+                float plain = (float)(Math.Min(target.Stats.MaxHp, (float)(before + amount)) - before); // cap-applied unboosted heal
+                healed = target.Heal((float)(amount * mul));
+                _leaderObserver?.OnLeaderEffect(lead.Leader, target, LeaderEffectType.HealReceivedUp, (float)(healed - plain));
+            }
 
-            // Leader path only — every intermediate pinned to single precision (the plain path above stays exactly the
-            // pre-leader expression shape; SkillGolden covers it).
-            float before = target.CurrentHp;
-            float plain = (float)(Math.Min(target.Stats.MaxHp, (float)(before + amount)) - before); // cap-applied unboosted heal
-            float healed = target.Heal((float)(amount * mul));
-            _leaderObserver?.OnLeaderEffect(lead.Leader, target, LeaderEffectType.HealReceivedUp, (float)(healed - plain));
+            if (_anyHealShare) ShareHeal(target, healed, in lead);
             return healed;
+        }
+
+        // hero-roster §10.5.11 — HealShare at the end of ApplySkillHeal (skill Heal part + LifeSteal): the target team's
+        // living leader has it and something was restored → (float)(healed × P1) to the lowest-HP-ratio OTHER living ally,
+        // through Heal directly (never re-shared). The event goes out BEFORE the caller's OnHealed (intended).
+        private void ShareHeal(HeroCombatant target, float healed, in LeaderSide lead)
+        {
+            if (lead.Effect != LeaderEffectType.HealShare || !lead.IsActive || !(healed > 0f)) return;
+            HeroCombatant recipient = LeaderRules.PickHealShareRecipient(_processOrder, target);
+            if (recipient == null) return;
+            float got = recipient.Heal((float)(healed * lead.Trait.P1)); // pinned single precision
+            _leaderObserver?.OnLeaderEffect(lead.Leader, recipient, LeaderEffectType.HealShare, got);
         }
 
         // ── Skills (skills §7.1 steps 3–4) ───────────────────────────────
@@ -1028,7 +1248,7 @@ namespace FantasyManager.Combat
         /// Neither feeds back into the sim.
         /// </summary>
         internal float ScaleDamage(HeroCombatant attacker, HeroCombatant target, TacticDamageKind kind, float rolled,
-            out float bonusDamage)
+            bool projectile, out float bonusDamage)
         {
             bonusDamage = 0f;
             if (!_anyTacticDamage || target == null) return rolled;
@@ -1037,8 +1257,18 @@ namespace FantasyManager.Combat
             TacticSide targetSide = SideOf(target.TeamId);
             LeaderSide attackerLead = attacker != null ? LeadOf(attacker.TeamId) : default;
             LeaderSide targetLead = LeadOf(target.TeamId);
-            float mul = TeamTacticRules.DamageMul(attacker, target, kind, in attackerSide, in targetSide,
-                in attackerLead, in targetLead, _tickStartElapsed, _processOrder, in _tacticTuning, out DamageTerms terms);
+            // hero-roster §10.4 — the target's OPPOSING team's mark (MarkHighestHp), whoever the attacker is (DoT source incl.).
+            LeaderSide markLead = default;
+            HeroCombatant mark = null;
+            if (_anyMark)
+            {
+                int markTeam = target.TeamId == 0 ? 1 : 0;
+                markLead = LeadOf(markTeam);
+                mark = MarkOf(markTeam);
+            }
+            float mul = TeamTacticRules.DamageMul(attacker, target, kind, projectile, in attackerSide, in targetSide,
+                in attackerLead, in targetLead, in markLead, mark, _tickStartElapsed, _processOrder, in _tacticTuning,
+                out DamageTerms terms);
             // rolled × mul is exact in any wider format (24-bit × 24-bit mantissas), so the pinned value is the single
             // rounding of the exact product — identical to the pre-leader `r.Damage *= mul` / `damage *= mul` stores.
             float damage = mul != 1f ? (float)(rolled * mul) : rolled;
@@ -1047,6 +1277,7 @@ namespace FantasyManager.Combat
             if (kind != TacticDamageKind.DoT)
             {
                 float targeted = (float)(terms.FocusBonus + terms.LeaderExecute);
+                if (terms.LeaderFocus != 0f) targeted = (float)(targeted + terms.LeaderFocus); // §10.4 — F1's FocusFire share
                 if (targeted != 0f)
                 {
                     // The taken product scales the bonus share too, so it can't exceed the final damage; the clamp
@@ -1071,10 +1302,26 @@ namespace FantasyManager.Combat
                     float prevented = (float)(without * cut);
                     _leaderObserver.OnLeaderEffect(targetLead.Leader, target, targetLead.Effect, prevented);
                 }
+                if (terms.LeaderMark != 0f)
+                {
+                    // hero-roster §10.5.3 — the extra damage the mark factor added: rolled × max(0, 1 + G) × T_except_mark × P1.
+                    float baseDamage = (float)((float)(rolled * terms.GivenFactor) * terms.TakenProductExceptMark);
+                    float added = (float)(baseDamage * terms.LeaderMark);
+                    _leaderObserver.OnLeaderEffect(markLead.Leader, target, LeaderEffectType.MarkHighestHp, added);
+                }
             }
 
             return damage;
         }
+
+        /// <summary>
+        /// hero-roster §10.5.3 — the current mark of the team <paramref name="leaderTeamId"/>'s MarkHighestHp leader (a hero of
+        /// the other team); null when that team has no such effect this round. After the marking leader falls it may still
+        /// point at the last mark (no re-pick; its term is 0 — check <see cref="LeaderSideOf"/>.IsActive). Read-only.
+        /// </summary>
+        public HeroCombatant LeaderMarkOf(int leaderTeamId) => MarkOf(leaderTeamId);
+
+        private HeroCombatant MarkOf(int teamId) => teamId == 0 ? _mark0 : _mark1;
 
         private TacticSide SideOf(int teamId) => teamId == 0 ? _side0 : _side1; // struct copy, no allocation
 

@@ -42,9 +42,10 @@ namespace FantasyManager.Match
         [SerializeField] private Sprite _leaderCrownSprite;
         [Tooltip("Preserve retreat icon ◀◀ for the HP bar (team-tactics §9.1). icon_retreat.png imported as Sprite (2D and UI).")]
         [SerializeField] private Sprite _retreatSprite;
-        [Tooltip("Status icon row under the HP bar (team-tactics §9.2): 9 sprites, index = StatusIcon order " +
+        [Tooltip("Status icon row under the HP bar (team-tactics §9.2): 10 sprites, index = StatusIcon order " +
             "(0 DamageGivenUp, 1 DamageTakenDown, 2 DamageTakenUp, 3 AttackSpeedUp, 4 AttackSpeedDown, 5 MoveSpeedUp, " +
-            "6 MoveSpeedDown, 7 SkillCooldownUp, 8 HealReceivedUp). icon_status_*.png imported as Sprite (2D and UI). Missing entry = that icon hidden.")]
+            "6 MoveSpeedDown, 7 SkillCooldownUp, 8 HealReceivedUp, 9 SkillCooldownDown). icon_status_*.png imported as " +
+            "Sprite (2D and UI). Missing entry = that icon hidden.")]
         [SerializeField] private Sprite[] _statusIconSprites;
         // map-terrain §7.1 (✅K1): battle route lines / markers. Drag Art/Materials/M_RouteLine.mat here (Shader.Find is not
         // used — the shader could be stripped from a Player build). Empty = one Warn, no battle route display.

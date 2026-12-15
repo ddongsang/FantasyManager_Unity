@@ -192,6 +192,12 @@ namespace FantasyManager.Match
         public LeaderSide RoundLeaderSide(int teamId) => _sim != null ? _sim.LeaderSideOf(teamId) : default;
 
         /// <summary>
+        /// The hero this round's <paramref name="teamId"/> leader has marked (MarkHighestHp, hero-roster §10.6); null
+        /// without a mark or before the first round. Read-only — check <see cref="RoundLeaderSide"/>.IsActive for life.
+        /// </summary>
+        public HeroCombatant RoundLeaderMark(int teamId) => _sim != null ? _sim.LeaderMarkOf(teamId) : null;
+
+        /// <summary>
         /// The sim's round time at the start of its last-run tick (CombatSimulation.TickStartElapsed) — the OpeningRush
         /// clock the status-icon row feeds the leader-aware rules (§8.3.1). 0 before the first round. Read-only.
         /// </summary>

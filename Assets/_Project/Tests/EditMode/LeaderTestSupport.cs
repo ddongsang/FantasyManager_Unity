@@ -55,16 +55,38 @@ namespace FantasyManager.Tests.EditMode
         public void OnSkillDetonated(HeroCombatant caster, SkillDef skill, SimVec2 center) { }
         public void OnSkillHit(HeroCombatant caster, HeroCombatant target, SkillDef skill, in AttackResult result) =>
             SkillHits.Add((caster, target, result));
-        public void OnHealed(HeroCombatant caster, HeroCombatant target, SkillDef skill, float amount) =>
+        // hero-roster §10.12 — the call order of OnHealed vs OnLeaderEffect ("healed" / "leader:<type>").
+        public readonly List<string> Sequence = new();
+
+        public void OnHealed(HeroCombatant caster, HeroCombatant target, SkillDef skill, float amount)
+        {
             Heals.Add((target, amount));
+            Sequence.Add("healed");
+        }
         public void OnStatusApplied(HeroCombatant target, StatusKind kind, SkillDef skill, int ticks) { }
         public void OnStatusEnded(HeroCombatant target, StatusKind kind) { }
         public void OnDotTick(HeroCombatant source, HeroCombatant target, float damage) => Dots.Add((source, target, damage));
         public void OnDamageTaken(HeroCombatant target, float hpLost, float absorbed) { }
         public void OnSkillMoved(HeroCombatant c, SkillDef s, SkillMoveKind k, SimVec2 from, SimVec2 to, float sec) { }
 
-        public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount) =>
+        public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
+        {
             Leader.Add((leader, subject, type, amount));
+            Sequence.Add("leader:" + type);
+        }
+
+        public List<(HeroCombatant subject, float amount)> LeaderEvents(LeaderEffectType type)
+        {
+            var list = new List<(HeroCombatant, float)>();
+            foreach (var e in Leader) if (e.type == type) list.Add((e.subject, e.amount));
+            return list;
+        }
+
+        public AttackResult SkillHitOn(HeroCombatant target)
+        {
+            foreach (var h in SkillHits) if (ReferenceEquals(h.target, target)) return h.result;
+            throw new System.InvalidOperationException("no skill hit on " + target.HeroId);
+        }
 
         public void OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type) =>
             Procs.Add((leader, subject, type));

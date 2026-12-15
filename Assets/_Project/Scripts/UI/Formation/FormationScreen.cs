@@ -854,7 +854,9 @@ namespace FantasyManager.UI
             LeaderTraitData trait = hero.Genetic.ExpressedLeaderTrait != 0 && _data != null
                 ? _data.GetById<LeaderTraitData>(hero.Genetic.ExpressedLeaderTrait)
                 : null;
-            return (heroName, trait?.DisplayName, trait?.Description);
+            // hero-roster §10.13 Q23: "{0}" in the description = this hero's genetic skill tags (shared helper).
+            string description = HeroDetailSections.LeaderDescriptionText(_data, hero.Genetic.ExpressedBasicSkill, trait?.Description);
+            return (heroName, trait?.DisplayName, description);
         }
 
         // Popup: the selected hero's leader-effect line (always, §8.1 — the leader is chosen with the bottom-bar dropdown).

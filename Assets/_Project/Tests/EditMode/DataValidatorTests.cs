@@ -158,6 +158,21 @@ namespace FantasyManager.Tests.EditMode
         [Test] public void Enum_DominanceNumeric() => AssertError(t => t.LeaderTrait[0].Dominance = "1", "LeaderTraitTable: Id=1 Dominance");
         [Test] public void Enum_DominanceIsCaseInsensitive() => AssertClean(t => t.LeaderTrait[0].Dominance = "dominant");
 
+        [Test]
+        public void LeaderDescription_PlaceholderOnlyForSharedSkillCooldownDown()
+        {
+            ImportedTables t = Baseline();
+            t.LeaderTrait[0].Description = "태그 {0} 공유";
+            DataIssue warn = Find(DataValidator.Validate(t), "Description contains");
+            Assert.IsFalse(warn.IsError, "a Warn, not an Error");
+
+            t = Baseline();
+            t.LeaderTrait[0].EffectType = "SharedSkillCooldownDown";
+            t.LeaderTrait[0].Param1 = 0.15f;
+            t.LeaderTrait[0].Description = "태그 {0} 공유";
+            foreach (DataIssue i in DataValidator.Validate(t)) Assert.IsFalse(i.Message.Contains("Description contains"), i.Message);
+        }
+
         [Test] public void Enum_LeaderEffectCaseSensitive() => AssertError(t => t.LeaderTrait[0].EffectType = "meleedamageup", "EffectType");
         [Test] public void Enum_LeaderEffectNoneIsError() => AssertError(t => t.LeaderTrait[0].EffectType = "None", "EffectType");
         [Test] public void Enum_LeaderEffectNumeric() => AssertError(t => t.LeaderTrait[0].EffectType = "3", "EffectType");
@@ -244,6 +259,42 @@ namespace FantasyManager.Tests.EditMode
             t.LeaderTrait[0].Param1 = 400f;
         });
 
+        // ── hero-roster §10.3 leader ranges (R3a) ─────────────────────────
+        [TestCase("OpTacticAmplify", 0.9f, 0.5f, "Param1")]
+        [TestCase("OpTacticAmplify", float.NaN, 0.5f, "Param1")]
+        [TestCase("OpTacticAmplify", 1.5f, 1.1f, "Param2")]
+        [TestCase("MarkHighestHp", -0.1f, 0f, "Param1")]
+        [TestCase("ProjectileDamageUp", -0.1f, 0f, "Param1")]
+        [TestCase("SkillDamageUp", -0.1f, 0f, "Param1")]
+        [TestCase("LeaderTakenDown", 1.1f, 0f, "Param1")]
+        [TestCase("RangedTakenDown", -0.1f, 0f, "Param1")]
+        [TestCase("BloodScent", 0.96f, 0.5f, "Param1")]
+        [TestCase("BloodScent", 0.1f, -0.1f, "Param2")]
+        [TestCase("SamePersonalityHaste", 0.96f, 0f, "Param1")]
+        [TestCase("SharedSkillCooldownDown", 0.96f, 0f, "Param1")]
+        [TestCase("SlowEnemyRanged", 1.1f, 0f, "Param1")]
+        [TestCase("HealShare", 1.1f, 0f, "Param1")]
+        [TestCase("SacrificeHeal", 1.1f, 3f, "Param1")]
+        [TestCase("SacrificeHeal", 0.05f, 0f, "Param2")]
+        [TestCase("SacrificeHeal", 0.05f, 2.5f, "Param2")]
+        public void Range_LeaderR3_OutOfRange(string effect, float p1, float p2, string column) => AssertError(t =>
+        {
+            t.LeaderTrait[0].EffectType = effect;
+            t.LeaderTrait[0].Param1 = p1;
+            t.LeaderTrait[0].Param2 = p2;
+        }, "LeaderTraitTable: Id=1 " + column);
+
+        [TestCase("OpTacticAmplify", 1f, 1f)]
+        [TestCase("MarkHighestHp", 5f, 0f)]
+        [TestCase("BloodScent", 0.95f, 0f)]
+        [TestCase("SacrificeHeal", 1f, 1f)]
+        public void Range_LeaderR3_EdgesPass(string effect, float p1, float p2) => AssertClean(t =>
+        {
+            t.LeaderTrait[0].EffectType = effect;
+            t.LeaderTrait[0].Param1 = p1;
+            t.LeaderTrait[0].Param2 = p2;
+        });
+
         [Test] public void Range_SeasonGoldNegative() => AssertError(t => t.SeasonReward[0].GoldReward = -1, "GoldReward");
         [Test] public void Range_SeasonEssenceNegative() => AssertError(t => t.SeasonReward[0].EssenceReward = -1, "EssenceReward");
         [Test] public void Range_SeasonPremiumNegative() => AssertError(t => t.SeasonReward[0].PremiumCurrencyReward = -1, "PremiumCurrencyReward");
@@ -309,7 +360,7 @@ namespace FantasyManager.Tests.EditMode
             ImportedTables t = Baseline();
             t.Skill = new List<SkillData>
             {
-                new SkillData { Id = 1, BaseSkillId = 1, Cooldown = 5f, TargetSide = "Enemie", Delivery = "Instant" },
+                new SkillData { Id = 1, BaseSkillId = 1, Cooldown = 5f, TargetSide = "Enemie", Delivery = "Instant", Tag1 = "Strike" },
             };
             Assert.IsTrue(Find(DataValidator.Validate(t), "unknown TargetSide 'Enemie'").IsError);
         }
@@ -360,7 +411,7 @@ namespace FantasyManager.Tests.EditMode
             ImportedTables t = Baseline();
             t.Skill = new List<SkillData>
             {
-                new SkillData { Id = 1, BaseSkillId = 1, Cooldown = 5f, Delivery = "Projectile", Range = 0f },
+                new SkillData { Id = 1, BaseSkillId = 1, Cooldown = 5f, Delivery = "Projectile", Range = 0f, Tag1 = "Shot" },
             };
             foreach (DataIssue i in DataValidator.Validate(t))
             {

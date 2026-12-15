@@ -91,8 +91,9 @@ namespace FantasyManager.Match
 
         // ── ILeaderObserver (deck-leader §8.3.1 / §8.6) — both teams; view only ──
 
-        // Contribution amounts are the result screen's business (MatchStatsCollector). The view only shows the KillHeal
-        // number here: a heal "+N" over the killer (same style / skip rule as a skill heal).
+        // Contribution amounts are the result screen's business (MatchStatsCollector). The view only shows the heal
+        // effects here (FloatingTextRules.LeaderEffectShowsHeal): a heal "+N" over the subject (same style / skip rule
+        // as a skill heal).
         public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
         {
             if (!FloatingTextRules.LeaderEffectShowsHeal(type) || subject == null) return;

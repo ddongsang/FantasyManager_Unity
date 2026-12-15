@@ -160,6 +160,73 @@ namespace FantasyManager.Tests.EditMode
             CollectionAssert.AreEqual(Enum.GetNames(typeof(EffectScope)), SkillDataValidator.EffectScopeNames);
             CollectionAssert.AreEqual(Enum.GetNames(typeof(StatKind)), SkillDataValidator.StatNames);
             CollectionAssert.AreEqual(Enum.GetNames(typeof(SkillMoveKind)), SkillDataValidator.MoveKindNames);
+            CollectionAssert.AreEqual(Enum.GetNames(typeof(SkillTag)), SkillDataValidator.SkillTagNames);
+        }
+
+        // ── Tags (hero-roster §10.2.1) — all Errors ──
+
+        private static bool HasError(List<DataIssue> issues, int id, string fragment) =>
+            issues.Any(i => i.IsError && i.Message.Contains($"Id={id} ") && i.Message.Contains(fragment));
+
+        [Test]
+        public void Error_Tag_UnknownName_CaseSensitive_AndNoneWord()
+        {
+            List<SkillData> rows = Shipped();
+            rows.First(r => r.Id == 1).Tag1 = "Strik";
+            rows.First(r => r.Id == 2).Tag1 = "fire";
+            rows.First(r => r.Id == 3).Tag2 = "None";
+
+            List<DataIssue> issues = Validate(rows);
+
+            Assert.IsTrue(HasError(issues, 1, "unknown Tag1 'Strik'"), Dump(issues));
+            Assert.IsTrue(HasError(issues, 2, "unknown Tag1 'fire'"), Dump(issues));
+            Assert.IsTrue(HasError(issues, 3, "unknown Tag2 'None'"), Dump(issues));
+        }
+
+        [Test]
+        public void Error_Tag_SecondWithoutFirst_AndDuplicate()
+        {
+            List<SkillData> rows = Shipped();
+            SkillData only2 = rows.First(r => r.Id == 1);
+            only2.Tag1 = "";
+            only2.Tag2 = "Strike";
+            rows.First(r => r.Id == 2).Tag2 = "Fire";
+
+            List<DataIssue> issues = Validate(rows);
+
+            Assert.IsTrue(HasError(issues, 1, "without Tag1"), Dump(issues));
+            Assert.IsTrue(HasError(issues, 2, "are the same"), Dump(issues));
+        }
+
+        [Test]
+        public void Error_Tag_EnhancedDiffersFromOriginal_OrderIgnored()
+        {
+            List<SkillData> rows = Shipped();
+            rows.First(r => r.Id == 101).Tag1 = "Fire";
+            SkillData swapped = rows.First(r => r.Id == 106);
+            swapped.Tag1 = "Poison";
+            swapped.Tag2 = "Strike";
+            rows.First(r => r.Id == 108).Tag2 = ""; // a missing tag is a difference too
+
+            List<DataIssue> issues = Validate(rows);
+
+            Assert.IsTrue(HasError(issues, 101, "differ from its original Id=1"), Dump(issues));
+            Assert.IsTrue(HasError(issues, 108, "differ from its original Id=8"), Dump(issues));
+            Assert.IsFalse(issues.Any(i => i.Message.Contains("Id=106 ")), "same set, other order\n" + Dump(issues));
+        }
+
+        [Test]
+        public void Error_Tag_GeneticBaseWithoutTag_ClassSkillExempt()
+        {
+            List<SkillData> rows = Shipped();
+            SkillData bare = rows.First(r => r.Id == 1);
+            bare.Tag1 = "";
+            rows.First(r => r.Id == 101).Tag1 = ""; // keep the enhanced row equal to its original
+
+            List<DataIssue> issues = Validate(rows);
+
+            Assert.IsTrue(HasError(issues, 1, "has no tag"), Dump(issues));
+            Assert.AreEqual(1, issues.Count(i => i.IsError), "class rows 201~205 and enhanced rows need none\n" + Dump(issues));
         }
 
         // ── Shipped-data gate ("verify before service") ──────────────────
@@ -236,6 +303,7 @@ namespace FantasyManager.Tests.EditMode
                 E1_BonusHpBelow = F("E1_BonusHpBelow"), E1_BonusPower = F("E1_BonusPower"),
                 E2_BonusHpBelow = F("E2_BonusHpBelow"), E2_BonusPower = F("E2_BonusPower"),
                 MoveKind = S("MoveKind"), MoveDistance = F("MoveDistance"), MoveSeconds = F("MoveSeconds"),
+                Tag1 = S("Tag1"), Tag2 = S("Tag2"),
             };
         }
 
@@ -274,6 +342,8 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(e.MoveKind ?? "", a.MoveKind ?? "", at);
             Assert.AreEqual(e.MoveDistance, a.MoveDistance, at);
             Assert.AreEqual(e.MoveSeconds, a.MoveSeconds, at);
+            Assert.AreEqual(e.Tag1 ?? "", a.Tag1 ?? "", at);
+            Assert.AreEqual(e.Tag2 ?? "", a.Tag2 ?? "", at);
         }
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace FantasyManager.Editor
 {
     /// <summary>
-    /// Generates the 9 temporary status icon PNGs (team-tactics §9.2) by code: a simple white symbol with a dark
+    /// Generates the 10 temporary status icon PNGs (team-tactics §9.2) by code: a simple white symbol with a dark
     /// outline plus a small ▲/▼ corner arrow, 64px, transparent background. Menu: FantasyManager/Art/Generate Status
     /// Icon Placeholders. Output: Assets/_Project/UI/Sprites/Common/icon_status_&lt;name&gt;.png, imported as
     /// Sprite (2D and UI). Idempotent: an existing file is never overwritten (so replacing the art with real icons
@@ -31,6 +31,7 @@ namespace FantasyManager.Editor
             ("move_speed_down", Symbol.Chevrons, false, true),
             ("skill_cooldown_up", Symbol.Hourglass, true, true),
             ("heal_received_up", Symbol.Cross, true, false), // deck-leader §8.3.1 (HealReceivedUp = 8)
+            ("skill_cooldown_down", Symbol.Hourglass, false, false), // hero-roster §10.6 (SkillCooldownDown = 9)
         };
 
         private static readonly Color Outline = new Color(0.08f, 0.08f, 0.1f, 1f);

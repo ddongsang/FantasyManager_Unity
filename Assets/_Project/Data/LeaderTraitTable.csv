@@ -7,3 +7,15 @@
 6,깃발 아래로,리더 반경 4m 안의 아군이 받는 피해 2% 감소,LeaderAuraTakenDown,400,0.02,0,Dominant
 7,사냥 본능,HP 50% 미만인 적에게 주는 피해 4% 증가,ExecuteDamageUp,0.5,0.04,0,Recessive
 8,수호 맹세,아군 HP가 라운드 중 처음 30% 아래로 떨어지면 3초간 받는 피해 12% 감소,GuardOath,0.3,3,0.12,Recessive
+9,명령 전달,운영 전술의 효과 50% 강화 (예: 일점사 피해 10% → 15%) · 보존은 후퇴 문턱 HP 50%,OpTacticAmplify,1.5,0.5,0,Recessive
+10,불굴의 기수,리더가 받는 피해 15% 감소,LeaderTakenDown,0.15,0,0,Dominant
+11,사냥감 지목,최대 HP가 가장 높은 적이 받는 피해 10% 증가 (쓰러지면 다음 적),MarkHighestHp,0.1,0,0,Recessive
+12,피 냄새,HP 50% 이하인 적이 있으면 아군 공격 간격 8% 감소,BloodScent,0.08,0.5,0,Recessive
+13,발묶기,적 원거리 영웅의 이동 속도 10% 감소,SlowEnemyRanged,0.1,0,0,Recessive
+14,바람 가르기,아군 투사체(원거리 공격·투사체 스킬) 피해 8% 증가,ProjectileDamageUp,0.08,0,0,Dominant
+15,후열 엄호,원거리 아군이 받는 피해 10% 감소,RangedTakenDown,0.1,0,0,Dominant
+16,한마음,리더와 성격이 같은 아군 공격 간격 10% 감소,SamePersonalityHaste,0.1,0,0,Recessive
+17,주문 증폭,아군 스킬 피해 10% 증가 (지속 피해 제외),SkillDamageUp,0.1,0,0,Dominant
+18,같은 가르침,리더의 유전 스킬과 스킬 태그 {0}를 하나 이상 공유하는 아군의 유전 스킬 쿨 −15%,SharedSkillCooldownDown,0.15,0,0,Recessive
+19,생명 순환,아군이 받은 스킬 치유의 20%를 HP 비율이 가장 낮은 다른 아군도 회복,HealShare,0.2,0,0,Recessive
+20,희생의 깃발,아군이 쓰러질 때마다 살아 있는 아군이 최대 HP의 5% 회복 (라운드당 3번까지),SacrificeHeal,0.05,3,0,Recessive

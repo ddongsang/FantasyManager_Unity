@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FantasyManager.Core;
 using FantasyManager.Data;
@@ -110,7 +111,25 @@ namespace FantasyManager.Combat
                 effects: effects,
                 moveKind: AiEnums.ParseEnum(row.MoveKind, SkillMoveKind.None), // hero-roster §4.1 — empty = None
                 moveDistance: row.MoveDistance,
-                moveSeconds: row.MoveSeconds);
+                moveSeconds: row.MoveSeconds,
+                tag1: ParseTag(row.Tag1, row.Id, "Tag1"),     // hero-roster §10.2.1 — empty = None
+                tag2: ParseTag(row.Tag2, row.Id, "Tag2"));
+        }
+
+        // Case-sensitive tag NAME only (no number, no ',' combination). Empty (or a field an old JSON lacks) = None
+        // silently; anything else that is not a tag → Warn + None (the import validator already blocks it).
+        private static SkillTag ParseTag(string name, int id, string column)
+        {
+            if (string.IsNullOrEmpty(name)) return SkillTag.None;
+            if (char.IsLetter(name[0]) && name.IndexOf(',') < 0 &&
+                Enum.TryParse(name, ignoreCase: false, out SkillTag tag) &&
+                Enum.IsDefined(typeof(SkillTag), tag) && tag != SkillTag.None)
+            {
+                return tag;
+            }
+
+            Log.Warn($"[Combat] SkillTable Id={id}: unknown {column} '{name}' — no tag.");
+            return SkillTag.None;
         }
 
         private static bool TryEffect(string type, string scope, float power, float duration, string stat, float mul,

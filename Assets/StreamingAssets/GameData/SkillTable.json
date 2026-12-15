@@ -32,7 +32,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": ""
         },
         {
             "Id": 2,
@@ -66,7 +68,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Fire",
+            "Tag2": ""
         },
         {
             "Id": 3,
@@ -100,7 +104,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Heal",
+            "Tag2": ""
         },
         {
             "Id": 4,
@@ -134,7 +140,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Protect",
+            "Tag2": ""
         },
         {
             "Id": 5,
@@ -168,7 +176,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 6,
@@ -202,7 +212,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": "Poison"
         },
         {
             "Id": 7,
@@ -236,7 +248,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Protect",
+            "Tag2": ""
         },
         {
             "Id": 8,
@@ -270,7 +284,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Leap",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.6000000238418579
+            "MoveSeconds": 0.6000000238418579,
+            "Tag1": "Strike",
+            "Tag2": "Movement"
         },
         {
             "Id": 9,
@@ -304,7 +320,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 10,
@@ -338,7 +356,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Blink",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": "Movement"
         },
         {
             "Id": 11,
@@ -372,7 +392,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Debuff",
+            "Tag2": ""
         },
         {
             "Id": 12,
@@ -406,7 +428,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Shot",
+            "Tag2": ""
         },
         {
             "Id": 13,
@@ -440,7 +464,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Vault",
             "MoveDistance": 400.0,
-            "MoveSeconds": 0.4000000059604645
+            "MoveSeconds": 0.4000000059604645,
+            "Tag1": "Debuff",
+            "Tag2": "Movement"
         },
         {
             "Id": 14,
@@ -474,7 +500,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Shot",
+            "Tag2": "Poison"
         },
         {
             "Id": 15,
@@ -508,7 +536,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Fire",
+            "Tag2": ""
         },
         {
             "Id": 16,
@@ -542,7 +572,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Dark",
+            "Tag2": "Debuff"
         },
         {
             "Id": 17,
@@ -576,7 +608,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Dark",
+            "Tag2": "Heal"
         },
         {
             "Id": 18,
@@ -610,7 +644,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 19,
@@ -644,7 +680,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Heal",
+            "Tag2": "Protect"
         },
         {
             "Id": 101,
@@ -678,7 +716,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": ""
         },
         {
             "Id": 102,
@@ -712,7 +752,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Fire",
+            "Tag2": ""
         },
         {
             "Id": 103,
@@ -746,7 +788,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Heal",
+            "Tag2": ""
         },
         {
             "Id": 104,
@@ -780,7 +824,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Protect",
+            "Tag2": ""
         },
         {
             "Id": 105,
@@ -814,7 +860,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 106,
@@ -848,7 +896,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": "Poison"
         },
         {
             "Id": 107,
@@ -882,7 +932,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Protect",
+            "Tag2": ""
         },
         {
             "Id": 108,
@@ -916,7 +968,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Leap",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.6000000238418579
+            "MoveSeconds": 0.6000000238418579,
+            "Tag1": "Strike",
+            "Tag2": "Movement"
         },
         {
             "Id": 109,
@@ -950,7 +1004,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 110,
@@ -984,7 +1040,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Blink",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Strike",
+            "Tag2": "Movement"
         },
         {
             "Id": 111,
@@ -1018,7 +1076,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Debuff",
+            "Tag2": ""
         },
         {
             "Id": 112,
@@ -1052,7 +1112,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Shot",
+            "Tag2": ""
         },
         {
             "Id": 113,
@@ -1086,7 +1148,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "Vault",
             "MoveDistance": 400.0,
-            "MoveSeconds": 0.4000000059604645
+            "MoveSeconds": 0.4000000059604645,
+            "Tag1": "Debuff",
+            "Tag2": "Movement"
         },
         {
             "Id": 114,
@@ -1120,7 +1184,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Shot",
+            "Tag2": "Poison"
         },
         {
             "Id": 115,
@@ -1154,7 +1220,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Fire",
+            "Tag2": ""
         },
         {
             "Id": 116,
@@ -1188,7 +1256,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Dark",
+            "Tag2": "Debuff"
         },
         {
             "Id": 117,
@@ -1222,7 +1292,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Dark",
+            "Tag2": "Heal"
         },
         {
             "Id": 118,
@@ -1256,7 +1328,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Buff",
+            "Tag2": ""
         },
         {
             "Id": 119,
@@ -1290,7 +1364,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "Heal",
+            "Tag2": "Protect"
         },
         {
             "Id": 201,
@@ -1324,7 +1400,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "",
+            "Tag2": ""
         },
         {
             "Id": 202,
@@ -1358,7 +1436,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "",
+            "Tag2": ""
         },
         {
             "Id": 203,
@@ -1392,7 +1472,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "",
+            "Tag2": ""
         },
         {
             "Id": 204,
@@ -1426,7 +1508,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "",
+            "Tag2": ""
         },
         {
             "Id": 205,
@@ -1460,7 +1544,9 @@
             "E2_BonusPower": 0.0,
             "MoveKind": "",
             "MoveDistance": 0.0,
-            "MoveSeconds": 0.0
+            "MoveSeconds": 0.0,
+            "Tag1": "",
+            "Tag2": ""
         }
     ]
 }

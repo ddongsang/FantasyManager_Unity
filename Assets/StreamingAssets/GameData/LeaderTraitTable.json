@@ -79,6 +79,126 @@
             "Param2": 3.0,
             "Param3": 0.11999999731779099,
             "Dominance": "Recessive"
+        },
+        {
+            "Id": 9,
+            "DisplayName": "명령 전달",
+            "Description": "운영 전술의 효과 50% 강화 (예: 일점사 피해 10% → 15%) · 보존은 후퇴 문턱 HP 50%",
+            "EffectType": "OpTacticAmplify",
+            "Param1": 1.5,
+            "Param2": 0.5,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 10,
+            "DisplayName": "불굴의 기수",
+            "Description": "리더가 받는 피해 15% 감소",
+            "EffectType": "LeaderTakenDown",
+            "Param1": 0.15000000596046449,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 11,
+            "DisplayName": "사냥감 지목",
+            "Description": "최대 HP가 가장 높은 적이 받는 피해 10% 증가 (쓰러지면 다음 적)",
+            "EffectType": "MarkHighestHp",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 12,
+            "DisplayName": "피 냄새",
+            "Description": "HP 50% 이하인 적이 있으면 아군 공격 간격 8% 감소",
+            "EffectType": "BloodScent",
+            "Param1": 0.07999999821186066,
+            "Param2": 0.5,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 13,
+            "DisplayName": "발묶기",
+            "Description": "적 원거리 영웅의 이동 속도 10% 감소",
+            "EffectType": "SlowEnemyRanged",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 14,
+            "DisplayName": "바람 가르기",
+            "Description": "아군 투사체(원거리 공격·투사체 스킬) 피해 8% 증가",
+            "EffectType": "ProjectileDamageUp",
+            "Param1": 0.07999999821186066,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 15,
+            "DisplayName": "후열 엄호",
+            "Description": "원거리 아군이 받는 피해 10% 감소",
+            "EffectType": "RangedTakenDown",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 16,
+            "DisplayName": "한마음",
+            "Description": "리더와 성격이 같은 아군 공격 간격 10% 감소",
+            "EffectType": "SamePersonalityHaste",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 17,
+            "DisplayName": "주문 증폭",
+            "Description": "아군 스킬 피해 10% 증가 (지속 피해 제외)",
+            "EffectType": "SkillDamageUp",
+            "Param1": 0.10000000149011612,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Dominant"
+        },
+        {
+            "Id": 18,
+            "DisplayName": "같은 가르침",
+            "Description": "리더의 유전 스킬과 스킬 태그 {0}를 하나 이상 공유하는 아군의 유전 스킬 쿨 −15%",
+            "EffectType": "SharedSkillCooldownDown",
+            "Param1": 0.15000000596046449,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 19,
+            "DisplayName": "생명 순환",
+            "Description": "아군이 받은 스킬 치유의 20%를 HP 비율이 가장 낮은 다른 아군도 회복",
+            "EffectType": "HealShare",
+            "Param1": 0.20000000298023225,
+            "Param2": 0.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
+        },
+        {
+            "Id": 20,
+            "DisplayName": "희생의 깃발",
+            "Description": "아군이 쓰러질 때마다 살아 있는 아군이 최대 HP의 5% 회복 (라운드당 3번까지)",
+            "EffectType": "SacrificeHeal",
+            "Param1": 0.05000000074505806,
+            "Param2": 3.0,
+            "Param3": 0.0,
+            "Dominance": "Recessive"
         }
     ]
 }

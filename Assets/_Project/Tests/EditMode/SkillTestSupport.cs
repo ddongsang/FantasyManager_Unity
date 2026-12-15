@@ -116,9 +116,31 @@ namespace FantasyManager.Tests.EditMode
                 E1_Type = e1Type, E1_Scope = e1Scope, E1_Power = e1Power, E1_Duration = e1Dur, E1_Stat = e1Stat, E1_Mul = e1Mul,
                 E2_Type = e2Type, E2_Scope = e2Scope, E2_Power = e2Power, E2_Duration = e2Dur, E2_Stat = e2Stat, E2_Mul = e2Mul,
                 E1_BonusHpBelow = e1BonusBelow, E1_BonusPower = e1BonusPower,
+                Tag1 = "", Tag2 = "",
             };
 
-        public static SkillData[] ShippedRows() => new[]
+        // hero-roster §10.2.1 tag table by BaseSkillId (enhanced = same as base; class skills have none).
+        private static readonly Dictionary<int, (string tag1, string tag2)> ShippedTags = new()
+        {
+            { 1, ("Strike", "") }, { 2, ("Fire", "") }, { 3, ("Heal", "") }, { 4, ("Protect", "") }, { 5, ("Buff", "") },
+            { 6, ("Strike", "Poison") }, { 7, ("Protect", "") }, { 8, ("Strike", "Movement") }, { 9, ("Buff", "") },
+            { 10, ("Strike", "Movement") }, { 11, ("Debuff", "") }, { 12, ("Shot", "") }, { 13, ("Debuff", "Movement") },
+            { 14, ("Shot", "Poison") }, { 15, ("Fire", "") }, { 16, ("Dark", "Debuff") }, { 17, ("Dark", "Heal") },
+            { 18, ("Buff", "") }, { 19, ("Heal", "Protect") },
+        };
+
+        private static SkillData[] WithShippedTags(SkillData[] rows)
+        {
+            foreach (SkillData row in rows)
+            {
+                if (!ShippedTags.TryGetValue(row.BaseSkillId, out var tags)) continue;
+                row.Tag1 = tags.tag1;
+                row.Tag2 = tags.tag2;
+            }
+            return rows;
+        }
+
+        public static SkillData[] ShippedRows() => WithShippedTags(new[]
         {
             Row(1, "강타", 1, "Enemy", "Instant", 0, 0, 0, "Target", 6, "TargetInRange", 0, "Damage", "Target", 2.2f, 0, "", 1, "None", "Target", 0, 0, "", 1),
             Row(2, "화염구", 2, "Enemy", "Projectile", 800, 1000, 150, "Target", 8, "TargetInRange", 0, "Damage", "Target", 1.4f, 0, "", 1, "None", "Target", 0, 0, "", 1),
@@ -164,7 +186,7 @@ namespace FantasyManager.Tests.EditMode
             Row(203, "서리 폭발", 203, "Enemy", "Projectile", 800, 0, 200, "Target", 10, "TargetInRange", 0, "Damage", "Target", 0.8f, 0, "", 1, "StatMod", "Target", 0, 3, "MoveSpeed", 0.6f),
             Row(204, "급소 찌르기", 204, "Enemy", "Instant", 0, 0, 0, "Target", 10, "TargetInRange", 0, "Damage", "Target", 1.5f, 0, "", 1, "None", "Target", 0, 0, "", 1, 50f, 2.5f),
             Row(205, "치유의 빛", 205, "Ally", "Instant", 300, 0, 300, "Caster", 12, "AllyHpBelow", 80, "Heal", "Target", 1.2f, 0, "", 1, "None", "Target", 0, 0, "", 1),
-        };
+        });
 
         public static SkillCatalog ShippedCatalog() => SkillCatalog.Build(new FakeGameData().Add(ShippedRows()));
     }

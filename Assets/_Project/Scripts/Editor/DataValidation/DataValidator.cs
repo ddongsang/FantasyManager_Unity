@@ -206,6 +206,11 @@ namespace FantasyManager.Editor
                 if (!IsEnumName<AlleleDominance>(r.Dominance, true, false))
                     Bad(o, T, r.Id, "Dominance", r.Dominance, "is not Dominant/Recessive");
 
+                // hero-roster §10.13 Q23: "{0}" (the hero's skill tags) only makes sense for SharedSkillCooldownDown.
+                if (!string.IsNullOrEmpty(r.Description) && r.Description.Contains("{0}") &&
+                    r.EffectType != nameof(LeaderEffectType.SharedSkillCooldownDown))
+                    o.Add(new DataIssue(false, $"{T}: Id={r.Id} Description contains '{{0}}' but EffectType is not SharedSkillCooldownDown."));
+
                 // Case-sensitive, None excluded (LeaderTraitDef.Resolve parity).
                 if (!IsEnumName<LeaderEffectType>(r.EffectType, false, true))
                 {
@@ -214,15 +219,22 @@ namespace FantasyManager.Editor
                 }
 
                 LeaderEffectType type = (LeaderEffectType)Enum.Parse(typeof(LeaderEffectType), r.EffectType, false);
-                if (type == LeaderEffectType.SkillKillRefund || type == LeaderEffectType.SkillCastRefund)
-                {
-                    if (!InRange(r.Param1, 0f, 1f)) Bad(o, T, r.Id, "Param1", r.Param1, $"must be within 0~1 for {type}");
-                }
-                if (type == LeaderEffectType.SkillCastRefund)
-                {
-                    if (!InRange(r.Param2, 0f, 1f)) Bad(o, T, r.Id, "Param2", r.Param2, $"must be within 0~1 for {type}");
-                }
+                // Same ranges as LeaderTraitDef.Resolve (hero-roster §10.3) — the runtime clamps, the import rejects.
+                CheckLeaderParam(o, r.Id, type, 1, r.Param1);
+                CheckLeaderParam(o, r.Id, type, 2, r.Param2);
             }
+        }
+
+        private static void CheckLeaderParam(List<DataIssue> o, int id, LeaderEffectType type, int param, float value)
+        {
+            if (!LeaderTraitDef.TryGetParamRange(type, param, out float min, out float max)) return;
+
+            bool whole = LeaderTraitDef.IsWholeNumberParam(type, param);
+            if (InRange(value, min, max) && (!whole || value == (float)Math.Floor(value))) return;
+
+            string range = max == float.MaxValue ? $"{min} or more" : $"within {min}~{max}";
+            string rule = whole ? "a whole number, " : string.Empty;
+            Bad(o, "LeaderTraitTable", id, "Param" + param, value, $"must be {rule}{range} for {type}");
         }
 
         // ── Tactic condition / action / default tactic / default hero role ─

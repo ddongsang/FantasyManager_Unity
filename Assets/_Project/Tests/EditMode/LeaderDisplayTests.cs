@@ -276,13 +276,151 @@ namespace FantasyManager.Tests.EditMode
         private static bool Has(uint mask, StatusIcon icon) => (mask & StatusIconRules.Bit(icon)) != 0u;
 
         [Test]
-        public void HealReceivedUp_IsLastSlot_Buff_AndCounted()
+        public void LeaderIcons_AreAppendedSlots_Buff_AndCounted()
         {
             Assert.AreEqual(8, (int)StatusIcon.HealReceivedUp);
-            Assert.AreEqual(9, StatusIconRules.IconCount);
-            Assert.GreaterOrEqual(StatusIconRules.MaxSlots, 6, "5 stat directions + HealReceivedUp can be lit together");
+            Assert.AreEqual(9, (int)StatusIcon.SkillCooldownDown, "appended last (hero-roster §10.6)");
+            Assert.AreEqual(10, StatusIconRules.IconCount);
+            Assert.GreaterOrEqual(StatusIconRules.MaxSlots, 6, "given, taken, attack, move, cooldown up + one leader icon");
             Assert.IsFalse(StatusIconRules.IsDebuff(StatusIcon.HealReceivedUp));
             Assert.AreEqual(StatusIconRules.BuffBorder, StatusIconRules.BorderColor(StatusIcon.HealReceivedUp));
+            Assert.IsFalse(StatusIconRules.IsDebuff(StatusIcon.SkillCooldownDown));
+            Assert.AreEqual(StatusIconRules.BuffBorder, StatusIconRules.BorderColor(StatusIcon.SkillCooldownDown));
+        }
+
+        // ── R3 leader effect icons (hero-roster §10.6) ───────────────────
+
+        private static SkillDef Tagged(int id, SkillTag tag1, SkillTag tag2 = SkillTag.None) =>
+            new SkillDef(id, id, "S" + id, SkillTargetSide.Enemy, SkillDelivery.Instant, 0f, 0f, 0f, RadiusCenter.Target,
+                10f, SkillAutoRule.TargetInRange, 0f, Fxs(Fx(SkillEffectType.Damage, power: 1f)),
+                tag1: tag1, tag2: tag2);
+
+        [Test]
+        public void MarkHighestHp_TakenUpOnTheMarkedHeroOnly_WhileTheOpposingLeaderLives()
+        {
+            HeroCombatant hunter = Unit("EL", 1, 500f);
+            HeroCombatant marked = Unit("M", 0, 0f);
+            HeroCombatant other = Unit("O", 0, 50f);
+            var all = new List<HeroCombatant> { hunter, marked, other };
+            LeaderSide foe = Lead(hunter, Def(LeaderEffectType.MarkHighestHp, 0.1f));
+
+            uint Marked(HeroCombatant self, HeroCombatant mark) => StatusIconRules.ComputeMask(true, self, in Neutral,
+                default(LeaderSide), in foe, mark, 0f, all, in Tuning);
+
+            Assert.IsTrue(Has(Marked(marked, marked), StatusIcon.DamageTakenUp));
+            Assert.IsFalse(Has(Marked(other, marked), StatusIcon.DamageTakenUp));
+            Assert.IsTrue(Has(Marked(other, other), StatusIcon.DamageTakenUp), "re-pick: the icon moves");
+            Assert.IsFalse(Has(Marked(marked, other), StatusIcon.DamageTakenUp));
+
+            hunter.CurrentHp = 0f;
+            Assert.IsFalse(Has(Marked(marked, marked), StatusIcon.DamageTakenUp), "leader dead = off");
+        }
+
+        [Test]
+        public void LeaderAttackCdAndEnemyMoveFactors_LightTheSpeedIcons()
+        {
+            HeroCombatant h = Unit("A", 0, 0f);
+            var all = new List<HeroCombatant> { h };
+
+            h.LeaderAttackCdMul = 0.92f; // BloodScent / SamePersonalityHaste
+            Assert.IsTrue(Has(Mask(h, default, 0f, all), StatusIcon.AttackSpeedUp));
+
+            h.LeaderAttackCdMul = 1f;
+            h.LeaderEnemyMoveMul = 0.9f; // SlowEnemyRanged
+            uint slowed = Mask(h, default, 0f, all);
+            Assert.IsTrue(Has(slowed, StatusIcon.MoveSpeedDown));
+            Assert.IsFalse(Has(slowed, StatusIcon.AttackSpeedUp));
+        }
+
+        [Test]
+        public void ProjectileDamageUp_GivenIcon_RangedAlliesOnly_WhileTheLeaderLives()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f);
+            HeroCombatant melee = Unit("M", 0, 10f);
+            HeroCombatant ranged = Unit("R", 0, 20f, projectileSpeed: 1000f);
+            var all = new List<HeroCombatant> { leader, melee, ranged };
+            LeaderSide side = Lead(leader, Def(LeaderEffectType.ProjectileDamageUp, 0.08f));
+
+            Assert.IsTrue(Has(Mask(ranged, in side, 0f, all), StatusIcon.DamageGivenUp));
+            Assert.IsFalse(Has(Mask(melee, in side, 0f, all), StatusIcon.DamageGivenUp));
+            leader.CurrentHp = 0f;
+            Assert.IsFalse(Has(Mask(ranged, in side, 0f, all), StatusIcon.DamageGivenUp));
+        }
+
+        [Test]
+        public void SkillDamageUp_GivenIcon_HeroesWithASkillOnly_WhileTheLeaderLives()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f);
+            HeroCombatant skilled = Unit("S", 0, 10f);
+            HeroCombatant plain = Unit("P", 0, 20f);
+            Equip(skilled, Tagged(1, SkillTag.Strike));
+            var all = new List<HeroCombatant> { leader, skilled, plain };
+            LeaderSide side = Lead(leader, Def(LeaderEffectType.SkillDamageUp, 0.1f));
+
+            Assert.IsTrue(Has(Mask(skilled, in side, 0f, all), StatusIcon.DamageGivenUp));
+            Assert.IsFalse(Has(Mask(plain, in side, 0f, all), StatusIcon.DamageGivenUp));
+            leader.CurrentHp = 0f;
+            Assert.IsFalse(Has(Mask(skilled, in side, 0f, all), StatusIcon.DamageGivenUp));
+        }
+
+        [Test]
+        public void SharedSkillCooldownDown_Icon_OnTagMatchingAlliesAndTheLeader()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f);
+            HeroCombatant match = Unit("M", 0, 10f);
+            HeroCombatant other = Unit("O", 0, 20f);
+            Equip(leader, Tagged(16, SkillTag.Dark, SkillTag.Debuff));
+            Equip(match, Tagged(17, SkillTag.Dark, SkillTag.Heal));
+            Equip(other, Tagged(1, SkillTag.Strike), cls: Tagged(201, SkillTag.Dark)); // class slot does not count
+            var all = new List<HeroCombatant> { leader, match, other };
+            LeaderSide side = Lead(leader, Def(LeaderEffectType.SharedSkillCooldownDown, 0.15f));
+
+            Assert.IsTrue(Has(Mask(leader, in side, 0f, all), StatusIcon.SkillCooldownDown));
+            Assert.IsTrue(Has(Mask(match, in side, 0f, all), StatusIcon.SkillCooldownDown));
+            Assert.IsFalse(Has(Mask(other, in side, 0f, all), StatusIcon.SkillCooldownDown));
+            leader.CurrentHp = 0f;
+            Assert.IsFalse(Has(Mask(match, in side, 0f, all), StatusIcon.SkillCooldownDown));
+        }
+
+        [Test]
+        public void SkillCooldownIcons_ForcedMarchWithSharedCd_ShowOnlyTheNetDirection()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f);
+            Equip(leader, Tagged(1, SkillTag.Strike));
+            var all = new List<HeroCombatant> { leader };
+            LeaderSide side = Lead(leader, Def(LeaderEffectType.SharedSkillCooldownDown, 0.15f));
+
+            leader.TacticSkillCdMul = 1.25f; // 1.25 x 0.85 = 1.0625 → up only
+            uint up = Mask(leader, in side, 0f, all);
+            Assert.IsTrue(Has(up, StatusIcon.SkillCooldownUp));
+            Assert.IsFalse(Has(up, StatusIcon.SkillCooldownDown));
+
+            leader.TacticSkillCdMul = 1f; // 0.85 → down only
+            uint down = Mask(leader, in side, 0f, all);
+            Assert.IsTrue(Has(down, StatusIcon.SkillCooldownDown));
+            Assert.IsFalse(Has(down, StatusIcon.SkillCooldownUp));
+
+            leader.TacticSkillCdMul = 1f / 0.85f; // product ~1 → neither
+            uint flat = Mask(leader, in side, 0f, all);
+            Assert.IsFalse(Has(flat, StatusIcon.SkillCooldownUp));
+            Assert.IsFalse(Has(flat, StatusIcon.SkillCooldownDown));
+        }
+
+        [Test]
+        public void LeaderTakenDownAndRangedTakenDown_TakenDownIcon_OnTheirTargets()
+        {
+            HeroCombatant leader = Unit("L", 0, 0f);
+            HeroCombatant melee = Unit("M", 0, 10f);
+            HeroCombatant ranged = Unit("R", 0, 20f, projectileSpeed: 1000f);
+            var all = new List<HeroCombatant> { leader, melee, ranged };
+
+            LeaderSide banner = Lead(leader, Def(LeaderEffectType.LeaderTakenDown, 0.15f));
+            Assert.IsTrue(Has(Mask(leader, in banner, 0f, all), StatusIcon.DamageTakenDown));
+            Assert.IsFalse(Has(Mask(melee, in banner, 0f, all), StatusIcon.DamageTakenDown));
+
+            LeaderSide cover = Lead(leader, Def(LeaderEffectType.RangedTakenDown, 0.1f));
+            Assert.IsTrue(Has(Mask(ranged, in cover, 0f, all), StatusIcon.DamageTakenDown));
+            Assert.IsFalse(Has(Mask(melee, in cover, 0f, all), StatusIcon.DamageTakenDown));
         }
 
         [Test]
@@ -422,6 +560,23 @@ namespace FantasyManager.Tests.EditMode
             Assert.IsFalse(FloatingTextRules.LeaderEffectShowsHeal(LeaderEffectType.HealReceivedUp));
             Assert.IsFalse(FloatingTextRules.ShouldShowHeal(0.4f), "< 0.5 skipped as for any heal");
             Assert.IsTrue(FloatingTextRules.ShouldShowHeal(12f));
+        }
+
+        [Test]
+        public void HealShareAndSacrificeHeal_ShowAsHealNumbers_NoNewFloatingText()
+        {
+            Assert.IsTrue(FloatingTextRules.LeaderEffectShowsHeal(LeaderEffectType.HealShare));
+            Assert.IsTrue(FloatingTextRules.LeaderEffectShowsHeal(LeaderEffectType.SacrificeHeal));
+            Assert.IsFalse(FloatingTextRules.LeaderEffectShowsHeal(LeaderEffectType.SharedSkillCooldownDown),
+                "its amount is seconds, not HP");
+            Assert.IsFalse(FloatingTextRules.ShouldShowHeal(0f), "a full-HP recipient shows nothing");
+            foreach (LeaderEffectType t in new[]
+            {
+                LeaderEffectType.OpTacticAmplify, LeaderEffectType.MarkHighestHp, LeaderEffectType.SacrificeHeal,
+            })
+            {
+                Assert.AreEqual(FloatingTextKind.None, FloatingTextRules.DecideLeaderProc(t), t.ToString());
+            }
         }
 
         [Test]

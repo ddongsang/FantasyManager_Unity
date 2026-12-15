@@ -40,20 +40,9 @@ namespace FantasyManager.Combat
                 Enum.TryParse(name, ignoreCase: false, out LeaderEffectType type) &&
                 Enum.IsDefined(typeof(LeaderEffectType), type) && type != LeaderEffectType.None)
             {
-                float p1 = row.Param1;
-                float p2 = row.Param2;
-                // Fractions are 0~1; out of range → clamp + Warn (a range check over all data belongs to the separate
-                // data validator). §7.4 — SkillKillRefund P1 = the refunded fraction. §7.4.1 — SkillCastRefund P1 = the
-                // chance, P2 = the cooldown reduction.
-                if (type == LeaderEffectType.SkillKillRefund)
-                {
-                    p1 = ClampFraction(p1, row.Id, type, "Param1");
-                }
-                else if (type == LeaderEffectType.SkillCastRefund)
-                {
-                    p1 = ClampFraction(p1, row.Id, type, "Param1");
-                    p2 = ClampFraction(p2, row.Id, type, "Param2");
-                }
+                // Out of range → clamp + Warn (the import validator reports the same ranges as Errors).
+                float p1 = ClampParam(row.Param1, row.Id, type, 1);
+                float p2 = ClampParam(row.Param2, row.Id, type, 2);
                 return new LeaderTraitDef(row.Id, type, p1, p2, row.Param3);
             }
 
@@ -61,13 +50,77 @@ namespace FantasyManager.Combat
             return null;
         }
 
-        // 0~1 inclusive kept as is; outside (or NaN) → Warn + clamp (NaN → 0).
-        private static float ClampFraction(float v, int id, LeaderEffectType type, string column)
+        /// <summary>
+        /// Allowed range (inclusive) of Param<paramref name="param"/> (1 or 2) for an effect — the one table both
+        /// <see cref="Resolve"/> and the import validator read (deck-leader §7.4 / §7.4.1, hero-roster §10.3).
+        /// <paramref name="max"/> = float.MaxValue means no upper bound. false = that param is not range-checked
+        /// (unused, or effects 1·2·4·5·6·7·8, deliberately left unchecked).
+        /// </summary>
+        public static bool TryGetParamRange(LeaderEffectType type, int param, out float min, out float max)
         {
-            if (v >= 0f && v <= 1f) return v;
-            float clamped = v > 1f ? 1f : 0f; // NaN → 0
-            Log.Warn($"[Combat] LeaderTraitTable Id={id}: {type} {column} {v} outside 0~1 — clamped to {clamped}.");
-            return clamped;
+            min = 0f;
+            max = 1f;
+            switch (type)
+            {
+                case LeaderEffectType.SkillKillRefund:      // P1 = the refunded fraction
+                case LeaderEffectType.LeaderTakenDown:
+                case LeaderEffectType.RangedTakenDown:
+                case LeaderEffectType.SlowEnemyRanged:
+                case LeaderEffectType.HealShare:
+                    return param == 1;
+                case LeaderEffectType.SkillCastRefund:      // P1 = the chance, P2 = the cooldown reduction
+                    return param == 1 || param == 2;
+                case LeaderEffectType.OpTacticAmplify:      // P1 = multiplier >= 1, P2 = HP ratio
+                    if (param == 1)
+                    {
+                        min = 1f;
+                        max = float.MaxValue;
+                    }
+                    return param == 1 || param == 2;
+                case LeaderEffectType.MarkHighestHp:
+                case LeaderEffectType.ProjectileDamageUp:
+                case LeaderEffectType.SkillDamageUp:
+                    max = float.MaxValue;
+                    return param == 1;
+                case LeaderEffectType.BloodScent:           // P2 = enemy HP ratio threshold
+                    if (param == 1) max = 0.95f;            // TODO(tuning): provisional upper bound (§10.3)
+                    return param == 1 || param == 2;
+                case LeaderEffectType.SamePersonalityHaste:
+                case LeaderEffectType.SharedSkillCooldownDown:
+                    max = 0.95f;                            // TODO(tuning): provisional upper bound (§10.3)
+                    return param == 1;
+                case LeaderEffectType.SacrificeHeal:        // P2 = uses per round (whole number >= 1)
+                    if (param == 2)
+                    {
+                        min = 1f;
+                        max = float.MaxValue;
+                    }
+                    return param == 1 || param == 2;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>true = the param is a count: <see cref="Resolve"/> rounds it down, the validator rejects a fraction.</summary>
+        public static bool IsWholeNumberParam(LeaderEffectType type, int param) =>
+            type == LeaderEffectType.SacrificeHeal && param == 2;
+
+        // In range kept as is; otherwise Warn + clamp (NaN → min). A count is rounded down first.
+        private static float ClampParam(float v, int id, LeaderEffectType type, int param)
+        {
+            if (!TryGetParamRange(type, param, out float min, out float max)) return v;
+
+            float result = IsWholeNumberParam(type, param) ? (float)Math.Floor(v) : v;
+            if (!(result >= min)) result = min;
+            else if (result > max) result = max;
+
+            if (result != v)
+            {
+                string range = max == float.MaxValue ? $"{min} or more" : $"{min}~{max}";
+                string rule = IsWholeNumberParam(type, param) ? "a whole number, " : string.Empty;
+                Log.Warn($"[Combat] LeaderTraitTable Id={id}: {type} Param{param} {v} outside {rule}{range} — clamped to {result}.");
+            }
+            return result;
         }
 
         public override string ToString() => $"{EffectType}#{Id}({P1}, {P2}, {P3})";

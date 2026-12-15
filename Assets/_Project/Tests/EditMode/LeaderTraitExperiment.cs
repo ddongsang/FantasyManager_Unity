@@ -62,6 +62,10 @@ namespace FantasyManager.Tests.EditMode
         private static readonly int[] AllArcher = { 2, 2, 2, 2, 2 };
         private static readonly int[] Melee = { 1, 6, 4, 7, 8 };
 
+        // hero-roster R3d: the support mix gives M1 (same personality 충동 as the leader's ally) / M2 (shared Strike tag) /
+        // J2 (priests) something to act on; the 5-archer mirror makes every ally share personality and skill tag.
+        private static readonly int[] Support = { 4, 7, 5, 8, 1 };
+
         private static readonly (string name, int[] a, int[] b)[] Matchups =
         {
             ("원거리 혼성 미러", Ranged, Ranged),
@@ -70,21 +74,39 @@ namespace FantasyManager.Tests.EditMode
             ("근접 중심(A) vs 궁수만 5(B)", Melee, AllArcher),
         };
 
-        // LeaderTraitTable ids 1~8 and their effects (spec §3.1) — asserted against the loaded table.
+        // R3 (ids 9~20) matchups = the four above + two that exercise the conditional effects (hero-roster §10.12).
+        private static readonly (string name, int[] a, int[] b)[] MatchupsR3 =
+        {
+            Matchups[0], Matchups[1], Matchups[2], Matchups[3],
+            ("지원 혼성(A) vs 원거리 혼성(B)", Support, Ranged),
+            ("궁수만 5 미러", AllArcher, AllArcher),
+        };
+
+        // LeaderTraitTable ids 1~20 and their effects (spec §3.1, hero-roster §10.2) — asserted against the loaded table.
         // Id 3 = 마력 순환 (SkillCastRefund) since 2026-11-25 (replaces 연쇄 마법 / SkillKillRefund, spec §7.4.1).
+        private const int TraitCount = 20;
         private static readonly LeaderEffectType[] TraitEffects =
         {
             LeaderEffectType.MeleeDamageUp, LeaderEffectType.OpeningRush, LeaderEffectType.SkillCastRefund,
             LeaderEffectType.KillHeal, LeaderEffectType.HealReceivedUp, LeaderEffectType.LeaderAuraTakenDown,
             LeaderEffectType.ExecuteDamageUp, LeaderEffectType.GuardOath,
+            LeaderEffectType.OpTacticAmplify, LeaderEffectType.LeaderTakenDown, LeaderEffectType.MarkHighestHp,
+            LeaderEffectType.BloodScent, LeaderEffectType.SlowEnemyRanged, LeaderEffectType.ProjectileDamageUp,
+            LeaderEffectType.RangedTakenDown, LeaderEffectType.SamePersonalityHaste, LeaderEffectType.SkillDamageUp,
+            LeaderEffectType.SharedSkillCooldownDown, LeaderEffectType.HealShare, LeaderEffectType.SacrificeHeal,
         };
 
         private static readonly string[] TraitNames =
-            { "선봉 맹세", "기선 제압", "마력 순환", "전리품 사냥꾼", "축복", "깃발 아래로", "사냥 본능", "수호 맹세" };
+        {
+            "선봉 맹세", "기선 제압", "마력 순환", "전리품 사냥꾼", "축복", "깃발 아래로", "사냥 본능", "수호 맹세",
+            "명령 전달", "불굴의 기수", "사냥감 지목", "피 냄새", "발묶기", "바람 가르기", "후열 엄호", "한마음",
+            "주문 증폭", "같은 가르침", "생명 순환", "희생의 깃발",
+        };
 
         private static bool HasProc(LeaderEffectType t) =>
             t == LeaderEffectType.GuardOath || t == LeaderEffectType.KillHeal ||
-            t == LeaderEffectType.SkillCastRefund || t == LeaderEffectType.SkillKillRefund;
+            t == LeaderEffectType.SkillCastRefund || t == LeaderEffectType.SkillKillRefund ||
+            t == LeaderEffectType.OpTacticAmplify; // R3: F1 Preserve = a proc count (no amount)
 
         // ── context ──────────────────────────────────────────────────────
         private sealed class Ctx
@@ -93,7 +115,7 @@ namespace FantasyManager.Tests.EditMode
             public SkillCatalog Skills;
             public CombatTuning Tuning;
             public TeamTacticTuning Tt;
-            public LeaderTraitDef[] Traits;     // index 0..7 = trait ids 1..8
+            public LeaderTraitDef[] Traits;     // index 0..19 = trait ids 1..20
         }
 
         private static Ctx Load()
@@ -107,10 +129,10 @@ namespace FantasyManager.Tests.EditMode
                 Skills = SkillCatalog.Build(data),
                 Tuning = CombatTuning.Resolve(data),
                 Tt = TeamTacticTuning.Resolve(data),
-                Traits = new LeaderTraitDef[8],
+                Traits = new LeaderTraitDef[TraitCount],
             };
             LeaderTraitCatalog cat = LeaderTraitCatalog.Build(data);
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < TraitCount; i++)
             {
                 c.Traits[i] = cat.Find(i + 1);
                 Assert.IsNotNull(c.Traits[i], $"LeaderTraitTable id {i + 1} did not resolve");
@@ -122,13 +144,31 @@ namespace FantasyManager.Tests.EditMode
         // ── observer ─────────────────────────────────────────────────────
         private sealed class LeaderCounter : ISimObserver, ILeaderObserver
         {
-            public readonly long[] Effect = new long[16];
-            public readonly long[] Proc = new long[16];
+            public readonly long[] Effect = new long[32];
+            public readonly long[] Proc = new long[32];
+            // R3d: events whose subject is NOT the leader (M2 needs allies sharing a tag, not just the leader itself).
+            public readonly long[] EffectOther = new long[32];
+            // R3d: effects that only change a factor send no event — polled once per tick. Hero-ticks, not matches.
+            public long FactorAllyAttack;   // a living non-leader hero with LeaderAttackCdMul != 1 (BloodScent / SamePersonalityHaste)
+            public long FactorEnemyMove;    // a living hero with LeaderEnemyMoveMul != 1 (SlowEnemyRanged)
+            public void Poll(List<HeroCombatant> all)
+            {
+                foreach (HeroCombatant h in all)
+                {
+                    if (!h.IsAlive) continue;
+                    bool leader = h.HeroId == "T0_0" || h.HeroId == "T1_0";
+                    if (!leader && h.LeaderAttackCdMul != 1f) FactorAllyAttack++;
+                    if (h.LeaderEnemyMoveMul != 1f) FactorEnemyMove++;
+                }
+            }
             public void OnAttackStarted(HeroCombatant attacker, HeroCombatant target, float flightSeconds) { }
             public void OnAttackResolved(HeroCombatant attacker, HeroCombatant target, in AttackResult result) { }
             public void OnHeroDied(HeroCombatant hero) { }
-            public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount) =>
+            public void OnLeaderEffect(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type, float amount)
+            {
                 Effect[(int)type]++;
+                if (!ReferenceEquals(subject, leader)) EffectOther[(int)type]++;
+            }
             public void OnLeaderProc(HeroCombatant leader, HeroCombatant subject, LeaderEffectType type) =>
                 Proc[(int)type]++;
         }
@@ -215,7 +255,7 @@ namespace FantasyManager.Tests.EditMode
             {
                 var sim = new CombatSimulation(all, CombatRng.ForRound(seed, round), TickInterval, RoundLength,
                     counter, hold, hold, c.Tuning, tactics[0], tactics[1], tt, CombatRng.TieFirstTeam(seed, round));
-                while (!sim.Tick()) { }
+                while (!sim.Tick()) counter?.Poll(all);
                 r = sim.Result;
                 if (r.Reason == RoundEndReason.TeamWiped) break;
                 if (interim && round < MaxRounds - 1)
@@ -255,57 +295,133 @@ namespace FantasyManager.Tests.EditMode
         }
 
         // ── 0. Sanity ────────────────────────────────────────────────────
+        // What "the effect fired" means per effect (R3d, hero-roster §10.12 "먼저 발동 횟수 확인"):
+        //   BloodScent / SamePersonalityHaste = hero-ticks where a NON-leader ally had the attack factor (the leader alone
+        //   would hide a missing condition); SlowEnemyRanged = hero-ticks with the enemy move factor; SharedSkillCooldownDown =
+        //   events whose subject is NOT the leader (an ally with a shared tag); the rest = OnLeaderEffect events.
+        //   OpTacticAmplify counts its Preserve procs too (a proc carries no amount).
+        private static void FireCounts(LeaderCounter k, LeaderEffectType t, out long main, out long proc)
+        {
+            proc = k.Proc[(int)t];
+            switch (t)
+            {
+                case LeaderEffectType.BloodScent:
+                case LeaderEffectType.SamePersonalityHaste:
+                    main = k.FactorAllyAttack;
+                    break;
+                case LeaderEffectType.SlowEnemyRanged:
+                    main = k.FactorEnemyMove;
+                    break;
+                case LeaderEffectType.SharedSkillCooldownDown:
+                    main = k.EffectOther[(int)t];
+                    break;
+                default:
+                    main = k.Effect[(int)t];
+                    break;
+            }
+        }
+
+        private static bool Dead(LeaderEffectType t, long main, long proc) =>
+            t == LeaderEffectType.OpTacticAmplify ? main + proc == 0
+                : main == 0 || (HasProc(t) && proc == 0);
+
         /// <summary>
-        /// Does each of the 8 leader effects fire in every matchup? 4 matchups x 8 effects, 20 matches per cell,
-        /// effect on side A's leader, both sides ForcedMarch/FocusFire, no interim. Counts ILeaderObserver events.
-        /// Report: Logs/cli/leader-sanity.md.
+        /// Does each of the 8 leader effects (ids 1~8) fire in every matchup? 4 matchups x 8 effects, 20 matches per cell,
+        /// effect on side A's leader, both sides ForcedMarch/FocusFire, no interim. Report: Logs/cli/leader-sanity.md.
         /// </summary>
         [Test, Timeout(3600000)]
-        public void RunLeaderTraitSanity()
+        public void RunLeaderTraitSanity() =>
+            SanityCore(0, 8, Matchups, "leader-sanity.md", "deck-leader §10, 사전 점검");
+
+        /// <summary>
+        /// R3d: the same check for the 12 R3 effects (ids 9~20) over six matchups, plus F1 per 운영 tactic.
+        /// Report: Logs/cli/leader-sanity-r3.md.
+        /// </summary>
+        [Test, Timeout(3600000)]
+        public void RunLeaderTraitSanityR3() =>
+            SanityCore(8, 12, MatchupsR3, "leader-sanity-r3.md", "hero-roster §10.12 R3d, 사전 점검");
+
+        private void SanityCore(int first, int count, (string name, int[] a, int[] b)[] matchups, string outFile, string title)
         {
             Ctx c = Load();
-            int cells = Matchups.Length * 8;
-            Announce("RunLeaderTraitSanity", cells, SanitySeeds * 2);
+            int cells = matchups.Length * count;
+            Announce(title, cells, SanitySeeds * 2);
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
             var sb = new StringBuilder();
-            sb.AppendLine("# 리더 효과 발동 확인 (deck-leader §10, 사전 점검)");
+            sb.AppendLine($"# 리더 효과 발동 확인 ({title})");
             sb.AppendLine();
-            sb.AppendLine($"- 대전 4 x 효과 8 = {cells}칸, 칸당 {SanitySeeds * 2}판(시드 {SanitySeeds} x 양쪽 진영). 효과는 A쪽 리더(`T{{team}}_0`)에만. 양 팀 강행군·일점사, 임시 리더 없음.");
-            sb.AppendLine("- 표 = `OnLeaderEffect` 횟수 / `OnLeaderProc` 횟수(proc이 있는 효과만: 마력 순환·전리품 사냥꾼·수호 맹세). 0이면 ❌.");
+            sb.AppendLine($"- 대전 {matchups.Length} x 효과 {count} = {cells}칸, 칸당 {SanitySeeds * 2}판(시드 {SanitySeeds} x 양쪽 진영). 효과는 A쪽 리더(`T{{team}}_0`)에만. 양 팀 강행군·일점사, 임시 리더 없음.");
+            sb.AppendLine("- 표 = 발동 횟수(효과별 기준은 코드 주석 `FireCounts`) — 피 냄새·한마음 = 리더 아닌 아군의 틱 수, 발묶기 = 적 영웅 틱 수, 같은 가르침 = 리더 아닌 아군 대상 이벤트 수, 그 밖 = `OnLeaderEffect` 횟수. proc이 있는 효과는 `횟수 / proc 횟수`. 0이면 ❌.");
             sb.AppendLine();
             var head = new StringBuilder("| 대전 |");
             var sep = new StringBuilder("|---|");
-            for (int e = 0; e < 8; e++) { head.Append($" {e + 1} {TraitNames[e]} |"); sep.Append("---|"); }
+            for (int e = first; e < first + count; e++) { head.Append($" {e + 1} {TraitNames[e]} |"); sep.Append("---|"); }
             sb.AppendLine(head.ToString());
             sb.AppendLine(sep.ToString());
 
             int zero = 0;
-            for (int m = 0; m < Matchups.Length; m++)
+            var zeroList = new List<string>();
+            for (int m = 0; m < matchups.Length; m++)
             {
-                var row = new StringBuilder($"| {Matchups[m].name} |");
-                for (int e = 0; e < 8; e++)
+                var row = new StringBuilder($"| {matchups[m].name} |");
+                for (int e = first; e < first + count; e++)
                 {
                     var counter = new LeaderCounter();
-                    PlayCell(c, Matchups[m].a, Matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
+                    PlayCell(c, matchups[m].a, matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
                         MoveTactic.ForcedMarch, OpTactic.FocusFire, c.Traits[e], false, c.Tt, SanitySeeds, counter, null);
                     LeaderEffectType t = TraitEffects[e];
-                    long ef = counter.Effect[(int)t], pr = counter.Proc[(int)t];
-                    bool hasProc = HasProc(t);
-                    bool bad = ef == 0 || (hasProc && pr == 0);
-                    if (bad) zero++;
-                    row.Append(hasProc ? $" {ef} / {pr}{(bad ? " ❌" : "")} |" : $" {ef}{(bad ? " ❌" : "")} |");
+                    FireCounts(counter, t, out long ef, out long pr);
+                    bool bad = Dead(t, ef, pr);
+                    if (bad) { zero++; zeroList.Add($"{matchups[m].name} × {e + 1} {TraitNames[e]}"); }
+                    row.Append(HasProc(t) ? $" {ef} / {pr}{(bad ? " ❌" : "")} |" : $" {ef}{(bad ? " ❌" : "")} |");
                 }
                 sb.AppendLine(row.ToString());
-                Debug.Log($"[Experiment] leader-sanity {Matchups[m].name} done — {watch.Elapsed.TotalMinutes:0.0} min");
+                Debug.Log($"[Experiment] {outFile} {matchups[m].name} done — {watch.Elapsed.TotalMinutes:0.0} min");
             }
+
+            if (first <= 8 && 8 < first + count) AppendOpTacticSanity(sb, c, matchups);
+
             sb.AppendLine();
             sb.AppendLine(zero == 0 ? "- 결과: 모든 칸에서 발동 ✅" : $"- 결과: 발동 0인 칸 {zero}개 ❌ — 그 대전에선 효과가 측정에 안 걸린다(조합에 해당 요소가 없음 등). 긴 측정 전에 확인.");
+            foreach (string z in zeroList) sb.AppendLine($"  - ❌ {z}");
             sb.AppendLine($"- 소요 {watch.Elapsed.TotalMinutes:0.0}분.");
 
-            string path = Path.Combine(OutDir(), "leader-sanity.md");
+            string path = Path.Combine(OutDir(), outFile);
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-            Debug.Log($"[Experiment] leader-sanity report written: {path} (zero cells: {zero})");
+            Debug.Log($"[Experiment] {outFile} report written: {path} (zero cells: {zero})");
+        }
+
+        // F1 acts on the 운영 slot: one row per 운영 tactic so the Preserve (proc) / AllIn / LastStand shares are seen
+        // separately (FocusFire is the main table). OpeningBurst only rewrites hero factors — no event to count.
+        private static void AppendOpTacticSanity(StringBuilder sb, Ctx c, (string name, int[] a, int[] b)[] matchups)
+        {
+            OpTactic[] ops = { OpTactic.Preserve, OpTactic.AllIn, OpTactic.LastStand };
+            string[] opNames = { "보존(proc)", "전력", "결사" };
+            sb.AppendLine();
+            sb.AppendLine("## 명령 전달(F1) — 운영 전술별 (A쪽 운영만 바꿈, B쪽은 일점사)");
+            sb.AppendLine();
+            var head = new StringBuilder("| 대전 |");
+            var sep = new StringBuilder("|---|");
+            foreach (string n in opNames) { head.Append($" {n} |"); sep.Append("---|"); }
+            sb.AppendLine(head.ToString());
+            sb.AppendLine(sep.ToString());
+            foreach (var mu in matchups)
+            {
+                var row = new StringBuilder($"| {mu.name} |");
+                for (int o = 0; o < ops.Length; o++)
+                {
+                    var counter = new LeaderCounter();
+                    PlayCell(c, mu.a, mu.b, MoveTactic.ForcedMarch, ops[o], MoveTactic.ForcedMarch, OpTactic.FocusFire,
+                        c.Traits[8], false, c.Tt, SanitySeeds, counter, null);
+                    long n = ops[o] == OpTactic.Preserve ? counter.Proc[(int)LeaderEffectType.OpTacticAmplify]
+                        : counter.Effect[(int)LeaderEffectType.OpTacticAmplify];
+                    row.Append($" {n}{(n == 0 ? " ❌" : string.Empty)} |");
+                }
+                sb.AppendLine(row.ToString());
+            }
+            sb.AppendLine();
+            sb.AppendLine("- 초반 폭발은 영웅 곱만 바뀌어 셀 이벤트가 없다 — 단위 테스트(`LeaderR3SimTests`)가 확인.");
         }
 
         // ── 1. §10.1 effects ─────────────────────────────────────────────
@@ -316,72 +432,105 @@ namespace FantasyManager.Tests.EditMode
         /// Report: Logs/cli/leader-effects.md.
         /// </summary>
         [Test, Timeout(14400000)]
-        public void RunLeaderTraitEffects()
+        public void RunLeaderTraitEffects() =>
+            EffectsCore(0, 8, Matchups, "leader-effects.md", "deck-leader §10.1");
+
+        /// <summary>
+        /// R3d: the same judgement for the 12 R3 effects (ids 9~20) over six matchups. A cell where the effect never fired
+        /// (see the sanity run) is left out of the judgement and marked — hero-roster §10.12.
+        /// Report: Logs/cli/leader-effects-r3.md.
+        /// </summary>
+        [Test, Timeout(14400000)]
+        public void RunLeaderTraitEffectsR3() =>
+            EffectsCore(8, 12, MatchupsR3, "leader-effects-r3.md", "hero-roster §10.12 R3d");
+
+        private void EffectsCore(int first, int count, (string name, int[] a, int[] b)[] matchups, string outFile, string title)
         {
             Ctx c = Load();
-            int cells = Matchups.Length * 9;
-            Announce("RunLeaderTraitEffects", cells, Seeds * 2);
+            int cells = matchups.Length * (count + 1);
+            Announce(title, cells, Seeds * 2);
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
-            var win = new float[Matchups.Length, 8];
-            var control = new float[Matchups.Length];
-            for (int m = 0; m < Matchups.Length; m++)
+            var win = new float[matchups.Length, count];
+            var fired = new bool[matchups.Length, count];
+            var control = new float[matchups.Length];
+            for (int m = 0; m < matchups.Length; m++)
             {
-                control[m] = PlayCell(c, Matchups[m].a, Matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
+                control[m] = PlayCell(c, matchups[m].a, matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
                     MoveTactic.ForcedMarch, OpTactic.FocusFire, null, false, c.Tt, Seeds, null, null);
-                for (int e = 0; e < 8; e++)
-                    win[m, e] = PlayCell(c, Matchups[m].a, Matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
-                        MoveTactic.ForcedMarch, OpTactic.FocusFire, c.Traits[e], false, c.Tt, Seeds, null, null);
-                Debug.Log($"[Experiment] leader-effects {Matchups[m].name} done — {watch.Elapsed.TotalMinutes:0.0} min");
+                for (int k = 0; k < count; k++)
+                {
+                    int e = first + k;
+                    var counter = new LeaderCounter();
+                    win[m, k] = PlayCell(c, matchups[m].a, matchups[m].b, MoveTactic.ForcedMarch, OpTactic.FocusFire,
+                        MoveTactic.ForcedMarch, OpTactic.FocusFire, c.Traits[e], false, c.Tt, Seeds, counter, null);
+                    FireCounts(counter, TraitEffects[e], out long ef, out long pr);
+                    fired[m, k] = !Dead(TraitEffects[e], ef, pr);
+                }
+                Debug.Log($"[Experiment] {outFile} {matchups[m].name} done — {watch.Elapsed.TotalMinutes:0.0} min");
             }
 
             var sb = new StringBuilder();
-            sb.AppendLine("# 리더 효과 개별 확인 (deck-leader §10.1)");
+            sb.AppendLine($"# 리더 효과 개별 확인 ({title})");
             sb.AppendLine();
-            sb.AppendLine($"- 대전 4 x (효과 8 + 대조 1) = {cells}칸, 칸당 {Seeds * 2}판(시드 {Seeds} x 양쪽 진영, §6.8 동전, 최대 {MaxRounds}라운드, 이월). 양 팀 강행군·일점사. 효과 = A쪽 리더에만, B쪽 리더는 효과 없음. 임시 리더 없음. 잡음 ±{Noise:0}%p.");
-            sb.AppendLine($"- 판정(TODO 잠정, spec §10.1 2026-11-25): 효과 쪽(A) 승률이 같은 대전의 대조 칸 대비 ±{DeltaTol:0}%p 이내면 통과(4개 대전 모두). 미러에서는 42~58%와 같다.");
+            sb.AppendLine($"- 대전 {matchups.Length} x (효과 {count} + 대조 1) = {cells}칸, 칸당 {Seeds * 2}판(시드 {Seeds} x 양쪽 진영, §6.8 동전, 최대 {MaxRounds}라운드, 이월). 양 팀 강행군·일점사. 효과 = A쪽 리더에만, B쪽 리더는 효과 없음. 임시 리더 없음. 잡음 ±{Noise:0}%p.");
+            sb.AppendLine($"- 판정(TODO 잠정, spec §10.1 2026-11-25): 효과 쪽(A) 승률이 같은 대전의 대조 칸 대비 ±{DeltaTol:0}%p 이내면 통과. **효과가 한 번도 발동하지 않은 칸은 판정에서 빼고 `—`로 표시**한다.");
             sb.AppendLine($"- 실행 {cells}칸, {watch.Elapsed.TotalMinutes:0}분.");
             sb.AppendLine();
             sb.AppendLine("## 대조 (효과 없음 양쪽)");
             sb.AppendLine();
             sb.AppendLine("| 대전 | A 승률 |");
             sb.AppendLine("|---|---|");
-            for (int m = 0; m < Matchups.Length; m++) sb.AppendLine($"| {Matchups[m].name} | {control[m]:0.0}% |");
+            for (int m = 0; m < matchups.Length; m++) sb.AppendLine($"| {matchups[m].name} | {control[m]:0.0}% |");
             sb.AppendLine();
             sb.AppendLine("## 효과 쪽(A) 승률 (Δ = 대조 대비 %p) · 밴드 판정");
             sb.AppendLine();
             var head = new StringBuilder("| 대전 |");
             var sep = new StringBuilder("|---|");
-            for (int e = 0; e < 8; e++) { head.Append($" {e + 1} {TraitNames[e]} |"); sep.Append("---|"); }
+            for (int k = 0; k < count; k++) { head.Append($" {first + k + 1} {TraitNames[first + k]} |"); sep.Append("---|"); }
             sb.AppendLine(head.ToString());
             sb.AppendLine(sep.ToString());
-            var failed = new bool[8];
-            for (int m = 0; m < Matchups.Length; m++)
+            var failed = new bool[count];
+            var judged = new int[count];
+            for (int m = 0; m < matchups.Length; m++)
             {
-                var row = new StringBuilder($"| {Matchups[m].name} |");
-                for (int e = 0; e < 8; e++)
+                var row = new StringBuilder($"| {matchups[m].name} |");
+                for (int k = 0; k < count; k++)
                 {
-                    bool ok = Mathf.Abs(win[m, e] - control[m]) <= DeltaTol;
-                    if (!ok) failed[e] = true;
-                    row.Append($" {win[m, e]:0.0}% ({win[m, e] - control[m]:+0.0;-0.0;0.0}) {(ok ? "PASS" : "FAIL")} |");
+                    if (!fired[m, k])
+                    {
+                        row.Append($" {win[m, k]:0.0}% — (발동 0) |");
+                        continue;
+                    }
+                    bool ok = Mathf.Abs(win[m, k] - control[m]) <= DeltaTol;
+                    judged[k]++;
+                    if (!ok) failed[k] = true;
+                    row.Append($" {win[m, k]:0.0}% ({win[m, k] - control[m]:+0.0;-0.0;0.0}) {(ok ? "PASS" : "FAIL")} |");
                 }
                 sb.AppendLine(row.ToString());
             }
             sb.AppendLine();
-            sb.AppendLine("## 효과별 판정 (4개 대전 모두 대조 대비 ±8%p 안?)");
+            sb.AppendLine($"## 효과별 판정 (발동한 대전 모두 대조 대비 ±{DeltaTol:0}%p 안?)");
             sb.AppendLine();
-            sb.AppendLine("| 효과 | 최저 | 최고 | 판정 |");
-            sb.AppendLine("|---|---|---|---|");
-            for (int e = 0; e < 8; e++)
+            sb.AppendLine("| 효과 | 최저 | 최고 | 판정한 대전 수 | 판정 |");
+            sb.AppendLine("|---|---|---|---|---|");
+            for (int k = 0; k < count; k++)
             {
                 float lo = float.MaxValue, hi = float.MinValue;
-                for (int m = 0; m < Matchups.Length; m++) { lo = Mathf.Min(lo, win[m, e]); hi = Mathf.Max(hi, win[m, e]); }
-                sb.AppendLine($"| {e + 1} {TraitNames[e]} ({c.Traits[e]}) | {lo:0.0}% | {hi:0.0}% | {(failed[e] ? "FAIL" : "PASS")} |");
+                for (int m = 0; m < matchups.Length; m++)
+                {
+                    if (!fired[m, k]) continue;
+                    lo = Mathf.Min(lo, win[m, k]);
+                    hi = Mathf.Max(hi, win[m, k]);
+                }
+                string range = judged[k] == 0 ? "- | -" : $"{lo:0.0}% | {hi:0.0}%";
+                string verdict = judged[k] == 0 ? "측정 불가(발동 0)" : failed[k] ? "FAIL" : "PASS";
+                sb.AppendLine($"| {first + k + 1} {TraitNames[first + k]} ({c.Traits[first + k]}) | {range} | {judged[k]}/{matchups.Length} | {verdict} |");
             }
 
-            string path = Path.Combine(OutDir(), "leader-effects.md");
+            string path = Path.Combine(OutDir(), outFile);
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-            Debug.Log($"[Experiment] leader-effects report written: {path}");
+            Debug.Log($"[Experiment] {outFile} report written: {path}");
         }
 
         // ── 1b. §10.1.1 numeric variants ─────────────────────────────────
