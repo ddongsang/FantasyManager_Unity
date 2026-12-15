@@ -632,3 +632,9 @@
 ## 최근 완료 (moved 2026-12-15, 크기 상한)
 - 2026-12-06: **보기 전용 LICENSE** — 루트 `LICENSE`(All rights reserved, shnam), README 외부 에셋 표에 KayKit Forest Nature·Medieval Hexagon 추가, UI 아이콘 AI 생성 표기, 라이선스 절. **v0.1.0 Windows 릴리즈 준비** — `Editor/BuildTool`(메뉴·배치 모드, 출력은 저장소 밖 `../FantasyManager_Builds/v{버전}/`), 회사·제품명 shnam / FantasyManager(세이브 경로 변경), 초기 재화 체험용 상향(골드 1000000·젬 100000·티켓 1000·정수 1000, spec `acquisition.md` §3.4), 저장소 공개 전환·GitHub 보안 설정(Wiki 끔, 룰셋, Actions 제한). GitHub Release `v0.1.0` 게시(pre-release, Windows zip 51.9MB — 배포 폴더 `C:/Project/FantasyManager_Builds/`).
 - 2026-12-08: **맵 M6a·M6b 적 덱 스냅샷** — Data `EnemyDeckTableData`·`IEnemyDeckTableStatus`, `MatchAssembler` 적 덱 조립(`PickEnemyDeck`·`SelectLineup`), `MatchLauncher.StartFailure`·`MatchEntry` 실패 팝업, 편성 미리보기, Editor `EnemyDeckValidator`·`EnemyDeckExporter`·`EnemyDeckExportWindow`, `GeneratedDataCheck` 전체 검사·`MapValidator` 적 시작 칸 Warn, Editor asmdef → Meta, Match `InternalsVisibleTo(Editor)`, `EnemyDeck*Tests` 4개, 옛 CSV/JSON 삭제, `enemy-preset.md` SUPERSEDED. + M6c 초안 10개(Id 3~12, 1세대 기본 영웅, 좌측 = +Y).
+
+## 현재 집중 작업 (moved 2026-12-15)
+**(이전)** **영웅 풀 확장 R2b 스킬 이동 완료** (2026-12-11) — spec `hero-roster.md` §4. 스킬 8·10·13과 강화판 108·110·113, `MoveKind`/`MoveDistance`/`MoveSeconds` 열, 도착 지점 `SkillMove`, 자동 규칙 `TargetBeyond`·`EnemyWithin`, sim 비행 상태(`AirborneTurn`), Match 뷰 포물선·순간이동 자리 표시. 비행 중 라운드 종료 = 목표 지점으로 마침.
+
+## 미래의 나에게 메모 (moved 2026-12-15)
+- **다음 세션 시작점 (2026-12-11, 영웅 풀 R2b 끝)**: ➡️ R3 리더 효과 12종 — spec부터(`hero-roster.md` §9, `deck-leader.md` §4.2 효과별 sim 지점·`LeaderTraitTable` 행·`EffectType`·리더 바·아이콘 표시). 새 영웅이 가챠에 안 나오는 건 정상: `CharacterTable`·`GachaBannerCharTable`·`RecruitPoolTable`은 R4에서 12행씩 늘림(R3 리더 효과 행이 먼저 있어야 검증기가 통과, ⏸Q7 확률·⏸Q10 시작 영웅도 R4 spec에서). 이동 스킬 Play Mode 스모크도 R4. 영웅 겹침·면역 시스템은 막힘의 `[v2]` 항목.
