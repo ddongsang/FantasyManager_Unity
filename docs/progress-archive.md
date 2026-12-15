@@ -619,3 +619,16 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-11)
 - **다음 세션 시작점 (2026-12-10, 영웅 풀 R1 끝)**: ➡️ R2 스킬(spec `hero-roster.md` §3, 새 유전 스킬 9종 + `LifeSteal`, S4 필터 수정). 잊기 쉬운 것: 카탈로그 빌더는 다시 돌려도 안전(같은 Id는 덮어쓰기, 1~8번은 안 건드림). 석궁(13)·힐러 방패(19) 손 배치와 틴트는 TODO(smoke) — R4 Play Mode에서. 빌더가 새 에셋을 Addressable로 올리면 `Default Local Group.asset`이 바뀌니 같은 커밋에 넣을 것.
+
+## 최근 완료 (moved 2026-12-15)
+- 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`, 맵 `Backdrop`(Forest 숲 둘레·Fortress 성채 둘레 + 경기장 안팎 hex 바닥, Q17 — `BackdropBuilder`가 맵 프리팹 안 `Backdrop` 자식을 관리).
+
+## 현재 집중 작업 (moved 2026-12-15)
+**(이전)** **영웅 풀 확장 R2 스킬 완료** (2026-12-11) — spec `hero-roster.md` §3. 새 유전 스킬 9종(Id 9·11·12·14~19)과 강화판 9종(+100), `LifeSteal` 효과(흡혈 치유에 `HealReceivedUp` 적용, S10), S4 `HasHeal` 필터 수정, 투사체 Range 0 허용(S9). 영웅 상세 "변이" 칩, 브리딩 결과 칩 문구 "돌연변이"→"변이". 스킬 8·10·13(이동)은 R2b. **다음 = R2b 이동 스킬(§4).**
+
+## 미래의 나에게 메모 (moved 2026-12-15)
+- **다음 세션 시작점 (2026-12-11, 영웅 풀 R2 끝)**: ➡️ R2b 스킬 이동(spec `hero-roster.md` §4: Leap·Blink·Vault, 스킬 8·10·13, `MoveKind`·`MoveDistance`·`MoveSeconds` 열, `TargetBeyond`·`EnemyWithin` 자동 규칙, sim 비행 상태). 먼저 Editor에서 메뉴 `FantasyManager/Art/Build Skill Visual Catalog`를 한 번 돌려 새 스킬 9칸을 채울 것. 14~17번 스킬의 Range 0은 의도(기본 공격 사거리).
+
+## 최근 완료 (moved 2026-12-15, 크기 상한)
+- 2026-12-06: **보기 전용 LICENSE** — 루트 `LICENSE`(All rights reserved, shnam), README 외부 에셋 표에 KayKit Forest Nature·Medieval Hexagon 추가, UI 아이콘 AI 생성 표기, 라이선스 절. **v0.1.0 Windows 릴리즈 준비** — `Editor/BuildTool`(메뉴·배치 모드, 출력은 저장소 밖 `../FantasyManager_Builds/v{버전}/`), 회사·제품명 shnam / FantasyManager(세이브 경로 변경), 초기 재화 체험용 상향(골드 1000000·젬 100000·티켓 1000·정수 1000, spec `acquisition.md` §3.4), 저장소 공개 전환·GitHub 보안 설정(Wiki 끔, 룰셋, Actions 제한). GitHub Release `v0.1.0` 게시(pre-release, Windows zip 51.9MB — 배포 폴더 `C:/Project/FantasyManager_Builds/`).
+- 2026-12-08: **맵 M6a·M6b 적 덱 스냅샷** — Data `EnemyDeckTableData`·`IEnemyDeckTableStatus`, `MatchAssembler` 적 덱 조립(`PickEnemyDeck`·`SelectLineup`), `MatchLauncher.StartFailure`·`MatchEntry` 실패 팝업, 편성 미리보기, Editor `EnemyDeckValidator`·`EnemyDeckExporter`·`EnemyDeckExportWindow`, `GeneratedDataCheck` 전체 검사·`MapValidator` 적 시작 칸 Warn, Editor asmdef → Meta, Match `InternalsVisibleTo(Editor)`, `EnemyDeck*Tests` 4개, 옛 CSV/JSON 삭제, `enemy-preset.md` SUPERSEDED. + M6c 초안 10개(Id 3~12, 1세대 기본 영웅, 좌측 = +Y).

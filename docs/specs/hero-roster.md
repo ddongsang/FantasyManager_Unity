@@ -2,7 +2,7 @@
 
 > design: `docs/design/02-systems/hero-roster.md` (확정 2026-12-09). 이 문서는 단계별로 채운다.
 > **이번 판(2026-12-09) = R1 에셋 · R2 스킬 · R2b 이동.** R3 리더 · R4 영웅 · R5 성격 · R6 측정은 §9 자리만 잡아 두고, 앞 단계가 끝난 뒤 이어서 쓴다.
-> 상태: **R1·R2·R2b 확정 (사용자 2026-12-09)** — 수치는 전부 `TODO` 잠정. R1 구현 완료(2026-12-10), R2 구현 완료(2026-12-11), R2b 구현 완료(2026-12-11). 다음 = R3.
+> 상태: **R1·R2·R2b 확정 (사용자 2026-12-09)** — 수치는 전부 `TODO` 잠정. R1 구현 완료(2026-12-10), R2 구현 완료(2026-12-11), R2b 구현 완료(2026-12-11). **R3 spec 확정(사용자 2026-12-14) — §10**, ✅Q21·Q22 확정(2026-12-14), 구현 대기.
 
 ## 0. 범위
 
@@ -12,7 +12,7 @@
 | R1 에셋 | KayKit Skeletons · Fantasy Weapons 반입, `HeroVisualCatalog` 12칸 | ✅ §2 |
 | R2 스킬 | 이동 없는 새 유전 스킬 9종 + 강화판 | ✅ §3 |
 | R2b 이동 | 스킬 이동(도약·순간이동·이탈 도약) sim·뷰 + 스킬 3종 | ✅ §4 |
-| R3 리더 | 리더 효과 12종 | ⏸ §9 |
+| R3 리더 | 리더 효과 12종 + 스킬 태그(M2용) | ✅ §10 (확정 2026-12-14) |
 | R4 영웅 | `CharacterTable` 12행 + 가챠·영입 풀 | ⏸ §9 |
 | R5 성격 | 성격 효과 데이터·sim·영웅 상세 표시 | ⏸ §9 |
 | R6 측정 | design §7 | ⏸ §9 |
@@ -66,6 +66,7 @@
 | `ISkillObserver` 구현체 전부(뷰·통계·테스트 가짜) | 빈 `OnSkillMoved` 추가 | R2b |
 
 - asmdef·`manifest.json`·`ProjectSettings` 변경 없음.
+- R3 파일은 §10.11에 따로 둔다(`SkillTable` 태그 열 2개 `Tag1`·`Tag2` 포함 — 이동 열 3개 뒤 맨 끝).
 
 ---
 
@@ -416,12 +417,456 @@ void OnSkillMoved(HeroCombatant caster, SkillDef skill, SkillMoveKind kind, SimV
 - ⏸ **Q4 비행 높이 `H`·모션 속도** — decide-by: R2b Play Mode.
 - ⏸ **Q5 이동 스킬 수치(거리·쿨·시간)** — design D9 "가끔 넘는다". decide-by: R6 측정(이동 스킬 덱 vs 없는 덱, 두 맵).
 - ⏸ **Q6 아군 쪽 이동 스킬**(아군에게 뛰어가 보호 등) — 이번 범위 밖(검증기가 Enemy만 허용). decide-by: 다음 스킬 추가 때.
+- R3 질문(Q7~Q23)은 §10.13에 있다.
 
 ## 9. 다음 판에서 쓸 것 (R3~R6)
-- **R3 리더 효과 12종** — `deck-leader.md` §4.2 효과별 sim 지점·데이터(`LeaderTraitTable` 행·`EffectType`), 표시(리더 바·아이콘). design hero-roster §3.
+- **R3 리더 효과 12종** — **§10 (확정 2026-12-14)**. Open Questions는 §10.13(Q7~Q23).
 - **R4 영웅** — `CharacterTable` 12행(design §1.2), `GachaBannerCharTable`·`RecruitPoolTable` 확률·가중(⏸design Q7), 시작 영웅/`DebugStarterTeam`(⏸design Q10), R1 카탈로그 연결 확인 Play Mode.
 - **R5 성격** — 효과 데이터 위치(`PersonalityDominanceTable` 열 vs 새 표), AI 수치를 영웅별 배율로 바꾸는 지점(`Combat_EngageHoldMul`·`Combat_Reaction_Timeout_Seconds`·대형 오프셋·`Skill_InitialCooldown_Ratio`·`Combat_Backpedal_SpeedMul`), 능력치 배율 적용 지점(`CombatantFactory`)과 영웅 상세 표시가 같은 계산을 쓰게 하는 공용 함수, 골든 갱신 범위.
 - **R6 측정** — design §7 + 이 spec ⏸Q5.
 
+---
+
+## 10. R3 — 리더 효과 12종
+
+> 상태: **spec 확정 (사용자 2026-12-14)** — ❗Q7~Q16 결정 반영(§10.13). ✅Q21(Error)·Q22(열성)도 확정. design: hero-roster §3(배정·우열·등급), deck-leader design §4.2 카탈로그(F1·H1·G3·B4·G4·L4·A2·M1·L2·M2·J2·H2 행 — 2026-12-14 개정).
+> 기존 리더 규칙(deck-leader spec §7 — 쓰는 순간 리더 생존 확인 §7.0, 주는 건 합·받는 건 곱 §7.2, 처치 훅 §7.4, 치유 §7.5, 라운드 시작 순서 §7.7)을 **그대로 따르고**, 여기에는 새로 정하는 것만 적는다.
+> **이 단계에서 막혀 있는 것: 없음.** 남은 ⏸는 §10.13.
+
+### 10.0 범위
+- **포함**: `LeaderTraitTable` 9~20행, `LeaderEffectType` 12개, 해석(`LeaderTraitDef.Resolve`)·검증(`DataValidator`), **스킬 태그**(`SkillTable` 열 2개 — M2용, §10.2.1), sim 12종, 전투 중 표시, EditMode 테스트, 측정 계획.
+- **제외 — R4**: `CharacterTable.InitialLeaderTraitId` 연결(새 영웅 9~20 행과 같이 들어간다). 그래서 **R3가 끝나도 게임 화면에는 새 효과가 나오지 않는다** — 기존 8명의 리더 자질은 1~8이고 브리딩 풀에도 9~20이 없다. R3 검증 = EditMode + 측정 도구. Play Mode 확인은 R4(⏸Q19).
+- **배정 변경 (사용자 2026-12-14)**: 16 네크라 = ~~I1 세대의 무게~~ → **M1 한마음**. I1은 카탈로그에 미배정으로 남는다. B4는 "첫 피 냄새"(첫 처치 뒤) → **"피 냄새"**(HP 낮은 적이 있는 동안)로 바뀌고, H2 희생의 깃발도 "아군이 쓰러질 때마다" 효과로 새로 정했다. 지속 피해 리더(L1 독한 상처)는 지금 넣지 않는다 — DoT 스킬이 늘면 그때(카탈로그에 남김).
+- deck-leader spec §0.2 "카탈로그 미배정 35종 = 범위 밖"·§16 "[v2] 카탈로그 미배정 효과 구현 — 캐릭터 추가 때"의 실행이다. 나머지는 그대로 범위 밖.
+- 난수: **12종 모두 RNG를 쓰지 않는다.** 기존 시드 추첨 순서는 바뀌지 않는다(마력 순환 §7.4.1 그대로).
+
+### 10.1 확정한 해석 요약 (사용자 2026-12-14)
+| # | 효과 | 결정 | 질문 |
+|---|---|---|---|
+| R3-1 | F1 명령 전달 | 운영 전술의 **효과 쪽만** ×1.5, 대가는 그대로. 초반 폭발 = 폭발 구간만. **보존 = 후퇴 문턱 HP 40% → 50%**(후퇴 시간 6초 그대로) | ✅Q7 |
+| R3-2 | G3 사냥감 지목 | **최대 HP**가 가장 높은 살아 있는 적("탱커 사냥"). 그 적이 쓰러지면 **다음으로 최대 HP가 높은 살아 있는 적**으로 옮김. 동률 = 낮은 `TeamSlot` | ✅Q8 |
+| R3-3 | B4 **피 냄새** | **HP 비율 50% 이하인 살아 있는 적이 하나라도 있는 동안** 아군 공격 간격 −8%. 없으면 꺼짐. 매 틱 판정. 처치 훅 없음 | ✅Q9 |
+| R3-4 | L4 바람 가르기 | 투사체 = 기본 원거리 공격 착탄 + 투사체 스킬 착탄 피해. DoT·즉발·자기 대상 투사체 스킬 제외 | ✅Q10 |
+| R3-5 | L2 주문 증폭 | 스킬 피해 = **스킬 `Damage` 부품만**(즉발·투사체 모두). **DoT 제외** | ✅Q11 |
+| R3-6 | M1 한마음 (I1 대체) | 리더와 **발현 성격이 같은** 아군 공격 간격 −10%, 리더 포함 | ✅Q12 |
+| R3-7 | M2 같은 가르침 | **스킬 태그**: 리더 유전 스킬과 태그를 **하나 이상 공유**하는 유전 스킬을 가진 아군 — 유전 스킬 칸 쿨 −15%, 리더 포함, 시전 + 라운드 시작 초기 쿨 | ✅Q13 |
+| R3-8 | J2 생명 순환 | `ApplySkillHeal` 경로(치유 부품·흡혈)의 실제 회복량 × 20% → HP 비율 최저 다른 아군 | ✅Q14 |
+| R3-9 | H2 희생의 깃발 (새 효과) | 리더가 살아 있는 동안 **아군(리더 제외)이 쓰러질 때마다** 살아 있는 아군 최대 HP 5% 회복, 라운드당 3번까지 | ✅Q15 |
+| R3-10 | A2·G4 | "원거리" = `TeamTacticRules.IsRanged`(`ProjectileSpeed > 0`) — 사제 포함 | ✅Q16 |
+
+### 10.2 데이터 — `LeaderTraitTable.csv` 9~20행 (수치 전부 `TODO` 잠정)
+열·형식은 기존 그대로(deck-leader §3.1). `Id` = 그 효과를 들고 오는 영웅 Id(design §1.2·§3 순서). 수치는 카탈로그·사용자 결정 값에서 시작한다 — **기존 8종도 카탈로그 값이 +7~+33%p로 세서 측정으로 줄였다**(deck-leader §10.1.1). 이번에도 R6 측정으로 줄일 것을 전제로 한다(⏸Q18).
+
+```
+9,명령 전달,운영 전술의 효과 50% 강화 (예: 일점사 피해 10% → 15%) · 보존은 후퇴 문턱 HP 50%,OpTacticAmplify,1.5,0.5,0,Recessive
+10,불굴의 기수,리더가 받는 피해 15% 감소,LeaderTakenDown,0.15,0,0,Dominant
+11,사냥감 지목,최대 HP가 가장 높은 적이 받는 피해 10% 증가 (쓰러지면 다음 적),MarkHighestHp,0.1,0,0,Recessive
+12,피 냄새,HP 50% 이하인 적이 있으면 아군 공격 간격 8% 감소,BloodScent,0.08,0.5,0,Recessive
+13,발묶기,적 원거리 영웅의 이동 속도 10% 감소,SlowEnemyRanged,0.1,0,0,Recessive
+14,바람 가르기,아군 투사체(원거리 공격·투사체 스킬) 피해 8% 증가,ProjectileDamageUp,0.08,0,0,Dominant
+15,후열 엄호,원거리 아군이 받는 피해 10% 감소,RangedTakenDown,0.1,0,0,Dominant
+16,한마음,리더와 성격이 같은 아군 공격 간격 10% 감소,SamePersonalityHaste,0.1,0,0,Recessive
+17,주문 증폭,아군 스킬 피해 10% 증가 (지속 피해 제외),SkillDamageUp,0.1,0,0,Dominant
+18,같은 가르침,리더의 유전 스킬과 스킬 태그 {0}를 하나 이상 공유하는 아군의 유전 스킬 쿨 −15%,SharedSkillCooldownDown,0.15,0,0,Recessive
+19,생명 순환,아군이 받은 스킬 치유의 20%를 HP 비율이 가장 낮은 다른 아군도 회복,HealShare,0.2,0,0,Recessive
+20,희생의 깃발,아군이 쓰러질 때마다 살아 있는 아군이 최대 HP의 5% 회복 (라운드당 3번까지),SacrificeHeal,0.05,3,0,Recessive
+```
+
+| Id | 카탈로그 | `EffectType` | Param1 | Param2 | Param3 | 우열 | 등급 |
+|---|---|---|---|---|---|---|---|
+| 9 | F1 | `OpTacticAmplify` | 운영 효과 배율 1.5 | 보존 후퇴 문턱(HP 비율, 절대값) 0.5 | 0 | 열성 | ① |
+| 10 | H1 | `LeaderTakenDown` | 리더 받는 피해 감소 0.15 | 0 | 0 | 우성 | ① |
+| 11 | G3 | `MarkHighestHp` | 지목된 적 받는 피해 증가 0.1 | 0 | 0 | 열성 | ② |
+| 12 | B4 | `BloodScent` | 공격 간격 감소 0.08 | 적 HP 비율 문턱 0.5 | 0 | 열성 | ② |
+| 13 | G4 | `SlowEnemyRanged` | 적 원거리 이속 감소 0.1 | 0 | 0 | 열성 | ① |
+| 14 | L4 | `ProjectileDamageUp` | 투사체 주는 피해 0.08 | 0 | 0 | 우성 | ① |
+| 15 | A2 | `RangedTakenDown` | 원거리 아군 받는 피해 감소 0.1 | 0 | 0 | 우성 | ① |
+| 16 | M1 | `SamePersonalityHaste` | 공격 간격 감소 0.1 | 0 | 0 | 열성 (✅Q22) | ① |
+| 17 | L2 | `SkillDamageUp` | 스킬 주는 피해 0.1 | 0 | 0 | 우성 | ① |
+| 18 | M2 | `SharedSkillCooldownDown` | 쿨다운 감소율 0.15 | 0 | 0 | 열성 | ① |
+| 19 | J2 | `HealShare` | 나눠 주는 비율 0.2 | 0 | 0 | 열성 | ② |
+| 20 | H2 | `SacrificeHeal` | 회복 비율(최대 HP) 0.05 | 라운드당 최대 횟수 3 | 0 | 열성 | ② |
+
+- F1 Param2: 사용자 결정 "보존 문턱 40% → 50%"를 **절대값**으로 둔다(운영 배율 1.5를 문턱에 곱하면 60%가 되어 결정과 다르다). 수치 조정이 CSV만으로 되게 하려는 표현 방식이다.
+- 설명 문구는 편성 드롭다운·설명 영역·영웅 팝업·상세·브리딩 결과가 데이터에서 그대로 읽는다(코드 변경 없음). 문구는 Play Mode(R4)에서 다듬는다(`TODO`).
+- **enum** (`Combat/Leader/LeaderEnums.cs`) — 기존 값 뒤에 **맨 끝에** 이 순서로 붙인다(값 안정). 주석 번호 = `LeaderTraitTable` Id(기존 관례):
+  ```
+  OpTacticAmplify,          // 9  명령 전달
+  LeaderTakenDown,          // 10 불굴의 기수
+  MarkHighestHp,            // 11 사냥감 지목
+  BloodScent,               // 12 피 냄새
+  SlowEnemyRanged,          // 13 발묶기
+  ProjectileDamageUp,       // 14 바람 가르기
+  RangedTakenDown,          // 15 후열 엄호
+  SamePersonalityHaste,     // 16 한마음
+  SkillDamageUp,            // 17 주문 증폭
+  SharedSkillCooldownDown,  // 18 같은 가르침
+  HealShare,                // 19 생명 순환
+  SacrificeHeal,            // 20 희생의 깃발
+  ```
+- `CharacterTable.InitialLeaderTraitId`는 **R4**에서 9~20을 넣는다(이번에는 건드리지 않음). `DataValidator`의 "`CharacterTable` → 없는 리더 Id = 오류" 검사는 R3 행이 먼저 있으면 R4에서 그대로 통과한다(§0.1).
+
+#### 10.2.1 스킬 태그 — `SkillTable` 열 2개 (M2용, ✅Q13)
+- **열**: `Tag1`, `Tag2` — `SkillTable` **맨 끝**(R2b 이동 열 3개 뒤). 빈 칸 = 태그 없음.
+- **enum** (`Combat/Skills/SkillEnums.cs`, 새 enum):
+  ```
+  enum SkillTag { None, Strike, Shot, Fire, Dark, Poison, Heal, Protect, Buff, Debuff, Movement }
+  //              없음  타격   사격  화염  암흑  독     회복  보호     강화  약화    이동
+  ```
+- **DTO·임포터**: `SkillData`에 `string Tag1, Tag2`(맨 끝). `CsvToJsonImporter`의 `SkillTable` 열 목록 끝에 두 열(문자열, 빈 칸 허용). 옛 JSON에 필드가 없으면 빈 값 = 태그 없음.
+- **해석**: `SkillCatalog.Build`(조립 1회)가 이름 → `SkillTag`(대소문자 구분, 기존 이름 파싱 규칙). 빈 칸 = `None`. 모르는 이름 = Warn + `None`(검증기가 막으므로 실제로는 오지 않음). `SkillDef`에 `SkillTag Tag1, Tag2` + `bool SharesTagWith(SkillDef other)` = 두 스킬의 `None`이 아닌 태그 중 같은 것이 하나라도 있음.
+- **배정** (강화판 101~119 = 원본과 같음):
+  | Id | 스킬 | Tag1 | Tag2 |
+  |---|---|---|---|
+  | 1 | 강타 | Strike | |
+  | 2 | 화염구 | Fire | |
+  | 3 | 치유 | Heal | |
+  | 4 | 방어막 | Protect | |
+  | 5 | 가속 | Buff | |
+  | 6 | 독격 | Strike | Poison |
+  | 7 | 도발 | Protect | |
+  | 8 | 도약 강타 | Strike | Movement |
+  | 9 | 전투 함성 | Buff | |
+  | 10 | 그림자 걸음 | Strike | Movement |
+  | 11 | 연막 | Debuff | |
+  | 12 | 저격 | Shot | |
+  | 13 | 뒤로 도약 | Debuff | Movement |
+  | 14 | 독화살 비 | Shot | Poison |
+  | 15 | 화염 폭풍 | Fire | |
+  | 16 | 마력 약화 | Dark | Debuff |
+  | 17 | 생명 흡수 | Dark | Heal |
+  | 18 | 축복의 기도 | Buff | |
+  | 19 | 성역 | Heal | Protect |
+- 클래스 스킬(2xx 등 유전 스킬이 아닌 행)은 이번에 태그를 넣지 않는다 — M2는 유전 스킬 칸만 본다.
+- **검증 (`SkillDataValidator`)**:
+  | 조건 | 등급 |
+  |---|---|
+  | `Tag1`·`Tag2`가 10개 이름에 없음(`None` 글자 포함 — 태그 없음은 빈 칸으로) | Error |
+  | `Tag1`이 비었는데 `Tag2`가 있음 | Error |
+  | `Tag1 == Tag2` | Error |
+  | 강화판(Id − 100)의 태그 집합이 원본과 다름 | Error |
+  | 유전 기본 스킬(1~99)에 태그가 하나도 없음 | Error (✅Q21) — 같은 가르침이 절대 일치하지 않는 누락 |
+- 표시(영웅 상세·작전 편집에 태그 보이기)는 ✅Q23.
+
+### 10.3 해석·검증 — 수치 범위
+`LeaderTraitDef.Resolve`(조립 때 1회)와 `DataValidator.ValidateLeaderTrait`(Editor)가 **같은 범위**를 본다. 해석은 기존처럼 잘라서 쓰고 Warn, 검증기는 Error(배포 데이터 "오류 0" 유지).
+
+| 효과 | 칸 | 허용 범위 | 해석(`Resolve`) | 검증기 | 이유 |
+|---|---|---|---|---|---|
+| F1 | P1 | ≥ 1 | 1 미만(또는 NaN) → 1 + Warn | Error | 1 미만이면 운영 효과를 오히려 줄인다 |
+| F1 | P2 | 0~1 | 자름 + Warn | Error | HP 비율 |
+| G3·L4·L2 | P1 | ≥ 0 | 음수 → 0 + Warn | Error | 음수 = 피해 감소로 뒤집힘 |
+| H1·A2 | P1 | 0~1 | 0~1로 자름 + Warn | Error | 받는 항 바닥은 `max(0, 1 + t)`가 지키지만 1 넘는 값은 데이터 실수 |
+| B4·M1·M2 | P1 | 0~0.95 (`TODO` 상한) | 0~0.95로 자름 + Warn | Error | 1에 가까우면 공격 간격·쿨다운이 0에 가까워진다 |
+| B4 | P2 | 0~1 | 자름 + Warn | Error | HP 비율 |
+| G4 | P1 | 0~1 | 자름 + Warn | Error | 1 = 이속 0 |
+| J2·H2 | P1 | 0~1 | 자름 + Warn | Error | 비율 |
+| H2 | P2 | 1 이상의 정수 | 내림, 1 미만 → 1 + Warn | Error (정수가 아니거나 1 미만) | 라운드당 횟수 |
+
+- 기존 8종의 범위 규칙은 그대로(연쇄 마법·마력 순환만 0~1). 기존 1·2·6·7·8의 "자르지 않음"도 그대로 둔다 — 이번에 넓히지 않는다(의도적 예외).
+- 모르는 `EffectType` 이름 → 기존 그대로 Warn + 효과 없음.
+
+### 10.4 공통 sim 변경
+
+**런타임 필드**
+| 위치 | 필드 | 수명 | 용도 |
+|---|---|---|---|
+| `HeroCombatant` | `int PersonalityId` | 경기(조립) | M1 — 플레이어·적 덱 = `HeroInfo.Genetic.ExpressedPersonality`, 미러(`CreateFromCharacter`) = `CharacterData.InitialPersonalityId`. 0 = 모름(일치하지 않음). R5 성격 효과도 이 필드를 쓴다 |
+| `HeroCombatant` | `float LeaderAttackCdMul = 1` | 라운드, 틱 시작마다 갱신 | B4·M1 (팀당 리더 효과는 하나라 한 칸으로 충분 — 상대 리더는 이 칸을 건드리지 않는다) |
+| `HeroCombatant` | `float LeaderEnemyMoveMul = 1` | 라운드, 틱 시작마다 갱신 | G4 (자기 리더의 `LeaderMoveMul`과 따로 — 한 영웅이 아군 기선 제압과 적 발묶기를 같이 받을 수 있다) |
+| `CombatSimulation` | `HeroCombatant _mark0, _mark1` | 라운드 | G3 — 팀 0(1) 리더가 지목한 상대 영웅 |
+| `CombatSimulation` | `int _sacrificeCount0, _sacrificeCount1` | 라운드 | H2 — 이번 라운드 발동 횟수 |
+| `CombatSimulation` | 관문 플래그 `_anyAmplify`, `_anyMark`, `_anyBloodScent`, `_anySamePersonality`, `_anySlowRanged`, `_anySharedCd`, `_anyHealShare`, `_anySacrifice` | 라운드 | 효과가 없는 경기는 새 분기를 하나도 타지 않게(비트 동일) |
+
+- `ResetRoundAiState`: `LeaderAttackCdMul = 1`, `LeaderEnemyMoveMul = 1` 추가. sim 라운드 필드는 생성자에서 새로 정한다.
+- `EffectiveAttackCooldown`: 기존 곱(StatMod → 유격 `TacticAttackCdMul` → 초반 폭발 `TacticPhaseAttackCdMul`) 뒤에 `if (LeaderAttackCdMul != 1f) v *= LeaderAttackCdMul;`. 강행군은 이속·스킬 쿨 배율이라 공격 간격과 무관하다.
+- `EffectiveMoveSpeed`: `LeaderMoveMul` 뒤에 `if (LeaderEnemyMoveMul != 1f) v *= LeaderEnemyMoveMul;`. 기존 줄과 같은 모양.
+- `LeaderSide.AffectsDamage`에 `OpTacticAmplify`, `LeaderTakenDown`, `MarkHighestHp`, `ProjectileDamageUp`, `RangedTakenDown`, `SkillDamageUp` 추가 → `_anyTacticDamage`가 넓어진다. 항이 0이면 `DamageMul`이 정확히 1을 돌려주고 곱하지 않으므로 값은 같다.
+- 처리 순서(`_processOrder`)는 바뀌지 않는다(기본 `MoveSpeed` 기준 — G4·B4·M1 영향 없음).
+
+**라운드 시작 순서 (sim 생성자 — deck-leader §7.7 6·7 뒤에 이어서)**
+8. **G3 지목**: 팀마다 리더 효과가 `MarkHighestHp`이면(`LeaderSide` = 라운드 시작 때 살아 있는 리더) 상대 팀 살아 있는 영웅 중 `Stats.MaxHp` 최대 → `_markT` (§10.5.3).
+9. **F1 초반 폭발 첫 구간**: 리더 효과가 `OpTacticAmplify`이고 운영 = 초반 폭발인 팀 → 그 팀 영웅의 `TacticPhaseMoveMul`·`TacticPhaseAttackCdMul`을 §10.5.1 식으로 다시 쓴다(team-tactics §7.3 2의 값 위에).
+10. **첫 틱 배율**: G4 팀의 상대 원거리 영웅 `LeaderEnemyMoveMul = (float)(1 − P1)`. M1 팀의 일치 영웅 `LeaderAttackCdMul = (float)(1 − P1)`. B4 팀은 틱 0 시작 상태로 판정(§10.5.4) — 생성자에서 한 번 `RefreshLeaderTickState`를 부르는 것과 같다.
+11. **M2 초기 쿨**: §10.5.10 — 일치하는 영웅의 유전 스킬 칸 `CooldownRemaining *= (1 − P1)` (강행군 배율 적용 뒤, team-tactics §7.3 3의 값 위에).
+- 전부 RNG 없음 → 순서는 결정성과 무관하지만, 11은 3 뒤여야 한다. `_sacrificeCount = 0`.
+
+**틱 시작 (`Tick()` 맨 앞 — `RefreshBurstPhase` → `RefreshRushMove` 뒤)**
+- `RefreshLeaderTickState(tickStartElapsed)` — `_anyBloodScent || _anySamePersonality || _anySlowRanged`일 때만: 영웅마다 B4·M1·G4 값을 다시 정한다(§10.5.4·§10.5.5·§10.5.8). "리더 생존"도 **틱 시작에** 본다 — 기선 제압 이속과 같은 규칙(deck-leader §7.3: 리더가 틱 도중 쓰러지면 다음 틱부터 꺼짐).
+- `RefreshBurstPhase`는 F1 팀이면 폭발 구간 값을 §10.5.1 식으로 바꾼다(같은 지점, 리더 생존을 그 틱 시작에 판정).
+
+**피해 배율 (`TeamTacticRules.DamageMul` — deck-leader §7.2 확장)**
+- 인자 추가 (내부 표현): `bool projectile`(L4), 상대 팀 `LeaderSide` + 그 팀의 지목 영웅(G3).
+  - `projectile` = 기본 공격은 `ResolveImpacts`에서 온 `ApplyHit`만 true(근접 즉시 `ApplyHit`는 false), 스킬 `Damage` 부품은 `ApplyAt(detonation: true)`일 때 true, DoT는 늘 false.
+  - `ApplyHit`·`ScaleDamage`에 이 값을 넘기는 인자를 하나 늘린다. 값 계산에는 L4가 있을 때만 쓰인다.
+- **주는 합** = 전술 주는 항 → 리더 주는 항 1개(팀당 효과 하나). 새 주는 항: F1(운영 항 × (P1 − 1)), L4, L2. float 순서 그대로.
+- **받는 곱** = 전술 받는 항(표 순서) → **대상 팀 리더의 받는 항**(기존 6·8 + 새 H1·A2) → **상대 팀 리더의 지목 항**(G3, 맨 끝). 각각 `max(0, 1 + t)`로 곱한다.
+- `DamageTerms`(관찰 전용)에 G3 몫을 계산할 값(지목 항, 지목 항을 빼고 곱한 받는 곱)을 추가한다. `TakenProductExceptLeader` = 받는 곱에서 **자기 리더 항만** 뺀 값(지목 항은 포함)으로 뜻을 분명히 한다 — 리더 효과가 하나도 겹치지 않는 지금 경로의 값은 그대로다.
+- 대상별 보너스(주황 `+N`, deck-leader §8.3.2) = 일점사 + 사냥 본능 + **F1의 일점사 몫**(대상에 따라 달라지는 주는 항이라서). G3 지목은 받는 항이라 주황 `+N`에 넣지 않는다(결사 항전 대가처럼 아이콘으로 보임).
+
+**사망 훅 (`HandleKill`)**
+- 기존 처리(`LastKilledBy`·`ClearStatusesOnDeath`·`OnHeroDied`) → 처치한 쪽 훅(기존 `LeaderOnKill` — 전리품 사냥꾼) → **죽은 쪽 훅** `LeaderOnDeath(target)` (신규, `_anyMark || _anySacrifice`일 때만):
+  - G3 다시 지목(§10.5.3) — 죽은 영웅이 상대 팀 리더의 지목 대상일 때.
+  - H2 회복(§10.5.12) — 죽은 영웅이 H2 팀의 리더가 아닌 아군일 때.
+  - 둘은 서로 다른 팀의 효과라 한 사망에서 둘 다 일어날 수 있다. 순서 = G3(상대 팀 효과) → H2(죽은 팀 효과). 서로 영향을 주지 않는다(G3는 지목만, H2는 회복만).
+- 모든 사망 경로(기본 공격 근접·투사체 착탄, 스킬 `Damage` 부품 — 도약 착지·순간이동·투사체 착탄 포함, DoT)가 `HandleKill` 한 곳을 지난다(skills §9.2). 전력 투구 지불은 죽이지 않고, `ForceEnd`는 피해가 없다 → 다른 사망 경로 없음.
+- B4는 이제 처치 훅을 쓰지 않는다(§10.5.4) — `_anyKillHook`은 바뀌지 않는다.
+
+**시전 훅 (`LeaderOnCast`)** — M2를 같은 함수에 넣는다(쿨다운을 정한 직후, `OnSkillCast` 전). 팀당 리더 효과는 하나라 마력 순환과 겹치지 않는다.
+
+**치유 (`ApplySkillHeal`)** — 끝에 J2 나눔(§10.5.11). 지금의 `mul == 1f`이면 `target.Heal(amount)`를 바로 돌려주는 빠른 경로는, J2가 없을 때 그대로 같은 값이 되도록 고친다.
+
+**보존 후퇴 시작** — F1이면 문턱을 바꾼다(§10.5.1). `TeamTacticRules.ShouldStartRetreat`에 문턱 인자를 받는 오버로드를 두고, 기존 호출 모양은 그대로(비트 동일).
+
+### 10.5 효과별 규칙
+> 공통: "리더 생존"은 쓰는 순간 확인(deck-leader §7.0). 리더가 라운드 시작 때 쓰러져 있으면 `LeaderSide`가 비어 그 라운드 효과 없음(§6.2). 효과가 없는 팀·리더 없는 경로는 새 분기를 건너뛴다 → **비트 단위로 같다**. 모든 곱·비교는 `(float)(...)`로 고정(기존 `IsExecuteHp` 규칙).
+
+#### 10.5.1 F1 명령 전달 `OpTacticAmplify` (✅Q7)
+이번 라운드 팀 운영 칸(`TeamTactics.Op`)의 **효과 쪽 수치만** 바꾼다. 대가는 그대로.
+
+| 운영 | 바꾸는 것 | 식 | 지점·판정 시점 | 바꾸지 않는 것 |
+|---|---|---|---|---|
+| 일점사 | 효과 +0.1 | 리더 주는 항 `= (float)(FocusFireBonus × (P1 − 1))` → 합 0.15. 일점사 효과가 **그 피해에 실제로 붙었을 때만**(DoT 제외 — 기존) | `DamageMul` ①, 피해 적용 순간 | 리더 받는 피해 +0.2 |
+| 전력 투구 | +0.15 | `(float)(AllInDamageBonus × (P1 − 1))` → 0.225 | 같음, 기본·스킬·DoT | 라운드 시작 HP 10% 지불 |
+| 결사 항전 | +0.07 × 쓰러진 수 | `(float)((float)(PerDeath × stacks) × (float)(P1 − 1))`(결사 항을 먼저 고정한 뒤 곱한다) — 쌓이는 상한(4명)은 그대로 | 같음 | 받는 피해 +0.08 |
+| 초반 폭발 | 폭발 구간 [0, 15초)의 공격 간격 ×0.8·이속 ×1.2 | 각 배율 `m' = (float)(1 + (float)((m − 1) × P1))` → 간격 0.7·이속 1.3. **하한 0.1**(`TODO` — 데이터 실수 방어) | 틱 시작(`RefreshBurstPhase`) + 생성자 9 | 탈진 구간 [15, 30초) 1.15·0.9 |
+| 보존 | 후퇴 문턱 HP 40% | 문턱 = **P2(0.5)** — `CurrentHp <= (float)(MaxHp × P2)` | 후퇴 시작 판정(그 영웅 차례 시작) | **후퇴 시간 6초**, 동시 후퇴 상한, 복귀 대가 +0.1, 후퇴 중 공격 불가 |
+| 없음(`None`) | — | 효과 없음 | — | — |
+
+- 주는 항 3종은 기존 리더 주는 항 칸(`LeaderGiven`)으로 들어간다 → 합 = `전술 항 + 전술 항 × (P1 − 1)`. `전술 항 × P1`과 마지막 자리 float가 다를 수 있지만 이 식으로 고정한다(테스트는 이 식으로 기대값을 만든다).
+- **보존 문턱의 경계** (team-tactics §5.1과 같은 뜻): 판정 = `!RetreatUsed && RetreatRemaining <= 0 && CurrentHp <= MaxHp × 문턱`(**이하** — 정확히 50%면 후퇴), 그 영웅 차례 시작(`TickTimers`·생존 확인 뒤), 동시 후퇴 상한 안일 때. F1이면 그 순간 리더가 살아 있을 때만 문턱 = P2, 아니면 기존 `Tactic_Preserve_HpFrac`(0.4). F1 쪽 곱은 `(float)` 고정(기존 경로 식은 그대로).
+  - 리더가 라운드 도중 쓰러지면 그 뒤 판정은 40%. HP 40~50% 사이에서 아직 후퇴하지 않은 영웅은 40% 아래로 내려갈 때까지 후퇴하지 않는다. 이미 시작한 후퇴는 그대로 6초.
+  - 라운드 시작 때 이미 HP 50% 이하인 영웅은 첫 차례에 후퇴를 시작한다(기존 40% 규칙과 같은 모양).
+  - P2가 0.4 이하면 사실상 기존 문턱보다 늦게 후퇴한다 — 데이터 값 그대로 쓴다(검증은 0~1만).
+- 리더가 라운드 도중 쓰러지면: 주는 항은 그 순간부터 0(§7.0). 초반 폭발은 **다음 틱 시작**에 원래 배율(기선 제압 이속과 같은 이유).
+- 30초 창에서 운영을 바꾸면 다음 라운드 생성자부터 새 운영에 적용(team-tactics §7.2).
+- 관찰자: 주는 항 3종은 기존 계산(`r × 리더 주는 항 × T`, subject = 공격자). 보존은 F1 문턱 덕분에 후퇴가 시작됐을 때(HP가 기존 문턱 40% 초과 ~ P2 이하) `OnLeaderProc(F1, subject = 후퇴한 영웅)` — 횟수 전용. 피해량 합계(`OnLeaderEffect`)에 섞지 않는다(2026-12-14). 화면 글자 없음. 초반 폭발은 집계 없음.
+
+#### 10.5.2 H1 불굴의 기수 `LeaderTakenDown`
+- 받는 항 `−P1`, 대상 = **리더 자신만**(`ReferenceEquals(target, side.Leader)`). 기본·스킬·DoT 전부.
+- 일점사 대가(리더 받는 +0.2)와 곱: `1.2 × 0.85 = 1.02`. 리더가 죽으면 맞을 일이 없으므로 끝 경계는 따로 없다.
+
+#### 10.5.3 G3 사냥감 지목 `MarkHighestHp` (✅Q8)
+- **고르는 규칙** `LeaderRules.PickMark(combatants, enemyTeam)`: 상대 팀 **살아 있는** 영웅 중 `Stats.MaxHp` 최대(float `>`). 같으면 `CombatSimulation.IsTieBreakLess`(같은 팀 → 낮은 `TeamSlot`). 살아 있는 상대가 없으면 null.
+- **처음 지목**: 생성자 8 — 리더가 라운드 시작 때 살아 있을 때만.
+- **다시 지목 (지점·시점)**: `HandleKill`의 죽은 쪽 훅(§10.4) — 죽은 영웅 == `_markT`이고 **팀 T 리더가 그 순간 살아 있으면** 그 자리에서 `PickMark`로 바꾼다. 같은 틱의 이후 피해(같은 범위 스킬의 다음 대상 포함)부터 새 지목에 +10%.
+  - 팀 T 리더가 이미 쓰러져 있으면 다시 고르지 않는다(항이 어차피 0 — 리더는 되살아나지 않는다).
+  - 최대 HP는 경기 중 바뀌지 않으므로(design §4.1, 최대 HP 채널 없음) 죽음 외에는 다시 고를 일이 없다.
+- **항**: 받는 곱의 **마지막** 인자 `max(0, 1 + P1)`. 조건 = 대상 == `_markT` && 팀 T 리더 생존(쓰는 순간). 모든 피해 종류, 모든 공격자(DoT 출처 포함).
+- **끝**: 리더 사망(그 순간부터 항 0, 다시 지목 없음) / 상대 전멸 / 라운드 끝(다음 라운드 생성자가 다시 — 같은 적일 수 있음).
+- 지목된 적이 후퇴·비행 중: 살아 있으므로 지목 유지. 그 동안 받는 범위 피해·날아오던 투사체에도 +10%.
+- 양 팀 모두 G3: 각자 따로 지목.
+- 관찰자: `OnLeaderEffect(leader, subject = 지목된 적, MarkHighestHp, 늘어난 피해)` — `늘어난 피해 = (float)((float)(r × max(0, 1 + G)) × T_지목 제외) × P1`(G = 주는 항의 합 — 주는 항이 없으면 계수 1). 발동 이벤트 없음(다시 지목도 이벤트 없음 — 아이콘이 옮겨 감).
+- 읽기 API: `CombatSimulation.LeaderMarkOf(int leaderTeamId)` (아이콘·테스트).
+
+#### 10.5.4 B4 피 냄새 `BloodScent` (✅Q9)
+- **판정 (틱 시작, `RefreshLeaderTickState`)**: 팀 T 리더 생존 && 상대 팀에 `IsAlive`이고 `CurrentHp <= (float)(Stats.MaxHp × P2)`인 영웅이 **하나라도** 있음 → 팀 T 영웅마다 `LeaderAttackCdMul = (float)(1 − P1)`, 아니면 1.
+  - 문턱은 **이하**(정확히 50%면 켜짐).
+  - **살아 있는 적만** 센다. 쓰러진 적은 세지 않는다. **후퇴 중·비행 중인 적도 살아 있으므로 센다.**
+  - 판정은 틱 시작의 HP 기준이다 — 틱 도중 적 HP가 문턱 아래로 떨어지거나 그 적이 쓰러져도 **다음 틱 시작**에 반영된다.
+  - 생성자 10에서 틱 0 기준으로 한 번 판정(라운드 시작부터 HP 낮은 적이 있으면 첫 틱부터 켜짐 — HP는 라운드 사이에 이월된다).
+- **효과**: 공격 간격만. 이미 돌고 있는 `AttackCooldownRemaining`은 고치지 않는다 — 다음 공격·시전부터(team-tactics §3.0). 스킬 쿨다운·이속·표적 고르기에는 아무 영향 없음.
+- 다른 배율과 곱: StatMod(전투 함성 ×0.85·축복의 기도 ×0.75·연막 ×1.3), 유격 ×1.1, 초반 폭발 구간 배율 → `EffectiveAttackCooldown`의 기존 곱 뒤.
+- 리더 사망 → 다음 틱 시작에 1. 라운드 끝 → 리셋.
+- 처치 훅을 쓰지 않는다(이전 "첫 처치" 규칙 전부 삭제).
+- 관찰자: 집계·발동 이벤트 없음(배율 변화). 표시는 아이콘(§10.6).
+
+#### 10.5.5 G4 발묶기 `SlowEnemyRanged`
+- 대상 = 팀 T의 **상대 팀** 원거리 영웅(`TeamTacticRules.IsRanged` — ✅Q16). 근접 상대는 그대로.
+- 틱 시작 갱신 + 생성자 10: `LeaderEnemyMoveMul = 팀 T 리더 생존 ? (float)(1 − P1) : 1`.
+- `EffectiveMoveSpeed`를 쓰는 모든 이동에 걸린다(역할 이동·경유 지점·아군 스킬 접근·보존 후퇴·뒷걸음질 — 구현 때 호출 지점 확인). **스킬 이동(도약·이탈 도약 비행, 순간이동)은 이속을 쓰지 않아 영향 없음.**
+- 다른 배율과 곱: 그 영웅 자기 팀의 기선 제압(`LeaderMoveMul`)·강행군·방진·초반 폭발·StatMod. 예: 강행군 1.25 × 발묶기 0.9 = 1.125.
+- 리더 사망 → 다음 틱 시작에 1. 관찰자 집계·발동 이벤트 없음.
+
+#### 10.5.6 L4 바람 가르기 `ProjectileDamageUp` (✅Q10)
+- 주는 항 `+P1`, 공격자 팀 = 리더 팀(공격자 생존은 보지 않음 — §7.2), `projectile == true`일 때만.
+- **투사체로 치는 것**: ① 원거리 기본 공격의 착탄(`ResolveImpacts` → `ApplyHit`) ② 투사체 스킬이 착탄할 때(`ApplyAt(detonation: true)`) 적용되는 `Damage` 부품 — 범위 투사체 스킬의 반경 안 모든 대상 포함.
+- **치지 않는 것**: 근접 기본 공격, `Instant` 스킬(도약 착지·순간이동 포함), 주 대상이 시전자 자신이라 즉시 적용되는 `Projectile` 스킬(`detonation: false`), DoT 틱(투사체 스킬이 건 DoT라도).
+- 흡혈(`LifeSteal`)은 늘어난 피해만큼 회복도 늘어난다(§3.4).
+
+#### 10.5.7 A2 후열 엄호 `RangedTakenDown`
+- 받는 항 `−P1`, 대상 = 리더 팀 원거리 영웅(`IsRanged`, ✅Q16). 모든 피해 종류.
+
+#### 10.5.8 M1 한마음 `SamePersonalityHaste` (✅Q12 — I1 대체)
+- **일치**: 리더 팀 영웅 `a`가 `a.PersonalityId != 0 && a.PersonalityId == Leader.PersonalityId`. **리더 자신 포함.** 리더 성격이 0이면 아무도 일치하지 않는다.
+- **성격 출처** (조립): 플레이어 = 영웅의 `ExpressedPersonality`(태어날 때 정해진 발현 성격), 적 덱 = 스냅샷 `HeroInfo`의 같은 값, 미러 적 = 캐릭터의 `InitialPersonalityId`. 적 팀도 자기 리더와 같은 규칙(팀 안에서만 비교).
+- **효과**: 틱 시작 갱신 + 생성자 10 — 일치 영웅 `LeaderAttackCdMul = 리더 생존 ? (float)(1 − P1) : 1`, 일치하지 않는 영웅 1.
+- 다른 배율과 곱: §10.5.4와 같은 자리(StatMod → 유격 → 초반 폭발 → 이 배율). 강행군은 공격 간격을 바꾸지 않는다. B4와는 팀당 효과 하나라 같은 팀에서 겹치지 않는다(같은 칸을 써도 충돌 없음).
+- 리더 사망 → 다음 틱 시작에 1. 이미 정해진 쿨은 소급 없음.
+- 관찰자: 집계·발동 이벤트 없음. 표시는 일치 영웅의 "공격 속도↑" 아이콘.
+
+#### 10.5.9 L2 주문 증폭 `SkillDamageUp` (✅Q11)
+- 주는 항 `+P1`, 공격자 팀 = 리더 팀, 피해 종류 = **`Skill`만**(모든 스킬 `Damage` 부품 — 즉발·도약 착지·순간이동·투사체 착탄). **DoT 제외**, 기본 공격 제외.
+- 지속 피해 리더(L1 독한 상처)는 이번에 넣지 않는다(카탈로그에 남김 — DoT 스킬이 늘면 다시 본다).
+
+#### 10.5.10 M2 같은 가르침 `SharedSkillCooldownDown` (✅Q13)
+- **일치 판정**: 아군 `a`와 리더 `L` 모두 `Skills[GeneticSkillIndex].Def != null`이고 `a`의 유전 스킬이 `L`의 유전 스킬과 **태그를 하나 이상 공유**(`SharesTagWith`, §10.2.1). 강화판은 원본과 태그가 같다. **리더 자신도 일치**(태그가 하나라도 있으면). 리더 유전 스킬에 태그가 없으면 아무도 일치하지 않는다.
+  - 예: 리더 = 8 도약 강타(타격·이동) → 1 강타(타격)·6 독격(타격·독)·10 그림자 걸음·13 뒤로 도약(이동)이 일치.
+- **줄이는 칸 = 유전 스킬 칸만.** 클래스 스킬 칸은 그대로.
+- **지점 1 — 시전** (`LeaderOnCast`): 그 칸의 쿨다운을 정한 직후(강행군 배율 포함) 리더 생존이면 `CooldownRemaining = (float)(cd × (float)(1 − P1))`. `OnSkillCast` 전.
+- **지점 2 — 라운드 시작** (생성자 11): 일치하는 **살아 있는** 영웅의 유전 스킬 칸 초기 쿨(`Def.Cooldown × 비율 × 강행군 배율`)에 같은 곱.
+- 리더가 라운드 도중 쓰러지면 그 뒤 시전부터 원래 쿨. 이미 정해진 쿨은 그대로.
+- 관찰자: `OnLeaderEffect(leader, subject = 그 영웅, SharedSkillCooldownDown, 줄인 초)` — 시전마다, 라운드 시작마다. 발동 이벤트 없음.
+
+#### 10.5.11 J2 생명 순환 `HealShare` (✅Q14)
+- **지점**: `CombatSimulation.ApplySkillHeal(target, amount)`의 끝 — 이 함수를 지나는 회복 = 스킬 `Heal` 부품, 흡혈(`LifeSteal`, S10).
+- **조건**: target 팀 리더 효과 = J2 && 리더 생존 && 이번 실제 회복량 `healed > 0`.
+- **받는 아군**: target 팀의 살아 있는 영웅 중 **target이 아닌** 영웅에서 HP 비율 `(float)(CurrentHp / MaxHp)` 최저(MaxHp ≤ 0인 영웅은 건너뜀). 같으면 `IsTieBreakLess`(낮은 `TeamSlot`). 후퇴·비행 중인 아군도 받는다(아군 선택은 `IsAlive` — §4.8).
+- **양**: `share = (float)(healed × P1)` → `got = r.Heal(share)`(MaxHp 상한). **직접 `Heal`** — `ApplySkillHeal`을 다시 부르지 않으므로 나눔이 또 나뉘지 않는다.
+- **세지 않는 것**: 전리품 사냥꾼 회복, H2 회복, 나눔 자체(모두 `Heal` 직접 경로).
+- 경계: 다른 살아 있는 아군이 없음 → 없음. 받는 아군 HP가 가득 → `got = 0`(이벤트는 보내되 숫자는 0.5 미만 생략 규칙으로 안 뜸). target이 가득 차 `healed = 0` → 나눔 없음.
+- **이벤트 순서**: 나눔의 `OnLeaderEffect`가 호출자의 `OnHealed`(원래 회복)보다 **먼저** 나간다(나눔이 `ApplySkillHeal` 안이라서). 의도.
+- 관찰자: `OnLeaderEffect(leader, subject = 받은 아군, HealShare, got)` → 뷰가 회복 숫자 `+N`. 발동 이벤트 없음.
+
+#### 10.5.12 H2 희생의 깃발 `SacrificeHeal` (✅Q15 — 새 효과)
+- **지점**: `HandleKill`의 죽은 쪽 훅 `LeaderOnDeath(target)`(§10.4) — 모든 사망 경로가 이 한 곳.
+- **조건**: `target.TeamId == T`, 팀 T 리더 효과 = H2, `target`이 **리더가 아님**(`!ReferenceEquals(target, Leader)`), 팀 T 리더가 **그 순간 살아 있음**, `_sacrificeCountT < P2`(내림한 정수, 3).
+- **결과**: `_sacrificeCountT++` → 팀 T의 **지금 살아 있는** 영웅마다(리더·후퇴 중·비행 중 포함) `_processOrder` 순으로 `healed = a.Heal((float)(a.Stats.MaxHp × P1))`. 쓰러진 아군은 되살리지 않는다.
+- **리더 자신의 죽음은 발동하지 않고**, 리더가 쓰러진 뒤의 아군 사망도 발동하지 않는다.
+- **한 틱의 여러 사망**: 사망은 일어난 순서대로 `HandleKill`을 하나씩 지난다 — ① 투사체 착탄(발사 순서 `Seq`) → ①b 상태 틱(처리 순서) → ② 영웅 차례(처리 순서), 범위 스킬 안에서는 대상 처리 순서. **사망마다 1번씩 센다**(같은 틱에 둘이 쓰러지면 2번). 앞 사망의 회복을 받은 아군이 같은 틱 뒤에서 다시 맞을 수 있다 — 결정적, 의도.
+  - 같은 범위 스킬에 리더가 먼저 쓰러지면 뒤 순서 아군의 사망은 발동하지 않는다(리더 생존 조건).
+- **라운드당 최대 P2번**(라운드 시작에 0). 라운드 마지막 틱의 사망도 발동한다(HP는 이월된다).
+- 다른 효과와: 전리품 사냥꾼(처치한 쪽 팀의 효과)은 처치한 쪽 훅에서 먼저 — 서로 무관. 축복(받는 치유↑)·생명 순환은 팀당 효과 하나라 같은 팀에 없고, 이 회복은 `Heal` 직접 경로라 **J2 나눔 대상도 아니다**.
+- 관찰자: 회복한 아군마다 `OnLeaderEffect(leader, subject = 그 아군, SacrificeHeal, healed)` → 회복 숫자 `+N`. 발동 글자 없음(✅Q17).
+
+### 10.6 표시 (deck-leader §8.3.1 원칙 "리더 효과는 전투 중 무엇이든 보인다" 그대로)
+| 효과 | 전투 중 표시 | 구현 경로 |
+|---|---|---|
+| F1 | 늘어난 운영 효과가 기존 아이콘에 그대로(전력 투구·결사 항전 "주는 피해↑", 초반 폭발 공격·이속 아이콘), 일점사 몫은 주황 `+N`. 보존 문턱 변화는 후퇴가 일찍 시작되는 것으로 보인다 | `GivenTeamSum`(리더 오버로드)에 F1 몫 포함, 초반 폭발 배율은 영웅 필드라 자동 |
+| H1·A2 | "받는 피해↓" (리더만 / 원거리 아군) | `TakenTerm` → 받는 곱(기존 경로) |
+| G3 | 지목된 적에게 "받는 피해↑" (리더 생존 동안, 다시 지목되면 옮겨 감) | `StatusIconRules`의 받는 곱에 상대 리더 지목 항 추가 — `HeroView`가 `LeaderMarkOf`·상대 `LeaderSide`를 넘김 |
+| B4·M1 | 켜진 동안 해당 아군 "공격 속도↑" | 공격 간격 곱에 `LeaderAttackCdMul` 포함 |
+| G4 | 적 원거리 영웅 "이속↓" | 이속 곱에 `LeaderEnemyMoveMul` 포함 |
+| L4 | 원거리 아군 "주는 피해↑" (✅Q17) | 표시 규칙만 — `IsRanged`이면 켬 |
+| L2 | 스킬을 가진 아군 "주는 피해↑" (✅Q17) | 표시 규칙만 — `HasAnySkill`이면 켬 |
+| M2 | 일치하는 아군에 새 아이콘 "스킬 쿨↓"(**강행군 "스킬 쿨↑"과 겹치면 유전 칸 기준 곱 `TacticSkillCdMul × (1 − P1)`로 한쪽만 켠다 — 1에서 0.001 안이면 둘 다 끔, team-tactics §9.2 "같은 능력치 증감 동시 금지" 유지**, 사용자 2026-12-15) `StatusIcon.SkillCooldownDown = 9`(버프, 맨 끝) (✅Q17) | 자리 표시 아이콘 생성 메뉴에 추가, `MatchLauncher._statusIconSprites` 10칸 — **사용자 Editor 작업** |
+| J2·H2 | 받은 아군 위 회복 숫자 `+N` | `FloatingTextRules.LeaderEffectShowsHeal`에 두 효과 추가 |
+
+- L4·L2 아이콘은 "항상 붙는 항"이 아니라(투사체·스킬일 때만) 근사 표시다 — 아이콘이 sim 항과 정확히 같아야 한다는 원칙(team-tactics §9.2)의 **의도적 예외**.
+- 편성 화면·영웅 팝업·상세·브리딩 결과의 리더 줄은 데이터(`DisplayName`·`Description`)를 읽으므로 코드 변경 없음. 스킬 태그 표시는 ✅Q23(§10.13).
+- 적 리더 효과 이름은 여전히 띄우지 않는다(D8) — 위 표시는 모두 "일어난 일"만 보인다.
+
+### 10.7 라이프사이클 (체크리스트 1)
+| 대상 | 생성 | 끝 |
+|---|---|---|
+| `LeaderTraitDef` 9~20 | 경기 조립 `LeaderTraitCatalog` (기존) | 매치 끝 |
+| `SkillDef.Tag1/Tag2` | 경기 조립 `SkillCatalog.Build` | 매치 끝 |
+| `HeroCombatant.PersonalityId` | 조립(`CombatantFactory.Create` / `CreateFromCharacter`) | 매치 끝 |
+| `_mark0/1` (G3) | sim 생성자 8 → 지목 대상 사망 때 다시 | 라운드 끝(다음 생성자가 새로) |
+| `_sacrificeCount0/1` (H2) | 생성자 0 → 발동마다 +1 | 라운드 끝 |
+| `LeaderAttackCdMul`·`LeaderEnemyMoveMul` | 생성자 첫 값 → 틱 시작마다 갱신 | `ResetRoundAiState`(1) |
+| J2 나눔·H2 회복 | 그 순간 1회(상태 없음) | — |
+- 씬 경계: 전부 Match 씬 안. 씬을 건너는 상태 없음(성격은 세이브의 `HeroInfo`에서 조립 때 읽음).
+
+### 10.8 이벤트 인벤토리 (체크리스트 2)
+| 이벤트 | 효과 | 발행 지점 | 모든 경로 일관? | 구독 |
+|---|---|---|---|---|
+| `OnLeaderEffect` (주는 피해) | F1(일점사·전력·결사)·L4·L2 | `ScaleDamage` (피해 3곳 공통) | 기본 근접·투사체 착탄·스킬·DoT 모두 같은 헬퍼 | `MatchStatsCollector`(Team0 리더만) |
+| `OnLeaderEffect` (받는 피해) | H1·A2 | 같음 | 같음 | 같음 |
+| `OnLeaderEffect` (지목) | G3 | 같음 | 같음 | 같음 |
+| `OnLeaderProc` (보존 발동 횟수) | F1 | 후퇴 시작(`Tick` 보존 판정) | 후퇴 시작은 그 한 곳 | 통계 수집기·뷰는 무시(글자 없음), 측정·테스트가 센다 |
+| `OnLeaderEffect` (쿨 초) | M2 | `LeaderOnCast`(자동·작전 슬롯 시전 공통) + 생성자 11 | 시전 경로는 `SkillExecutor.Cast` 하나 | 같음 |
+| `OnLeaderEffect` (회복) | J2 | `ApplySkillHeal`(치유 부품·흡혈 공통) | 회복 경로 둘 다 이 함수 | 집계 + `MatchViewObserver`(회복 숫자) |
+| `OnLeaderEffect` (회복) | H2 | `HandleKill` 죽은 쪽 훅 | 모든 사망 경로가 `HandleKill` | 같음 |
+| (없음) | F1 초반 폭발, G3 다시 지목, B4, M1, G4 | — | 배율·지목 변화라 이벤트 없음 — 아이콘은 매 프레임 읽기 | — |
+- 새 효과 중 `OnLeaderProc`을 보내는 것은 F1 보존뿐이고 화면 글자는 없다(H2 글자는 없음 — ✅Q17).
+- 기존 계약 그대로: 관찰자는 sim 상태를 바꾸지 않고, 서버 재시뮬은 null, 양 팀 모두 발행(소비자가 거름). 기존 8종 이벤트는 바뀌지 않는다.
+
+### 10.9 시스템 간 통신 (체크리스트 3)
+- 데이터 → sim: `LeaderTraitTable` JSON → `LeaderTraitData` → `LeaderTraitCatalog`(조립 1회) → `LeaderTraitDef` → `HeroCombatant.LeaderTrait`(기존).
+- **스킬 태그 (신규)**: `SkillTable.csv` `Tag1/Tag2` → 임포터 → `SkillData` → `SkillCatalog.Build` → `SkillDef.Tag1/Tag2` → `HeroCombatant.Skills[0].Def`. sim 틱은 데이터를 읽지 않는다.
+- **성격 (신규)**: `HeroInfo.Genetic.ExpressedPersonality` → `CombatantFactory.Create`가 `HeroCombatant.PersonalityId`에 복사(플레이어·적 덱 스냅샷 공통). 미러는 `CreateFromCharacter`에서 `CharacterData.InitialPersonalityId`.
+- sim → 뷰: 지목·배율은 폴링(`LeaderMarkOf`, `LeaderSideOf`, 영웅 필드 — 기존 아이콘 방식), 순간 연출은 `ILeaderObserver`.
+- 30초 창: 리더가 바뀌면 다음 라운드 생성자에서 새 효과(기존 §6.3). 리더 효과 상태(지목·희생 횟수)는 라운드를 건너지 않는다.
+
+### 10.10 머릿속 시뮬레이션 (체크리스트 4)
+1. **F1 + 보존**: 팀 0 리더 = 모르그(F1), 운영 = 보존. 그라르(MaxHp 6000) HP 3100(51.7%) → 다음 피해로 2990(49.8%) → 그라르 다음 차례 시작: 리더 생존 → 문턱 `(float)(6000 × 0.5) = 3000`, 2990 ≤ 3000 ✓ + 동시 후퇴 상한 안 → 후퇴 6초, `OnLeaderProc(F1, 그라르)`. 이후 모르그가 쓰러짐 → 리나(HP 45%)의 다음 차례 판정은 문턱 40% → 후퇴하지 않음. **빈칸 확인**: 정확히 3000이면 후퇴(이하) ✓.
+2. **G3 다시 지목**: 팀 1 리더 = 크릭(G3). 생성자: 팀 0 최대 HP = 모르그 6300 → `_mark1 = 모르그` → 팀 1 궁수 화살 착탄 시 받는 곱 = (팀 0 전술 받는 항) → (팀 0 리더 받는 항) → 지목 ×1.1. 30초에 모르그 사망 → `HandleKill(모르그)` 죽은 쪽 훅 → 크릭 생존 → 팀 0 살아 있는 영웅 중 최대 HP = 두르크 5700 → `_mark1 = 두르크`, 아이콘이 옮겨 감. 같은 틱 뒤 순서의 두르크 피해부터 ×1.1. **빈칸 확인**: 크릭이 먼저 쓰러져 있었다면 다시 지목 없음(항 0) ✓.
+3. **B4 피 냄새**: 팀 0 리더 = 피오(B4, 문턱 50%). 틱 299 도중 적 칼의 HP가 52% → 48%로 떨어짐 → 틱 300 시작 판정에서 켜짐 → 팀 0 `LeaderAttackCdMul = 0.92` → 그 틱 공격하는 그라르의 다음 쿨 = 1.0 × 0.92. 틱 310에 칼이 쓰러지고 다른 적은 모두 60% 이상 → 틱 311 시작에 1. 적 엘렌이 보존 후퇴 중 HP 45% → 살아 있으므로 다시 켜짐. **빈칸 확인**: 이미 1.0으로 정해진 쿨은 소급 없음 ✓.
+4. **J2 + 흡혈**: 팀 0 리더 = 볼크(J2), 네크라가 생명 흡수로 120 깎음 → `ApplySkillHeal(네크라, 84)` → 실제 84 → 나눔: 네크라 제외 HP 비율 최저 = 후퇴 중인 그라르(35%) → `Heal(16.8)` → `OnLeaderEffect(HealShare, 그라르, 16.8)` → 그다음 `OnHealed(네크라, 84)`. 그라르가 받은 16.8은 `Heal` 직접이라 다시 나뉘지 않음 ✓.
+5. **H2 희생의 깃발**: 팀 1 리더 = 미라(H2, 5%·3번). 팀 0 이그니스의 화염 폭풍이 팀 1 실바·랫치·미라를 맞힘(처리 순서 실바 → 랫치 → 미라). 실바 사망 → `HandleKill(실바)` → 미라 생존, 횟수 0 < 3 → 1, 팀 1 생존자(랫치·미라·…) 최대 HP 5% 회복 → 랫치 피해(회복된 HP에서 깎임, 생존) → 미라 피해로 사망 → 리더 자신이라 발동 없음. 다음 틱 DoT로 랫치 사망 → 리더 사망 상태라 발동 없음. **빈칸 확인**: 처치한 쪽(팀 0)의 전리품 사냥꾼이 있었다면 그 회복이 먼저, 서로 무관 ✓.
+6. **M2 태그**: 팀 0 리더 = 오린(16 마력 약화: 암흑·약화), 아군 네크라(17 생명 흡수: 암흑·회복) → 암흑 공유 → 일치. 랫치(13 뒤로 도약: 약화·이동) → 약화 공유 → 일치. 그라르(1 강타: 타격) → 불일치. 라운드 시작 오린·네크라·랫치의 유전 칸 초기 쿨 × 0.85, 클래스 칸 그대로. 네크라 시전 → 쿨 `8 × 0.85 = 6.8`.
+7. **M1 한마음**: 팀 0 리더 = 네크라(공격적), 아군 두르크(공격적)·그라르(공격적)·리나(침착) → 네크라·두르크·그라르 `LeaderAttackCdMul = 0.9`, 리나 1. 그라르가 전투 함성(×0.85)을 받으면 다음 공격 간격 `1.0 × 0.85 × 0.9`. 네크라 사망 → 다음 틱 시작에 모두 1.
+
+### 10.11 파일 (R3)
+| 파일 | 변경 | 단계 |
+|---|---|---|
+| `Data/LeaderTraitTable.csv` (+ 생성 JSON) | 9~20행 | R3a |
+| `Data/SkillTable.csv` (+ 생성 JSON) | `Tag1`·`Tag2` 열(맨 끝), 1~19·101~119 값 | R3a |
+| `Scripts/Data/CombatTableData.cs` (`SkillData`) | `Tag1`·`Tag2` 필드(맨 끝) | R3a |
+| `Scripts/Editor/CsvToJsonImporter.cs` | `SkillTable` 열 2개 | R3a |
+| `Scripts/Data/SkillDataValidator.cs` | 태그 검사(§10.2.1) | R3a |
+| `Combat/Skills/SkillEnums.cs`·`SkillDef.cs`·`SkillCatalog.cs` | `SkillTag`, `Tag1/Tag2`, `SharesTagWith`, 해석 | R3a |
+| `Combat/Leader/LeaderEnums.cs` | enum 12개(맨 끝) | R3a |
+| `Combat/Leader/LeaderTraitDef.cs` | `Resolve` 범위 규칙(§10.3) | R3a |
+| `Editor/DataValidation/DataValidator.cs` | 리더 범위 검사(§10.3) | R3a |
+| `Combat/Leader/LeaderRules.cs` | `LeaderSide.AffectsDamage`, 새 주는·받는 항, 지목 선택, B4 판정, M1 일치, G4 배율, M2 일치, J2 받는 아군 선택(순수 함수) | R3b |
+| `Combat/Tactics/TeamTacticRules.cs` | `DamageMul`(투사체 인자·지목 항·F1 몫), `DamageTerms`, `GivenTeamSum`·`TakenProduct` 리더 오버로드, `ShouldStartRetreat` 문턱 오버로드 | R3b |
+| `Combat/HeroCombatant.cs` | `PersonalityId`, `LeaderAttackCdMul`, `LeaderEnemyMoveMul`, 리셋, 유효 배율 | R3b |
+| `Combat/CombatantFactory.cs` | `PersonalityId` 채움(플레이어·적 덱 / 미러) | R3b |
+| `Combat/CombatSimulation.cs` | 생성자 8~11, 틱 시작 갱신, F1 초반 폭발·보존 문턱, `ScaleDamage`·`ApplyHit` 투사체 인자, 죽은 쪽 훅(G3·H2), `LeaderOnCast` M2, `ApplySkillHeal` J2, `LeaderMarkOf` | R3b |
+| `Combat/Skills/SkillExecutor.cs` | `ApplyAt`의 `detonation`을 피해 배율에 전달 | R3b |
+| `Combat/Leader/ILeaderObserver.cs` | 주석(새 효과의 subject·amount) | R3b |
+| `Match/Visuals/StatusIconRules.cs`·`Match/HeroView.cs` | 지목·B4·M1·G4·L4·L2·M2 아이콘 | R3c |
+| `Match/Visuals/FloatingTextRules.cs`·`Match/MatchViewObserver.cs` | J2·H2 회복 숫자 | R3c |
+| `Editor/StatusIconPlaceholderGenerator.cs`, `MatchLauncher` 배열(사용자 Editor) | `SkillCooldownDown` 아이콘 | R3c |
+| `Tests/EditMode/…` (R3 전용 새 파일: `LeaderR3RulesTests`(순수 규칙)·`LeaderR3SimTests`(sim·결정성·회귀·거울)·`LeaderDisplayTests`(표시)·`SkillMenuContentTests`(태그·`{0}` 치환). 기존 파일 보강: `LeaderRulesTests`·`LeaderContributionTests`·`StatusIconRulesTests`·`DataValidatorTests`·`SkillDataValidatorTests`·`SkillCatalogTests`·`LeaderTestSupport`) | §10.12 | R3a~c |
+| `Tests/EditMode/LeaderTraitExperiment.cs` | 9~20 측정 칸(`RunLeaderTraitSanityR3`·`RunLeaderTraitEffectsR3`, 대전 6개) | R3d |
+- asmdef·`manifest.json`·`ProjectSettings` 변경 없음. 새 어셈블리 참조 없음.
+
+### 10.12 테스트 (EditMode) · 측정
+- **데이터**: 배포 `LeaderTraitTable` 20행, 9~20의 `EffectType`이 enum 이름과 일치·모두 해석됨, `DataValidator` 배포 데이터 오류 0, §10.3 범위 밖 값마다 Error(검증기)·자름 + Warn(`Resolve`).
+- **스킬 태그**: 배포 `SkillTable` 태그 값이 §10.2.1 표와 같음(1~19·101~119), 검증 규칙 5종(모르는 이름·`Tag2`만·중복·강화판 불일치·태그 없는 유전 기본 스킬) Error(기존 검증기 테스트 데이터의 유전 스킬 행에도 태그를 채운다), 옛 JSON(필드 없음) = 태그 없음, `SharesTagWith`(공유 1개·2개·없음·`None`끼리는 불일치).
+- **순수 규칙 (`LeaderRulesTests`)**: H1 리더만, A2 원거리/근접, L4 `projectile` × 피해 종류, L2 기본 0·스킬 +·DoT 0, F1 운영 5종 + None(보존 문턱 0.5 — 정확히 50% 후퇴·50% 초과 미후퇴·리더 사망 시 0.4), G3 고르기(최대 HP·동률 `TeamSlot`·살아 있는 적만), B4 판정(정확히 50% 켜짐·50% 초과 꺼짐·쓰러진 적 제외·후퇴·비행 중 적 포함), M1 일치(같은 성격·다른 성격·0), J2 받는 아군, M2 태그 일치, 모든 항 "리더 사망 → 0".
+- **sim (`LeaderR3SimTests`)**:
+  - F1: 일점사 합 0.15·전력 0.225·결사(쌓인 수 × 0.105), 대가 그대로, 초반 폭발 0.7/1.3·탈진 그대로·리더 사망 다음 틱 원래 값, 보존 문턱 50%·후퇴 시간 6초 그대로·리더 사망 뒤 40%.
+  - G3: 처음 지목, 지목 대상 사망 → 같은 순간 다음 최대 HP(같은 범위 스킬의 다음 대상에 +10%), 리더 사망 뒤 다시 지목 없음, 라운드 시작 때 리더 사망(지목 없음), 양 팀 G3.
+  - B4: 틱 도중 문턱 통과 → 다음 틱부터 0.92, 문턱 적 사망 → 다음 틱 1, 라운드 시작부터 HP 낮은 적 → 첫 틱 켜짐, 이미 정해진 쿨 소급 없음, 리더 사망 다음 틱 1, 스킬 쿨 그대로.
+  - M1: 일치 영웅만 0.9, 리더 포함, StatMod·유격·초반 폭발과 곱, 미러 적의 성격 출처, 리더 사망 다음 틱 1.
+  - G4: 원거리만, 기선 제압·강행군과 곱, 스킬 비행 영향 없음, 리더 사망 다음 틱 1.
+  - L4·L2·H1·A2: 대표 대전에서 피해 값(기대값은 spec 식으로 계산).
+  - M2: 시전 쿨·라운드 시작 초기 쿨·강행군과 곱·클래스 칸 그대로·리더 자신·태그 없는 리더 → 아무도·리더 사망 뒤 원래 쿨.
+  - J2: 치유 부품·흡혈 나눔, 받는 아군 가득 → 0, 원래 회복 0 → 나눔 없음, 재귀 없음. "전리품·H2 회복은 안 나눔"은 **테스트로 만들 수 없다** — 회복받는 팀의 리더 효과가 하나뿐이라 나눔 조건과 전리품·H2 조건이 동시에 참이 될 수 없다. 코드 구조(나눔은 `ApplySkillHeal` 안에서만, 전리품·H2는 `Heal` 직접 호출)로 보장한다.
+  - H2: 아군 사망 → 생존 아군(리더·후퇴·비행 포함) 5% 회복, 리더 사망 → 없음, 리더 사망 뒤 아군 사망 → 없음, 라운드당 3번 상한(4번째 없음)·다음 라운드 다시 0, 한 틱 두 사망 = 2번, 범위 스킬 처리 순서, DoT 사망도 발동.
+- **결정성**: 새 효과마다 같은 시드 2번 → 모든 틱 위치·HP 동일. 팀을 뒤바꾼 거울 매치 = 거울 결과. RNG 호출 수가 효과 유무로 바뀌지 않음(피해 굴림 수가 같은 짧은 고정 시나리오로 확인).
+- **회귀**: 리더 없는 경기 골든·기존 8종 테스트·`BonusDamageTests`·스킬 골든 그대로(태그 열·`projectile` 인자·`TakenProductExceptLeader` 뜻 정리가 값에 영향 없음).
+- **관찰자 (`LeaderContributionTests`·`LeaderR3SimTests`)**: §10.5 각 amount 식, subject, J2 이벤트가 `OnHealed`보다 먼저.
+- **표시**: `StatusIconRulesTests`(지목·B4·M1·G4·L4·L2·M2), `FloatingTextRules`(J2·H2 회복 숫자).
+- **측정 (R3d 구현·실행 2026-12-15, deck-leader §10 방식)** — `LeaderTraitExperiment`를 1~20으로 넓혔다(대전 = 기존 4 + "지원 혼성(A) vs 원거리 혼성(B)" + "궁수만 5 미러", M1·M2·J2가 걸릴 조합). 판정은 기존과 같다: **발동하는가 + 효과 없음 칸 대비 ±8%p 안**. **발동 0인 칸은 판정에서 빼고 `—`로 표시**한다(기존 1~8 측정도 같은 규칙으로 바뀜). 발동 횟수 기준은 효과마다 다르다 — 피 냄새·한마음 = 리더 아닌 아군의 틱 수, 발묶기 = 적 영웅 틱 수, 같은 가르침 = 리더 아닌 아군 대상 이벤트 수, F1 = 이벤트 + 보존 proc. 실행 전 칸 수·시간을 다시 세어 알린다. 수치 조정 후보 측정(변형 표)은 R6.
+  - **먼저 발동 횟수 확인**(실험 knob 점검): 대전마다 효과별 적용 수를 센다 — M2는 태그가 겹치는 유전 스킬 조합, M1은 같은 성격 조합, J2는 사제, H2는 아군 사망이 나오는 대전, F1은 운영 전술별 칸이 따로, G4·A2·L4는 원거리가 있는 대전에서만 0이 아니다. 0인 칸은 측정에서 빼고 이유를 적는다.
+
+### 10.13 Open Questions (R3)
+> **이 단계에서 막혀 있는 것: 없음.** Q7~Q16·Q21·Q22 확정(사용자 2026-12-14). ⏸는 R3 구현을 막지 않는다.
+
+- ✅ **Q7 F1이 바꾸는 것** (사용자 2026-12-14) — 운영 전술 효과 쪽만 ×1.5, 대가 그대로. 일점사 0.15, 전력 0.225, 결사 쓰러진 수당 0.105(상한 4명 그대로), 초반 폭발 폭발 구간만 0.7·1.3. **보존 = 후퇴 문턱 HP 40% → 50%**(이하 판정, 후퇴 시간 6초 그대로). 일점사 몫은 주황 `+N`에 포함. ~~보존 후퇴 시간 9초~~(추천안 기각).
+- ✅ **Q8 G3 지목 대상** (사용자 2026-12-14) — 살아 있는 적 중 **최대 HP** 최고("탱커 사냥"), 그 적이 쓰러지면 그 순간(`HandleKill`) 다음 최대 HP 적으로, 동률 낮은 `TeamSlot`. 리더가 쓰러지면 항 0·다시 지목 없음. ~~현재 HP 절대값·라운드 안 고정~~(추천안 기각).
+- ✅ **Q9 B4 → "피 냄새"** (사용자 2026-12-14) — HP 비율 50% 이하(`TODO`, Param2)인 살아 있는 적이 하나라도 있는 동안 아군 공격 간격 −8%, 없으면 꺼짐, 매 틱 시작 판정, 쓰러진 적 제외·후퇴·비행 중 적 포함, 리더 생존 필요, 이속·표적 요소 없음. ~~첫 처치 뒤 라운드 끝까지~~ 삭제.
+- ✅ **Q10 L4 "투사체"** (사용자 2026-12-14) — 원거리 기본 공격 착탄 + 투사체 스킬 착탄 피해(범위 대상 포함). DoT·즉발 스킬·자기 대상 투사체 스킬 제외.
+- ✅ **Q11 L2 "스킬 피해"** (사용자 2026-12-14) — 스킬 `Damage` 부품만(즉발·투사체 모두), **DoT 제외**. 지속 피해 리더(L1)는 지금 넣지 않음.
+- ✅ **Q12 I1 → M1 한마음** (사용자 2026-12-14) — I1은 구현하지 않고 카탈로그 미배정. 16 네크라 = M1: 리더와 발현 성격이 같은 아군(리더 포함) 공격 간격 −10%, 리더 생존 필요(§10.5.8).
+- ✅ **Q13 M2 = 스킬 태그** (사용자 2026-12-14) — `SkillTable` `Tag1`·`Tag2`, 태그 10종, 강화판 = 원본. 리더 유전 스킬과 태그를 하나 이상 공유하는 아군의 유전 스킬 칸 쿨 −15%, 리더 포함, 시전 + 라운드 시작(§10.2.1·§10.5.10). 태그 데이터 작업은 R3a.
+- ✅ **Q14 J2 범위** (사용자 2026-12-14) — 추천안대로(§10.5.11).
+- ✅ **Q15 H2 = 새 효과** (사용자 2026-12-14) — 리더가 살아 있는 동안 아군(리더 제외)이 쓰러질 때마다 살아 있는 아군 최대 HP 5% 회복, 라운드당 3번까지(`TODO` 수치). ~~리더 사망 순간 20% 회복~~ 삭제.
+- ✅ **Q16 "원거리" 정의** (사용자 2026-12-14) — `ProjectileSpeed > 0`(사제 포함).
+- ✅ **Q21 태그 없는 유전 기본 스킬** — **Error**(사용자 2026-12-14: 나중에 추가하는 스킬도 무조건 Error, 데이터 검증에서 적발). CSV → JSON 변환의 데이터 검증이 잡으며, 오류가 있으면 JSON을 쓰지 않고(배치 실행은 exit 1) 커밋 훅도 CSV 커밋을 막는다. 클래스 스킬은 대상이 아니다.
+- ✅ **Q22 16번 한마음의 우열** — **열성**(사용자 2026-12-14). 조건(성격 일치)은 맞추기 쉽고 다 맞췄을 때 보상이 커서 효과까지 쉽게 퍼지지 않게 한다. R3d 측정에서 약하면 다시 본다.
+- ✅ **Q17 표시 세부** (사용자 2026-12-14) — L4 = 원거리 아군, L2 = 스킬 가진 아군에게 "주는 피해↑" 아이콘(근사, §10.6). M2 = 새 아이콘 `SkillCooldownDown`(사용자 Editor 작업). G3 = 지목 아이콘만(글자 없음). H2 = 회복 숫자만(효과 이름 글자 없음).
+- ⏸ **Q18 수치 12개** — 카탈로그·결정 값에서 시작(`TODO`: B4 문턱 50%, H2 5%·3번 포함). decide-by: R6 측정(§10.12).
+- ⏸ **Q19 R3 Play Mode 확인 수단** — 새 영웅(R4) 전에는 게임에서 새 효과를 볼 수 없다. 추천: R4 Play Mode로 미룸. decide-by: R3c 끝.
+- ⏸ **Q20 F1 × 보존·운영 없음** — 보존 문턱 50%가 득인지(일찍 빠져 살아남음) 실인지(공격 시간 손실), 운영 None 팀의 F1 = 효과 0. decide-by: R6 측정.
+- ✅ **Q23 스킬 태그 표시** (사용자 2026-12-14, 위치 정정 2026-12-15 두 번) — 한국어 태그 `[타격·이동]`(이름: 타격·사격·화염·암흑·독·회복·보호·강화·약화·이동 — 코드 상수 표 enum → 글자). **표시 위치**: ① 영웅 상세의 스킬 줄(구현됨). ② **리더 효과 설명의 `{0}` 자리** — `LeaderTraitTable.Description`에 `{0}`가 있으면 그 설명을 보여 주는 모든 곳(작전 편집 아래 막대·영웅 팝업·영웅 상세)에서 **그 영웅의 유전 스킬 태그**로 바꾼다(예: `리더의 유전 스킬과 스킬 태그 [타격·이동]를 하나 이상 공유하는 …`). 태그가 없거나 유전 스킬이 없으면 `[없음]`. 치환은 `string.Replace("{0}", …)`(string.Format 아님 — 다른 글자의 중괄호를 건드리지 않는다). `{0}`가 없는 설명은 그대로. 검증기: M2 아니면서 `{0}`가 있는 설명 = Warn. 처음에 정한 "리더 줄 뒤에 `/ 유전 스킬: …` 덧붙이기"는 어색해서 폐기(2026-12-15).
+- ✅ **배정** — 12종·영웅 배정·우열·등급 = design §3 (사용자 2026-12-09, 2026-12-14 개정: 16 = M1).
+
+### 10.14 구현 단계 · 모델 제안 (CLAUDE.md 모델 규칙)
+| 단계 | 내용 | 모델 제안 |
+|---|---|---|
+| R3a | 리더 데이터 9~20행·enum·`Resolve` 범위·리더 검증기 + **스킬 태그**(CSV 열·DTO·임포터·`SkillTag`·`SkillDef`·`SkillCatalog`·`SkillDataValidator`) + 데이터 테스트. sim 효과 코드 없음(캐릭터가 참조하지 않아 경기에 영향 없음) | Sonnet (기계적) |
+| R3b | sim 12종 전부 — 피해 배율(투사체 인자·지목 항·F1 몫), 생성자 8~11, 틱 시작 갱신(B4·M1·G4), 보존 문턱, 죽은 쪽 훅(G3·H2), 시전·치유 훅, 성격 필드, 관찰자 + 순수·sim·결정성·회귀 테스트 | **Opus** (피해 공식 float 순서·비트 동일성·결정성 — deck-leader L2와 같은 근거). effort 높임 |
+| R3c | 표시(아이콘·회복 숫자, ✅Q17·Q23 결정분) + 표시 테스트 | Sonnet |
+| R3d | 측정 도구 확장(발동 횟수 확인 먼저) — 실행은 R6에서 한 번에 해도 됨 | 메인 세션 + batchmode |
+- R3b가 크면 둘로 나눌 수 있다: R3b-1 = 피해 배율형 6종(F1 피해 몫·H1·G3·L4·A2·L2 — G3 다시 지목 포함), R3b-2 = 상태·훅형(F1 초반 폭발·보존 문턱, B4, M1, G4, M2, J2, H2). 둘 다 Opus.
+- 각 단계 뒤 리뷰(같은 모델 기준) → CLI 컴파일·EditMode → 사용자 GO.
+
 ## v2 백로그 (이 spec)
 - 아군 쪽 이동 스킬(⏸Q6), 방향 개념·기습 보너스(design 범위 외), 진짜 VFX(skills ⏸Q11).
+- (R3) 적 AI가 지목(G3)·발묶기(G4) 같은 상대 리더 효과에 반응하는 행동 — 지금 AI는 리더 효과를 모른다. 리더 효과 집계의 통계 화면 표시는 deck-leader §16 그대로.

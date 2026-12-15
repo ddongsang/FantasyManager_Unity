@@ -4,9 +4,9 @@
 > 매 세션 시작 시 이 문서 읽기.
 
 ## 현재 집중 작업
-**영웅 풀 확장 R2b 스킬 이동 완료** (2026-12-11) — spec `hero-roster.md` §4. 스킬 8·10·13과 강화판 108·110·113, `MoveKind`/`MoveDistance`/`MoveSeconds` 열, 도착 지점 `SkillMove`, 자동 규칙 `TargetBeyond`·`EnemyWithin`, sim 비행 상태(`AirborneTurn`), Match 뷰 포물선·순간이동 자리 표시. 비행 중 라운드 종료 = 목표 지점으로 마침. **다음 = R3 리더 효과 12종(spec부터).**
+**영웅 풀 확장 R3 리더 효과 12종 완료** (2026-12-15) — spec `hero-roster.md` §10. 리더 효과 9~20(F1·H1·G3·B4·G4·L4·A2·M1·L2·M2·J2·H2), 스킬 태그(`SkillTable` `Tag1`·`Tag2`, M2용), 전투 12종, 표시(아이콘·회복 숫자·설명 `{0}` 태그 치환·영웅 상세 태그), 측정 도구 20종 확장. 새 영웅이 없어서 게임 화면에는 아직 안 나옴. **다음 = R4 새 영웅 12명(`CharacterTable`·뽑기·영입·브리딩 풀) + Play Mode 첫 확인.**
 
-**(이전)** **영웅 풀 확장 R2 스킬 완료** (2026-12-11) — spec `hero-roster.md` §3. 새 유전 스킬 9종(Id 9·11·12·14~19)과 강화판 9종(+100), `LifeSteal` 효과(흡혈 치유에 `HealReceivedUp` 적용, S10), S4 `HasHeal` 필터 수정, 투사체 Range 0 허용(S9). 영웅 상세 "변이" 칩, 브리딩 결과 칩 문구 "돌연변이"→"변이". 스킬 8·10·13(이동)은 R2b. **다음 = R2b 이동 스킬(§4).**
+**(이전)** **영웅 풀 확장 R2b 스킬 이동 완료** (2026-12-11) — spec `hero-roster.md` §4. 스킬 8·10·13과 강화판 108·110·113, `MoveKind`/`MoveDistance`/`MoveSeconds` 열, 도착 지점 `SkillMove`, 자동 규칙 `TargetBeyond`·`EnemyWithin`, sim 비행 상태(`AirborneTurn`), Match 뷰 포물선·순간이동 자리 표시. 비행 중 라운드 종료 = 목표 지점으로 마침.
 
 
 
@@ -38,13 +38,11 @@
 - [x] 첫 플레이어블 프로토타입 — `first-playable.md` 완료, v1 종료(2026-11-26)
 
 ## 최근 완료
-- 2026-12-04: **맵 M5b 꾸미기** — KayKit Forest·Hexagon 반입(폴더마다 아틀라스), `SG_DitherFade`·디더 머티리얼 2개, `ObstaclePrefabBuilder`(장애물 7종·회색 상자 교체, 성벽 2.0m), `FadeOnOcclude`·`OcclusionFader`(렌더러 바운드 판정), `BackdropBuilder`(`StageBackdrop`·`VillageBackdrop` + 패키지 내보내기), `FormationStage._ground` 제거, `FadeOnOccludeTests`, 맵 `Backdrop`(Forest 숲 둘레·Fortress 성채 둘레 + 경기장 안팎 hex 바닥, Q17 — `BackdropBuilder`가 맵 프리팹 안 `Backdrop` 자식을 관리).
-- 2026-12-06: **보기 전용 LICENSE** — 루트 `LICENSE`(All rights reserved, shnam), README 외부 에셋 표에 KayKit Forest Nature·Medieval Hexagon 추가, UI 아이콘 AI 생성 표기, 라이선스 절. **v0.1.0 Windows 릴리즈 준비** — `Editor/BuildTool`(메뉴·배치 모드, 출력은 저장소 밖 `../FantasyManager_Builds/v{버전}/`), 회사·제품명 shnam / FantasyManager(세이브 경로 변경), 초기 재화 체험용 상향(골드 1000000·젬 100000·티켓 1000·정수 1000, spec `acquisition.md` §3.4), 저장소 공개 전환·GitHub 보안 설정(Wiki 끔, 룰셋, Actions 제한). GitHub Release `v0.1.0` 게시(pre-release, Windows zip 51.9MB — 배포 폴더 `C:/Project/FantasyManager_Builds/`).
-- 2026-12-08: **맵 M6a·M6b 적 덱 스냅샷** — Data `EnemyDeckTableData`·`IEnemyDeckTableStatus`, `MatchAssembler` 적 덱 조립(`PickEnemyDeck`·`SelectLineup`), `MatchLauncher.StartFailure`·`MatchEntry` 실패 팝업, 편성 미리보기, Editor `EnemyDeckValidator`·`EnemyDeckExporter`·`EnemyDeckExportWindow`, `GeneratedDataCheck` 전체 검사·`MapValidator` 적 시작 칸 Warn, Editor asmdef → Meta, Match `InternalsVisibleTo(Editor)`, `EnemyDeck*Tests` 4개, 옛 CSV/JSON 삭제, `enemy-preset.md` SUPERSEDED. + M6c 초안 10개(Id 3~12, 1세대 기본 영웅, 좌측 = +Y).
 - 2026-12-09: **맵 M6d 적 덱 측정** — design Q11 판정 기준 변경("카운터가 있는가"), spec §10.5 측정 방법·2~5차 결과·결론, §16.6 QM4 닫음, `MapTerrainExperiment`에 `M6_EnemyDecks`·`M6_Compositions`·`M6_BackLine`·`M6_RangedCorner`(공통 `RunComps`). 적 덱·맵·sim 코드는 그대로.
 - 2026-12-10: **영웅 풀 R1 에셋** — KayKit Skeletons·Fantasy Weapons 반입(모델 4·소품 15·라이선스 2), Editor `HeroVisualCatalogBuilder` + `HeroVisualCatalogBuilderTests`(6), 카탈로그 9~20번 칸, 새 에셋 Addressables 등록. EditMode 통과.
 - 2026-12-11: **영웅 풀 R2 스킬** — SkillTable·BasicDominance CSV/JSON(+18행·+9행), `SkillEffectType.LifeSteal`, `SkillExecutor` 시전당 `stolen` 누적, `SkillDef.HasHeal`(S4), `SkillDataValidator` LifeSteal 검사·Range 0 Warn 제거, `SkillVisualCatalog(+Builder)` 9행, 영웅 상세 "변이" 칩(`HeroDetail.uxml`·`Components.uss`·`HeroDetailScreen`·`BreedingUiRules.MutationText`), `HeroRosterSkillTests`. EditMode 1810/1774 통과.
 - 2026-12-11: **영웅 풀 R2b 스킬 이동** — `SkillMove`·`SkillMoveKind`, `SkillTable` 열 3개·행 6개(8·10·13 + 강화판), `HeroCombatant` 비행 상태·`CombatSimulation.AirborneTurn`, `SkillTargeting` 새 규칙 2개, `ISkillObserver.OnSkillMoved`, `SkillDataValidator` 이동 규칙 12개, `CombatTuning` 오프셋, `HeroView` 비행 포물선·Blink 자리 표시, `HeroRosterMoveTests`. EditMode 1842/1806 통과.
+- 2026-12-15: **영웅 풀 R3 리더 효과 12종** — spec §10(Q7~Q23 확정). R3a: `LeaderTraitTable` 9~20행·`LeaderEffectType` 12개·`Resolve` 범위·`DataValidator`, `SkillTable` `Tag1`·`Tag2`·`SkillTag`·`SharesTagWith`·태그 검증 5종(Error). R3b: `LeaderRules`·`TeamTacticRules`·`CombatSimulation`에 12종 sim(피해 곱 확장, 틱 시작 갱신 B4·M1·G4, 사망 훅 G3·H2, 시전·치유 훅 M2·J2, F1 보존 문턱·`OnLeaderProc` 횟수), `PersonalityId`. R3c: `StatusIconRules`(+M2 `SkillCooldownDown`)·`FloatingTextRules`·`HeroView`·영웅 상세 스킬 태그·설명 `{0}` 치환(`HeroDetailSections.LeaderDescriptionText`). R3d: `LeaderTraitExperiment` 20종·6대전(`RunLeaderTraitSanityR3`·`RunLeaderTraitEffectsR3`) — 12종 모두 발동, 승률 10종이 ±8%p 초과. EditMode 1982/1946 통과.
 
 ## 다음 할 일 (순서대로)
 > **유니티 재구현 순서** = `docs/migration/unreal-to-unity.md` §7. 진행 상황:
@@ -61,9 +59,12 @@
 > - [x] **팀 전술 재설계** (v1 완료 2026-11-21) — [x] 측정 도구 + 진영 편향 수정(2026-11-09) → [x] design 원칙 + 합격 기준 + 레버 후보(T1~T17) → [x] 기준선 재조정 `combat-baseline.md`(2026-11-10) → [x] Q7 레버 구조(안 B, 칸 2개) → [x] 기동 칸 측정(2026-11-11) → [x] 두 번째 칸 + 2칸 조합 측정, v1 목록 확정(2026-11-13) → [x] spec 전 결정(Q15·Q5·Q6) → [x] spec(2026-11-13) → [x] 구현(1단계 시뮬·데이터·조립 ✅ / 2단계 UI ✅, 2026-11-16) → [x] Play Mode 확인(A7) → [x] §12 재측정(K=1, 보존 대가 +10%, 2026-11-17) → [x] 상태 아이콘 줄(2026-11-18) → [⏸] 결사 보강(2026-11-18 보류) → [x] 근접 미러 원인 측정 + 진영 공정성(2026-11-20) → [x] 근접 미러 보강(강행군 상한 ×1.25, 2026-11-20) → [x] 방진 재측정(2/8, 2026-11-21) → [x] 일점사 재측정(+10, 2026-11-21) → [x] v1 수치 측정 종료(남은 약점 = Q-K ⏸ 플레이테스트)
 > - [x] **덱 리더** (v1 마지막 과제, 2026-11-26 완료) — spec `deck-leader.md` §13. [x] design → [x] spec → [x] L1 데이터·유전·세이브 → [x] L2 sim(Opus) → [x] L3 표시 → [x] L4 측정(§10.1·§10.2·§10.3) → [x] L5·L5b Play Mode 피드백(자유 교체·드롭다운·두 줄 바)
 > - [x] **맵 지형·이동 지정** (2026-12-09 완료) — spec `map-terrain.md` §0.1. [x] design → [x] spec → [x] M1 sim 격자 A* (2026-11-27) → [x] M2 저작 도구·검증 (2026-11-30) → [x] M3 측정·배치 확정 (2026-11-30) → [x] M4 경유 지점 (2026-11-30) → [x] M5a 맵 로드 (2026-12-01) → [x] M5b 꾸미기 (2026-12-04) → [x] M6a·M6b 적 덱 스냅샷 (2026-12-08) → [x] M6c 초안 10개 (2026-12-08) → [x] M6d §10.5 측정 (2026-12-09)
-> - [ ] **영웅 풀 확장 + 성격 전투 연결** (2026-12-09 시작) — design `hero-roster.md`. [x] design (2026-12-09 확정) → [~] spec (R1·R2·R2b 확정 2026-12-09, R3~R5는 앞 단계 뒤) → [x] R1 에셋 (2026-12-10) → [x] R2 스킬 (2026-12-11) → [x] R2b 이동 (2026-12-11) → [ ] R3 리더 → [ ] R4 영웅 → [ ] R5 성격 → [ ] R6 측정
+> - [ ] **영웅 풀 확장 + 성격 전투 연결** (2026-12-09 시작) — design `hero-roster.md`. [x] design (2026-12-09 확정) → [~] spec (R1·R2·R2b 확정 2026-12-09, R3 확정 2026-12-14, R4~R5는 앞 단계 뒤) → [x] R1 에셋 (2026-12-10) → [x] R2 스킬 (2026-12-11) → [x] R2b 이동 (2026-12-11) → [x] R3 리더 (2026-12-15) → [ ] R4 영웅 → [ ] R5 성격 → [ ] R6 측정
 
 ## 막힘 / 미해결 질문
+- `⏸` **R3 수치 12개 잠정** (2026-12-15, spec `hero-roster.md` §10.13 Q18) — R3d 측정(6대전, 칸당 300판)에서 새 효과 10종이 대조 대비 ±8%p 초과(후열 엄호 +29~31, 바람 가르기 +19~23, 불굴의 기수 최대 +30, 한마음 최대 +29, 희생의 깃발 +11~23 등. 통과 = 명령 전달·생명 순환). 새 영웅이 있어야 M1·M2·J2를 실제 조합으로 잴 수 있음. 다시 볼 시점 = R6.
+- `⏸` **R3 Play Mode 확인 목록** (2026-12-15, spec Q19) — 지목 아이콘·J2·H2 `+N`·"스킬 쿨↓" 아이콘·설명 `{0}` 태그·이동 스킬 도약 연출. **먼저 Editor 작업**: 메뉴 `FantasyManager/Art/Generate Status Icon Placeholders` 실행 → `Match.unity` `MatchSystem`의 `MatchLauncher` `Status Icon Sprites` 10칸으로 늘려 Element 9에 `icon_status_skill_cooldown_down` 연결 → 저장. 다시 볼 시점 = R4.
+- `⏸` **F1 보존 횟수의 통계 표시** (2026-12-15) — 지금은 `OnLeaderProc` 횟수만 있고 결과 화면 합계에는 안 섞음(피해량과 단위가 달라서). 통계 화면에 보일 때 방식을 정함.
 - `[v2]` **영웅 겹침** (2026-12-11, 사용자 "따로 해보자") — 영웅끼리 밀어내는 코드가 없어 전투 때 겹침(밀어내기는 장애물에만 있음, `ObstaclePush`). 별도 spec부터: sim 몸 반지름 밀어내기 vs 뷰 보정만. sim 변경은 골든·측정·방진 등 거리 판정·서버 재시뮬 결정성에 영향.
 - `[v2]` **경직·CC 면역 시스템(광분류)** (2026-12-11) — "피해는 받되 경직·CC에 안 걸림" 같은 공통 상태. 막는 범위(경직만/기절·도발·둔화까지)·지속·아이콘·`StatMod`와의 관계를 정하는 별도 설계. 비행(경직돼도 멈추지 않음)과 같은 성질. 다시 볼 시점 = R5 성격 때.
 - `⏸` **비행 높이 H·모션 속도** (hero-roster Q4, 2026-12-11) — 뷰 `_airborneArcHeight` 1.5m·팀 링·HP바 높이 추종은 Play Mode 확인 필요. decide-by R4 Play Mode(스킬 8·10·13을 가진 영웅이 생길 때).
@@ -103,6 +104,7 @@
 - `[v2]` **v2 출시 전 publisher 메일 확정 필요** — SURIYUN (Mega Monsters) + Batata Studio (POLY STYLE) UE 재사용 권리 서면 확인. 답변 못 받으면 자산 교체. ADR 2026-06-18 액션 아이템
 
 ## 활성 명세
+- `docs/specs/hero-roster.md` · `docs/design/02-systems/hero-roster.md` — 영웅 풀 확장(영웅 12명·스킬·리더·성격). R1·R2·R2b·R3 완료(2026-12-15), R4 영웅·R5 성격·R6 측정 남음
 - `docs/specs/map-terrain.md` · `docs/design/02-systems/map-terrain.md` — 맵 지형·경로 찾기·경유 지점·적 덱 스냅샷. M1(2026-11-27)·M2·M3·M4(2026-11-30)·M5a(2026-12-01)·M5b(2026-12-04)·M6a·M6b·M6c(2026-12-08)·M6d(2026-12-09) 완료 — 트랙 끝
 - `docs/specs/data-validator.md` — 데이터 검증기(전체 차단·결과 파일·커밋 훅). 구현·검증 완료(2026-11-27)
 - `docs/specs/enemy-preset.md` — SUPERSEDED(2026-12-08, → `map-terrain.md` §10, 미러 대체만 유효)
@@ -115,7 +117,7 @@
 - `docs/specs/team-tactics.md` — 팀 전술 2칸 spec. 1·2단계 + §12 재측정 + 상태 아이콘 완료(2026-11-18), 강행군 상한(2026-11-20), 방진 2/8(2026-11-21). 일점사 +10(2026-11-21)으로 v1 수치 측정 종료. 남은 약점 Q-K ⏸
 
 ## 미래의 나에게 메모
+- **다음 세션 시작점 (2026-12-15, 영웅 풀 R3 끝)**: ➡️ R4 새 영웅 12명 — spec부터(`hero-roster.md` §1.2 표 = 9~20번 능력치·성격·스킬·리더). 할 일: `CharacterTable` 9~20행(`InitialLeaderTraitId` 9~20), `GachaBannerCharTable`·`RecruitPoolTable`·브리딩 풀, 모델 연결(카탈로그 9~20번 칸은 R1에서 만들어 둠), ⏸Q7 확률·⏸Q10 시작 영웅. R3는 게임 화면에 안 나왔으니 R4 Play Mode에서 막힘 항목 "R3 Play Mode 확인 목록"을 한꺼번에 확인(Editor 아이콘 작업 먼저). 측정 보고서는 `Logs/cli/leader-sanity-r3.md`·`leader-effects-r3.md`(git 제외라 다시 돌려야 보임: `RunLeaderTraitSanityR3`·`RunLeaderTraitEffectsR3`, 약 3분).
 - **다음 세션 시작점 (2026-12-11, 영웅 풀 R2b 끝)**: ➡️ R3 리더 효과 12종 — spec부터(`hero-roster.md` §9, `deck-leader.md` §4.2 효과별 sim 지점·`LeaderTraitTable` 행·`EffectType`·리더 바·아이콘 표시). 새 영웅이 가챠에 안 나오는 건 정상: `CharacterTable`·`GachaBannerCharTable`·`RecruitPoolTable`은 R4에서 12행씩 늘림(R3 리더 효과 행이 먼저 있어야 검증기가 통과, ⏸Q7 확률·⏸Q10 시작 영웅도 R4 spec에서). 이동 스킬 Play Mode 스모크도 R4. 영웅 겹침·면역 시스템은 막힘의 `[v2]` 항목.
-- **다음 세션 시작점 (2026-12-11, 영웅 풀 R2 끝)**: ➡️ R2b 스킬 이동(spec `hero-roster.md` §4: Leap·Blink·Vault, 스킬 8·10·13, `MoveKind`·`MoveDistance`·`MoveSeconds` 열, `TargetBeyond`·`EnemyWithin` 자동 규칙, sim 비행 상태). 먼저 Editor에서 메뉴 `FantasyManager/Art/Build Skill Visual Catalog`를 한 번 돌려 새 스킬 9칸을 채울 것. 14~17번 스킬의 Range 0은 의도(기본 공격 사거리).
 - **빌드 부수 변경 미커밋 (2026-12-06)**: v0.1.0 빌드 때 Unity가 바꾼 `AddressableAssetSettings`·`PC_RPAsset`·URP GlobalSettings·`NotoSansKR-Black TMP SDF`·`UnityConnectSettings`와 새 `AddressableAssetsData/`(ProfileDataSourceSettings·link.xml·Windows.meta)는 커밋하지 않음. 다시 빌드하면 또 생기므로 커밋할지(또는 되돌릴지) 다음에 판단. 빌드 = 메뉴 `FantasyManager/Build/Windows Player` 또는 `-executeMethod FantasyManager.Editor.BuildTool.BuildWindows`.
 - **커밋 전 마무리 훅의 한계 (2026-11-24)**: 기준 시각이 "이 세션의 마지막 end-of-day(없으면 세션 시작)"라 이전 세션에서 고쳐 둔 미커밋 변경은 통과. 또 스테이징 여부와 무관하게 작업 트리 변경 전체를 보므로, 일부러 남겨둔 Unity 자동 수정 파일을 세션 중 Editor가 다시 건드리면 커밋이 막힐 수 있음 → 그때 개선안: 검사 대상을 `git diff --cached`로(먼저), 그다음 기준을 모든 세션의 마지막 end-of-day로. 훅 등록은 `settings.local.json`(이 PC 전용).
