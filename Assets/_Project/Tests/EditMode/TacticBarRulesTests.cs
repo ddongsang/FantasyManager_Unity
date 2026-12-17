@@ -115,6 +115,25 @@ namespace FantasyManager.Tests.EditMode
             Assert.AreEqual(300f, TacticBarRules.LabelAnchorAbove(new UnityEngine.Vector2(0f, 300f), 0f).y, 1e-5f);
         }
 
+        // hero-roster §12.4: a label whose top would cross the limit is pinned to it (stays above, overlaps the head).
+        [Test]
+        public void LabelAnchorClampedY_PinsTheTopToTheLimit()
+        {
+            // label 56 high, limit 100: the anchor (bottom edge) may not go above 156
+            Assert.AreEqual(200f, TacticBarRules.LabelAnchorClampedY(200f, 56f, 100f), 1e-5f, "clear: unchanged");
+            Assert.AreEqual(156f, TacticBarRules.LabelAnchorClampedY(156f, 56f, 100f), 1e-5f, "exactly on the limit: unchanged");
+            Assert.AreEqual(156f, TacticBarRules.LabelAnchorClampedY(155f, 56f, 100f), 1e-5f, "crosses: pinned");
+            Assert.AreEqual(56f, TacticBarRules.LabelAnchorClampedY(10f, 56f, 0f), 1e-5f, "off the top of the panel: pinned");
+        }
+
+        [Test]
+        public void LabelAnchorClampedY_NaN_LeavesTheAnchor()
+        {
+            Assert.IsTrue(float.IsNaN(TacticBarRules.LabelAnchorClampedY(float.NaN, 56f, 0f)));
+            Assert.AreEqual(10f, TacticBarRules.LabelAnchorClampedY(10f, 56f, float.NaN), 1e-5f);
+            Assert.AreEqual(10f, TacticBarRules.LabelAnchorClampedY(10f, float.NaN, 0f), 1e-5f);
+        }
+
         [Test]
         public void LeaderChip_AlwaysFirstLineupHero()
         {

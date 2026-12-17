@@ -3,37 +3,120 @@
         {
             "Id": 1,
             "AlleleName": "공격적",
-            "Dominance": "Dominant"
+            "Dominance": "Dominant",
+            "HpMul": 1.0,
+            "AttackMul": 1.0800000429153443,
+            "DefenseMul": 0.9200000166893005,
+            "SpeedMul": 1.0,
+            "BoostTactics": [
+                "OpeningBurst",
+                "AllIn"
+            ],
+            "ReducedTactics": [
+                "Phalanx",
+                "Preserve"
+            ],
+            "Description": "기회를 보면 몰아친다"
         },
         {
             "Id": 2,
             "AlleleName": "신중",
-            "Dominance": "Dominant"
+            "Dominance": "Dominant",
+            "HpMul": 1.0,
+            "AttackMul": 0.9200000166893005,
+            "DefenseMul": 1.0800000429153443,
+            "SpeedMul": 1.0,
+            "BoostTactics": [
+                "Skirmish",
+                "FocusFire",
+                "Preserve"
+            ],
+            "ReducedTactics": [
+                "ForcedMarch"
+            ],
+            "Description": "계산하고 움직인다"
         },
         {
             "Id": 3,
             "AlleleName": "침착",
-            "Dominance": "Dominant"
+            "Dominance": "Dominant",
+            "HpMul": 1.0,
+            "AttackMul": 1.0800000429153443,
+            "DefenseMul": 1.0,
+            "SpeedMul": 0.9200000166893005,
+            "BoostTactics": [
+                "FocusFire",
+                "LastStand"
+            ],
+            "ReducedTactics": [
+                "OpeningBurst"
+            ],
+            "Description": "흔들리지 않는다"
         },
         {
             "Id": 4,
             "AlleleName": "방어적",
-            "Dominance": "Recessive"
+            "Dominance": "Recessive",
+            "HpMul": 1.0800000429153443,
+            "AttackMul": 1.0,
+            "DefenseMul": 1.0,
+            "SpeedMul": 0.9200000166893005,
+            "BoostTactics": [
+                "Phalanx",
+                "LastStand"
+            ],
+            "ReducedTactics": [
+                "ForcedMarch"
+            ],
+            "Description": "자리를 지킨다"
         },
         {
             "Id": 5,
             "AlleleName": "균형",
-            "Dominance": "Recessive"
+            "Dominance": "Recessive",
+            "HpMul": 1.0,
+            "AttackMul": 1.0,
+            "DefenseMul": 1.0,
+            "SpeedMul": 1.0,
+            "BoostTactics": [],
+            "ReducedTactics": [],
+            "Description": "어떤 지시도 무난하게 따른다"
         },
         {
             "Id": 6,
             "AlleleName": "충동",
-            "Dominance": "Recessive"
+            "Dominance": "Recessive",
+            "HpMul": 0.9200000166893005,
+            "AttackMul": 1.0,
+            "DefenseMul": 1.0,
+            "SpeedMul": 1.0800000429153443,
+            "BoostTactics": [
+                "ForcedMarch",
+                "OpeningBurst"
+            ],
+            "ReducedTactics": [
+                "Phalanx",
+                "FocusFire"
+            ],
+            "Description": "일단 뛰어든다"
         },
         {
             "Id": 7,
             "AlleleName": "비겁",
-            "Dominance": "Recessive"
+            "Dominance": "Recessive",
+            "HpMul": 1.0,
+            "AttackMul": 0.9200000166893005,
+            "DefenseMul": 1.0,
+            "SpeedMul": 1.0800000429153443,
+            "BoostTactics": [
+                "Skirmish",
+                "Preserve"
+            ],
+            "ReducedTactics": [
+                "AllIn",
+                "LastStand"
+            ],
+            "Description": "제 몸부터 챙긴다"
         }
     ]
 }

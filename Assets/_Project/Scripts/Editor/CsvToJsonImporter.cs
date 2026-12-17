@@ -22,7 +22,7 @@ namespace FantasyManager.Editor
     /// </summary>
     public static class CsvToJsonImporter
     {
-        private const int TotalTables = 20; // EnemyPresetTable retired (map-terrain M6 §10.3)
+        private const int TotalTables = 21; // EnemyPresetTable retired (map-terrain M6 §10.3); PersonalityTierTable (hero-roster §12.2)
 
         /// <summary>Default location of the validation result file (git-ignored, survives Unity launches).</summary>
         public static string DefaultResultPath =>
@@ -97,6 +97,7 @@ namespace FantasyManager.Editor
             bool okEssenceType = TryConvertEssenceTypeTable(csv, out var essenceTypeRows);
             bool okSkill = TryConvertSkillTable(csv, out var skillRows);
             bool okLeaderTrait = TryConvertLeaderTraitTable(csv, out var leaderTraitRows);
+            bool okPersonalityTier = TryConvertPersonalityTierTable(csv, out var personalityTierRows);
 
             // ── Phase 2: DataValidator (references / enum names / ranges / promoted rules) ──
             var tables = new ImportedTables
@@ -108,6 +109,7 @@ namespace FantasyManager.Editor
                 SeasonReward = seasonRewardRows, GachaBanner = gachaBannerRows, GachaBannerChar = gachaBannerCharRows,
                 RecruitPool = recruitPoolRows, RecruitTag = recruitTagRows, RecruitTime = recruitTimeRows,
                 EssenceType = essenceTypeRows, Skill = skillRows, LeaderTrait = leaderTraitRows,
+                PersonalityTier = personalityTierRows,
             };
 
             var errors = new List<string>(csv.Errors);
@@ -132,7 +134,7 @@ namespace FantasyManager.Editor
             bool phase1Ok = okConstant && okCharacter && okPersonality && okSkillBasic && okHeroClass && okTacticCondition &&
                             okTacticAction && okDefaultTactic && okDefaultHeroRole && okTeamInstruction &&
                             okMatchReward && okSeasonReward && okGachaBanner && okGachaBannerChar && okRecruitPool &&
-                            okRecruitTag && okRecruitTime && okEssenceType && okSkill && okLeaderTrait;
+                            okRecruitTag && okRecruitTime && okEssenceType && okSkill && okLeaderTrait && okPersonalityTier;
             bool passed = errors.Count == 0 && phase1Ok;
             if (passed)
             {
@@ -159,6 +161,7 @@ namespace FantasyManager.Editor
                     WriteJson(outputFolder, "EssenceTypeTable", new EssenceTypeTable { rows = essenceTypeRows });
                     WriteJson(outputFolder, "SkillTable", new SkillTable { rows = skillRows });
                     WriteJson(outputFolder, "LeaderTraitTable", new LeaderTraitTable { rows = leaderTraitRows });
+                    WriteJson(outputFolder, "PersonalityTierTable", new PersonalityTierTable { rows = personalityTierRows });
                     jsonWritten = true;
                 }
                 catch (Exception e)
@@ -302,12 +305,36 @@ namespace FantasyManager.Editor
         private static bool TryConvertPersonalityDominanceTable(CsvSnapshot csv, out List<PersonalityAlleleData> rows) =>
             TryConvertTable(
                 "PersonalityDominanceTable", csv,
-                new[] { "---", "AlleleName", "Dominance" },
+                new[] { "---", "AlleleName", "Dominance", "HpMul", "AttackMul", "DefenseMul", "SpeedMul", "BoostTactics", "ReducedTactics", "Description" },
                 (row, idx) => new PersonalityAlleleData
                 {
                     Id = Int(row, idx, "---"),
                     AlleleName = Str(row, idx, "AlleleName"),
                     Dominance = Str(row, idx, "Dominance"),
+                    HpMul = Float(row, idx, "HpMul"),
+                    AttackMul = Float(row, idx, "AttackMul"),
+                    DefenseMul = Float(row, idx, "DefenseMul"),
+                    SpeedMul = Float(row, idx, "SpeedMul"),
+                    BoostTactics = CsvFieldReshape.SplitTags(Str(row, idx, "BoostTactics")),     // '|' list, empty = none
+                    ReducedTactics = CsvFieldReshape.SplitTags(Str(row, idx, "ReducedTactics")),
+                    Description = Str(row, idx, "Description"),
+                },
+                r => r.Id.ToString(),
+                out rows);
+
+        // hero-roster §12.1.3 — allele-count tiers (rules in DataValidator).
+        private static bool TryConvertPersonalityTierTable(CsvSnapshot csv, out List<PersonalityTierData> rows) =>
+            TryConvertTable(
+                "PersonalityTierTable", csv,
+                new[] { "---", "MinCount", "Name", "BoostMul", "ReduceMul", "PreserveShift" },
+                (row, idx) => new PersonalityTierData
+                {
+                    Id = Int(row, idx, "---"),
+                    MinCount = Int(row, idx, "MinCount"),
+                    Name = Str(row, idx, "Name"),
+                    BoostMul = Float(row, idx, "BoostMul"),
+                    ReduceMul = Float(row, idx, "ReduceMul"),
+                    PreserveShift = Float(row, idx, "PreserveShift"),
                 },
                 r => r.Id.ToString(),
                 out rows);

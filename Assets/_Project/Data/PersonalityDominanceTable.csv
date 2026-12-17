@@ -1,8 +1,8 @@
----,AlleleName,Dominance
-1,공격적,Dominant
-2,신중,Dominant
-3,침착,Dominant
-4,방어적,Recessive
-5,균형,Recessive
-6,충동,Recessive
-7,비겁,Recessive
+---,AlleleName,Dominance,HpMul,AttackMul,DefenseMul,SpeedMul,BoostTactics,ReducedTactics,Description
+1,공격적,Dominant,1,1.08,0.92,1,OpeningBurst|AllIn,Phalanx|Preserve,기회를 보면 몰아친다
+2,신중,Dominant,1,0.92,1.08,1,Skirmish|FocusFire|Preserve,ForcedMarch,계산하고 움직인다
+3,침착,Dominant,1,1.08,1,0.92,FocusFire|LastStand,OpeningBurst,흔들리지 않는다
+4,방어적,Recessive,1.08,1,1,0.92,Phalanx|LastStand,ForcedMarch,자리를 지킨다
+5,균형,Recessive,1,1,1,1,,,어떤 지시도 무난하게 따른다
+6,충동,Recessive,0.92,1,1,1.08,ForcedMarch|OpeningBurst,Phalanx|FocusFire,일단 뛰어든다
+7,비겁,Recessive,1,0.92,1,1.08,Skirmish|Preserve,AllIn|LastStand,제 몸부터 챙긴다

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FantasyManager.Data;
 
 namespace FantasyManager.Combat
 {
@@ -129,9 +130,12 @@ namespace FantasyManager.Combat
                 {
                     if (kind != TacticDamageKind.DoT && IsFocusFireHit(attacker, target, attackerSide.Leader))
                     {
-                        given += t.FocusFireBonus;
-                        terms.FocusBonus = t.FocusFireBonus;
-                        opTerm = t.FocusFireBonus;
+                        // hero-roster §12.1.4 — the bonus × the ATTACKER's m (m = 1 → the tuning value itself); the
+                        // OpTacticAmplify share then amplifies this personality-scaled term (§12.1.4 order).
+                        float bonus = PersonalityRules.ScaleTerm(t.FocusFireBonus, OpSlotMul(attacker, OpTactic.FocusFire));
+                        given += bonus;
+                        terms.FocusBonus = bonus;
+                        opTerm = bonus;
                     }
                 }
                 else
@@ -206,20 +210,52 @@ namespace FantasyManager.Combat
         private static float OpGivenTeamTerm(HeroCombatant attacker, in TacticSide attackerSide,
             IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
+            // hero-roster §12.1.4 — personality first (× the attacker's m), the amplify share is taken of the result.
             switch (attackerSide.Op)
             {
                 case OpTactic.AllIn:
-                    return t.AllInDamageBonus;
+                    return PersonalityRules.ScaleTerm(t.AllInDamageBonus, OpSlotMul(attacker, OpTactic.AllIn));
                 case OpTactic.LastStand:
                 {
                     int dead = CountDead(combatants, attacker.TeamId);
                     int stacks = Math.Min(Math.Max(0, t.LastStandMaxStacks), dead);
-                    return stacks > 0 ? (float)(t.LastStandPerDeath * stacks) : 0f;
+                    return stacks > 0
+                        ? PersonalityRules.ScaleTerm((float)(t.LastStandPerDeath * stacks), OpSlotMul(attacker, OpTactic.LastStand))
+                        : 0f;
                 }
                 default:
                     return 0f;
             }
         }
+
+        // ── hero-roster §12.1.4 personality m ──────────────────────────
+        /// <summary>
+        /// The hero's m for its team's 기동 slot tactic <paramref name="move"/>: ◎ BoostMul / △ ReduceMul / normal 1.
+        /// No profile (no catalog, unknown personality) → 1 → every caller keeps the pre-personality arithmetic.
+        /// </summary>
+        public static float MoveSlotMul(HeroCombatant c, MoveTactic move) =>
+            c?.Personality != null ? c.Personality.MoveMul(move) : 1f;
+
+        /// <summary>The hero's m for its team's 운영 slot tactic <paramref name="op"/> (see <see cref="MoveSlotMul"/>).</summary>
+        public static float OpSlotMul(HeroCombatant c, OpTactic op) =>
+            c?.Personality != null ? c.Personality.OpMul(op) : 1f;
+
+        /// <summary>
+        /// The OpeningBurst phase factors of one hero (§12.1.4): each phase factor f → 1 + (f − 1) × m (the burst AND the
+        /// tired phase; after both phases f = 1 stays 1). m = 1 / no profile → untouched. The OpTacticAmplify burst
+        /// amplification is applied by the caller on THIS result (personality first).
+        /// </summary>
+        public static void ScaleBurstPhase(HeroCombatant c, ref float moveMul, ref float attackCdMul)
+        {
+            float m = OpSlotMul(c, OpTactic.OpeningBurst);
+            if (m == 1f) return;
+            moveMul = c.Personality.ScaleFactor(moveMul, m, PersonalityFactorSite.BurstMove, c.HeroId);
+            attackCdMul = c.Personality.ScaleFactor(attackCdMul, m, PersonalityFactorSite.BurstAttackCd, c.HeroId);
+        }
+
+        /// <summary>The AllIn round-start payment fraction of one hero: frac × m (§12.1.4; the 1 HP floor is unchanged).</summary>
+        public static float AllInPaymentFrac(HeroCombatant c, in TeamTacticTuning t) =>
+            PersonalityRules.ScaleTerm(t.AllInUpfrontHpFrac, OpSlotMul(c, OpTactic.AllIn));
 
         /// <summary>
         /// The attacker-only given terms (§4): AllIn +bonus, LastStand +perDeath × stacks. Target-dependent FocusFire
@@ -313,19 +349,25 @@ namespace FantasyManager.Combat
         }
 
         // Accumulates into the caller's sum in the original term order (float addition order kept).
+        // hero-roster §12.1.4 — × the ATTACKER's m; m = 1 keeps the original expressions exactly (bit-identical).
         private static void AddGivenTeamTerms(ref float sum, HeroCombatant attacker, in TacticSide attackerSide,
             IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
             switch (attackerSide.Op)
             {
                 case OpTactic.AllIn:
-                    sum += t.AllInDamageBonus;
+                    sum += PersonalityRules.ScaleTerm(t.AllInDamageBonus, OpSlotMul(attacker, OpTactic.AllIn));
                     break;
                 case OpTactic.LastStand:
                 {
                     int dead = CountDead(combatants, attacker.TeamId);
                     int stacks = Math.Min(Math.Max(0, t.LastStandMaxStacks), dead);
-                    if (stacks > 0) sum += t.LastStandPerDeath * stacks;
+                    if (stacks > 0)
+                    {
+                        float m = OpSlotMul(attacker, OpTactic.LastStand);
+                        if (m == 1f) sum += t.LastStandPerDeath * stacks;
+                        else sum = (float)(sum + PersonalityRules.ScaleTerm((float)(t.LastStandPerDeath * stacks), m));
+                    }
                     break;
                 }
             }
@@ -333,13 +375,16 @@ namespace FantasyManager.Combat
 
         // Multiplies each applied tactic taken term into m (and the running product) in the §4 TABLE order:
         // LastStand cost → FocusFire leader cost → Phalanx → Preserve return cost (float multiplication order fixed).
+        // hero-roster §12.1.4 — each term × the TARGET's m (ScaleTerm: m = 1 → the term itself), except the FocusFire
+        // leader's +20% (never scaled).
         private static void MulTakenTerms(ref float m, ref float product, ref bool any, HeroCombatant target,
             in TacticSide targetSide, IReadOnlyList<HeroCombatant> combatants, in TeamTacticTuning t)
         {
             switch (targetSide.Op)
             {
                 case OpTactic.LastStand:
-                    MulFactor(ref m, ref product, ref any, t.LastStandTaken);
+                    MulFactor(ref m, ref product, ref any,
+                        PersonalityRules.ScaleTerm(t.LastStandTaken, OpSlotMul(target, OpTactic.LastStand)));
                     break;
                 case OpTactic.FocusFire:
                     if (targetSide.Leader != null && ReferenceEquals(target, targetSide.Leader))
@@ -348,10 +393,12 @@ namespace FantasyManager.Combat
             }
 
             if (targetSide.Move == MoveTactic.Phalanx)
-                MulFactor(ref m, ref product, ref any, PhalanxTerm(target, combatants, in t));
+                MulFactor(ref m, ref product, ref any,
+                    PersonalityRules.ScaleTerm(PhalanxTerm(target, combatants, in t), MoveSlotMul(target, MoveTactic.Phalanx)));
 
             if (targetSide.Op == OpTactic.Preserve && target.RetreatReturned)
-                MulFactor(ref m, ref product, ref any, t.PreserveReturnTaken);
+                MulFactor(ref m, ref product, ref any,
+                    PersonalityRules.ScaleTerm(t.PreserveReturnTaken, OpSlotMul(target, OpTactic.Preserve)));
         }
 
         // Each step pinned to single precision. With m = 1 and one factor: (float)(1 × f) = f exactly, so a single
@@ -444,8 +491,22 @@ namespace FantasyManager.Combat
         /// ForcedMarch: move + skill-cooldown × ratio. Skirmish (ranged only): move lock, backpedal, attack
         /// interval. Phalanx: move × MoveSpeedMul (everyone). None: nothing.
         /// </summary>
-        public static void ApplyMoveSlot(HeroCombatant c, MoveTactic move, float teamMaxSpeed, in TeamTacticTuning t)
+        public static void ApplyMoveSlot(HeroCombatant c, MoveTactic move, float teamMaxSpeed, in TeamTacticTuning t) =>
+            ApplyMoveSlot(c, move, teamMaxSpeed, in t, CombatTuning.DefaultActionMoveLockSeconds,
+                CombatTuning.DefaultBackpedalSpeedMul);
+
+        /// <summary>
+        /// The 기동 slot factors with the hero's personality m (hero-roster §12.1.4). <paramref name="baseMoveLockSeconds"/>
+        /// / <paramref name="baseBackpedalMul"/> = the untouched values (CombatTuning.ActionMoveLockSeconds /
+        /// BackpedalSpeedMul) the Skirmish differences are measured from. m = 1 / no profile → exactly the overload above.
+        /// ForcedMarch: the ratio is capped BEFORE the personality (◎ may exceed the cap). Skirmish (ranged only): stop time
+        /// base + (0.4 − base) × m (floor 0), backstep base + (0.9 − base) × m (cap 1), interval 1 + 0.1 × m.
+        /// Phalanx: move 1 − 0.15 × m.
+        /// </summary>
+        public static void ApplyMoveSlot(HeroCombatant c, MoveTactic move, float teamMaxSpeed, in TeamTacticTuning t,
+            float baseMoveLockSeconds, float baseBackpedalMul)
         {
+            float m = MoveSlotMul(c, move);
             switch (move)
             {
                 case MoveTactic.ForcedMarch:
@@ -453,19 +514,35 @@ namespace FantasyManager.Combat
                     float ratio = ForcedMarchRatio(teamMaxSpeed, c.Stats.MoveSpeed, t.ForcedMarchMaxRatio);
                     if (ratio != 1f)
                     {
+                        if (m != 1f)
+                            ratio = c.Personality.ScaleFactor(ratio, m, PersonalityFactorSite.ForcedMarchRatio, c.HeroId);
                         c.TacticMoveMul = ratio;
                         c.TacticSkillCdMul = ratio;
                     }
                     break;
                 }
                 case MoveTactic.Skirmish:
-                    if (!IsRanged(c)) break; // melee: no change (✅ Q9)
-                    c.TacticMoveLockSeconds = t.SkirmishMoveLockSeconds;
-                    c.TacticBackpedalMul = t.SkirmishBackpedalSpeedMul;
-                    c.TacticAttackCdMul = t.SkirmishAttackCooldownMul;
+                    if (!IsRanged(c)) break; // melee: no change (✅ Q9) — ◎/△ have nothing to scale either (§12.1.4)
+                    if (m == 1f)
+                    {
+                        c.TacticMoveLockSeconds = t.SkirmishMoveLockSeconds;
+                        c.TacticBackpedalMul = t.SkirmishBackpedalSpeedMul;
+                        c.TacticAttackCdMul = t.SkirmishAttackCooldownMul;
+                    }
+                    else
+                    {
+                        c.TacticMoveLockSeconds = PersonalityRules.ClampStopSeconds(
+                            PersonalityRules.ScaleDifference(baseMoveLockSeconds, t.SkirmishMoveLockSeconds, m));
+                        c.TacticBackpedalMul = PersonalityRules.ClampBackstepSpeed(
+                            PersonalityRules.ScaleDifference(baseBackpedalMul, t.SkirmishBackpedalSpeedMul, m));
+                        c.TacticAttackCdMul = c.Personality.ScaleFactor(t.SkirmishAttackCooldownMul, m,
+                            PersonalityFactorSite.SkirmishAttackCd, c.HeroId);
+                    }
                     break;
                 case MoveTactic.Phalanx:
-                    c.TacticMoveMul = t.PhalanxMoveSpeedMul;
+                    c.TacticMoveMul = m == 1f
+                        ? t.PhalanxMoveSpeedMul
+                        : c.Personality.ScaleFactor(t.PhalanxMoveSpeedMul, m, PersonalityFactorSite.PhalanxMove, c.HeroId);
                     break;
             }
         }

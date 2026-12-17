@@ -67,6 +67,10 @@
                         <ui:VisualElement class="panel detail-section">
                             <ui:Label class="section-title" text="상속" />
                             <ui:VisualElement name="inherit-tags" class="inherit-tags" />
+                            <!-- Personality (hero-roster spec 12.4): filled from C#, empty lines are hidden. -->
+                            <ui:Label name="child-personality" class="text-body gene-value" text="" />
+                            <ui:Label name="child-personality-boost" class="personality-line" text="" />
+                            <ui:Label name="child-personality-reduced" class="personality-line" text="" />
                         </ui:VisualElement>
                     </ui:ScrollView>
                 </ui:VisualElement>

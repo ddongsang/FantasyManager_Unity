@@ -47,6 +47,7 @@ namespace FantasyManager.Tests.EditMode
             WriteTable("RecruitTimeTable", new RecruitTimeTable { rows = new List<RecruitTimeData>() });
             WriteTable("EssenceTypeTable", new EssenceTypeTable { rows = new List<EssenceTypeData>() });
             WriteTable("LeaderTraitTable", new LeaderTraitTable { rows = new List<LeaderTraitData>() }); // required (deck-leader §3.1)
+            WriteTable("PersonalityTierTable", new PersonalityTierTable { rows = new List<PersonalityTierData>() }); // required (hero-roster §12.6)
             WriteTable("MapTable", new MapTable { rows = new List<MapData>() }); // graceful (map-terrain §6.1) — avoids the missing-file Warn
             WriteTable("EnemyDeckTable", new EnemyDeckTable { rows = new List<EnemyDeckData>() }); // missing = Error (map-terrain §10.2 ✅M6-G)
         }
@@ -288,8 +289,38 @@ namespace FantasyManager.Tests.EditMode
             }
 
             Assert.IsEmpty(missing, "ITableRow types not registered by BundledJsonProvider: " + string.Join(", ", missing));
-            Assert.AreEqual(22, registered.Count,
-                "22 tables (18 core incl. LeaderTraitTable + graceful TeamInstructionTable + SkillTable + MapTable + EnemyDeckTable)");
+            Assert.AreEqual(23, registered.Count,
+                "23 tables (19 core incl. LeaderTraitTable + PersonalityTierTable + graceful TeamInstructionTable + SkillTable + MapTable + EnemyDeckTable)");
+        }
+
+        [Test]
+        public void Provider_MissingPersonalityTierTable_IsError_AndNotLoaded()
+        {
+            File.Delete(Path.Combine(_fixtureFolder, "PersonalityTierTable.json"));
+            LogAssert.Expect(LogType.Error, new Regex("PersonalityTierTable"));
+            LogAssert.Expect(LogType.Error, new Regex("one or more core tables failed"));
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            Assert.IsFalse(provider.IsLoaded);
+        }
+
+        // hero-roster §12.2 — JSON from before the new columns must not zero the stats.
+        [Test]
+        public void Provider_Personality_OldJsonStatMultipliersDefaultToOne()
+        {
+            File.WriteAllText(Path.Combine(_fixtureFolder, "PersonalityDominanceTable.json"),
+                "{\"rows\":[{\"Id\":1,\"AlleleName\":\"A\",\"Dominance\":\"Dominant\"}]}");
+
+            var provider = new BundledJsonProvider(_fixtureFolder);
+            provider.LoadAll();
+
+            PersonalityAlleleData row = provider.GetById<PersonalityAlleleData>(1);
+            Assert.AreEqual(1f, row.HpMul);
+            Assert.AreEqual(1f, row.AttackMul);
+            Assert.AreEqual(1f, row.DefenseMul);
+            Assert.AreEqual(1f, row.SpeedMul);
         }
 
         // map-terrain §6.1 / §1 — MapTable rows by MapId (file order kept).

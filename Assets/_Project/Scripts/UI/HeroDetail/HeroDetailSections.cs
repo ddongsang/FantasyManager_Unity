@@ -22,10 +22,24 @@ namespace FantasyManager.UI
         /// Base stats (HP / 공격 / 방어 / 속도): single-color bar, length = value / max of that stat across
         /// CharacterTable. Unknown character → "?" rows without a bar.
         /// </summary>
-        public static void BuildBaseStats(VisualElement list, CharacterData character, IGameDataProvider data)
+        public static void BuildBaseStats(VisualElement list, CharacterData character, IGameDataProvider data) =>
+            BuildStatBars(list, character, data, null, personalityApplied: false);
+
+        /// <summary>
+        /// hero-roster §12.4 — the four stats with the personality applied (same math as the sim: PersonalityRules),
+        /// a green / red "+8%" / "−8%" mark, and bar maximum = CharacterTable max × the largest personality multiplier.
+        /// <paramref name="personality"/> null = no effect (no marks).
+        /// </summary>
+        public static void BuildAppliedStats(VisualElement list, CharacterData character, IGameDataProvider data,
+            PersonalityAlleleData personality) =>
+            BuildStatBars(list, character, data, personality, personalityApplied: true);
+
+        private static void BuildStatBars(VisualElement list, CharacterData character, IGameDataProvider data,
+            PersonalityAlleleData personality, bool personalityApplied)
         {
             if (list == null) return;
 
+            float maxMul = personalityApplied ? PersonalityDisplay.MaxStatMul(data) : 1f;
             int maxHp = 0, maxAtk = 0, maxDef = 0, maxSpd = 0;
             IReadOnlyList<CharacterData> all = data?.GetRows<CharacterData>();
             if (all != null)
@@ -40,10 +54,30 @@ namespace FantasyManager.UI
                 }
             }
 
-            AddBaseStat(list, "HP", character, character?.BaseHP ?? 0, maxHp);
-            AddBaseStat(list, "공격", character, character?.BaseAttack ?? 0, maxAtk);
-            AddBaseStat(list, "방어", character, character?.BaseDefense ?? 0, maxDef);
-            AddBaseStat(list, "속도", character, character?.BaseSpeed ?? 0, maxSpd);
+            AddBaseStat(list, "HP", character, character?.BaseHP ?? 0, maxHp * maxMul, personality?.HpMul ?? 1f);
+            AddBaseStat(list, "공격", character, character?.BaseAttack ?? 0, maxAtk * maxMul, personality?.AttackMul ?? 1f);
+            AddBaseStat(list, "방어", character, character?.BaseDefense ?? 0, maxDef * maxMul, personality?.DefenseMul ?? 1f);
+            AddBaseStat(list, "속도", character, character?.BaseSpeed ?? 0, maxSpd * maxMul, personality?.SpeedMul ?? 1f);
+
+            // Every applied row carries the mark label (empty when unchanged) so the bars stay aligned.
+            if (!personalityApplied) return;
+            int first = list.childCount - 4;
+            AddDelta(list[first], personality?.HpMul ?? 1f);
+            AddDelta(list[first + 1], personality?.AttackMul ?? 1f);
+            AddDelta(list[first + 2], personality?.DefenseMul ?? 1f);
+            AddDelta(list[first + 3], personality?.SpeedMul ?? 1f);
+        }
+
+        public const string StatDeltaClass = "stat-delta";
+
+        private static void AddDelta(VisualElement row, float mul)
+        {
+            float m = PersonalityRules.SanitizeMul(mul, out _);
+            int percent = (int)Math.Round((m - 1f) * 100f);
+            var label = new Label(percent > 0 ? "+" + percent + "%" : percent < 0 ? "−" + (-percent) + "%" : string.Empty);
+            label.AddToClassList(StatDeltaClass);
+            if (percent != 0) label.AddToClassList(percent > 0 ? "stat-delta--up" : "stat-delta--down");
+            row.Add(label);
         }
 
         /// <summary>Class modifiers (사거리 / 회피 / 치명 / 치명배율): bar = value / max of that stat across HeroClassTable.</summary>
@@ -83,7 +117,9 @@ namespace FantasyManager.UI
             AddStatRow(list, label, prefix + value.ToString(format, Inv) + suffix, fill);
         }
 
-        private static void AddBaseStat(VisualElement list, string label, CharacterData character, int value, int max)
+        // mul 1 = the base value unchanged (PersonalityRules.ApplyStatMul).
+        private static void AddBaseStat(VisualElement list, string label, CharacterData character, int value, float max,
+            float mul)
         {
             if (character == null)
             {
@@ -91,8 +127,9 @@ namespace FantasyManager.UI
                 return;
             }
 
-            float fill = max > 0 ? Math.Max(MinFill, Math.Min(1f, (float)value / max)) : MinFill;
-            AddStatRow(list, label, value.ToString(Inv), fill);
+            float applied = PersonalityRules.ApplyStatMul(value, mul, out _);
+            float fill = max > 0f ? Math.Max(MinFill, Math.Min(1f, applied / max)) : MinFill;
+            AddStatRow(list, label, applied.ToString("0.#", Inv), fill);
         }
 
         // fill01 < 0 = no bar (value only, e.g. missing data).

@@ -1,0 +1,28 @@
+{
+    "rows": [
+        {
+            "Id": 1,
+            "MinCount": 1,
+            "Name": "옅음",
+            "BoostMul": 1.2999999523162842,
+            "ReduceMul": 0.699999988079071,
+            "PreserveShift": 0.11999999731779099
+        },
+        {
+            "Id": 2,
+            "MinCount": 4,
+            "Name": "뚜렷함",
+            "BoostMul": 1.5,
+            "ReduceMul": 0.5,
+            "PreserveShift": 0.15000000596046449
+        },
+        {
+            "Id": 3,
+            "MinCount": 8,
+            "Name": "아주 뚜렷함",
+            "BoostMul": 1.7000000476837159,
+            "ReduceMul": 0.30000001192092898,
+            "PreserveShift": 0.18000000715255738
+        }
+    ]
+}

@@ -40,6 +40,13 @@ namespace FantasyManager.Combat
         /// </summary>
         public int PersonalityId;
 
+        /// <summary>
+        /// hero-roster §12.3 — the hero's personality profile from the per-match PersonalityCatalog (assembly, match-scoped):
+        /// stat multipliers (already in Stats) + the per-tactic m read at the tactic sites. null = no catalog / unknown
+        /// personality → every tactic m is 1 → bit-identical to the pre-personality sim.
+        /// </summary>
+        public PersonalityProfile Personality;
+
         // ── AI assembly data (combat-ai spec §3.1) — set at assembly, immutable
         //    across rounds. TacticSlots is SlotIndex-ascending (may be empty).
         //    Replacing it (TacticEdit) must be followed by RecomputeSkillAuto (skills §8.3).
@@ -141,6 +148,7 @@ namespace FantasyManager.Combat
         public float TacticSkillCdMul = 1f;         // ForcedMarch skill-cooldown factor (cast + round-start cooldown, §3.1)
         public float TacticPhaseMoveMul = 1f;       // OpeningBurst phase factor, refreshed at each tick start (§3.5)
         public float TacticPhaseAttackCdMul = 1f;   // OpeningBurst phase factor
+        // hero-roster §12.1.4: every factor above/below is written already personality-scaled (ApplyMoveSlot / burst phase).
         public float TacticMoveLockSeconds = -1f;   // post-attack/cast move lock; < 0 = Tuning.ActionMoveLockSeconds (Skirmish: 0.4)
         public float TacticBackpedalMul = -1f;      // Retreat back-off speed factor; < 0 = Tuning.BackpedalSpeedMul (Skirmish: 0.9)
         public float RetreatRemaining;              // Preserve (§5): seconds of retreat left; > 0 = retreating (untargetable by enemies)

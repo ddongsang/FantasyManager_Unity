@@ -35,6 +35,8 @@
                 <ui:DropdownField name="tactic-move" label="기동" class="formation-field formation-bar-field" />
                 <ui:DropdownField name="tactic-op" label="운영" class="formation-field formation-bar-field" />
                 <ui:DropdownField name="tactic-leader" label="리더" class="formation-field formation-bar-field formation-bar-leader" />
+                <!-- Personality legend (hero-roster spec 12.4): right end of the dropdown row. -->
+                <ui:Label name="tactic-follow-legend" class="tactic-follow-legend" text="◎ 잘 따름 · △ 덜 따름" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="tactic-bar-divider" class="tactic-bar-divider" picking-mode="Ignore" />
             <!-- Description rows (deck-leader spec 8.1.1): marker (text badge or crown) plus text; empty rows are hidden from C#. -->

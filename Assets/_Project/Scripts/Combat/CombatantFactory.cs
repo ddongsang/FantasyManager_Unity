@@ -182,6 +182,28 @@ namespace FantasyManager.Combat
                 projectileSpeed: SanitizeProjectileSpeed(cls));
         }
 
+        /// <summary>
+        /// hero-roster §12.3 — the personality stat pair on a BuildStats result, once at assembly: HP / attack / defense /
+        /// move speed each (float)(base × mul) (PersonalityRules.ApplyStatMul; mul 1 → the base untouched). Team-tactic
+        /// and leader factors multiply on top later. null profile → <paramref name="stats"/> unchanged.
+        /// </summary>
+        public static CombatStats ApplyPersonalityStats(in CombatStats stats, PersonalityProfile profile)
+        {
+            if (profile == null) return stats;
+            // The profile's multipliers are already sanitized (catalog Warn) → replaced is always false here.
+            return new CombatStats(
+                maxHp: PersonalityRules.ApplyStatMul(stats.MaxHp, profile.HpMul, out _),
+                attack: PersonalityRules.ApplyStatMul(stats.Attack, profile.AttackMul, out _),
+                defense: PersonalityRules.ApplyStatMul(stats.Defense, profile.DefenseMul, out _),
+                moveSpeed: PersonalityRules.ApplyStatMul(stats.MoveSpeed, profile.SpeedMul, out _),
+                attackRange: stats.AttackRange,
+                evadeChance: stats.EvadeChance,
+                critChance: stats.CritChance,
+                critMultiplier: stats.CritMultiplier,
+                attackCooldown: stats.AttackCooldown,
+                projectileSpeed: stats.ProjectileSpeed);
+        }
+
         // combat-projectile §2: missing class = 0 (melee), same graceful-fallback rule as evade0/crit0.
         // Negative (bad/unsanitized data — the importer already Errors + writes 0) or NaN also floors to
         // 0 so CombatStats.ProjectileSpeed is always >= 0.
@@ -194,18 +216,24 @@ namespace FantasyManager.Combat
         /// slots empty → exactly the pre-skill behavior (the §14.1 bit-identity basis).
         /// <paramref name="leaderTraits"/> (deck-leader §6.1): LeaderTrait = the hero's ExpressedLeaderTrait from the
         /// per-match catalog; null (old callers / tests) → no leader trait → no leader effect (bit-identical).
+        /// <paramref name="personalities"/> (hero-roster §12.3): profile = the expressed personality with its count in the
+        /// PersonalityPool; null catalog / unknown Id → no profile → bit-identical.
         /// </summary>
         public static HeroCombatant Create(IGameDataProvider data, HeroInfo hero, int teamId, SimVec2 position,
-            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null)
+            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null, PersonalityCatalog personalities = null)
         {
             CharacterData ch = data.GetById<CharacterData>(hero.Genetic.CharacterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
             float attackCooldown = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
 
+            int expressedPersonality = hero.Genetic.ExpressedPersonality;
+            PersonalityProfile personality = personalities?.CreateProfile(expressedPersonality,
+                hero.Genetic.PersonalityPool?.GetCount(expressedPersonality) ?? 0, hero.HeroId);
+
             CombatStats stats;
             if (ch != null)
             {
-                stats = BuildStats(ch, cls, attackCooldown);
+                stats = ApplyPersonalityStats(BuildStats(ch, cls, attackCooldown), personality);
             }
             else
             {
@@ -250,6 +278,7 @@ namespace FantasyManager.Combat
             };
             AttachSkills(combatant, skills, hero.Genetic.ExpressedBasicSkill, cls);
             combatant.LeaderTrait = leaderTraits?.Find(hero.Genetic.ExpressedLeaderTrait); // deck-leader §6.1 — every hero
+            combatant.Personality = personality; // hero-roster §12.3
             return combatant;
         }
 
@@ -290,16 +319,20 @@ namespace FantasyManager.Combat
         /// (no duplication of the data-error defense).
         /// </summary>
         public static HeroCombatant CreateFromCharacter(IGameDataProvider data, int characterId, string combatantId, int teamId, SimVec2 pos,
-            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null)
+            SkillCatalog skills = null, LeaderTraitCatalog leaderTraits = null, PersonalityCatalog personalities = null)
         {
             CharacterData ch = data.GetById<CharacterData>(characterId);
             HeroClassData cls = ch != null ? data.GetByKey<HeroClassData>(ch.ClassId) : null;
             float attackCooldown = data.GetConstant("Combat_BasicAttack_Cooldown_Seconds", 1f);
 
+            // hero-roster §12.1.3 — a mirror hero has no pool: its initial personality counts as MirrorAlleleCount (2).
+            PersonalityProfile personality = personalities?.CreateProfile(ch?.InitialPersonalityId ?? 0,
+                PersonalityRules.MirrorAlleleCount, combatantId);
+
             CombatStats stats;
             if (ch != null)
             {
-                stats = BuildStats(ch, cls, attackCooldown);
+                stats = ApplyPersonalityStats(BuildStats(ch, cls, attackCooldown), personality);
             }
             else
             {
@@ -337,6 +370,7 @@ namespace FantasyManager.Combat
             AttachSkills(combatant, skills, ch?.InitialBasicSkillId ?? 0, cls);
             // deck-leader §6.1 — mirror heroes lead with the character's initial leader trait.
             combatant.LeaderTrait = leaderTraits?.Find(ch?.InitialLeaderTraitId ?? 0);
+            combatant.Personality = personality; // hero-roster §12.3
             return combatant;
         }
     }

@@ -764,6 +764,30 @@
 .pawn-label.name-cls-archer .pawn-label-text  { color: var(--color-cls-archer); }
 .pawn-label.name-cls-mage .pawn-label-text    { color: var(--color-cls-mage); }
 .pawn-label.name-cls-healer .pawn-label-text  { color: var(--color-cls-healer); }
+/* Personality (hero-roster spec 12.4): the mark line on a pawn name label, the legend, detail lines, stat marks. */
+.pawn-label-follow {
+    margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    font-size: 14px;
+    color: var(--color-panel);
+    -unity-text-align: middle-center;
+}
+/* Legend at the right end of the dropdown row; takes the free space, wraps / clips instead of pushing the row. */
+.tactic-follow-legend {
+    flex-grow: 1; flex-shrink: 1;
+    min-width: 0;
+    margin-left: 0; margin-right: 16px; margin-top: 0; margin-bottom: 0;
+    padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;
+    font-size: 14px;
+    color: var(--color-on-band-soft);
+    white-space: normal;
+    overflow: hidden;
+    -unity-text-align: middle-right;
+}
+.personality-line { margin-top: 2px; margin-bottom: 2px; font-size: 16px; color: var(--color-ink-soft); white-space: normal; }
+.stat-delta { width: 48px; margin-left: 8px; margin-right: 0; padding-left: 0; padding-right: 0; font-size: 16px; -unity-font-style: bold; -unity-text-align: middle-right; }
+.stat-delta--up { color: var(--color-win); }
+.stat-delta--down { color: var(--color-lose); }
 .lineup-item {
     flex-direction: row;
     align-items: center;
@@ -1385,7 +1409,15 @@
 .recruit-result-reveal { width: 420px; }
 .recruit-result-art { height: 320px; position: relative; }
 .recruit-result-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.recruit-result-detail { flex-grow: 1; flex-basis: 0; padding-left: 26px; padding-right: 26px; padding-top: 22px; padding-bottom: 22px; }
+/* The right column scrolls (a ScrollView, like .breeding-result-detail): content taller than the dialog no longer shrinks
+   the rows on top of each other (Play Mode 2026-12-17). */
+.recruit-result-detail { flex-grow: 1; flex-basis: 0; padding-left: 26px; padding-right: 26px; padding-top: 22px; padding-bottom: 12px; }
+.recruit-result-detail > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding-left: 4px; padding-right: 4px; padding-bottom: 8px;
+}
+.recruit-result-detail .detail-section { flex-shrink: 0; }
+/* Rows inside the detail panels never shrink: overflow scrolls instead of overlapping. */
+.stat-row, .gene-line, .pool-row, .pool-heading, .pool-list, .personality-line, .class-mod-title { flex-shrink: 0; }
 .recruit-result-tags { margin-top: 10px; font-size: 18px; white-space: normal; }
 
 /* Lineage diagram: parent nodes (top, left/right) -> bracket lines -> highlighted child node (bottom center).

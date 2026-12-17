@@ -158,7 +158,8 @@ namespace FantasyManager.Tests.EditMode
 
         // Expected values = the PRE-M6 CSV assembly (EnemyPresetTable rows 1·2 via AddEnemySlot), captured before the
         // conversion into Logs/cli/m6-old-presets.txt (seed 0 → preset 1, seed 1 → preset 2). Never regenerate them
-        // from the new code (.claude/rules/tests.md). Slots = the capture's own slot text, every field:
+        // from the new code (.claude/rules/tests.md). hero-roster R5 (user 2026-12-16): the four personality stats
+        // are the captured value x the snapshot hero's personality multiplier. Slots = the capture's own slot text, every field:
         // "{SlotIndex}:c{ConditionId}/{ConditionCategory}/{Comparator}/{ConditionTarget}/p{ConditionParam}
         //  a{ActionId}/{ActionCategory}/{ActionSelector} en={Enabled} u={UtilityScore}" (SlotText below).
         // DisplayName: the capture's names are mojibake, so the expectation is the real CharacterTable DisplayName
@@ -268,10 +269,12 @@ namespace FantasyManager.Tests.EditMode
                 Check($"{k} displayName", data.GetById<CharacterData>(o.Char)?.DisplayName, c.DisplayName);
                 Check($"{k} x", o.X, c.Position.X);
                 Check($"{k} y", o.Y, c.Position.Y);
-                Check($"{k} hp", o.Hp, c.Stats.MaxHp);
-                Check($"{k} atk", o.Atk, c.Stats.Attack);
-                Check($"{k} def", o.Def, c.Stats.Defense);
-                Check($"{k} spd", o.Spd, c.Stats.MoveSpeed);
+                PersonalityAlleleData p = data.GetById<PersonalityAlleleData>(c.PersonalityId);
+                Check($"{k} personality", true, p != null);
+                Check($"{k} hp", (float)(o.Hp * (p?.HpMul ?? 1f)), c.Stats.MaxHp);
+                Check($"{k} atk", (float)(o.Atk * (p?.AttackMul ?? 1f)), c.Stats.Attack);
+                Check($"{k} def", (float)(o.Def * (p?.DefenseMul ?? 1f)), c.Stats.Defense);
+                Check($"{k} spd", (float)(o.Spd * (p?.SpeedMul ?? 1f)), c.Stats.MoveSpeed);
                 Check($"{k} rng", o.Rng, c.Stats.AttackRange);
                 Check($"{k} eva", o.Eva, c.Stats.EvadeChance);
                 Check($"{k} crit", o.Crit, c.Stats.CritChance);

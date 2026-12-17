@@ -38,26 +38,38 @@
         },
         {
             "Id": 7,
-            "TagToken": "Pers_Calm",
-            "DisplayName": "차분함",
+            "TagToken": "Pers_Careful",
+            "DisplayName": "신중",
             "Category": "Personality"
         },
         {
             "Id": 8,
-            "TagToken": "Pers_Curious",
-            "DisplayName": "호기심",
+            "TagToken": "Pers_Calm",
+            "DisplayName": "침착",
             "Category": "Personality"
         },
         {
             "Id": 9,
-            "TagToken": "Pers_Sly",
-            "DisplayName": "교활함",
+            "TagToken": "Pers_Defensive",
+            "DisplayName": "방어적",
             "Category": "Personality"
         },
         {
             "Id": 10,
-            "TagToken": "Pers_Kind",
-            "DisplayName": "친절함",
+            "TagToken": "Pers_Balanced",
+            "DisplayName": "균형",
+            "Category": "Personality"
+        },
+        {
+            "Id": 11,
+            "TagToken": "Pers_Impulsive",
+            "DisplayName": "충동",
+            "Category": "Personality"
+        },
+        {
+            "Id": 12,
+            "TagToken": "Pers_Coward",
+            "DisplayName": "비겁",
             "Category": "Personality"
         }
     ]

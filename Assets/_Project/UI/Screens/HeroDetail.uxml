@@ -72,6 +72,10 @@
                                 <ui:Label class="text-soft gene-key" text="발현 성격" />
                                 <ui:Label name="expressed-personality" class="text-body gene-value" text="?" />
                             </ui:VisualElement>
+                            <!-- Personality (hero-roster spec 12.4): description and followed tactics; hidden from C# when empty. -->
+                            <ui:Label name="personality-desc" class="personality-line" text="" />
+                            <ui:Label name="personality-boost" class="personality-line" text="" />
+                            <ui:Label name="personality-reduced" class="personality-line" text="" />
                             <!-- Leader trait line (deck-leader spec 8.4): "리더 자질 · name" plus a description line. -->
                             <ui:Label name="expressed-leader-trait" class="text-body gene-value leader-trait-line" text="?" />
                             <ui:Label name="leader-trait-desc" class="skill-desc" text="" />

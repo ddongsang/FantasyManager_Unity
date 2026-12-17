@@ -62,6 +62,8 @@ namespace FantasyManager.UI
                 SetText("expressed-skill", Unknown);
                 HeroDetailSections.BuildBaseStats(Root.Q("stats-list"), null, _args.Data);
                 HeroDetailSections.BuildClassStats(Root.Q("class-stats-list"), null, _args.Data);
+                PersonalityDisplay.SetLine(Root.Q<Label>("personality-boost"), null);
+                PersonalityDisplay.SetLine(Root.Q<Label>("personality-reduced"), null);
                 return;
             }
 
@@ -78,9 +80,22 @@ namespace FantasyManager.UI
             }
 
             BuildReveal(hero, character, cls, classId);
-            HeroDetailSections.BuildBaseStats(Root.Q("stats-list"), character, _args.Data);
+            HeroPersonality personality = HeroPersonality.Of(_args.Data, hero.Genetic);
+            // hero-roster §12.4: result stat bars carry the personality, same as the hero detail.
+            HeroDetailSections.BuildAppliedStats(Root.Q("stats-list"), character, _args.Data, personality.Row);
             HeroDetailSections.BuildClassStats(Root.Q("class-stats-list"), cls, _args.Data);
             BuildGenetics(hero.Genetic);
+            BuildPersonality(hero.Genetic, personality, PersonalityDisplay.IsRanged(_args.Data, character));
+        }
+
+        // hero-roster §12.4: "name (tier)" + the two follow lines.
+        private void BuildPersonality(HeroGeneticInfo genetic, in HeroPersonality personality, bool ranged)
+        {
+            SetText("expressed-personality",
+                PersonalityDisplay.Header(PersonalityName(genetic.ExpressedPersonality), personality, withCount: false));
+            (string boost, string reduced) = PersonalityDisplay.FollowLines(_args.Data, personality, ranged);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-boost"), boost);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-reduced"), reduced);
         }
 
         // ── Sections ─────────────────────────────────────────────────────
@@ -118,7 +133,6 @@ namespace FantasyManager.UI
 
         private void BuildGenetics(HeroGeneticInfo genetic)
         {
-            SetText("expressed-personality", PersonalityName(genetic.ExpressedPersonality));
             SetText("expressed-skill", SkillName(genetic.ExpressedBasicSkill));
             HeroDetailSections.BuildPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
             HeroDetailSections.BuildPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);

@@ -28,7 +28,7 @@
                         <ui:Label name="rr-tags" class="text-soft recruit-result-tags" text="" picking-mode="Ignore" />
                     </ui:VisualElement>
 
-                    <ui:VisualElement name="recruit-detail" class="recruit-result-detail">
+                    <ui:ScrollView name="recruit-detail" class="recruit-result-detail">
                         <ui:VisualElement class="panel detail-section">
                             <ui:Label class="section-title" text="능력치" />
                             <ui:VisualElement name="stats-list" class="stats-list" />
@@ -42,6 +42,8 @@
                                 <ui:Label class="text-soft gene-key" text="발현 성격" />
                                 <ui:Label name="expressed-personality" class="text-body gene-value" text="?" />
                             </ui:VisualElement>
+                            <ui:Label name="personality-boost" class="personality-line" text="" />
+                            <ui:Label name="personality-reduced" class="personality-line" text="" />
                             <ui:VisualElement class="gene-line">
                                 <ui:Label class="text-soft gene-key" text="발현 기본 스킬" />
                                 <ui:Label name="expressed-skill" class="text-body gene-value" text="?" />
@@ -51,7 +53,7 @@
                             <ui:Label class="text-soft pool-heading" text="기본 스킬 풀" />
                             <ui:VisualElement name="pool-skill" class="pool-list" />
                         </ui:VisualElement>
-                    </ui:VisualElement>
+                    </ui:ScrollView>
                 </ui:VisualElement>
 
                 <ui:VisualElement name="result-actions" class="result-actions">

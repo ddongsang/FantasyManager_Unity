@@ -299,6 +299,71 @@ namespace FantasyManager.Tests.EditMode
         [Test] public void Range_SeasonEssenceNegative() => AssertError(t => t.SeasonReward[0].EssenceReward = -1, "EssenceReward");
         [Test] public void Range_SeasonPremiumNegative() => AssertError(t => t.SeasonReward[0].PremiumCurrencyReward = -1, "PremiumCurrencyReward");
 
+        // ── personality columns / tiers (hero-roster §12.2) ───────────────
+        [Test] public void Personality_HpMulZero() => AssertError(t => t.PersonalityDominance[0].HpMul = 0f, "PersonalityDominanceTable: Id=1 HpMul");
+        [Test] public void Personality_AttackMulNegative() => AssertError(t => t.PersonalityDominance[0].AttackMul = -1f, "PersonalityDominanceTable: Id=1 AttackMul");
+        [Test] public void Personality_DefenseMulNaN() => AssertError(t => t.PersonalityDominance[0].DefenseMul = float.NaN, "PersonalityDominanceTable: Id=1 DefenseMul");
+        [Test] public void Personality_SpeedMulInfinity() => AssertError(t => t.PersonalityDominance[0].SpeedMul = float.PositiveInfinity, "PersonalityDominanceTable: Id=1 SpeedMul");
+
+        [TestCase("Nope")]
+        [TestCase("None")]
+        [TestCase("phalanx")]
+        [TestCase("1")]
+        [TestCase("")]
+        public void Personality_UnknownTacticName(string name)
+        {
+            AssertError(t => t.PersonalityDominance[0].BoostTactics = new[] { name }, "PersonalityDominanceTable: Id=1 BoostTactics");
+            AssertError(t => t.PersonalityDominance[0].ReducedTactics = new[] { name }, "PersonalityDominanceTable: Id=1 ReducedTactics");
+        }
+
+        [Test]
+        public void Personality_SameTacticInBothColumns() => AssertError(t =>
+        {
+            t.PersonalityDominance[0].BoostTactics = new[] { "Phalanx" };
+            t.PersonalityDominance[0].ReducedTactics = new[] { "Phalanx" };
+        }, "is also in BoostTactics");
+
+        [Test]
+        public void Personality_MoveAndOpNamesPass() => AssertClean(t =>
+        {
+            t.PersonalityDominance[0].BoostTactics = new[] { "ForcedMarch", "LastStand" };
+            t.PersonalityDominance[0].ReducedTactics = new string[0];
+        });
+
+        [Test]
+        public void Personality_EmptyDescriptionIsWarn()
+        {
+            ImportedTables t = Baseline();
+            t.PersonalityDominance[0].Description = "";
+            Assert.IsFalse(Find(DataValidator.Validate(t), "Description is empty").IsError);
+        }
+
+        private static PersonalityTierData Tier(int id, int min, float boost = 1.5f, float reduce = 0.5f, float shift = 0.15f, string name = "t") =>
+            new PersonalityTierData { Id = id, MinCount = min, Name = name, BoostMul = boost, ReduceMul = reduce, PreserveShift = shift };
+
+        private static Action<ImportedTables> WithTiers(params PersonalityTierData[] rows) =>
+            t => t.PersonalityTier = new List<PersonalityTierData>(rows);
+
+        [Test] public void Tier_ValidRowsPass() => AssertClean(WithTiers(Tier(1, 1, 1f, 1f, 0f), Tier(2, 4, 1.5f, 0.01f, 0.4f)));
+        [Test] public void Tier_NoRows() => AssertError(WithTiers(), "PersonalityTierTable: has no rows");
+        [Test] public void Tier_FirstMinCountNotOne() => AssertError(WithTiers(Tier(1, 2)), "PersonalityTierTable: Id=1 MinCount");
+        [Test] public void Tier_MinCountDescending() => AssertError(WithTiers(Tier(1, 1), Tier(2, 8), Tier(3, 4)), "PersonalityTierTable: Id=3 MinCount");
+        [Test] public void Tier_MinCountDuplicate() => AssertError(WithTiers(Tier(1, 1), Tier(2, 1)), "PersonalityTierTable: Id=2 MinCount");
+        [Test] public void Tier_BoostBelowOne() => AssertError(WithTiers(Tier(1, 1, boost: 0.99f)), "BoostMul");
+        [Test] public void Tier_ReduceAboveOne() => AssertError(WithTiers(Tier(1, 1, reduce: 1.01f)), "ReduceMul");
+        [Test] public void Tier_ReduceNegative() => AssertError(WithTiers(Tier(1, 1, reduce: -0.1f)), "ReduceMul");
+        [Test] public void Tier_ReduceZero() => AssertError(WithTiers(Tier(1, 1, reduce: 0f)), "ReduceMul");
+        [Test] public void Tier_ShiftAboveMax() => AssertError(WithTiers(Tier(1, 1, shift: 0.41f)), "PreserveShift");
+        [Test] public void Tier_ShiftNegative() => AssertError(WithTiers(Tier(1, 1, shift: -0.01f)), "PreserveShift");
+
+        [Test]
+        public void Tier_EmptyNameIsWarn()
+        {
+            ImportedTables t = Baseline();
+            WithTiers(Tier(1, 1, name: ""))(t);
+            Assert.IsFalse(Find(DataValidator.Validate(t), "Name is empty").IsError);
+        }
+
         // ── null tables (failed Phase 1) skip their rules ─────────────────
         [Test]
         public void NullReferenceTarget_SkipsRule()

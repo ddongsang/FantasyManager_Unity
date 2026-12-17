@@ -14,7 +14,7 @@ namespace FantasyManager.Core
     /// CsvToJsonImporter) and builds row lists + key indexes once at boot.
     /// Lives in Core (not Data) because it needs Log + File IO — same
     /// reasoning as SaveService (static-data-pipeline spec §13 Q7). Sync
-    /// load: v1 desktop only, 22 small JSON files read once at boot (18 core + 4 non-gating)
+    /// load: v1 desktop only, 23 small JSON files read once at boot (19 core + 4 non-gating)
     /// (CLAUDE.md "sync load only for tiny data"). Runtime never writes —
     /// generation is Editor-only.
     ///
@@ -153,6 +153,10 @@ namespace FantasyManager.Core
             var skillBasicTable = LoadTableOrNull<SkillBasicDominanceTable>("SkillBasicDominanceTable", ref allOk);
             Register(skillBasicTable?.rows, "skill-basic allele", "id");
 
+            // PersonalityTierTable (hero-roster §12.6) is REQUIRED like LeaderTraitTable.
+            var personalityTierTable = LoadTableOrNull<PersonalityTierTable>("PersonalityTierTable", ref allOk);
+            Register(personalityTierTable?.rows, "personality tier", "id");
+
             // LeaderTraitTable (deck-leader §3.1) is REQUIRED like PersonalityDominanceTable: missing/failed → Error + IsLoaded=false.
             var leaderTraitTable = LoadTableOrNull<LeaderTraitTable>("LeaderTraitTable", ref allOk);
             List<LeaderTraitData> leaderTraits = Register(leaderTraitTable?.rows, "leader trait", "id");
@@ -172,9 +176,9 @@ namespace FantasyManager.Core
 
             allOk &= _keysOk; // duplicate/empty keys (ReportBadKey) gate IsLoaded like a failed table
             IsLoaded = allOk;
-            if (allOk) Log.Info($"BundledJsonProvider: all 18 core tables loaded ({teamInstructionCount} team-instruction rows, " +
+            if (allOk) Log.Info($"BundledJsonProvider: all 19 core tables loaded ({teamInstructionCount} team-instruction rows, " +
                 $"{skillCount} skill rows, {leaderTraitCount} leader-trait rows, {mapCount} map rows, " +
-                $"{enemyDeckCount} enemy-deck rows; 22 tables total).");
+                $"{enemyDeckCount} enemy-deck rows; 23 tables total).");
             else Log.Error("BundledJsonProvider: one or more core tables failed to load — IsLoaded stays false.");
         }
 

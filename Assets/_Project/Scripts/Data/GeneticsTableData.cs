@@ -5,7 +5,7 @@ namespace FantasyManager.Data
 {
     /// <summary>
     /// Genetics-domain static data (static-data-pipeline spec §3.1) —
-    /// CharacterTable / PersonalityDominanceTable / SkillBasicDominanceTable.
+    /// CharacterTable / PersonalityDominanceTable / PersonalityTierTable / SkillBasicDominanceTable.
     /// Engine-agnostic POCOs: populated by CsvToJsonImporter (Editor) and
     /// loaded by BundledJsonProvider (Core). "rows" wrapper classes exist
     /// because JsonUtility cannot deserialize a top-level JSON array.
@@ -43,12 +43,41 @@ namespace FantasyManager.Data
         public int Id;
         public string AlleleName;
         public string Dominance;          // "Dominant"/"Recessive" (Genetics enum) kept as string — Data can't ref Genetics
+
+        // hero-roster §12.2 — appended LAST. Stat multipliers default to 1 (old JSON must not zero the stats).
+        public float HpMul = 1f;
+        public float AttackMul = 1f;
+        public float DefenseMul = 1f;
+        public float SpeedMul = 1f;
+        public string[] BoostTactics;     // MoveTactic/OpTactic names (Data cannot reference Combat); empty = none
+        public string[] ReducedTactics;
+        public string Description;
     }
 
     [Serializable]
     public class PersonalityDominanceTable
     {
         public List<PersonalityAlleleData> rows;
+    }
+
+    // hero-roster §12.1.3 — allele-count tier of the expressed personality.
+    [Serializable]
+    public class PersonalityTierData : IIntKeyedRow
+    {
+        int IIntKeyedRow.RowKey => Id;
+
+        public int Id;
+        public int MinCount;
+        public string Name;
+        public float BoostMul;
+        public float ReduceMul;
+        public float PreserveShift;
+    }
+
+    [Serializable]
+    public class PersonalityTierTable
+    {
+        public List<PersonalityTierData> rows;
     }
 
     // deck-leader §3.1 — leader-trait allele (third pool). Param1~3 meaning depends on EffectType (spec §7);

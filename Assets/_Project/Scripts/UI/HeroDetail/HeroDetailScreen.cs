@@ -52,6 +52,7 @@ namespace FantasyManager.UI
                 SetText("expressed-personality", Unknown);
                 SetText("expressed-skill", Unknown);
                 SetVisible("class-skill-block", false);
+                HidePersonalityLines();
                 ShowFirstGen(false); // unknown hero — don't claim "1세대 (부모 없음)"
                 return;
             }
@@ -69,8 +70,10 @@ namespace FantasyManager.UI
             }
 
             BuildHeader(hero, character, cls, classId);
-            BuildStats(character, cls);
+            HeroPersonality personality = HeroPersonality.Of(_data, hero.Genetic);
+            BuildStats(character, cls, personality.Row);
             BuildGenetics(hero.Genetic);
+            BuildPersonality(hero.Genetic, personality, PersonalityDisplay.IsRanged(_data, character));
             BuildSkills(hero.Genetic, cls);
             BuildLineage(hero.Genetic);
             // No role 3-axis section (user decision 2026-10-02, style-guide §10): roles belong to
@@ -103,15 +106,15 @@ namespace FantasyManager.UI
             }
         }
 
-        private void BuildStats(CharacterData character, HeroClassData cls)
+        private void BuildStats(CharacterData character, HeroClassData cls, PersonalityAlleleData personality)
         {
             VisualElement list = Require<VisualElement>("stats-list");
             if (list == null) return;
 
             // Stat-bar building lives in HeroDetailSections (shared with BreedingResultScreen, spec §10.8).
-            // Base stats: single-color bar, length = value / max of that stat across CharacterTable.
+            // Stats with the personality applied (hero-roster §12.4), single-color bar.
             // (Tier colors parked: StatTiering is kept for the future stat-grade design.)
-            HeroDetailSections.BuildBaseStats(list, character, _data);
+            HeroDetailSections.BuildAppliedStats(list, character, _data, personality);
 
             // Class modifiers (user decision 2026-10-02): same row layout, bar = value / max of that stat
             // across the class table — ready for when growth/equipment make these vary per hero.
@@ -122,9 +125,27 @@ namespace FantasyManager.UI
             HeroDetailSections.BuildClassStats(classList, cls, _data);
         }
 
+        // hero-roster §12.4: "name (tier · count)" + description + followed / less-followed tactics.
+        private void BuildPersonality(HeroGeneticInfo genetic, in HeroPersonality personality, bool ranged)
+        {
+            SetText("expressed-personality",
+                PersonalityDisplay.Header(PersonalityName(genetic.ExpressedPersonality), personality, withCount: true));
+            (string boost, string reduced) = PersonalityDisplay.FollowLines(_data, personality, ranged);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-desc"), personality.Row?.Description);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-boost"), boost);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-reduced"), reduced);
+        }
+
+        // Unknown hero: the three personality lines must not stay as empty visible labels.
+        private void HidePersonalityLines()
+        {
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-desc"), null);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-boost"), null);
+            PersonalityDisplay.SetLine(Root.Q<Label>("personality-reduced"), null);
+        }
+
         private void BuildGenetics(HeroGeneticInfo genetic)
         {
-            SetText("expressed-personality", PersonalityName(genetic.ExpressedPersonality));
             HeroDetailSections.BuildPool(Root.Q("pool-personality"), genetic.PersonalityPool, PersonalityName);
             HeroDetailSections.BuildPool(Root.Q("pool-skill"), genetic.BasicSkillPool, SkillName);
 

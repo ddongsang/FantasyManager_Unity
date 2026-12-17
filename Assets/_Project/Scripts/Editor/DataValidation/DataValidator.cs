@@ -27,6 +27,8 @@ namespace FantasyManager.Editor
             ValidateCharacter(t, o);
             ValidateHeroClass(t, o);
             ValidateDominanceTables(t, o);
+            ValidatePersonalityEffects(t, o);
+            ValidatePersonalityTiers(t, o);
             ValidateLeaderTrait(t, o);
             ValidateTactics(t, o);
             ValidateTeamInstruction(t, o);
@@ -190,6 +192,89 @@ namespace FantasyManager.Editor
                     if (r != null && !IsEnumName<AlleleDominance>(r.Dominance, true, false))
                         Bad(o, "SkillBasicDominanceTable", r.Id, "Dominance", r.Dominance, "is not Dominant/Recessive");
                 }
+            }
+        }
+
+        // ── Personality combat columns / tiers (hero-roster §12.2) ────────
+        // Missing / non-numeric cells already fail Phase 1 (importer float parse).
+        private static void ValidatePersonalityEffects(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.PersonalityDominance == null) return;
+            const string T = "PersonalityDominanceTable";
+
+            foreach (PersonalityAlleleData r in t.PersonalityDominance)
+            {
+                if (r == null) continue;
+
+                CheckStatMul(o, r.Id, "HpMul", r.HpMul);
+                CheckStatMul(o, r.Id, "AttackMul", r.AttackMul);
+                CheckStatMul(o, r.Id, "DefenseMul", r.DefenseMul);
+                CheckStatMul(o, r.Id, "SpeedMul", r.SpeedMul);
+
+                CheckTacticNames(o, r.Id, "BoostTactics", r.BoostTactics);
+                CheckTacticNames(o, r.Id, "ReducedTactics", r.ReducedTactics);
+
+                if (r.BoostTactics != null && r.ReducedTactics != null)
+                {
+                    foreach (string name in r.BoostTactics)
+                    {
+                        if (Array.IndexOf(r.ReducedTactics, name) >= 0)
+                            Bad(o, T, r.Id, "ReducedTactics", name, "is also in BoostTactics");
+                    }
+                }
+
+                if (string.IsNullOrEmpty(r.Description))
+                    o.Add(new DataIssue(false, $"{T}: Id={r.Id} Description is empty."));
+            }
+        }
+
+        private static void CheckStatMul(List<DataIssue> o, int id, string column, float value)
+        {
+            if (!(value > 0f) || float.IsInfinity(value))
+                Bad(o, "PersonalityDominanceTable", id, column, value, "must be a number > 0");
+        }
+
+        // Case-sensitive: PersonalityRules.Judge matches the names ordinally.
+        private static void CheckTacticNames(List<DataIssue> o, int id, string column, string[] names)
+        {
+            if (names == null) return;
+            foreach (string name in names)
+            {
+                if (!IsEnumName<MoveTactic>(name, false, true) && !IsEnumName<OpTactic>(name, false, true))
+                    Bad(o, "PersonalityDominanceTable", id, column, name, "is not a MoveTactic/OpTactic");
+            }
+        }
+
+        private static void ValidatePersonalityTiers(ImportedTables t, List<DataIssue> o)
+        {
+            if (t.PersonalityTier == null) return;
+            const string T = "PersonalityTierTable";
+
+            if (t.PersonalityTier.Count == 0)
+            {
+                o.Add(new DataIssue(true, $"{T}: has no rows."));
+                return;
+            }
+
+            PersonalityTierData previous = null;
+            foreach (PersonalityTierData r in t.PersonalityTier)
+            {
+                if (r == null) continue;
+
+                if (previous == null)
+                {
+                    if (r.MinCount != 1) Bad(o, T, r.Id, "MinCount", r.MinCount, "must be 1 on the first row");
+                }
+                else if (r.MinCount <= previous.MinCount)
+                {
+                    Bad(o, T, r.Id, "MinCount", r.MinCount, "must be greater than the previous row's");
+                }
+                previous = r;
+
+                if (!(r.BoostMul >= 1f) || float.IsInfinity(r.BoostMul)) Bad(o, T, r.Id, "BoostMul", r.BoostMul, "must be >= 1");
+                if (!(r.ReduceMul > 0f && r.ReduceMul <= 1f)) Bad(o, T, r.Id, "ReduceMul", r.ReduceMul, "must be greater than 0 and at most 1");
+                if (!InRange(r.PreserveShift, 0f, 0.4f)) Bad(o, T, r.Id, "PreserveShift", r.PreserveShift, "must be within 0~0.4");
+                if (string.IsNullOrEmpty(r.Name)) o.Add(new DataIssue(false, $"{T}: Id={r.Id} Name is empty."));
             }
         }
 

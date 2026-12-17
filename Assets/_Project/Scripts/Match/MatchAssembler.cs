@@ -64,19 +64,21 @@ namespace FantasyManager.Match
             SkillCatalog skills = SkillCatalog.Build(data);
             // deck-leader §1/§6.1 — same pattern for leader traits (unknown EffectType warns once, at build).
             LeaderTraitCatalog leaderTraits = LeaderTraitCatalog.Build(data);
+            // hero-roster §12.3 — personality profiles, always passed (both teams, mirror included).
+            PersonalityCatalog personalities = PersonalityCatalog.Build(data);
 
             // Resolved before the teams: the waypoint Normalize needs the arena (map-terrain §4.3). Same single
             // Resolve as before, only earlier (pure data read).
             CombatTuning tuning = CombatTuning.Resolve(data);
 
             var selected = new List<HeroInfo>(MaxPlayerTeamSize);
-            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits, map,
-                in tuning);
+            List<HeroCombatant> team0 = BuildPlayerTeam(data, heroes, lineup, selected, skills, leaderTraits,
+                personalities, map, in tuning);
             // map-terrain §10.2 — the picked enemy deck snapshot through the player's per-hero path; positions/waypoints
             // X-flipped and moved off blocked cells (team 1, the X-mirrored PlayerZone, §6.4 ✅N8) once, inside.
             // Player positions are NOT moved here: the Setup screen already did (rule 3), the sim sees the draft values.
-            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits, map, in tuning,
-                out TeamTactics enemySlots, out string enemyLeaderId);
+            List<HeroCombatant> team1 = BuildEnemyTeam(data, selected, matchSeed, skills, leaderTraits, personalities, map,
+                in tuning, out TeamTactics enemySlots, out string enemyLeaderId);
 
             // team-tactics §7.1 / deck-leader §6.1 — slots + leader (filled even when not FocusFire: it drives the
             // leader effect and a between-rounds switch to FocusFire), then the view-facing FocusFire flag.
@@ -434,9 +436,10 @@ namespace FantasyManager.Match
         /// </summary>
         private static HeroCombatant BuildLineupHero(IGameDataProvider data, HeroInfo hero, LineupEntryData entry,
             int teamId, SimVec2 position, IReadOnlyList<WaypointData> waypoints, SkillCatalog skills,
-            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+            LeaderTraitCatalog leaderTraits, PersonalityCatalog personalities, SimMap map, in CombatTuning tuning)
         {
-            HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId, position, skills, leaderTraits);
+            HeroCombatant combatant = CombatantFactory.Create(data, hero, teamId, position, skills, leaderTraits,
+                personalities);
 
             // Override the class default (already resolved by Create) with the
             // lineup's edited AI — the SAME helper ApplyTactics uses (§8.8).
@@ -453,7 +456,7 @@ namespace FantasyManager.Match
 
         private static List<HeroCombatant> BuildPlayerTeam(IGameDataProvider data, IHeroCollection heroes,
             IReadOnlyList<LineupEntryData> lineup, List<HeroInfo> selected, SkillCatalog skills,
-            LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+            LeaderTraitCatalog leaderTraits, PersonalityCatalog personalities, SimMap map, in CombatTuning tuning)
         {
             var team0 = new List<HeroCombatant>(MaxPlayerTeamSize);
             var picks = new List<LineupPick>(MaxPlayerTeamSize);
@@ -466,7 +469,7 @@ namespace FantasyManager.Match
                 LineupEntryData entry = picks[i].Entry;
                 var pos = new SimVec2(zone.ClampX(entry.PosX), zone.ClampY(entry.PosY));
                 team0.Add(BuildLineupHero(data, picks[i].Hero, entry, 0, pos, entry.Waypoints, skills, leaderTraits,
-                    map, in tuning));
+                    personalities, map, in tuning));
                 selected.Add(picks[i].Hero);
             }
             return team0;
@@ -529,12 +532,12 @@ namespace FantasyManager.Match
         // map-terrain §10.2 — the picked enemy deck snapshot assembled through the player's per-hero path. No deck or
         // 0 assembled heroes -> mirror fallback (safety net, enemy-preset.md §0).
         private static List<HeroCombatant> BuildEnemyTeam(IGameDataProvider data, List<HeroInfo> playerHeroes, int matchSeed,
-            SkillCatalog skills, LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning,
-            out TeamTactics enemySlots, out string leaderId)
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, PersonalityCatalog personalities, SimMap map,
+            in CombatTuning tuning, out TeamTactics enemySlots, out string leaderId)
         {
             EnemyDeckData picked = PickEnemyDeck(data, matchSeed);
             List<HeroCombatant> team1 = picked != null
-                ? BuildEnemyDeckTeam(data, picked, skills, leaderTraits, map, in tuning)
+                ? BuildEnemyDeckTeam(data, picked, skills, leaderTraits, personalities, map, in tuning)
                 : null;
 
             if (team1 == null || team1.Count == 0)
@@ -544,7 +547,7 @@ namespace FantasyManager.Match
                     Log.Warn($"[Match] MatchAssembler: enemy deck {picked.Id} assembled 0 heroes -> mirror fallback.");
                 }
                 enemySlots = TeamTactics.Default(); // mirror fallback = no deck → default tactics (team-tactics §10)
-                List<HeroCombatant> mirror = BuildMirrorFallback(data, playerHeroes, skills, leaderTraits);
+                List<HeroCombatant> mirror = BuildMirrorFallback(data, playerHeroes, skills, leaderTraits, personalities);
                 // map-terrain §6.4 ✅M5a-Q6 — the mirror enemies are moved off blocked cells by the same rule.
                 if (map != null) RelocateEnemiesOffBlockedCells(mirror, map, PlayerZone.FromData(data));
                 leaderId = FirstHeroId(mirror);     // deck-leader §6.1 — mirror: first hero
@@ -565,7 +568,8 @@ namespace FantasyManager.Match
         }
 
         private static List<HeroCombatant> BuildEnemyDeckTeam(IGameDataProvider data, EnemyDeckData picked,
-            SkillCatalog skills, LeaderTraitCatalog leaderTraits, SimMap map, in CombatTuning tuning)
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, PersonalityCatalog personalities, SimMap map,
+            in CombatTuning tuning)
         {
             var team1 = new List<HeroCombatant>(MaxPlayerTeamSize);
             var picks = new List<LineupPick>(MaxPlayerTeamSize);
@@ -584,7 +588,7 @@ namespace FantasyManager.Match
                         $"blocked cell of map '{map?.MapId}' and the enemy zone has no free cell — position kept.");
                 }
                 team1.Add(BuildLineupHero(data, picks[i].Hero, entry, 1, pos, MirrorWaypoints(entry.Waypoints), skills,
-                    leaderTraits, map, in tuning));
+                    leaderTraits, personalities, map, in tuning));
             }
             return team1;
         }
@@ -593,7 +597,7 @@ namespace FantasyManager.Match
         // CharacterIds onto the opposite side (X sign flipped, "우측 배치")
         // so a match can still be assembled (enemy-preset.md §0).
         private static List<HeroCombatant> BuildMirrorFallback(IGameDataProvider data, List<HeroInfo> playerHeroes,
-            SkillCatalog skills, LeaderTraitCatalog leaderTraits)
+            SkillCatalog skills, LeaderTraitCatalog leaderTraits, PersonalityCatalog personalities)
         {
             PlayerZone zone = PlayerZone.FromData(data);
             float mirroredX = -zone.XMax;
@@ -605,7 +609,7 @@ namespace FantasyManager.Match
                 int characterId = playerHeroes[i].Genetic.CharacterId;
                 string combatantId = $"Mirror_{i}";
                 team1.Add(CombatantFactory.CreateFromCharacter(data, characterId, combatantId, teamId: 1,
-                    new SimVec2(mirroredX, y), skills, leaderTraits)); // mirror: the character's initial trait (§6.1)
+                    new SimVec2(mirroredX, y), skills, leaderTraits, personalities)); // mirror: the character's initial trait (§6.1) / personality (§12.1.3)
             }
             return team1;
         }

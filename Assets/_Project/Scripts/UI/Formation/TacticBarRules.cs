@@ -129,6 +129,23 @@ namespace FantasyManager.UI
         public static UnityEngine.Vector2 LabelAnchorAbove(UnityEngine.Vector2 hpBarTopPanel, float gapPx) =>
             new UnityEngine.Vector2(hpBarTopPanel.x, hpBarTopPanel.y - gapPx);
 
+        /// <summary>Two-line label height used until the label has been laid out (name + tactic marks, padding).</summary>
+        public const float LabelFallbackHeightPx = 56f;
+        /// <summary>Extra room above the label box taken by the leader crown (top: -26px in USS).</summary>
+        public const float LabelChipRoomPx = 26f;
+        /// <summary>
+        /// hero-roster §12.4 (name label position): the label always stays above the hero. Its bottom edge is at
+        /// <paramref name="aboveAnchorY"/> (panel y, grows downward) and its top at anchor − <paramref name="labelHeight"/>
+        /// (include the crown room when it carries one). When that top would cross <paramref name="topLimitY"/> the anchor is
+        /// pushed down so the top sits exactly on the limit (the label overlaps the hero's head). NaN input leaves the anchor unchanged.
+        /// </summary>
+        public static float LabelAnchorClampedY(float aboveAnchorY, float labelHeight, float topLimitY)
+        {
+            if (float.IsNaN(aboveAnchorY) || float.IsNaN(labelHeight) || float.IsNaN(topLimitY)) return aboveAnchorY;
+            float minAnchor = topLimitY + labelHeight;
+            return aboveAnchorY < minAnchor ? minAnchor : aboveAnchorY;
+        }
+
         /// <summary>
         /// The three description rows (deck-leader §8.1.1): move, op, leader — always three entries in this order; a row
         /// with an empty text is hidden by the screen (no lineup / no trait data → no leader row).

@@ -28,6 +28,9 @@ namespace FantasyManager.Combat
     /// cooldown), the tick-start refresh (BloodScent / SamePersonalityHaste / SlowEnemyRanged), projectile / mark terms in
     /// the damage multiplier, the amplified Preserve threshold, the dead-side hook (mark re-pick, SacrificeHeal), the cast
     /// hook (SharedSkillCooldownDown) and HealShare — none draws RNG, every branch gated off without the effect.
+    /// Personality (hero-roster §12.3): HeroCombatant.Personality's m scales the tactic factors at the existing sites
+    /// (round start, burst-phase refresh, Preserve threshold, damage terms) — no RNG, no new state; no profile / m = 1
+    /// keeps every original expression (bit-identical).
     /// </summary>
     public class CombatSimulation : ICombatContext
     {
@@ -371,11 +374,14 @@ namespace FantasyManager.Combat
                 c.ResetTacticRoundState();
 
                 TeamTactics t = TacticsOf(c.TeamId);
-                TeamTacticRules.ApplyMoveSlot(c, t.Move, c.TeamId == 0 ? max0 : max1, in _tacticTuning);
+                // hero-roster §12.1.4 — personality m inside; the Skirmish differences start from the CombatTuning values.
+                TeamTacticRules.ApplyMoveSlot(c, t.Move, c.TeamId == 0 ? max0 : max1, in _tacticTuning,
+                    _tuning.ActionMoveLockSeconds, _tuning.BackpedalSpeedMul);
 
                 if (t.Op == OpTactic.OpeningBurst)
                 {
                     TeamTacticRules.BurstPhase(0f, in _tacticTuning, out float moveMul, out float cdMul);
+                    TeamTacticRules.ScaleBurstPhase(c, ref moveMul, ref cdMul); // §12.1.4 — no-op at m = 1
                     c.TacticPhaseMoveMul = moveMul;
                     c.TacticPhaseAttackCdMul = cdMul;
                 }
@@ -391,7 +397,9 @@ namespace FantasyManager.Combat
 
                 if (t.Op == OpTactic.AllIn && c.IsAlive)
                 {
-                    c.CurrentHp = TeamTacticRules.AllInPaidHp(c.CurrentHp, c.Stats.MaxHp, _tacticTuning.AllInUpfrontHpFrac);
+                    // hero-roster §12.1.4 — the payment fraction × the hero's m (m = 1 → the tuning value itself).
+                    c.CurrentHp = TeamTacticRules.AllInPaidHp(c.CurrentHp, c.Stats.MaxHp,
+                        TeamTacticRules.AllInPaymentFrac(c, in _tacticTuning));
                 }
             }
         }
@@ -400,11 +408,15 @@ namespace FantasyManager.Combat
         // the tick shares one phase. Only called when some team is on OpeningBurst.
         // hero-roster §10.5.1 — a team whose OpTacticAmplify leader is alive at this tick start gets the amplified factors
         // during the BURST phase only (the tired phase and after stay as is); everyone else gets the plain phase values.
+        // hero-roster §12.1.4 — a hero with a personality m ≠ 1 gets its own factors: the plain phase value scaled by m
+        // FIRST, then (burst phase, amplify leader alive) the amplification on that result. m = 1 heroes keep the shared
+        // per-team values exactly as before.
         private void RefreshBurstPhase(float elapsed)
         {
             TeamTacticRules.BurstPhase(elapsed, in _tacticTuning, out float moveMul, out float cdMul);
             float move0 = moveMul, cd0 = cdMul, move1 = moveMul, cd1 = cdMul;
-            if (_anyAmplify && elapsed < _tacticTuning.BurstSeconds)
+            bool amplifyPhase = _anyAmplify && elapsed < _tacticTuning.BurstSeconds;
+            if (amplifyPhase)
             {
                 AmplifyBurst(in _lead0, ref move0, ref cd0);
                 AmplifyBurst(in _lead1, ref move1, ref cd1);
@@ -414,6 +426,15 @@ namespace FantasyManager.Combat
             {
                 HeroCombatant c = _processOrder[i];
                 if (TacticsOf(c.TeamId).Op != OpTactic.OpeningBurst) continue;
+                if (TeamTacticRules.OpSlotMul(c, OpTactic.OpeningBurst) != 1f)
+                {
+                    float mv = moveMul, cd = cdMul;
+                    TeamTacticRules.ScaleBurstPhase(c, ref mv, ref cd);
+                    if (amplifyPhase) AmplifyBurst(LeadOf(c.TeamId), ref mv, ref cd);
+                    c.TacticPhaseMoveMul = mv;
+                    c.TacticPhaseAttackCdMul = cd;
+                    continue;
+                }
                 c.TacticPhaseMoveMul = c.TeamId == 0 ? move0 : move1;
                 c.TacticPhaseAttackCdMul = c.TeamId == 0 ? cd0 : cd1;
             }
@@ -517,18 +538,36 @@ namespace FantasyManager.Combat
                 if (c.TeamId == 0 ? _preserve0 : _preserve1)
                 {
                     // hero-roster §10.5.1 — OpTacticAmplify (leader alive now): threshold P2 instead of the tuning value.
+                    // hero-roster §12.1.4 — a ◎/△ Preserve personality shifts the threshold (the tuning value, or the
+                    // leader's P2 under OpTacticAmplify) by the tier's PreserveShift, clamped 0~1. Normal / no profile →
+                    // the original expressions below (bit-identical).
+                    PersonalityProfile personality = c.Personality;
+                    bool shifted = personality != null && personality.ShiftsPreserve;
                     bool startRetreat;
                     bool amplifiedOnly = false; // started only because of the amplified threshold (observer tally)
                     LeaderSide amplifyLead = default;
                     if (_anyAmplify && LeaderRules.TryAmplifiedPreserveFrac(LeadOf(c.TeamId), out float ampFrac))
                     {
                         amplifyLead = LeadOf(c.TeamId);
-                        startRetreat = TeamTacticRules.ShouldStartRetreat(c, ampFrac);
-                        amplifiedOnly = startRetreat && !TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
+                        if (shifted)
+                        {
+                            startRetreat = TeamTacticRules.ShouldStartRetreat(c, personality.PreserveThreshold(ampFrac));
+                            // F1 tally with a personality (hero-roster §10.5.1): the "usual threshold" is the
+                            // personality-shifted tuning threshold (would the hero have retreated without the leader?).
+                            amplifiedOnly = startRetreat && !TeamTacticRules.ShouldStartRetreat(c,
+                                personality.PreserveThreshold(_tacticTuning.PreserveHpFrac));
+                        }
+                        else
+                        {
+                            startRetreat = TeamTacticRules.ShouldStartRetreat(c, ampFrac);
+                            amplifiedOnly = startRetreat && !TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
+                        }
                     }
                     else
                     {
-                        startRetreat = TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
+                        startRetreat = shifted
+                            ? TeamTacticRules.ShouldStartRetreat(c, personality.PreserveThreshold(_tacticTuning.PreserveHpFrac))
+                            : TeamTacticRules.ShouldStartRetreat(c, in _tacticTuning);
                     }
 
                     if (startRetreat &&

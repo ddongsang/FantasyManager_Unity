@@ -1,0 +1,4 @@
+---,MinCount,Name,BoostMul,ReduceMul,PreserveShift
+1,1,옅음,1.3,0.7,0.12
+2,4,뚜렷함,1.5,0.5,0.15
+3,8,아주 뚜렷함,1.7,0.3,0.18

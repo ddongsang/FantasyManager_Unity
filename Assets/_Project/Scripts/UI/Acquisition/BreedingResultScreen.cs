@@ -50,6 +50,9 @@ namespace FantasyManager.UI
             {
                 Log.Warn($"BreedingResultScreen: hero '{_args.HeroId}' not found.");
                 SetText("child-name", Unknown);
+                PersonalityDisplay.SetLine(Root.Q<Label>("child-personality"), null);
+                PersonalityDisplay.SetLine(Root.Q<Label>("child-personality-boost"), null);
+                PersonalityDisplay.SetLine(Root.Q<Label>("child-personality-reduced"), null);
                 return;
             }
 
@@ -62,7 +65,20 @@ namespace FantasyManager.UI
             SetText("result-summary", $"인자 풀 {genetic.PersonalityPool.TotalCount() + genetic.BasicSkillPool.TotalCount()}개 · {genetic.Generation}세대");
             BuildLineage(child, character, classId, classCss);
             BuildInheritance(genetic);
-            HeroDetailSections.BuildBaseStats(Root.Q("stats-list"), character, _args.Data);
+            HeroPersonality personality = HeroPersonality.Of(_args.Data, genetic);
+            BuildPersonality(genetic, personality, PersonalityDisplay.IsRanged(_args.Data, character));
+            // hero-roster §12.4: result stat bars carry the personality, same as the hero detail.
+            HeroDetailSections.BuildAppliedStats(Root.Q("stats-list"), character, _args.Data, personality.Row);
+        }
+
+        // hero-roster §12.4: "name (tier)" + the two follow lines.
+        private void BuildPersonality(HeroGeneticInfo genetic, in HeroPersonality personality, bool ranged)
+        {
+            string name = HeroDetailSections.PersonalityNameOrNull(_args.Data, genetic.ExpressedPersonality) ?? Unknown;
+            SetText("child-personality", PersonalityDisplay.Header(name, personality, withCount: false));
+            (string boost, string reduced) = PersonalityDisplay.FollowLines(_args.Data, personality, ranged);
+            PersonalityDisplay.SetLine(Root.Q<Label>("child-personality-boost"), boost);
+            PersonalityDisplay.SetLine(Root.Q<Label>("child-personality-reduced"), reduced);
         }
 
         // ── Sections ─────────────────────────────────────────────────────

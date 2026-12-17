@@ -98,6 +98,7 @@ namespace FantasyManager.UI
         private const float WheelStepPx = 40f;            // strip scroll per wheel delta unit (TODO tuning)
         private const string ItemClass = "lineup-item";
         private const string RowClass = "tactic-row";
+        private const string FollowMarkName = "pawn-label-follow"; // hero-roster §12.4: ◎/△ line on ally name labels
 
         private static readonly string LineupFullText = $"라인업은 최대 {FormationDraft.MaxHeroes}명입니다.";
 
@@ -177,6 +178,7 @@ namespace FantasyManager.UI
         // Waypoint editing (map-terrain §7). Points live in the draft; the stage draws markers + lines.
         private readonly SimMap _map;                                   // null = open map
         private readonly CombatTuning _tuning;                          // arena bounds for WaypointRules.Normalize
+        private readonly TeamTacticTuning _tacticTuning;                // ForcedMarch max ratio (personality marks, §12.4)
         private readonly WaypointPickMode _pick = new();
         private readonly Button _btnRoutePick;
         private readonly Button _btnRouteClear;
@@ -255,6 +257,7 @@ namespace FantasyManager.UI
             // TODO 튜닝: 80 sim ≈ 0.8 m (spec §8.3) — fallback = the CSV value.
             _minSpacing = _data != null ? _data.GetConstant("Formation_MinSpacing", DefaultMinSpacing) : DefaultMinSpacing;
             _tuning = _data != null ? CombatTuning.Resolve(_data) : CombatTuning.Default;
+            _tacticTuning = _data != null ? TeamTacticTuning.Resolve(_data) : TeamTacticTuning.Default;
 
             // Warn (not Error): the screen stays fully usable without a stage (EditMode tests run this way);
             // the scene-side missing-stage case is already an Error in LobbyEntry.
@@ -745,12 +748,76 @@ namespace FantasyManager.UI
                 string leaderLine = LeaderBarRules.DescriptionLine(leaderEffect, leaderEffectDesc);
                 WriteDescriptionRows(TacticBarRules.DescriptionRows(moveLine, opLine, leaderLine));
                 RefreshLeaderChip(leaderId);
+                RefreshFollowMarks();
             }
             finally
             {
                 _refreshingTactics = false;
             }
             if (_popupOpen) RefreshPopupLeader(); // the popup's effect line follows a leader change
+        }
+
+        // ── Personality marks (hero-roster §12.4) ─────────────────────────
+
+        // ◎/△ of the two selected tactics on each lineup hero's head name label (both modes that have a lineup show it).
+        // Called on every draft / lineup change and label sync.
+        private void RefreshFollowMarks()
+        {
+            float teamMax = TeamMaxMoveSpeed();
+            foreach (KeyValuePair<string, VisualElement> pair in _nameLabels)
+            {
+                Label mark = pair.Value.Q<Label>(FollowMarkName);
+                if (mark == null) continue; // enemy preview labels have none
+                PersonalityDisplay.SetLine(mark, FollowMarksOf(pair.Key, teamMax));
+            }
+        }
+
+        private string FollowMarksOf(string heroId, float teamMax)
+        {
+            if (!_draft.Contains(heroId)) return string.Empty; // drag preview
+            HeroInfo hero = _heroes?.Get(heroId);
+            if (hero == null) return string.Empty;
+            // ForcedMarch has no effect on the team's fastest hero(es): the sim's ratio is 1 there (§12.4).
+            bool forcedMarchEffective = TeamTacticRules.ForcedMarchRatio(teamMax, MoveSpeedOf(hero),
+                _tacticTuning.ForcedMarchMaxRatio) != 1f;
+            return PersonalityDisplay.FollowMarks(HeroPersonality.Of(_data, hero.Genetic), _draft.MoveTactic,
+                _draft.OpTactic, IsRanged(heroId), forcedMarchEffective,
+                TacticNameOf(_moveOptions, _draft.MoveTactic), TacticNameOf(_opOptions, _draft.OpTactic));
+        }
+
+        // TeamInstructionTable DisplayName of a chosen tactic (the enum name when the table has no row).
+        private static string TacticNameOf(TacticOptions options, string value)
+        {
+            int i = options.IndexOfValue(value);
+            return i >= 0 ? options.Names[i] : value;
+        }
+
+        // The sim's Stats.MoveSpeed: CharacterTable BaseSpeed × the personality speed multiplier
+        // (CombatantFactory.ApplyPersonalityStats → PersonalityRules.ApplyStatMul). 0 = unknown character.
+        private float MoveSpeedOf(HeroInfo hero)
+        {
+            CharacterData ch = _data?.GetById<CharacterData>(hero.Genetic.CharacterId);
+            if (ch == null) return 0f;
+            PersonalityAlleleData row = PersonalityDisplay.RowOrNull(_data, hero.Genetic.ExpressedPersonality);
+            return PersonalityRules.ApplyStatMul(ch.BaseSpeed, row?.SpeedMul ?? 1f, out _);
+        }
+
+        // Same rule as TeamTacticRules.TeamMaxMoveSpeed over the team's LIVING heroes: TacticEdit = the living allies
+        // (what the sim gets at round start), DeckEdit / Setup = the whole lineup.
+        private float TeamMaxMoveSpeed()
+        {
+            bool tacticEdit = _mode == FormationMode.TacticEdit;
+            float max = 0f;
+            for (int i = 0; i < _draft.Heroes.Count; i++)
+            {
+                LineupEntryData e = _draft.Heroes[i];
+                if (e == null || (tacticEdit && !_liveAllyIds.Contains(e.HeroId))) continue;
+                HeroInfo hero = _heroes?.Get(e.HeroId);
+                if (hero == null) continue;
+                float speed = MoveSpeedOf(hero);
+                if (speed > max) max = speed;
+            }
+            return max;
         }
 
         // ── Deck leader display (deck-leader §8.1 / §8.1.1 / §8.2) ───────
@@ -1521,6 +1588,7 @@ namespace FantasyManager.UI
                 for (int i = 0; i < _enemyPreview.Count; i++) EnsureEnemyLabel(_enemyPreview[i]);
             }
             RefreshLeaderChip(); // labels came / went — the chip follows the first lineup hero (§8.4)
+            RefreshFollowMarks();
         }
 
         // Which labels exist: DeckEdit / Setup = lineup + drag preview + enemy preview; TacticEdit = living allies only
@@ -1567,6 +1635,13 @@ namespace FantasyManager.UI
             var text = new Label(name) { pickingMode = PickingMode.Ignore };
             text.AddToClassList("pawn-label-text");
             label.Add(text);
+            if (!enemy)
+            {
+                var mark = new Label { name = FollowMarkName, pickingMode = PickingMode.Ignore };
+                mark.AddToClassList(FollowMarkName);
+                mark.style.display = DisplayStyle.None; // filled by RefreshFollowMarks
+                label.Add(mark);
+            }
             if (enemy) label.AddToClassList("pawn-label--enemy");
             string heroId = id;
             string cls = UiStyleClasses.ClassClass(classId);           // "cls-warrior" → "name-cls-warrior"
@@ -1589,6 +1664,15 @@ namespace FantasyManager.UI
             return true;
         }
 
+        // Panel y the top of a label must stay under: the name layer's top edge (below the top bar in deck edit / setup);
+        // in TacticEdit also below the uGUI HUD header band. Before layout (NaN) = 0.
+        private float LabelTopLimitY()
+        {
+            float top = _nameLayer.worldBound.yMin;
+            if (float.IsNaN(top)) top = 0f;
+            return _mode == FormationMode.TacticEdit ? UnityEngine.Mathf.Max(top, TacticEditTopInsetPx) : top;
+        }
+
         // Every frame (scheduler): follow the pawns. Allocation-free (struct math + style writes).
         private void UpdateNameLabels()
         {
@@ -1601,6 +1685,12 @@ namespace FantasyManager.UI
                 if (!anchored) anchored = TryGetHeroAnchor(pair.Key, PawnLabelHeightM, out panelPos);
                 if (anchored)
                 {
+                    // hero-roster §12.4: a label that would cross the top edge is pinned to the limit (overlaps the head).
+                    float labelHeight = label.layout.height;
+                    if (!(labelHeight > 0f)) labelHeight = TacticBarRules.LabelFallbackHeightPx; // before layout / NaN
+                    if (_leaderChip.parent == label) labelHeight += TacticBarRules.LabelChipRoomPx;
+                    panelPos.y = TacticBarRules.LabelAnchorClampedY(panelPos.y, labelHeight, LabelTopLimitY());
+
                     UnityEngine.Vector2 local = _nameLayer.WorldToLocal(panelPos);
                     label.style.left = local.x;
                     label.style.top = local.y;
@@ -2450,6 +2540,9 @@ namespace FantasyManager.UI
         internal bool LeaderDropdownEnabled => _tacticLeader != null && _tacticLeader.enabledSelf;
         internal string PopupLeaderEffectText => _hpLeaderEffect?.text;
         internal int NameLabelCount => _nameLabels.Count;
+        /// <summary>The ◎/△ line on a hero's name label ("" = none shown; null = no such ally label).</summary>
+        internal string FollowMarkText(string heroId) =>
+            _nameLabels.TryGetValue(heroId, out VisualElement label) ? label.Q<Label>(FollowMarkName)?.text : null;
         internal int EnemyPreviewCount => _enemyPreview.Count;
 
         /// <summary>Test seam: down on <paramref name="heroId"/> + a confirmed upward drag (no panel in EditMode).</summary>

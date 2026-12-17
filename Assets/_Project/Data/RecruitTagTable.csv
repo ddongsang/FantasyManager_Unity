@@ -5,7 +5,9 @@
 4,4,Class_Rogue,도적,Class
 5,5,Class_Healer,힐러,Class
 6,6,Pers_Aggressive,공격적,Personality
-7,7,Pers_Calm,차분함,Personality
-8,8,Pers_Curious,호기심,Personality
-9,9,Pers_Sly,교활함,Personality
-10,10,Pers_Kind,친절함,Personality
+7,7,Pers_Careful,신중,Personality
+8,8,Pers_Calm,침착,Personality
+9,9,Pers_Defensive,방어적,Personality
+10,10,Pers_Balanced,균형,Personality
+11,11,Pers_Impulsive,충동,Personality
+12,12,Pers_Coward,비겁,Personality
