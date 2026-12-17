@@ -638,3 +638,18 @@
 
 ## 미래의 나에게 메모 (moved 2026-12-15)
 - **다음 세션 시작점 (2026-12-11, 영웅 풀 R2b 끝)**: ➡️ R3 리더 효과 12종 — spec부터(`hero-roster.md` §9, `deck-leader.md` §4.2 효과별 sim 지점·`LeaderTraitTable` 행·`EffectType`·리더 바·아이콘 표시). 새 영웅이 가챠에 안 나오는 건 정상: `CharacterTable`·`GachaBannerCharTable`·`RecruitPoolTable`은 R4에서 12행씩 늘림(R3 리더 효과 행이 먼저 있어야 검증기가 통과, ⏸Q7 확률·⏸Q10 시작 영웅도 R4 spec에서). 이동 스킬 Play Mode 스모크도 R4. 영웅 겹침·면역 시스템은 막힘의 `[v2]` 항목.
+
+## 막힘 / 미해결 질문 (moved 2026-12-16, R4 Play Mode 확인 완료)
+- `⏸` **R3 Play Mode 확인 목록** (2026-12-15, spec Q19) — 지목 아이콘·J2·H2 `+N`·"스킬 쿨↓" 아이콘·설명 `{0}` 태그·이동 스킬 도약 연출. **먼저 Editor 작업**: 메뉴 `FantasyManager/Art/Generate Status Icon Placeholders` 실행 → `Match.unity` `MatchSystem`의 `MatchLauncher` `Status Icon Sprites` 10칸으로 늘려 Element 9에 `icon_status_skill_cooldown_down` 연결 → 저장. 다시 볼 시점 = R4b.
+- `⏸` **비행 높이 H·모션 속도** (hero-roster Q4, 2026-12-11) — 뷰 `_airborneArcHeight` 1.5m·팀 링·HP바 높이 추종은 Play Mode 확인 필요. decide-by R4b Play Mode(스킬 8·10·13을 가진 영웅 = 두르크·크릭·랫치).
+- `⏸` **새 스킬 9종 Play Mode 스모크** (2026-12-11) — 새 영웅이 들어왔으니 R4b에서 확인(신규 영웅 배너로 얻기).
+
+## 미래의 나에게 메모 (moved 2026-12-16)
+- **다음 세션 시작점 (2026-12-15, 영웅 풀 R4a 끝)**: ➡️ R4b Play Mode 확인(사용자 수작업, spec §11.7). 순서: ① Editor 메뉴 `FantasyManager/Art/Generate Status Icon Placeholders` 실행 → `Match.unity` `MatchSystem`의 `MatchLauncher` `Status Icon Sprites` 10칸으로 늘려 Element 9에 `icon_status_skill_cooldown_down` 연결 → 저장 ② 새 세이브로 시작 → 뽑기 탭 2개 → **신규 영웅 배너**로 새 영웅 획득 ③ 영웅 상세(스킬 태그·리더·변이 칩), 컬렉션 20명 스크롤 ④ 두르크(10)·랫치(13)·크릭(11)로 이동 스킬 연출·비행 높이, 이그니스(17)·네크라(16)·오린(18)·미라(20) 리더로 R3 확인 목록 ⑤ 석궁(13)·방패(19) 손 배치·틴트(R1 TODO). 값 조정은 CSV만. 확인 뒤 R5 성격 spec(`hero-roster.md` §9 R5 자리, 영입 성격 태그 정리 Q-R4-2 포함).
+
+
+## 현재 집중 작업 (moved 2026-12-17)
+**(이전)** **영웅 풀 확장 R3 리더 효과 12종 완료** (2026-12-15) — spec `hero-roster.md` §10. 리더 효과 9~20(F1·H1·G3·B4·G4·L4·A2·M1·L2·M2·J2·H2), 스킬 태그(`SkillTable` `Tag1`·`Tag2`, M2용), 전투 12종, 표시(아이콘·회복 숫자·설명 `{0}` 태그 치환·영웅 상세 태그), 측정 도구 20종 확장. 새 영웅 데이터는 R4a에서 들어옴.
+
+## 미래의 나에게 메모 (moved 2026-12-17)
+- **다음 세션 시작점 (2026-12-15, 영웅 풀 R3 끝 — 참고)**: 측정 보고서는 `Logs/cli/leader-sanity-r3.md`·`leader-effects-r3.md`(git 제외라 다시 돌려야 보임: `RunLeaderTraitSanityR3`·`RunLeaderTraitEffectsR3`, 약 3분).
